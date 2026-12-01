@@ -2201,6 +2201,28 @@ test('POST repositories/push envoie la branche d’un worktree, et refuse tout l
   assert.equal(calls.filter((line) => line.startsWith('gamma push') || line.startsWith('alpha push')).length, 1, 'un seul envoi, celui du worktree')
 })
 
+test('POST repositories/push rend une branche à jour sans lancer git', async (t) => {
+  const root = await workspace(t, [{ name: 'gamma', kind: 'worktree' }])
+  const { run, calls } = fauxGitRun({
+    'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n# branch.upstream origin/gh-20-hover\n# branch.ab +0 -0\n',
+  })
+  const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
+
+  const ok = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
+
+  assert.equal(ok.status, 200)
+  assert.deepEqual(ok.body, {
+    ok: true,
+    pushed: false,
+    upToDate: true,
+    name: 'gamma',
+    branch: 'gh-20-hover',
+    upstream: 'origin/gh-20-hover',
+    behind: 0,
+  }, 'l’état suffit : la route ne paie aucun processus d’envoi')
+  assert.deepEqual(calls, ['gamma status --porcelain=v2 --branch'], 'zéro appel push')
+})
+
 test('POST repositories/push nomme l’état qui l’empêche, et n’écrit rien', async (t) => {
   const root = await workspace(t, [{ name: 'gamma', kind: 'worktree' }])
   const refus = async (answers) => {
