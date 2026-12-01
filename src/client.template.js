@@ -6037,10 +6037,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
      * session storage: a view switch brings the choice back, the window
      * closing drops it.
      *
-     * It is the one tab that writes, and only through a worktree row's two
-     * buttons: a confirmed gesture, one POST, then the workspace read again.
-     * Reading it stays free — the scan is what the list costs, and it runs on
-     * every open.
+     * It is the one tab that writes, and only through a worktree row's three
+     * buttons: one POST per gesture, then the workspace read again. The two
+     * checkout gestures ask first; the push destroys nothing and goes in one
+     * click. Reading it stays free — the scan is what the list costs, and it
+     * runs on every open.
      *
      * The scan starts when the tab opens, not when the panel mounts: forty
      * clones are two git calls each, and a panel that scanned on every mount
