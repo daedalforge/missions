@@ -4146,6 +4146,7 @@ test('POST /create écrit la mission, son dossier, et ouvre la liste rafraîchie
       priority: 'high',
       points: null,
       repo: '~/projects/missions',
+      tracker: 'github',
       translations: null,
       epic: 'MIS-3 · Fondations',
       url: 'https://github.com/daedalforge/missions/issues/42',

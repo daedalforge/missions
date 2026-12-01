@@ -143,6 +143,7 @@ test('Jira issues are normalized through the project map', async () => {
     priority: 'high',
     points: 5,
     repo: null,
+    tracker: 'jira',
     translations: null,
     epic: 'EX-1000 · Épic EX-1000',
     url: 'https://example.atlassian.net/browse/EX-1207',
