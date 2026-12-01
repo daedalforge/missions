@@ -443,10 +443,13 @@ test('le clic sur les remontées ouvre une session avec le prompt dédié', asyn
   // La PR se retrouve par la branche ; revues et fils se lisent en ligne.
   assert.match(prompt, /gh pr list --head fix\/mis-42 --state all/)
   assert.match(prompt, /pulls\/<n>\/comments/)
-  // Le tri, la correction et le push sur la branche.
-  assert.match(prompt, /corriger \/ répondre \/ hors périmètre/)
-  assert.match(prompt, /corrige sur la branche et pousse/)
-  assert.match(prompt, /`<CLÉ>: <impératif>`/)
+  // Le tri, les cinq temps et la porte : rien ne part avant validation.
+  assert.match(prompt, /corriger \/ changer le ticket \/ répondre \/ hors périmètre/)
+  assert.match(prompt, /une remontée par ligne — fichier:ligne/)
+  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur/)
+  assert.match(prompt, /Après la validation seulement, et pour les lignes validées seules/)
+  assert.match(prompt, /un commit par sujet \(`<CLÉ>: <impératif>`\)/)
+  assert.doesNotMatch(prompt, /corrige sur la branche et pousse/)
   // Journal et checklist restent les preuves ; le garde-fou est complet.
   assert.match(prompt, /Journal de mission : /)
   assert.match(prompt, /Checklist de mission : /)

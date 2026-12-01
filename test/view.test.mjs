@@ -2285,34 +2285,92 @@ test('la session libre et les remontées nomment la page workspace', () => {
   assert.match(feedbackSessionPrompt(TEMOIN), /Playbook à lire : playbook\/workspace\.md\./)
 })
 
-test('le prompt des remontées demande la PR, le tri, le push et le garde-fou', () => {
+test('le prompt des remontées rassemble, corrige, liste et ne publie qu’après validation', () => {
+  // Given la mission témoin et son brief des remontées
   assert.match(FEEDBACK_BRIEF, /<branche>/, 'le brief porte le gabarit de branche')
+
+  // When le prompt des remontées est composé
   const prompt = feedbackSessionPrompt(TEMOIN)
 
+  // Then l'enveloppe nomme le ticket au CLI, le clone, la branche et la base
   assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
-  // Le ticket se lit avec le CLI, commentaires compris, comme pour la session.
   assert.match(prompt, /gh issue view 42 -R daedalforge\/missions --json [^\n]*comments/)
-  // Le clone du projet est nommé : la session n'a pas à le deviner.
   assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
   assert.match(prompt, /Branche : fix\/mis-42 ; base : main\./)
-  // La PR se retrouve par la branche, et ses fils se lisent en ligne.
-  assert.match(prompt, /gh pr list --head fix\/mis-42 --state all/)
-  assert.match(prompt, /pulls\/<n>\/comments/)
-  // Chaque remontée est triée, sans élargir le périmètre.
-  assert.match(prompt, /corriger \/ répondre \/ hors périmètre/)
-  assert.match(prompt, /corrige sur la branche et pousse/)
-  assert.match(prompt, /`<CLÉ>: <impératif>`/)
-  // Journal et checklist restent les preuves de l'étape.
-  assert.match(prompt, /Journal de mission : missions\/MIS-42\/journal\.md/)
-  assert.match(prompt, /Checklist de mission : missions\/MIS-42\/checklist\.md/)
-  // Le fil n'est jamais résolu par la session : elle répond, le relecteur ferme.
-  assert.match(prompt, /sans en résoudre aucun, même corrigé/)
+  // Then les quatre familles de remontées sont rassemblées, commandes comprises
+  assert.match(prompt, /revues et commentaires de la PR/)
+  assert.match(prompt, /fils de discussion en ligne/)
+  assert.match(prompt, /gh api repos\/<owner>\/<repo>\/pulls\/<n>\/comments/)
+  assert.match(prompt, /CodeRabbit/)
+  assert.match(prompt, /SonarQube/)
+  assert.match(prompt, /gh pr checks <n>/)
+  assert.match(prompt, /le ticket lui-même/)
+  // Then chaque remontée est classée, sans élargir le périmètre
+  assert.match(prompt, /corriger \/ changer le ticket \/ répondre \/ hors périmètre/)
+  assert.match(prompt, /sans élargir le périmètre/)
+  // Then les cinq temps se lisent dans cet ordre
+  const temps = [
+    '1. Rassemble',
+    '2. Cherche la solution',
+    '3. Corrige',
+    '4. Présente la liste',
+    '5. Après la validation seulement',
+  ]
+  const rangs = temps.map((marque) => prompt.indexOf(marque))
+  assert.ok(rangs.every((rang) => rang >= 0), `chaque temps porte son rang : ${rangs.join(', ')}`)
+  assert.deepEqual([...rangs].sort((a, b) => a - b), rangs, 'les cinq temps gardent leur ordre')
+  // Then la correction précède la publication et ne commit, ne pousse ni ne répond
+  assert.match(prompt, /3\. Corrige[^.]*sans commit, sans push et sans aucune réponse/)
+  assert.match(
+    prompt,
+    /4\. Présente la liste numérotée, une remontée par ligne[^.]*constat, source, solution proposée, geste attendu/,
+  )
+  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur/)
+  assert.match(
+    prompt,
+    /5\. Après la validation seulement[^.]*un commit par sujet \(`<CLÉ>: <impératif>`\), le push sur la branche, une réponse dans chaque fil/,
+  )
+  // Then le garde-fou tient : fil non résolu, main, labels, merge, fermeture
+  assert.match(prompt, /sans en résoudre aucun — même corrigé/)
   assert.match(prompt, /au relecteur, et à lui seul, de fermer son fil/)
-  // Le garde-fou est complet : merge, main, labels, fermeture.
-  assert.match(prompt, /tu ne merges jamais la PR/)
-  assert.match(prompt, /tu n'écris jamais sur main/)
+  assert.match(prompt, /Tu ne merges pas la PR/)
+  assert.match(prompt, /tu n’écris pas sur main/)
   assert.match(prompt, /tu ne touches pas aux labels/)
   assert.match(prompt, /tu ne fermes pas le ticket/)
+  assert.match(prompt, /Journal de mission : missions\/MIS-42\/journal\.md/)
+  assert.match(prompt, /Checklist de mission : missions\/MIS-42\/checklist\.md/)
+})
+
+test('une remontée refusée ne part ni en commit, ni en push, ni en réponse', () => {
+  // Given le brief des remontées et sa porte de validation
+  const prompt = feedbackSessionPrompt(TEMOIN)
+
+  // When la liste est présentée au demandeur
+  // Then la session s'arrête et n'agit qu'à sa validation explicite
+  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur/)
+  assert.match(prompt, /ligne par ligne/)
+  assert.match(prompt, /tu ne reprends, dans cette même session, qu’à sa validation/)
+  // Then aucune ligne ne part avant qu'il l'ait validée
+  assert.match(prompt, /aucune ligne ne part avant qu’il l’ait validée/)
+  // Then une ligne refusée reste hors publication, et la liste se re-présente
+  assert.match(prompt, /une ligne refusée reste hors publication/)
+  assert.match(prompt, /la liste se re-présente avec ce qui reste/)
+  // Then la publication ne couvre que les lignes validées
+  assert.match(prompt, /Après la validation seulement, et pour les lignes validées seules/)
+})
+
+test('une remontée qui ne se corrige pas se classe sans correctif de code', () => {
+  // Given une remontée hors périmètre, une réponse seule ou un changement de ticket
+  const prompt = feedbackSessionPrompt(TEMOIN)
+
+  // When le brief cherche la solution de chaque remontée
+  // Then le classement nomme les quatre gestes, y compris changer le ticket et hors périmètre
+  assert.match(prompt, /corriger \/ changer le ticket \/ répondre \/ hors périmètre/)
+  assert.match(prompt, /sans élargir le périmètre/)
+  // Then chaque ligne de la liste dit sa solution et son geste
+  assert.match(prompt, /constat, source, solution proposée, geste attendu/)
+  // Then une remontée sans fil GitHub se répond dans la conversation de la PR
+  assert.match(prompt, /une remontée sans fil \(SonarQube, CI\) se répond dans la conversation de la PR ou pas du tout/)
 })
 
 test('sans dépôt déclaré, le prompt des remontées n’invente pas de clone', () => {
@@ -3253,7 +3311,7 @@ test('la session libre liste les paires d’une mission découpée', () => {
   assert.doesNotMatch(mono, /Le worktree porte la branche d’origine/)
 })
 
-test('une mission découpée nomme chaque paire dans l’enveloppe et les briefs', () => {
+test('une mission découpée nomme chaque paire, la PR de chaque remontée et garde la porte', () => {
   assert.equal(missionPairs(DECOUPEE).length, 3)
   assert.deepEqual(missionPairs({ branch: 'b', base: 'm' }), [{ branch: 'b', base: 'm' }])
   assert.deepEqual(missionPairs({}), [])
@@ -3270,12 +3328,23 @@ test('une mission découpée nomme chaque paire dans l’enveloppe et les briefs
   assert.match(feedback, /découpée en 3 PR empilées/)
   assert.match(feedback, /retrouve les PR de la pile/)
   assert.match(feedback, /une fois par branche de la liste `branches`/)
-  assert.match(feedback, /corrige sur la branche de la PR concernée et pousse/)
-  assert.doesNotMatch(feedback, /corrige sur la branche et pousse/)
-  // Une mission à une paire garde le brief d'origine, mot pour mot.
+  // La liste nomme la PR et la branche de chaque remontée.
+  assert.match(feedback, /une remontée par ligne — PR et branche, fichier:ligne/)
+  // La correction se fait sur la branche de la PR concernée, sans publier.
+  assert.match(feedback, /sur la branche de la PR concernée — sans commit, sans push/)
+  // Le push de chaque branche attend la validation de ses lignes.
+  assert.match(feedback, /le push de chaque branche concernée une fois ses lignes validées/)
+  assert.match(feedback, /arrête-toi et attends la validation explicite du demandeur/)
+  assert.doesNotMatch(feedback, /le push sur la branche/)
+  // Une mission à une paire garde les fragments et la même porte.
   const monofeedback = feedbackSessionPrompt({ ...DECOUPEE, branches: undefined })
   assert.match(monofeedback, /gh pr list --head fix\/mis-90-p1 --state all/)
-  assert.match(monofeedback, /corrige sur la branche et pousse/)
+  assert.match(monofeedback, /sur la branche — sans commit, sans push/)
+  assert.match(monofeedback, /une remontée par ligne — fichier:ligne/)
+  assert.match(monofeedback, /le push sur la branche, une réponse dans chaque fil/)
+  assert.match(monofeedback, /arrête-toi et attends la validation explicite du demandeur/)
+  assert.doesNotMatch(monofeedback, /PR et branche, fichier:ligne/)
+  assert.doesNotMatch(monofeedback, /le push de chaque branche concernée/)
   // Une mission à une paire ne gagne aucune note : son brief reste tel quel.
   assert.equal(multiPairsNote({ branch: 'b', base: 'm' }), '')
   assert.doesNotMatch(missionSessionPrompt({ ...DECOUPEE, branches: undefined }), /PR empilées/)

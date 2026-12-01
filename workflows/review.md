@@ -51,7 +51,7 @@ la revue constate seulement que la pile est ouverte.
 | Constat | Décision | Statut natif ou label |
 | --- | --- | --- |
 | Validation citée sur chaque PR, critères et scénarios complets, périmètre et tests vérifiés, journal et checklist à jour | La revue est faite : on enregistre et on passe le ticket | label `ready-for-prod` |
-| Les collègues ont remonté des changements sur la PR | La revue renvoie en exécution : le demandeur pose le statut natif `In progress`, la session de remontées corrige sur la branche | statut natif `In progress` |
+| Les collègues ont remonté des changements sur la PR | La revue renvoie en exécution : le demandeur pose le statut natif `In progress`, la session de remontées rassemble les remarques, corrige sur la branche et soumet sa liste ; commit, push et réponses attendent la validation du demandeur | statut natif `In progress` |
 | La PR sort du périmètre du cadrage, ou un critère n'a pas de scénario | Le cadrage reprend la main : le demandeur pose le statut natif `Backlog`, la branche et la PR restent ouvertes | statut natif `Backlog` |
 
 La décision retenue est écrite en commentaire daté dans le ticket, jamais

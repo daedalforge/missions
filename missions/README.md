@@ -223,7 +223,9 @@ restent les gestes du demandeur.
 
 La revue lit alors **chaque PR** ; `ready-for-prod` n'est posé que si chacune
 est validée, et un refus nomme celle qui manque. Les remontées de revue
-corrigent la branche concernée, sans merger ni résoudre les fils.
+rassemblent les remarques, corrigent la branche concernée sans rien publier,
+soumettent leur liste au demandeur et n'écrivent — commit, push, réponses —
+qu'après sa validation ; elles ne mergent pas et ne résolvent aucun fil.
 
 **Depuis le panneau** : le volet de détail se lit en trois onglets —
 **Details** (propriétés et champs ci-dessous), **Journal** et **Checklist** —
