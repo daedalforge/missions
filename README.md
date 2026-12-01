@@ -338,12 +338,18 @@ Chaque ligne de worktree porte trois gestes dans la cellule d'actions, dans
 cet ordre : l'envoi pousse sa branche vers son amont (**push**), la flèche
 ramène sa branche dans le checkout principal (**adopt**), la corbeille
 supprime son dossier et garde sa branche (**remove**). L'envoi part en un
-clic, sans confirmation : il ne détruit rien et publie ce que la ligne nomme
-déjà. Un premier push pose l'amont sur `origin` (`--set-upstream`), les
-suivants partent vers l'amont déjà posé, et rien n'est jamais forcé — un amont
-réécrit est refusé par git, et le bandeau dit « Not pushed : … ». Quand la
-branche est à jour, l'hôte répond sans lancer git et le bandeau le dit. Un
-arbre sale se pousse : git n'envoie que les commits, le panneau ne commit ni ne
+clic, sans confirmation. Une branche sans amont part sur `origin` avec
+`--set-upstream` ; une branche qui a un amont part sous **bail** :
+`git push --force-with-lease` sur le remote et sur la ref que l'amont nomme,
+donc la ref distante n'est réécrite que si elle est encore celle que le poste
+a lue. `main` ne se pousse jamais : un worktree sur `main` a son bouton
+désarmé, et une branche dont l'amont est `main` est refusée avant tout geste.
+Le bail ne fetch pas : si l'amont a bougé depuis le dernier fetch, git refuse
+l'envoi (« stale info ») ; si un fetch a rafraîchi la ref de suivi et que la
+branche a divergé, le bail passe et écrase ce que ce fetch a révélé. Une
+branche en retard seul ne pousse pas : l'hôte lit son amont mais ne lance
+aucun envoi, et le bandeau nomme le retard. Un arbre
+sale se pousse : git n'envoie que les commits, le panneau ne commit ni ne
 stashe. Sur un worktree détaché, le bouton est désarmé : il n'y a pas de
 branche à envoyer. `adopt` et `remove`, eux, demandent confirmation puis un
 `POST` ; quand le dossier ne tient que des fichiers ignorés, l'hôte refuse une
