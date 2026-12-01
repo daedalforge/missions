@@ -7201,6 +7201,60 @@ test('l’envoi poste le nom du worktree, sans confirmation, et ne compte qu’u
   }
 })
 
+test('un envoi sous bail le dit dans le bandeau', async () => {
+  const serveur = fauxServeur([{
+    ok: true,
+    status: 200,
+    body: { ok: true, pushed: true, forced: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover', ahead: 0 },
+  }])
+  try {
+    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
+    await envoiDe(rendu.inner).props.onClick()
+
+    // Then le bandeau nomme le geste que l'hôte a fait, pas un envoi nu.
+    const fin = rendu.setters.filter((value) => value && value.name === 'missions-gh20' && value.state).at(-1)
+    assert.equal(fin.state, 'done')
+    assert.equal(fin.message, 'Pushed gh-20-hover to origin/gh-20-hover (force-with-lease).')
+  } finally {
+    serveur.restore()
+  }
+})
+
+test('une branche en retard seul nomme le retard, jamais un envoi', async () => {
+  const serveur = fauxServeur([{
+    ok: true,
+    status: 200,
+    body: { ok: true, pushed: false, upToDate: false, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover', behind: 2 },
+  }])
+  try {
+    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
+    await envoiDe(rendu.inner).props.onClick()
+
+    const fin = rendu.setters.filter((value) => value && value.name === 'missions-gh20' && value.state).at(-1)
+    assert.equal(fin.state, 'done')
+    assert.equal(fin.message, 'Nothing to push: gh-20-hover is behind origin/gh-20-hover by 2 commits.')
+  } finally {
+    serveur.restore()
+  }
+})
+
+test('un worktree sur main ne se pousse pas, et le dit', () => {
+  const worktree = REPO_SCAN.repositories[2]
+  const scan = {
+    ...REPO_SCAN,
+    repositories: [{ ...worktree, name: 'surmain', branch: 'main', upstream: 'origin/main' }],
+  }
+  const { inner } = montrerRepositories(scanReady(scan), null, memorySession(WORKTREES_SHOWN))
+
+  // Then le bouton reste en place, désarmé, et l'ancre porte la règle — un
+  // bouton `disabled` ne reçoit pas le pointeur pour le dire lui-même.
+  const bouton = envoiDe(inner, 'surmain')
+  assert.ok(bouton, 'la ligne garde son bouton d’envoi')
+  assert.equal(bouton.props.disabled, true)
+  assert.equal(bouton.props.onClick, undefined, 'aucun clic n’est câblé')
+  assert.equal(infobulleDe(inner, bouton), 'main is never pushed: this worktree is on it')
+})
+
 test('rien à pousser ne lance rien, et le bandeau le dit', async () => {
   const serveur = fauxServeur([{
     ok: true,
