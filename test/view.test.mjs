@@ -2533,6 +2533,20 @@ test('la validation rend une liste numérotée et classée, ou « aucun constat 
   // une session sans constat n'écrit rien
   assert.match(prompt, /« Aucun constat » est une réponse valable, avec ses preuves de lecture \(fichiers lus, commandes\)/)
   assert.match(prompt, /dans ce cas, tu t’arrêtes sans rien écrire/)
+
+  // Then les sept temps se lisent dans l'ordre du brief
+  const temps = [
+    '1. Lis le ticket',
+    '2. Lis le terrain',
+    '3. Juge la cohérence business',
+    '4. Juge la cohérence technique',
+    '5. Le gabarit',
+    '6. Présente une liste numérotée',
+    '7. Après la validation seulement',
+  ]
+  const rangs = temps.map((marque) => prompt.indexOf(marque))
+  assert.ok(rangs.every((rang) => rang >= 0), `chaque temps porte son rang : ${rangs.join(', ')}`)
+  assert.deepEqual([...rangs].sort((a, b) => a - b), rangs, 'les sept temps gardent leur ordre')
 })
 
 test('la validation attend l’accord, ligne par ligne, avant toute écriture', () => {
