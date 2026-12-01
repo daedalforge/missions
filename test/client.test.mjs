@@ -7342,7 +7342,7 @@ test('pendant un geste, la ligne active travaille et les autres lignes sont dés
   const inner = renderTree(findAll(registered.main({}), 'RepositoriesView')[0])
 
   // Then le bandeau dit le geste, la ligne active le porte, les autres lignes
-  // sont désarmées — les deux gestes, pas seulement celui qui travaille.
+  // sont désarmées — les trois gestes, pas seulement celui qui travaille.
   const bandeau = findAll(inner, 'div').find((node) => node.props.className === 'missions-repos-gesture is-running')
   assert.ok(bandeau, 'le bandeau nomme le geste en cours')
   assert.equal(bandeau.props.role, 'status')
