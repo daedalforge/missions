@@ -2168,6 +2168,7 @@ test('POST repositories/push envoie la branche d’un worktree, et refuse tout l
   assert.deepEqual(ok.body, {
     ok: true,
     pushed: true,
+    forced: false,
     name: 'gamma',
     branch: 'gh-20-hover',
     upstream: 'origin/gh-20-hover',
@@ -2258,13 +2259,40 @@ test('POST repositories/push nomme l’état qui l’empêche, et n’écrit rie
   // Un refus de git garde sa dernière ligne, et la route la rend telle quelle.
   const refuse = await refus({
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n# branch.upstream origin/gh-20-hover\n# branch.ab +2 -0\n',
-    'gamma push': Object.assign(new Error('refus'), {
-      stderr: 'fatal: [rejected] gh-20-hover -> gh-20-hover (non-fast-forward)\nfatal: failed to push some refs\n',
+    'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': 'origin\0refs/heads/gh-20-hover\n',
+    'gamma push --force-with-lease origin gh-20-hover:refs/heads/gh-20-hover': Object.assign(new Error('refus'), {
+      stderr: 'fatal: [rejected] gh-20-hover -> gh-20-hover (stale info)\nfatal: failed to push some refs\n',
     }),
   })
   assert.equal(refuse.response.status, 502)
   assert.equal(refuse.response.body.error, 'failed to push some refs')
-  assert.deepEqual(refuse.calls, ['gamma status --porcelain=v2 --branch', 'gamma push'])
+  assert.deepEqual(refuse.calls, [
+    'gamma status --porcelain=v2 --branch',
+    'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover',
+    'gamma push --force-with-lease origin gh-20-hover:refs/heads/gh-20-hover',
+  ])
+})
+
+test('POST repositories/push ne pousse jamais main, ni une branche qui suit main', async (t) => {
+  const root = await workspace(t, [{ name: 'gamma', kind: 'worktree' }])
+  const { run, calls } = fauxGitRun({
+    'gamma status --porcelain=v2 --branch': [
+      '# branch.head main\n',
+      '# branch.head gh-20-hover\n# branch.upstream origin/main\n# branch.ab +1 -0\n',
+    ],
+    'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': 'origin\0refs/heads/main\n',
+  })
+  const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
+
+  const surMain = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
+  assert.equal(surMain.status, 409)
+  assert.equal(surMain.body.error, 'the worktree gamma is on main: the panel never pushes main')
+
+  const amontMain = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
+  assert.equal(amontMain.status, 409)
+  assert.equal(amontMain.body.error, 'the branch of gamma (gh-20-hover) tracks origin/main, which is main: the panel never pushes main')
+
+  assert.equal(calls.some((line) => line.startsWith('gamma push')), false, 'aucun envoi vers main')
 })
 
 test('GET repositories/tree n’existe plus : la route répond 404', async (t) => {
