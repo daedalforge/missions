@@ -6764,7 +6764,7 @@ test('le switch activé sans worktree le dit, au lieu de rendre les clones', () 
   assert.deepEqual(clones.map((ligne) => ligne.props['data-repository']), ['missions', 'zeta'])
 })
 
-test('un worktree porte la bascule et la corbeille, un clone ni l’une ni l’autre', () => {
+test('un worktree porte l’envoi, la bascule et la corbeille, un clone aucun', () => {
   // Given le switch au repos : deux clones, sans geste
   const ferme = montrerRepositories(scanReady(REPO_SCAN), null, memorySession())
   const geste = (li, className) => findAll(li, 'button').find((button) => button.props.className === className)
@@ -6772,6 +6772,7 @@ test('un worktree porte la bascule et la corbeille, un clone ni l’une ni l’a
   const clones = findAll(ferme.inner, 'li').filter((li) => li.props.className === 'missions-repo-rowitem')
   assert.equal(clones.length, 2)
   for (const clone of clones) {
+    assert.equal(geste(clone, 'missions-repo-push'), undefined, 'un clone n’a pas de branche de worktree à envoyer')
     assert.equal(geste(clone, 'missions-repo-main'), undefined, 'un clone ne bascule nulle part')
     assert.equal(geste(clone, 'missions-repo-remove'), undefined, 'un clone n’a pas de dossier à retirer')
     assert.ok(créneau(clone), 'un clone réserve la colonne des gestes')
@@ -6784,9 +6785,21 @@ test('un worktree porte la bascule et la corbeille, un clone ni l’une ni l’a
   assert.equal(lignes.length, 1)
   const [worktree] = lignes
 
-  // Then le worktree porte les deux gestes, et pas de créneau vide
+  // Then le worktree porte les trois gestes, et pas de créneau vide
   assert.equal(créneau(worktree), undefined, 'le worktree n’a pas de créneau vide')
   assert.equal(worktree.props['aria-busy'], 'false', 'au repos, la ligne ne travaille pas')
+
+  // L'envoi vient en tête : une branche jamais poussée part sur origin, et
+  // l'infobulle nomme la branche et l'amont que git posera.
+  const envoi = geste(worktree, 'missions-repo-push')
+  assert.ok(envoi, 'le worktree porte son envoi')
+  assert.equal(nomDuGeste(envoi), 'Push the worktree missions-gh20')
+  assert.equal(infobulleDe(ouvert.inner, envoi), 'Push gh-20-hover to origin and set its upstream')
+  assert.equal(envoi.props.disabled, false)
+  assert.equal(textOf(envoi), '', 'l’envoi ne porte que son dessin')
+  const dessinEnvoi = findAll(envoi, 'svg')
+  assert.equal(dessinEnvoi.length, 1)
+  assert.equal(dessinEnvoi[0].props['aria-hidden'], 'true')
 
   const bascule = geste(worktree, 'missions-repo-main')
   assert.ok(bascule, 'le worktree porte sa bascule')
@@ -6811,22 +6824,23 @@ test('un worktree porte la bascule et la corbeille, un clone ni l’une ni l’a
   assert.equal(textOf(corbeille), '', 'la corbeille ne porte que son dessin')
   assert.equal(findAll(corbeille, 'svg').length, 1)
 
-  // Les deux gestes sont des frères de la rangée, pas des boutons dans le
+  // Les trois gestes sont des frères de la rangée, pas des boutons dans le
   // bouton : chacun vit dans son conteneur d'infobulle, qui reçoit le pointeur.
   const rangee = findAll(worktree, 'button').find((child) => child.props['data-repository'] === 'missions-gh20')
   assert.ok(rangee, 'la ligne porte sa rangée cliquable')
-  for (const bouton of [bascule, corbeille]) {
+  for (const bouton of [envoi, bascule, corbeille]) {
     assert.equal(findAll(rangee, 'button').includes(bouton), false, 'aucun geste dans la rangée')
   }
   const ancres = findAll(worktree, 'span').filter((node) => node.props.className === 'missions-tip-anchor')
-  assert.equal(ancres.length, 2, 'les deux gestes vivent dans leurs conteneurs, frères de la rangée')
+  assert.equal(ancres.length, 3, 'les trois gestes vivent dans leurs conteneurs, frères de la rangée')
   assert.deepEqual(ancres.map((ancre) => ancre.props['data-tip']), [
+    'Push gh-20-hover to origin and set its upstream',
     'Bring missions-gh20 into missions (/Users/moi/projects/missions) — the worktree folder is removed',
     'Remove missions-gh20 (gh-20-hover) — its branch is kept',
-  ])
+  ], 'l’ordre est envoi, bascule, corbeille')
 
   // L'en-tête garde la même géométrie : la cellule terminale laisse la colonne
-  // des deux gestes respirer, et reste vide.
+  // des trois gestes respirer, et reste vide.
   const head = findAll(ouvert.inner, 'div').find((div) => div.props.className === 'missions-repo-head')
   assert.ok(head)
   assert.equal(head.children.filter((child) => child).length, 2)
@@ -6861,6 +6875,16 @@ test('une bascule sans cible reste là, désarmée, et dit pourquoi', () => {
   for (const bouton of corbeilles) {
     assert.equal(bouton.props.disabled, false)
   }
+
+  // L'envoi non plus ne dépend pas du principal : un worktree hors racine ou
+  // orphelin a toujours une branche et un remote à qui l'envoyer.
+  const envois = findAll(inner, 'button').filter((button) => button.props.className === 'missions-repo-push')
+  assert.equal(envois.length, 2)
+  for (const bouton of envois) {
+    assert.equal(bouton.props.disabled, false)
+    assert.equal(nomDuGeste(bouton), 'Push the worktree ' + (bouton === envois[0] ? 'dehors' : 'inconnu'))
+  }
+  assert.equal(infobulleDe(inner, envois[0]), 'Push gh-20-hover to origin and set its upstream')
 })
 
 test('la bascule ramène le worktree dans le principal, après confirmation, et ne compte qu’une fois', async () => {
@@ -6982,6 +7006,11 @@ test('un worktree que git garde est un résultat partiel, pas un échec', async 
 /** La corbeille d'une ligne de la liste, telle que `RepositoryRow` la nomme. */
 function corbeilleDe(inner, name = 'missions-gh20') {
   return findAll(inner, 'button').find((node) => node.props['aria-label'] === `Remove the worktree ${name}`) ?? null
+}
+
+/** L'envoi d'une ligne de la liste, tel que `RepositoryRow` le nomme. */
+function envoiDe(inner, name = 'missions-gh20') {
+  return findAll(inner, 'button').find((node) => node.props['aria-label'] === `Push the worktree ${name}`) ?? null
 }
 
 test('la corbeille demande confirmation : le worktree, son chemin, la branche gardée', async () => {
@@ -7111,6 +7140,156 @@ test('dire non aux fichiers ignorés laisse le dossier et le dit', async () => {
   } finally {
     confirmation.restore()
     serveur.restore()
+  }
+})
+
+test('un envoi impossible reste là, désarmé, et dit pourquoi', () => {
+  const worktree = REPO_SCAN.repositories[2]
+  const scan = {
+    ...REPO_SCAN,
+    repositories: [
+      { ...worktree, name: 'detache', branch: null, detached: true, head: 'abc1234', upstream: null },
+      // Un worktree que git ne sait pas lire n'a pas de branche non plus.
+      { ...worktree, name: 'illisible', branch: null, detached: false, upstream: null, error: 'fatal: not a git repository' },
+    ],
+  }
+  const { inner } = montrerRepositories(scanReady(scan), null, memorySession(WORKTREES_SHOWN))
+  const envois = findAll(inner, 'button').filter((button) => button.props.className === 'missions-repo-push')
+  assert.equal(envois.length, 2)
+
+  // Then chacun reste en place, désarmé, et la raison vit dans son ancre :
+  // un bouton `disabled` ne reçoit pas le pointeur, donc pas son infobulle.
+  for (const bouton of envois) {
+    assert.equal(bouton.props.disabled, true)
+    assert.equal(bouton.props.onClick, undefined, 'aucun clic n’est câblé')
+    assert.equal(bouton.props.title, undefined, 'plus de title natif')
+    assert.equal(infobulleDe(inner, bouton), 'This worktree has a detached HEAD: there is no branch to push')
+  }
+})
+
+test('l’envoi poste le nom du worktree, sans confirmation, et ne compte qu’une fois', async () => {
+  const serveur = fauxServeur()
+  const confirmation = fauxConfirm([])
+  try {
+    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
+    await envoiDe(rendu.inner).props.onClick()
+
+    // Then aucun accord n'est demandé : un push ne détruit rien et publie ce
+    // que la ligne nomme déjà.
+    assert.deepEqual(confirmation.questions, [], 'un envoi ne demande pas confirmation')
+
+    // L'hôte reçoit le nom du worktree, et rien d'autre.
+    const envois = serveur.appels.filter((appel) => appel.method === 'POST' && appel.url === 'missions/api/repositories/push')
+    assert.equal(envois.length, 1)
+    assert.deepEqual(envois[0].body, { name: 'missions-gh20' })
+
+    // Un geste, un compte : le relevé nomme l'action et son dépôt.
+    const usages = serveur.appels.filter((appel) => appel.method === 'POST' && appel.url === 'missions/api/usage')
+    assert.deepEqual(usages.map((appel) => appel.body), [{ element: 'repository.push', detail: 'missions-gh20' }])
+
+    // La ligne passe par « en cours » avant le résultat, la liste est relue.
+    const etats = rendu.setters.filter((value) => value && value.name === 'missions-gh20' && value.state)
+    assert.deepEqual(etats.map((value) => value.state), ['running', 'done'])
+    assert.equal(etats.at(-1).message, 'Pushed gh-20-hover to origin/gh-20-hover.')
+    assert.ok(
+      rendu.setters.some((value) => (typeof value === 'function' ? value(0) === 1 : value === 1)),
+      'la liste est relue après le geste',
+    )
+  } finally {
+    confirmation.restore()
+    serveur.restore()
+  }
+})
+
+test('rien à pousser ne lance rien, et le bandeau le dit', async () => {
+  const serveur = fauxServeur([{
+    ok: true,
+    status: 200,
+    body: { ok: true, pushed: false, upToDate: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover', behind: 0 },
+  }])
+  try {
+    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
+    await envoiDe(rendu.inner).props.onClick()
+
+    // Then la ligne célèbre un envoi qui n'a rien eu à faire, et la liste est
+    // relue comme après un vrai push.
+    const fin = rendu.setters.filter((value) => value && value.name === 'missions-gh20' && value.state).at(-1)
+    assert.equal(fin.state, 'done')
+    assert.equal(fin.message, 'Nothing to push: gh-20-hover is up to date with origin/gh-20-hover.')
+    assert.ok(
+      rendu.setters.some((value) => (typeof value === 'function' ? value(0) === 1 : value === 1)),
+      'la liste est relue',
+    )
+    const envois = serveur.appels.filter((appel) => appel.method === 'POST' && appel.url === 'missions/api/repositories/push')
+    assert.equal(envois.length, 1, 'un clic, un POST : l’hôte décide qu’il n’y a rien à envoyer')
+  } finally {
+    serveur.restore()
+  }
+})
+
+test('un refus de git est le bandeau, mot pour mot, et la liste est relue', async () => {
+  const serveur = fauxServeur([{ ok: false, status: 502, body: { error: 'failed to push some refs' } }])
+  try {
+    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
+    await envoiDe(rendu.inner).props.onClick()
+
+    const erreur = rendu.setters.filter((value) => value && value.state === 'error').at(-1)
+    assert.ok(erreur, 'la vue porte l’erreur')
+    assert.equal(erreur.message, 'Not pushed: failed to push some refs')
+    assert.ok(
+      rendu.setters.some((value) => (typeof value === 'function' ? value(0) === 1 : value === 1)),
+      'même un refus relit la liste',
+    )
+  } finally {
+    serveur.restore()
+  }
+})
+
+test('pendant un envoi, toutes les lignes sont désarmées et la ligne active le dit', async () => {
+  const vraiFetch = globalThis.fetch
+  const attentes = []
+  globalThis.fetch = () => new Promise((resolve) => {
+    attentes.push(() => resolve({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, pushed: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover', ahead: 0 }),
+    }))
+  })
+  try {
+    // Given deux worktrees, pour voir la propagation aux autres lignes
+    const scan = {
+      ...REPO_SCAN,
+      count: 4,
+      repositories: [
+        ...REPO_SCAN.repositories,
+        { ...REPO_SCAN.repositories[2], name: 'missions-gh21', path: '/Users/moi/projects/missions-gh21' },
+      ],
+    }
+    const rendu = montrerRepositories(scanReady(scan), null, memorySession(WORKTREES_SHOWN))
+
+    // When l'envoi de la première ligne est en vol — la requête n'a pas répondu
+    const clic = envoiDe(rendu.inner).props.onClick()
+    const pendant = rendu.rerendre()
+    const lignes = findAll(pendant, 'li').filter((li) => li.props.className === 'missions-repo-rowitem')
+    const [active, autre] = lignes
+
+    // Then la ligne active se dit occupée, et aucun geste d'aucune ligne n'est
+    // offert tant que le réseau n'a pas répondu.
+    assert.equal(active.props['aria-busy'], 'true', 'la ligne qui envoie le dit')
+    assert.equal(autre.props['aria-busy'], 'false')
+    for (const ligne of lignes) {
+      const boutons = findAll(ligne, 'button').filter((bouton) => /^missions-repo-(push|main|remove)$/.test(bouton.props.className))
+      assert.equal(boutons.length, 3)
+      for (const bouton of boutons) {
+        assert.equal(bouton.props.disabled, true, `${bouton.props.className} attend la fin du geste`)
+      }
+    }
+
+    // Le clic se termine quand git a répondu : la requête est libérée ici.
+    for (const resoudre of attentes) resoudre()
+    await clic
+  } finally {
+    globalThis.fetch = vraiFetch
   }
 })
 
@@ -7443,8 +7622,8 @@ test('les onglets du volet basculent, et un autre dépôt ramène à Details', (
 })
 
 /**
- * Un serveur de test : la suppression répond par la file donnée, le relevé
- * d'usage par un succès vide. Les appels sont gardés avec leur corps.
+ * Un serveur de test : la suppression et l'envoi répondent par la file donnée,
+ * le relevé d'usage par un succès vide. Les appels sont gardés avec leur corps.
  */
 function fauxServeur(reponses = []) {
   const vraiFetch = globalThis.fetch
@@ -7457,6 +7636,14 @@ function fauxServeur(reponses = []) {
     })
     if (String(url) === 'missions/api/repositories/remove') {
       const reponse = reponses.shift() ?? { ok: true, status: 200, body: { name: 'missions-gh20', removed: true } }
+      return { ok: reponse.ok !== false, status: reponse.status ?? 200, json: async () => reponse.body ?? {} }
+    }
+    if (String(url) === 'missions/api/repositories/push') {
+      const reponse = reponses.shift() ?? {
+        ok: true,
+        status: 200,
+        body: { ok: true, pushed: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover', ahead: 0, behind: 0 },
+      }
       return { ok: reponse.ok !== false, status: reponse.status ?? 200, json: async () => reponse.body ?? {} }
     }
     return { ok: true, status: 200, json: async () => ({}) }
@@ -7531,6 +7718,16 @@ test('l’onglet Repositories a sa grille et ses deux thèmes', () => {
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-repo-head \{/)
   // La colonne du dernier commit cède la première quand le panneau rétrécit.
   assert.match(SOURCE, /@media \(max-width: 860px\) \{\s+\.missions-repo-grid \{ grid-template-columns: [^}]+\}\s+\.missions-col-commit \{ display: none; \}/)
+
+  // Trois gestes tiennent dans la cellule d'actions : 80 px à l'en-tête, au
+  // créneau des clones et dans la rangée, 74 px sous 860 px.
+  assert.ok(regle('.missions-repo-headmain').includes('width: 80px'))
+  assert.ok(regle('.missions-repo-main-slot').includes('width: 80px'))
+  assert.match(SOURCE, /@media \(max-width: 860px\) \{[^@]*\.missions-repo-headmain \{ width: 74px; \}[^@]*\.missions-repo-main-slot \{ width: 74px; \}/)
+  // L'envoi partage les règles des deux autres gestes, et la peau papier.
+  assert.match(regle('.missions-repo-main, .missions-repo-push, .missions-repo-remove'), /width: 24px/)
+  assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-repo-main, \.missions-panel\[data-skin="paper"\] \.missions-repo-push, \.missions-panel\[data-skin="paper"\] \.missions-repo-remove \{/)
+  assert.match(SOURCE, /@media \(max-width: 860px\) \{[^@]*\.missions-repo-main, \.missions-repo-push, \.missions-repo-remove \{ width: 22px; height: 22px; \}/)
 })
 
 /** Le volet d'un dépôt, monté avec les services que le panneau lui passe. */
@@ -12008,13 +12205,13 @@ test('chaque bouton à icône seule, dans tous les volets, est nommé par un dat
   assert.ok(muets >= 15, 'l’inventaire monte bien tous les gestes muets des volets')
 })
 
-test('l’inventaire couvre les vingt-deux gestes muets, y compris ceux de l’éditeur de workflow', () => {
+test('l’inventaire couvre les vingt-trois gestes muets, y compris ceux de l’éditeur de workflow', () => {
   // La fiche en comptait dix-neuf : la bascule « Bring … into … » du worktree,
-  // icône seule elle aussi, manquait à l'appel, et la validation des collègues
-  // est arrivée avec la revue.
+  // icône seule elle aussi, manquait à l'appel, la validation des collègues est
+  // arrivée avec la revue, et l'envoi du worktree avec MIS-119.
   // Given le bundle livré
   // Then il porte un déclencheur par geste muet, et les quatre croix muettes
-  assert.equal((SOURCE.match(/'data-tip':/g) ?? []).length, 22, 'vingt-deux déclencheurs, un par geste muet')
+  assert.equal((SOURCE.match(/'data-tip':/g) ?? []).length, 23, 'vingt-trois déclencheurs, un par geste muet')
   assert.equal(
     (SOURCE.match(/className: 'missions-drawer-close'[^}]*'data-tip': 'Close'/g) ?? []).length,
     3,
