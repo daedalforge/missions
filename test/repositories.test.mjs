@@ -368,6 +368,7 @@ test('le détail d’un dépôt : remote, upstream, avance/retard, sans clé com
   assert.equal(detail.dirty, 2)
   assert.equal(detail.remote, 'https://github.com/daedalforge/missions.git')
   assert.equal('commits' in detail, false, 'la liste des commits a quitté le détail pour History')
+  assert.equal('tracking' in detail, false, 'le détail ne promet pas le champ interne du push')
   assert.deepEqual(calls.map((call) => call.command).sort(), [
     'remote get-url origin',
     'status --porcelain=v2 --branch',
@@ -914,10 +915,11 @@ test('une branche en avance sur son amont part sous bail, vers l’amont qu’el
   assert.equal(result.ahead, 0, 'l’état relu ne compte plus de commit en avance')
 })
 
-test('une branche à jour ne lance pas git', async (t) => {
+test('une branche à jour ne lance pas d’envoi', async (t) => {
   const dir = await paire(t)
   const { run, calls } = fauxGit({
     'repo-feat status --porcelain=v2 --branch': etat('gh-20-hover', { upstream: 'origin/gh-20-hover' }),
+    'repo-feat for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': 'origin\0refs/heads/gh-20-hover\n',
   })
 
   const result = await pushWorktree(dir, 'repo-feat', { run })
@@ -933,13 +935,15 @@ test('une branche à jour ne lance pas git', async (t) => {
   })
   assert.deepEqual(calls.map((call) => `${call.name} ${call.command}`), [
     'repo-feat status --porcelain=v2 --branch',
-  ], 'aucun processus d’envoi : la route répond sans git')
+    'repo-feat for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover',
+  ], 'aucun processus d’envoi : la route répond sans git d’écriture')
 })
 
 test('une branche en retard seul ne pousse pas, et le dit', async (t) => {
   const dir = await paire(t)
   const { run, calls } = fauxGit({
     'repo-feat status --porcelain=v2 --branch': etat('gh-20-hover', { upstream: 'origin/gh-20-hover', behind: 2 }),
+    'repo-feat for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': 'origin\0refs/heads/gh-20-hover\n',
   })
 
   const result = await pushWorktree(dir, 'repo-feat', { run })
@@ -955,6 +959,7 @@ test('une branche en retard seul ne pousse pas, et le dit', async (t) => {
   }, 'réécrire l’amont en arrière supprimerait des commits : ce n’est pas un envoi')
   assert.deepEqual(calls.map((call) => `${call.name} ${call.command}`), [
     'repo-feat status --porcelain=v2 --branch',
+    'repo-feat for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover',
   ], 'le retard se lit sans lancer de push')
 })
 
@@ -982,6 +987,51 @@ test('main n’est jamais poussé', async (t) => {
     'the branch of repo-feat (gh-20-hover) tracks origin/main, which is main: the panel never pushes main',
   )
   assert.equal(amontMain.calls.some((call) => call.command.startsWith('push')), false, 'aucun envoi vers main')
+
+  // Rien à envoyer, mais l'amont vise main : la garde tombe avant la réponse
+  // « à jour », sinon le bandeau dirait « up to date with origin/main ».
+  const amontMainAJour = fauxGit({
+    'repo-feat status --porcelain=v2 --branch': etat('gh-20-hover', { upstream: 'origin/main' }),
+    'repo-feat for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': 'origin\0refs/heads/main\n',
+  })
+  const refusAJour = await pushWorktree(dir, 'repo-feat', { run: amontMainAJour.run }).then(() => null, (refusal) => refusal)
+
+  assert.equal(refusAJour.status, 409)
+  assert.match(refusAJour.message, /tracks origin\/main, which is main/)
+  assert.equal(amontMainAJour.calls.some((call) => call.command.startsWith('push')), false)
+
+  // Un amont local (`.` dans la configuration de la branche) n'est pas un
+  // remote : l'envoi écrirait une branche du même dépôt.
+  const amontLocal = fauxGit({
+    'repo-feat status --porcelain=v2 --branch': etat('gh-20-hover', { upstream: 'main', ahead: 1 }),
+    'repo-feat for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': '.\0refs/heads/main\n',
+  })
+  const refusLocal = await pushWorktree(dir, 'repo-feat', { run: amontLocal.run }).then(() => null, (refusal) => refusal)
+
+  assert.equal(refusLocal.status, 409)
+  assert.equal(refusLocal.message, 'the upstream of repo-feat (main) is local: a push needs a remote')
+  assert.equal(amontLocal.calls.some((call) => call.command.startsWith('push')), false)
+})
+
+test('l’envoi suit l’amont qu’il nomme, jamais un origin supposé', async (t) => {
+  const dir = await paire(t)
+  const { run, calls } = fauxGit({
+    'repo-feat status --porcelain=v2 --branch': [
+      etat('gh-20-hover', { upstream: 'fork/other', ahead: 1 }),
+      etat('gh-20-hover', { upstream: 'fork/other' }),
+    ],
+    'repo-feat for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': 'fork\0refs/heads/other\n',
+    'repo-feat push --force-with-lease fork gh-20-hover:refs/heads/other': '',
+  })
+
+  await pushWorktree(dir, 'repo-feat', { run })
+
+  assert.deepEqual(calls.map((call) => `${call.name} ${call.command}`), [
+    'repo-feat status --porcelain=v2 --branch',
+    'repo-feat for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover',
+    'repo-feat push --force-with-lease fork gh-20-hover:refs/heads/other',
+    'repo-feat status --porcelain=v2 --branch',
+  ], 'le remote et la ref distante sont ceux de l’amont, pas le nom de la branche')
 })
 
 test('un amont sans ref de suivi n’est pas « à jour » : l’envoi part', async (t) => {

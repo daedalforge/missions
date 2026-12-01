@@ -2202,10 +2202,11 @@ test('POST repositories/push envoie la branche d’un worktree, et refuse tout l
   assert.equal(calls.filter((line) => line.startsWith('gamma push') || line.startsWith('alpha push')).length, 1, 'un seul envoi, celui du worktree')
 })
 
-test('POST repositories/push rend une branche à jour sans lancer git', async (t) => {
+test('POST repositories/push rend une branche à jour sans lancer d’envoi', async (t) => {
   const root = await workspace(t, [{ name: 'gamma', kind: 'worktree' }])
   const { run, calls } = fauxGitRun({
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n# branch.upstream origin/gh-20-hover\n# branch.ab +0 -0\n',
+    'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': 'origin\0refs/heads/gh-20-hover\n',
   })
   const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
 
@@ -2221,7 +2222,10 @@ test('POST repositories/push rend une branche à jour sans lancer git', async (t
     upstream: 'origin/gh-20-hover',
     behind: 0,
   }, 'l’état suffit : la route ne paie aucun processus d’envoi')
-  assert.deepEqual(calls, ['gamma status --porcelain=v2 --branch'], 'zéro appel push')
+  assert.deepEqual(calls, [
+    'gamma status --porcelain=v2 --branch',
+    'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover',
+  ], 'zéro appel push : l’amont est lu, rien n’est écrit')
 })
 
 test('POST repositories/push nomme l’état qui l’empêche, et n’écrit rien', async (t) => {
@@ -2279,8 +2283,13 @@ test('POST repositories/push ne pousse jamais main, ni une branche qui suit main
     'gamma status --porcelain=v2 --branch': [
       '# branch.head main\n',
       '# branch.head gh-20-hover\n# branch.upstream origin/main\n# branch.ab +1 -0\n',
+      // Rien à envoyer, mais l'amont vise main : refus avant la réponse « à jour ».
+      '# branch.head gh-20-hover\n# branch.upstream origin/main\n# branch.ab +0 -0\n',
     ],
-    'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': 'origin\0refs/heads/main\n',
+    'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': [
+      'origin\0refs/heads/main\n',
+      'origin\0refs/heads/main\n',
+    ],
   })
   const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
 
@@ -2291,6 +2300,10 @@ test('POST repositories/push ne pousse jamais main, ni une branche qui suit main
   const amontMain = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
   assert.equal(amontMain.status, 409)
   assert.equal(amontMain.body.error, 'the branch of gamma (gh-20-hover) tracks origin/main, which is main: the panel never pushes main')
+
+  const amontMainAJour = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
+  assert.equal(amontMainAJour.status, 409)
+  assert.equal(amontMainAJour.body.error, 'the branch of gamma (gh-20-hover) tracks origin/main, which is main: the panel never pushes main')
 
   assert.equal(calls.some((line) => line.startsWith('gamma push')), false, 'aucun envoi vers main')
 })

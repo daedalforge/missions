@@ -131,12 +131,13 @@ gitTest('rien à pousser ne lance pas de push', async (t) => {
   assert.equal(await tete(remote, 'gh-20-hover'), distante, 'la ref distante ne bouge pas')
 })
 
-gitTest('une ref de suivi périmée est refusée, la ref distante et l’amont restent en place', async (t) => {
+gitTest('une divergence au premier envoi est refusée, rien n’a bougé', async (t) => {
   const { root, remote, worktree } = await trio(t)
   await commitDans(worktree, 'hover')
   const local = await tete(worktree)
   // Une autre histoire occupe déjà la branche sur origin : la même branche,
-  // deux histoires. C'est le non-fast-forward qu'un terminal refuserait.
+  // deux histoires. C'est le non-fast-forward qu'un terminal refuserait ; il
+  // n'y a pas d'amont, donc pas de bail : c'est le premier envoi qui est refusé.
   const ailleurs = await mkdtemp(join(tmpdir(), 'missions-push-ailleurs-'))
   t.after(() => rm(ailleurs, { recursive: true, force: true }))
   const autre = join(ailleurs, 'autre')
@@ -161,6 +162,67 @@ gitTest('une ref de suivi périmée est refusée, la ref distante et l’amont r
   const amont = await git(worktree, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}')
     .then((value) => value.trim(), () => null)
   assert.equal(amont, null, 'l’amont refusé n’a pas été posé')
+})
+
+gitTest('un bail périmé est refusé : l’autre a poussé, rien n’a bougé', async (t) => {
+  const { root, remote, worktree } = await trio(t)
+  await commitDans(worktree, 'un')
+  await pushWorktree(root, 'repo-feat')
+
+  // Un autre clone pousse sur la même branche, et le poste ne fetche pas : la
+  // ref de suivi locale ne le sait pas — c'est exactement ce que le bail voit.
+  const ailleurs = await mkdtemp(join(tmpdir(), 'missions-push-etranger-'))
+  t.after(() => rm(ailleurs, { recursive: true, force: true }))
+  const autre = join(ailleurs, 'autre')
+  await git(ailleurs, 'clone', '-q', remote, 'autre')
+  await git(autre, 'config', 'user.email', 'test@example.com')
+  await git(autre, 'config', 'user.name', 'test')
+  await git(autre, 'switch', '-q', '-c', 'gh-20-hover', 'origin/gh-20-hover')
+  await commitDans(autre, 'etranger')
+  await git(autre, 'push', '-q', 'origin', 'gh-20-hover')
+  const distante = await tete(remote, 'gh-20-hover')
+
+  await commitDans(worktree, 'local')
+  const locale = await tete(worktree)
+  const error = await pushWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
+
+  assert.equal(error.status, 502)
+  assert.match(error.message, /failed to push some refs/i)
+  assert.equal(await tete(remote, 'gh-20-hover'), distante, 'le commit de l’autre est intact')
+  assert.equal(await tete(worktree), locale, 'la branche locale n’a pas bougé')
+})
+
+gitTest('un amont sans ref de suivi ne devine pas le bail', async (t) => {
+  const { root, remote, worktree } = await trio(t)
+  await commitDans(worktree, 'un')
+  await pushWorktree(root, 'repo-feat')
+  // La ref de suivi disparaît, la ref distante reste : git ne peut pas bailler.
+  await git(worktree, 'update-ref', '-d', 'refs/remotes/origin/gh-20-hover')
+  await commitDans(worktree, 'deux')
+  const distante = await tete(remote, 'gh-20-hover')
+
+  const error = await pushWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
+
+  assert.equal(error.status, 502)
+  assert.match(error.message, /failed to push some refs/i)
+  assert.equal(await tete(remote, 'gh-20-hover'), distante, 'sans bail vérifiable, rien n’est écrasé')
+})
+
+gitTest('sous push.default = matching, seul l’amont de la branche est envoyé', async (t) => {
+  const { root, remote, worktree } = await trio(t)
+  await commitDans(worktree, 'un')
+  await pushWorktree(root, 'repo-feat')
+  // Un réglage qui, sur un `git push` nu, mettrait toutes les branches de la
+  // copie dans l'envoi — main comprise.
+  await git(worktree, 'config', 'push.default', 'matching')
+  await commitDans(worktree, 'deux')
+  const distanteMain = await tete(remote, 'main')
+
+  const result = await pushWorktree(root, 'repo-feat')
+
+  assert.equal(result.pushed, true)
+  assert.equal(await tete(remote, 'main'), distanteMain, 'main ne part pas avec la branche')
+  assert.equal(await tete(remote, 'gh-20-hover'), await tete(worktree), 'le refspec explicite a envoyé la branche seule')
 })
 
 gitTest('une branche repliée réécrit son amont sous bail', async (t) => {

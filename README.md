@@ -346,7 +346,8 @@ a lue. `main` ne se pousse jamais : un worktree sur `main` a son bouton
 désarmé, et une branche dont l'amont est `main` est refusée avant tout geste.
 Le bail ne fetch pas — ce qu'un autre a poussé depuis le dernier fetch, le
 poste ne le voit pas et le bail l'écrase. Une branche en retard seul ne pousse
-pas : l'hôte répond sans lancer git et le bandeau nomme le retard. Un arbre
+pas : l'hôte lit son amont mais ne lance aucun envoi, et le bandeau nomme le
+retard. Un arbre
 sale se pousse : git n'envoie que les commits, le panneau ne commit ni ne
 stashe. Sur un worktree détaché, le bouton est désarmé : il n'y a pas de
 branche à envoyer. `adopt` et `remove`, eux, demandent confirmation puis un
