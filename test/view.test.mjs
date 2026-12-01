@@ -2482,8 +2482,8 @@ test('la validation lit le ticket, le dossier et le terrain, et exige une preuve
   assert.doesNotMatch(prompt, /Chaque étape se joue dans une nouvelle session/)
   assert.ok(prompt.endsWith(VALIDATION_BRIEF), 'le prompt finit par le brief de validation')
 
-  // Then le dossier de la mission se lit : mission.yml, journal et checklist
-  assert.match(prompt, /mission\.yml/)
+  // Then le dossier de la mission se lit, chaque chemin nommé
+  assert.match(prompt, /Déclaration de la mission : missions\/MIS-42\/mission\.yml\./)
   assert.match(prompt, /Journal de mission : missions\/MIS-42\/journal\.md/)
   assert.match(prompt, /Checklist de mission : missions\/MIS-42\/checklist\.md/)
 
@@ -2501,6 +2501,30 @@ test('la validation lit le ticket, le dossier et le terrain, et exige une preuve
   assert.match(prompt, /les fichiers, routes, fonctions et tests cités, avec `file:line`/)
   assert.match(prompt, /les voisins utiles \(la route, le README, la page de workflow qui porte la règle\)/)
   assert.match(prompt, /preuve \(citation du ticket, `file:line`, sortie de commande\)/)
+})
+
+test('la validation pose les questions business et technique du ticket', () => {
+  // Given le brief de validation composé pour la mission témoin
+  const prompt = validationSessionPrompt(TEMOIN)
+
+  // Then les sept questions business du ticket sont posées, mot pour mot
+  assert.match(prompt, /le problème est-il dit avec des faits, et pour qui/)
+  assert.match(prompt, /L’objectif dit-il ce qui sera vrai à la fin/)
+  assert.match(prompt, /Le périmètre dit-il ce qui est dedans et dehors/)
+  assert.match(
+    prompt,
+    /Les critères d’acceptation sont-ils vérifiables, non contradictoires entre eux, et cohérents avec les parcours décrits/,
+  )
+  assert.match(prompt, /Les décisions qui manquent sont-elles nommées/)
+  assert.match(prompt, /L’estimation tient-elle au regard du périmètre/)
+  assert.match(prompt, /Le jalon, les labels, l’état et les commentaires disent-ils la même chose que le corps/)
+
+  // Then les cinq questions techniques du ticket sont posées, mot pour mot
+  assert.match(prompt, /le code cité existe-t-il \(fichier, route, fonction, champ\)/)
+  assert.match(prompt, /L’approche est-elle faisable dans ce dépôt — ses conventions, ses dépendances, ses données/)
+  assert.match(prompt, /Les tests sont-ils possibles et nommés/)
+  assert.match(prompt, /La mission duplique-t-elle un geste qui existe déjà/)
+  assert.match(prompt, /Qu’est-ce qui bloquerait l’exécution \(une décision, une migration, un accès, une dépendance\)/)
 })
 
 test('la validation juge le fond, jamais la forme : le gabarit reste un repère', () => {
