@@ -2760,7 +2760,7 @@ test('le registre déclare chaque geste du ticket, une fois, avec son libellé e
     'dashboard.view-all', 'mission.archive.batch',
     'mission.tab.details', 'mission.tab.journal', 'mission.tab.checklist', 'mission.priority',
     'mission.points', 'mission.block', 'mission.pin', 'mission.declare', 'mission.open-tracker', 'mission.close-checkout', 'mission.archive', 'mission.tolgee',
-    'mission.session', 'mission.feedback-session', 'mission.split-session',
+    'mission.session', 'mission.feedback-session', 'mission.split-session', 'mission.validation-session',
     'repository.open', 'repository.push', 'repository.adopt', 'repository.remove', 'repository.tab.details', 'repository.tab.history',
     'repository.branch', 'repository.more', 'repository.resolve', 'repository.squash',
     'workflow.step', 'workflow.save', 'workflow.reload', 'workflow.gesture.add', 'workflow.gesture.remove',
