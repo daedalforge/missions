@@ -334,14 +334,23 @@ scan. Quand aucune ligne ne répond, la liste le dit et un bouton efface la
 barre. Le choix ne vit que la session — `missions.repositories.filters` dans
 `sessionStorage` — et une barre vide n'y laisse aucune clé.
 
-Chaque ligne de worktree porte deux gestes dans la cellule d'actions : la
-flèche ramène sa branche dans le checkout principal (**adopt**), la corbeille
-supprime son dossier et garde sa branche (**remove**). Les deux demandent
-confirmation, puis un `POST` ; quand le dossier ne tient que des fichiers
-ignorés, l'hôte refuse une première fois et le second accord les emporte avec
-lui. Le bandeau au-dessus de la liste dit le résultat, la liste relit le scan,
-et le volet ouvert sur le checkout disparu se ferme. Un clone ne porte aucun
-des deux gestes : il n'a ni checkout principal ni dossier à rendre.
+Chaque ligne de worktree porte trois gestes dans la cellule d'actions, dans
+cet ordre : l'envoi pousse sa branche vers son amont (**push**), la flèche
+ramène sa branche dans le checkout principal (**adopt**), la corbeille
+supprime son dossier et garde sa branche (**remove**). L'envoi part en un
+clic, sans confirmation : il ne détruit rien et publie ce que la ligne nomme
+déjà. Un premier push pose l'amont sur `origin` (`--set-upstream`), les
+suivants partent vers l'amont déjà posé, et rien n'est jamais forcé — un amont
+réécrit est refusé par git, et le bandeau dit « Not pushed : … ». Quand la
+branche est à jour, l'hôte répond sans lancer git et le bandeau le dit. Un
+arbre sale se pousse : git n'envoie que les commits, le panneau ne commit ni ne
+stashe. Sur un worktree détaché, le bouton est désarmé : il n'y a pas de
+branche à envoyer. `adopt` et `remove`, eux, demandent confirmation puis un
+`POST` ; quand le dossier ne tient que des fichiers ignorés, l'hôte refuse une
+première fois et le second accord les emporte avec lui. Le bandeau au-dessus de
+la liste dit le résultat, la liste relit le scan, et le volet ouvert sur le
+checkout disparu se ferme. Un clone ne porte aucun des trois gestes : il n'a ni
+checkout principal, ni dossier à rendre, ni branche de worktree à envoyer.
 
 **Settings** range les trois vues qui ne lisent ni le tracker ni la liste des
 missions ouvertes : **Usage**, puis **Workflows**, puis **Playbook**, dans une
