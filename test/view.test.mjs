@@ -2466,7 +2466,7 @@ test('sans dossier, le prompt libre omet journal et checklist', () => {
   assert.doesNotMatch(prompt, /Checklist de mission/)
 })
 
-test('la validation lit le ticket, le dossier et le terrain, et exige une preuve', () => {
+test('la validation lit le ticket seul : titre, métadonnées, description et commentaires', () => {
   // Given la mission témoin, lue par une session de validation
   const prompt = validationSessionPrompt(TEMOIN)
 
@@ -2475,70 +2475,83 @@ test('la validation lit le ticket, le dossier et le terrain, et exige une preuve
   assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
   assert.match(
     prompt,
-    /gh issue view 42 -R daedalforge\/missions --json number,title,state,body,labels,milestone,assignees,comments/,
+    /gh issue view 42 -R daedalforge\/missions --json number,title,state,body,labels,milestone,assignees,author,createdAt,updatedAt,comments/,
   )
   assert.match(prompt, /Statut du ticket : in-progress \(information seule\)\./)
   assert.doesNotMatch(prompt, /Étape en cours/)
   assert.doesNotMatch(prompt, /Chaque étape se joue dans une nouvelle session/)
   assert.ok(prompt.endsWith(VALIDATION_BRIEF), 'le prompt finit par le brief de validation')
 
-  // Then le dossier de la mission se lit, chaque chemin nommé
-  assert.match(prompt, /Déclaration de la mission : missions\/MIS-42\/mission\.yml\./)
-  assert.match(prompt, /Journal de mission : missions\/MIS-42\/journal\.md/)
-  assert.match(prompt, /Checklist de mission : missions\/MIS-42\/checklist\.md/)
-
-  // Then le terrain est nommé : clone, branche, base, worktree, page de cadrage
-  assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
-  assert.match(prompt, /Branche : fix\/mis-42 ; base : main\./)
-  assert.match(
-    prompt,
-    /Worktree de mission : ~\/projects\/missions-MIS-42 — le clone ~\/projects\/missions garde sa base, réservé aux tests manuels\./,
-  )
-  assert.match(prompt, /Playbook à lire : playbook\/cadrage\.md\./)
-
-  // Then la fiche est confrontée à ce qu'elle cite, et chaque constat porte sa preuve
-  assert.match(prompt, /le clone du projet \(`~\/projects\/<clone>`\) sur sa base/)
-  assert.match(prompt, /les fichiers, routes, fonctions et tests cités, avec `file:line`/)
-  assert.match(prompt, /les voisins utiles \(la route, le README, la page de workflow qui porte la règle\)/)
-  assert.match(prompt, /preuve \(citation du ticket, `file:line`, sortie de commande\)/)
+  // Then rien d'autre n'est lu : ni dossier, ni journal, ni checklist, ni
+  // dépôt, ni branche, ni worktree, ni playbook
+  assert.doesNotMatch(prompt, /Déclaration de la mission/)
+  assert.doesNotMatch(prompt, /Journal de mission/)
+  assert.doesNotMatch(prompt, /Checklist de mission/)
+  assert.doesNotMatch(prompt, /Dépôt du projet/)
+  assert.doesNotMatch(prompt, /Branche : /)
+  assert.doesNotMatch(prompt, /Worktree de mission/)
+  assert.doesNotMatch(prompt, /Playbook à lire/)
+  assert.doesNotMatch(prompt, /mission\.yml/)
+  assert.match(prompt, /ni fichier local \(mission, journal, checklist\), ni dépôt, ni branche, ni PR/)
+  assert.match(prompt, /aucune vérification technique, aucun code/)
 })
 
-test('la validation pose les questions business et technique du ticket', () => {
+test('la validation porte les métadonnées de la ligne en information', () => {
+  const prompt = validationSessionPrompt({
+    ...TEMOIN,
+    type: 'story',
+    priority: 'high',
+    points: 3,
+    epic: 'MIS-2 · Fondations',
+    blocked: true,
+  })
+
+  assert.match(prompt, /Type : story/)
+  assert.match(prompt, /Priorité : high/)
+  assert.match(prompt, /Estimation : 3/)
+  assert.match(prompt, /Épic : MIS-2 · Fondations/)
+  assert.match(prompt, /Bloqué : oui/)
+})
+
+test('la validation éprouve le besoin et exige sa preuve', () => {
   // Given le brief de validation composé pour la mission témoin
   const prompt = validationSessionPrompt(TEMOIN)
 
-  // Then les sept questions business du ticket sont posées, mot pour mot
-  assert.match(prompt, /le problème est-il dit avec des faits, et pour qui/)
-  assert.match(prompt, /L’objectif dit-il ce qui sera vrai à la fin/)
-  assert.match(prompt, /Le périmètre dit-il ce qui est dedans et dehors/)
+  // Then le besoin est éprouvé, pas seulement décrit
+  assert.match(prompt, /le problème est-il réel, observé, dit avec des faits, et pour qui/)
+  assert.match(prompt, /Qu’est-ce qui se passe aujourd’hui sans la mission, et qu’est-ce qui sera vrai à la fin, pour qui/)
   assert.match(
     prompt,
-    /Les critères d’acceptation sont-ils vérifiables, non contradictoires entre eux, et cohérents avec les parcours décrits/,
+    /Le besoin est-il nécessaire maintenant, borné, et non déjà couvert par une décision ou un parcours cité/,
   )
-  assert.match(prompt, /Les décisions qui manquent sont-elles nommées/)
-  assert.match(prompt, /L’estimation tient-elle au regard du périmètre/)
-  assert.match(prompt, /Le jalon, les labels, l’état et les commentaires disent-ils la même chose que le corps/)
+  assert.match(
+    prompt,
+    /L’objectif, le périmètre \(dedans et dehors\), les critères d’acceptation et l’estimation tiennent-ils ensemble/,
+  )
+  assert.match(
+    prompt,
+    /Un besoin non prouvé, une intention sans fait, un objectif qui ne dit pas ce qui changera sont des constats/,
+  )
 
-  // Then les cinq questions techniques du ticket sont posées, mot pour mot
-  assert.match(prompt, /le code cité existe-t-il \(fichier, route, fonction, champ\)/)
-  assert.match(prompt, /L’approche est-elle faisable dans ce dépôt — ses conventions, ses dépendances, ses données/)
-  assert.match(prompt, /Les tests sont-ils possibles et nommés/)
-  assert.match(prompt, /La mission duplique-t-elle un geste qui existe déjà/)
-  assert.match(prompt, /Qu’est-ce qui bloquerait l’exécution \(une décision, une migration, un accès, une dépendance\)/)
+  // Then chaque constat porte une preuve prise dans le ticket seul
+  assert.match(prompt, /preuve \(citation du ticket, métadonnée, commentaire\)/)
+  assert.match(prompt, /preuves de lecture \(titre, métadonnées, description, commentaires lus\)/)
+
+  // Then aucune question technique : le code, le dépôt et les tests sont dehors
+  assert.doesNotMatch(prompt, /le code cité existe-t-il/)
+  assert.doesNotMatch(prompt, /L’approche est-elle faisable/)
+  assert.doesNotMatch(prompt, /file:line/)
+  assert.doesNotMatch(prompt, /Qu’est-ce qui bloquerait l’exécution/)
 })
 
-test('la validation juge le fond, jamais la forme : le gabarit reste un repère', () => {
+test('la validation juge le fond, jamais la forme', () => {
   // Given le brief de validation composé pour une fiche écrite par un autre
   const prompt = validationSessionPrompt(TEMOIN)
 
-  // Then le gabarit et les règles du cadrage sont des repères, pas une grille
-  assert.match(prompt, /Le gabarit et les règles du cadrage sont des repères, pas une grille/)
-  assert.match(prompt, /`missions\/gabarit-mission\.md` et `workflows\/cadrage\.md` se lisent/)
-  assert.match(prompt, /un ticket écrit autrement mais complet n’est pas un constat/)
-  assert.match(prompt, /un ticket qui suit le gabarit mais se contredit en est un/)
-
-  // Then aucun constat ne porte sur la forme seule
+  assert.match(prompt, /Un ticket écrit autrement mais complet n’est pas un constat/)
+  assert.match(prompt, /un ticket conforme mais qui se contredit en est un/)
   assert.match(prompt, /Aucun constat ne porte sur la forme seule — titres, ordre des sections, puces\./)
+  assert.doesNotMatch(prompt, /gabarit-mission/)
 })
 
 test('la validation rend une liste numérotée et classée, ou « aucun constat » avec ses preuves', () => {
@@ -2551,26 +2564,24 @@ test('la validation rend une liste numérotée et classée, ou « aucun constat 
   assert.match(prompt, /nature \(incohérence \/ oubli \/ manque \/ risque\)/)
   assert.match(prompt, /gravité \(bloquant \/ majeur \/ mineur\)/)
   assert.match(prompt, /correction proposée, geste attendu/)
-  assert.match(prompt, /corriger le ticket \/ trancher \/ noter pour l’exécution/)
+  assert.match(prompt, /corriger le ticket \/ trancher/)
 
   // Then « aucun constat » reste une réponse valable, prouvée elle aussi, et
   // une session sans constat n'écrit rien
-  assert.match(prompt, /« Aucun constat » est une réponse valable, avec ses preuves de lecture \(fichiers lus, commandes\)/)
+  assert.match(prompt, /« Aucun constat » est une réponse valable/)
   assert.match(prompt, /dans ce cas, tu t’arrêtes sans rien écrire/)
 
-  // Then les sept temps se lisent dans l'ordre du brief
+  // Then les cinq temps se lisent dans l'ordre du brief
   const temps = [
     '1. Lis le ticket',
-    '2. Lis le terrain',
-    '3. Juge la cohérence business',
-    '4. Juge la cohérence technique',
-    '5. Le gabarit',
-    '6. Présente une liste numérotée',
-    '7. Après la validation seulement',
+    '2. Éprouve le besoin',
+    '3. Juge la cohérence du ticket',
+    '4. Présente une liste numérotée',
+    '5. Après la validation seulement',
   ]
   const rangs = temps.map((marque) => prompt.indexOf(marque))
   assert.ok(rangs.every((rang) => rang >= 0), `chaque temps porte son rang : ${rangs.join(', ')}`)
-  assert.deepEqual([...rangs].sort((a, b) => a - b), rangs, 'les sept temps gardent leur ordre')
+  assert.deepEqual([...rangs].sort((a, b) => a - b), rangs, 'les cinq temps gardent leur ordre')
 })
 
 test('la validation attend l’accord, ligne par ligne, avant toute écriture', () => {
@@ -2585,20 +2596,20 @@ test('la validation attend l’accord, ligne par ligne, avant toute écriture', 
   assert.match(prompt, /la liste se re-présente avec ce qui reste/)
 
   // Then rien ne s'écrit avant l'accord : ni le ticket, ni le commentaire, ni
-  // le journal ou la checklist, ni le code, ni un commit ou un push
+  // le code, ni un commit ou un push
   assert.match(
     prompt,
-    /Avant cet accord, ni écriture du ticket, ni commentaire, ni écriture au journal ou à la checklist, ni code, ni commit, ni push\./,
+    /Avant cet accord, ni écriture du ticket, ni commentaire, ni code, ni commit, ni push\./,
   )
 })
 
 test('la validation d’une mission Jira lit et écrit par les routes du panneau', () => {
-  // Given une mission d'une board Jira, dans la phase ready
+  // Given une mission d'une board Jira
   const prompt = validationSessionPrompt({
     ...TEMOIN,
     key: 'EX-1207',
     folder: 'EX-1207',
-    state: 'ready',
+    state: 'in-review',
     tracker: 'jira',
     url: 'https://example.atlassian.net/browse/EX-1207',
   })
@@ -2611,15 +2622,16 @@ test('la validation d’une mission Jira lit et écrit par les routes du panneau
   assert.match(prompt, /\/missions\/api\/ticket\/body/)
   assert.match(prompt, /\/missions\/api\/ticket\/comment/)
   assert.match(prompt, /"expectedUpdated":"<updated>"/)
-  assert.match(prompt, /missions\/EX-1207\/correction\.json/)
+  assert.match(prompt, /--data-binary @-/)
   // Then la promesse est la même : rien avant l'accord, seules les lignes
-  // validées, aucun code ni état
+  // validées, aucun code ni état, aucun fichier local
   assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur, ligne par ligne/)
   assert.match(prompt, /Aucun code touché, aucun commit, aucun push, aucune PR/)
+  assert.doesNotMatch(prompt, /Journal de mission|Checklist de mission|Dépôt du projet/)
   assert.ok(prompt.endsWith(VALIDATION_BRIEF), 'le prompt finit par le brief de validation')
 })
 
-test('seules les lignes validées écrivent le ticket, le commentaire, le journal et la checklist', () => {
+test('seules les lignes validées écrivent le ticket et le commentaire', () => {
   // Given le brief de validation et les écritures qu'il autorise
   const prompt = validationSessionPrompt(TEMOIN)
 
@@ -2627,30 +2639,20 @@ test('seules les lignes validées écrivent le ticket, le commentaire, le journa
   assert.match(prompt, /Après la validation seulement, et pour les lignes validées seules/)
   // Then le corps du ticket est corrigé sans être réécrit, par le geste GitHub
   assert.match(prompt, /corrige le corps du ticket par le geste nommé ci-dessus \(le reste du corps préservé\)/)
-  assert.match(prompt, /gh issue edit 42 -R daedalforge\/missions --body-file missions\/MIS-42\/corps\.md/)
-  assert.match(prompt, /gh issue comment 42 -R daedalforge\/missions --body-file missions\/MIS-42\/commentaire\.md/)
+  assert.match(prompt, /gh issue edit 42 -R daedalforge\/missions --body-file -/)
+  assert.match(prompt, /gh issue comment 42 -R daedalforge\/missions --body-file -/)
   // Then un commentaire daté enregistre la validation, les constats et leur sort
   assert.match(
     prompt,
     /poste un commentaire daté qui enregistre la validation — les constats, ceux qui sont corrigés, ceux qui restent/,
   )
-  // Then le journal et la checklist reçoivent la section de validation
-  assert.match(prompt, /écris la section de validation au journal et à la checklist/)
 
   // Then aucun autre geste : ni code, ni commit, ni push, ni PR, ni état,
-  // labels ou champ du ticket
+  // labels ou champ du ticket, ni journal ou checklist
   assert.match(prompt, /Aucun code touché, aucun commit, aucun push, aucune PR/)
   assert.match(prompt, /aucun label, aucun statut, aucun champ du ticket déplacé/)
   assert.match(prompt, /la fusion et la fermeture restent les gestes du demandeur/)
-
-  // Then un ticket juste face à un code faux nomme l'écart d'exécution sans
-  // rien écrire dans le ticket, et sans toucher au dépôt ni à la branche
-  assert.match(
-    prompt,
-    /Quand le ticket a raison et que le dépôt a tort, le constat dit que la fiche est exacte et que l’écart est dans le code/,
-  )
-  assert.match(prompt, /la correction est un geste d’exécution, la ligne n’écrit rien dans le ticket/)
-  assert.match(prompt, /tu ne touches ni au dépôt ni à la branche/)
+  assert.doesNotMatch(prompt, /Journal de mission|Checklist de mission|section de validation au journal/)
 })
 
 test('le prompt des conflits nomme le chemin, la branche, le geste et le garde-fou', () => {

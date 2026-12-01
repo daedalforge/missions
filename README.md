@@ -218,23 +218,23 @@ propre refus (un `pins.yml` cassé) laisse l'affichage en place en le disant.
 
 Le pied du volet porte aussi **Validate the mission** sur une mission **cadrée**,
 de `ready` à `in-review` (`ready`, `in-progress` ou `in-review`), d'une board
-GitHub ou Jira : il ouvre une session qui relit le ticket — au CLI sur GitHub,
-par la route de l'hôte sur Jira, le jeton restant chez l'hôte —, son dossier et
-le terrain — le clone, la branche, le worktree, les fichiers et routes que la
-fiche cite —, juge la cohérence business et technique, relève les incohérences,
-les oublis et les manques, et présente une liste numérotée de constats, chacun
-avec sa gravité, sa preuve et la correction proposée. Le bouton n'apparaît qu'à
-cette fenêtre : ni avant (`to-refine`), ni après la revue (`ready-for-prod`,
-`done`). La session
-s'arrête après la liste : aucune ligne ne s'applique avant l'accord explicite
-du demandeur, ligne par ligne. Après l'accord seulement, et pour les lignes
-validées seules, elle corrige le corps du ticket (le reste préservé), poste un
-commentaire daté, et écrit la section de validation au journal et à la
-checklist ; sur Jira, chaque correction est ciblée dans l'ADF, le reste du corps
-gardant ses mots et sa mise en forme. Elle ne touche ni au code, ni à un
-commit, ni à un push, ni à une PR, ni à l'état, aux labels ou aux champs. Le
-gabarit `missions/gabarit-mission.md` et les règles du cadrage sont des
-repères, pas une grille : aucun constat ne porte sur la forme seule.
+GitHub ou Jira : il ouvre une session qui relit **le ticket seul** — titre,
+métadonnées, description et commentaires —, au CLI sur GitHub, par la route de
+l'hôte sur Jira, le jeton restant chez l'hôte. Elle éprouve le besoin (est-il
+réel, observé, pour qui, borné, non déjà couvert ?), juge sa cohérence avec
+lui-même et présente une liste numérotée de constats, chacun avec sa gravité, sa
+preuve et la correction proposée. Rien d'autre n'est lu : ni fichier local, ni
+journal, ni checklist, ni dépôt, ni branche, ni PR ; aucune vérification
+technique. Le bouton n'apparaît qu'à cette fenêtre : ni avant (`to-refine`), ni
+après la revue (`ready-for-prod`, `done`). La session s'arrête après la liste :
+aucune ligne ne s'applique avant l'accord explicite du demandeur, ligne par
+ligne. Après l'accord seulement, et pour les lignes validées seules, elle
+corrige le corps du ticket (le reste préservé) et poste un commentaire daté ;
+sur Jira, chaque correction est ciblée dans l'ADF, le reste du corps gardant ses
+mots et sa mise en forme. Elle ne touche ni au code, ni à un commit, ni à un
+push, ni à une PR, ni à l'état, aux labels ou aux champs, ni au journal ou à la
+checklist. Aucun constat ne porte sur la forme seule : un ticket écrit autrement
+mais complet n'est pas un constat.
 
 Une ligne de mission fait 38 px et un filet sépare deux missions voisines,
 jamais avant la première ni après la dernière. Sous 900 px, le volet garde la

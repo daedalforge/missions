@@ -236,37 +236,31 @@ GitHub ou Jira : le clic ouvre une session dédiée sur
 le ticket. Le bouton n'apparaît qu'à cette fenêtre : ni avant (`to-refine`), ni
 après la revue (`ready-for-prod`, `done`).
 
-La session relit le ticket — au CLI sur GitHub, par la route de l'hôte sur
-Jira, le jeton restant chez l'hôte —, commentaires compris, puis le dossier de
-la mission (`mission.yml`, journal, checklist) et le terrain — le clone du
-projet sur sa base, le worktree de la mission, et les fichiers, routes,
-fonctions et tests que la fiche cite, avec `file:line`. Elle juge la cohérence
-business (le problème et pour qui, l'objectif, le périmètre dedans et dehors,
-des critères vérifiables et non contradictoires, les décisions manquantes,
-l'estimation, l'accord du corps avec l'état, les labels, le jalon et les
-commentaires) et la cohérence technique (le code cité existe-t-il, l'approche
-est-elle faisable dans ce dépôt, les tests sont-ils possibles, le geste
-duplique-t-il un existant, qu'est-ce qui bloque l'exécution).
-
-`missions/gabarit-mission.md` et les règles du cadrage sont des repères, pas une
-grille : un ticket écrit autrement mais complet n'est pas un constat, un ticket
-conforme au gabarit mais qui se contredit en est un, et aucun constat ne porte
-sur la forme seule (titres, ordre des sections, puces).
+La session relit **le ticket seul** — titre, métadonnées, description et
+commentaires — au CLI sur GitHub, par la route de l'hôte sur Jira, le jeton
+restant chez l'hôte. Rien d'autre n'est lu : ni fichier local (`mission.yml`,
+journal, checklist), ni dépôt, ni branche, ni PR ; aucune vérification
+technique, aucun code. Elle éprouve le besoin (le problème est-il réel, observé,
+pour qui, borné, non déjà couvert ?), juge sa cohérence avec lui-même (critères
+vérifiables, décisions nommées, état, labels, jalon et commentaires d'accord
+avec le corps) et présente la liste. Un ticket écrit autrement mais complet
+n'est pas un constat, un ticket qui se contredit en est un ; aucun constat ne
+porte sur la forme seule.
 
 La session présente une liste numérotée — un constat par ligne, avec sa nature,
-sa gravité, sa preuve, la correction proposée et le geste attendu — ou
-« aucun constat », preuves de lecture à l'appui, et **s'arrête**. Aucune ligne
-ne s'applique avant la validation explicite du demandeur, ligne par ligne : une
-ligne refusée reste dehors, la liste se re-présente avec ce qui reste. Après
-l'accord seulement, et pour les lignes validées seules, elle corrige le corps du
-ticket par le geste du tracker (`gh issue edit --body-file` sur GitHub,
+sa gravité, sa preuve (citation du ticket, métadonnée, commentaire), la
+correction proposée et le geste attendu — ou « aucun constat », preuves de
+lecture à l'appui, et **s'arrête**. Aucune ligne ne s'applique avant la
+validation explicite du demandeur, ligne par ligne : une ligne refusée reste
+dehors, la liste se re-présente avec ce qui reste. Après l'accord seulement, et
+pour les lignes validées seules, elle corrige le corps du ticket par le geste du
+tracker (`gh issue edit --body-file` sur GitHub,
 `/missions/api/ticket/body` sur Jira), le reste préservé — sur Jira, une
-correction ciblée par ligne validée, dans l'ADF, le reste du corps gardant ses
-mots et sa mise en forme —, poste un commentaire daté qui enregistre la
-validation, et écrit la section de validation au journal et à la checklist.
-Elle ne touche ni au code, ni à un commit, ni à un push, ni à une PR ; elle ne
-déplace ni le statut, ni les labels, ni la priorité, les points, le jalon ou
-l'assigné. La fusion et la fermeture restent les gestes du demandeur.
+correction ciblée par ligne validée, dans l'ADF —, et poste un commentaire daté
+qui enregistre la validation. Elle ne touche ni au code, ni à un commit, ni à un
+push, ni à une PR ; elle ne déplace ni le statut, ni les labels, ni la priorité,
+les points, le jalon ou l'assigné ; elle n'écrit ni journal ni checklist. La
+fusion et la fermeture restent les gestes du demandeur.
 
 Sur Jira, la session lit le ticket par `/missions/api/ticket` et écrit par
 `/missions/api/ticket/body` et `/missions/api/ticket/comment` : le jeton reste

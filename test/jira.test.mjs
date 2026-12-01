@@ -743,7 +743,9 @@ test('readTicket rend la fiche, la description aplatie et les commentaires', asy
         priority: { name: 'High' },
         labels: ['blocked'],
         assignee: { displayName: 'Ada' },
+        reporter: { displayName: 'Bob' },
         parent: { key: 'EX-1000', fields: { summary: 'Fondations' } },
+        created: '2026-12-01T09:00:00.000+0000',
         updated: '2026-12-01T12:00:00.000+0000',
         customfield_10016: 3,
         description: {
@@ -766,6 +768,8 @@ test('readTicket rend la fiche, la description aplatie et les commentaires', asy
   assert.equal(ticket.priority, 'high')
   assert.equal(ticket.points, 3)
   assert.equal(ticket.assignee, 'Ada')
+  assert.equal(ticket.reporter, 'Bob')
+  assert.equal(ticket.created, '2026-12-01T09:00:00.000+0000')
   assert.equal(ticket.epic, 'EX-1000 · Fondations')
   assert.match(ticket.description, /Contexte\nLe besoin\./)
   assert.deepEqual(ticket.comments.map((comment) => [comment.author, comment.body]), [['Ada', 'Un commentaire']])

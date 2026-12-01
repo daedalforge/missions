@@ -745,11 +745,13 @@ test('le clic sur la validation ouvre une session avec le prompt de validation, 
   assert.equal(captures[0].id, 'w')
   assert.deepEqual(Object.keys(captures[0].options), ['prompt'])
   const prompt = captures[0].options.prompt
-  assert.match(prompt, /Tu ne fais que la validation de la mission/)
+  assert.match(prompt, /Tu ne fais que la validation du besoin de la mission/)
   assert.match(prompt, /gh issue view 42 -R daedalforge\/missions --json [^\n]*comments/)
-  assert.match(prompt, /Playbook à lire : playbook\/cadrage\.md\./)
-  assert.match(prompt, /Journal de mission : /)
-  assert.match(prompt, /Checklist de mission : /)
+  // Then le ticket est la seule source : ni dossier, ni journal, ni checklist,
+  // ni dépôt, ni playbook
+  assert.doesNotMatch(prompt, /Playbook à lire|Journal de mission|Checklist de mission|Dépôt du projet/)
+  assert.match(prompt, /Type : feat/)
+  assert.match(prompt, /Priorité : high/)
   // Then ce n'est pas le prompt d'étape : aucune étape n'est jouée
   assert.doesNotMatch(prompt, /Étape en cours/)
 })
@@ -788,6 +790,8 @@ test('le clic sur la validation d’une mission Jira ouvre le prompt des routes 
   assert.match(prompt, /\/missions\/api\/ticket\/body/)
   assert.match(prompt, /\/missions\/api\/ticket\/comment/)
   assert.match(prompt, /expectedUpdated/)
+  // Then aucun fichier local, aucune étape
+  assert.doesNotMatch(prompt, /Journal de mission|Checklist de mission|Dépôt du projet|Playbook à lire/)
   assert.doesNotMatch(prompt, /Étape en cours/)
 })
 
