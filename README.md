@@ -344,10 +344,11 @@ clic, sans confirmation. Une branche sans amont part sur `origin` avec
 donc la ref distante n'est réécrite que si elle est encore celle que le poste
 a lue. `main` ne se pousse jamais : un worktree sur `main` a son bouton
 désarmé, et une branche dont l'amont est `main` est refusée avant tout geste.
-Le bail ne fetch pas — ce qu'un autre a poussé depuis le dernier fetch, le
-poste ne le voit pas et le bail l'écrase. Une branche en retard seul ne pousse
-pas : l'hôte lit son amont mais ne lance aucun envoi, et le bandeau nomme le
-retard. Un arbre
+Le bail ne fetch pas : si l'amont a bougé depuis le dernier fetch, git refuse
+l'envoi (« stale info ») ; si un fetch a rafraîchi la ref de suivi et que la
+branche a divergé, le bail passe et écrase ce que ce fetch a révélé. Une
+branche en retard seul ne pousse pas : l'hôte lit son amont mais ne lance
+aucun envoi, et le bandeau nomme le retard. Un arbre
 sale se pousse : git n'envoie que les commits, le panneau ne commit ni ne
 stashe. Sur un worktree détaché, le bouton est désarmé : il n'y a pas de
 branche à envoyer. `adopt` et `remove`, eux, demandent confirmation puis un

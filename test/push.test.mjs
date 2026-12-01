@@ -258,10 +258,14 @@ gitTest('un worktree sur main n’est jamais poussé', async (t) => {
   assert.equal(await tete(remote, 'main'), distante, 'main n’a pas bougé')
 })
 
-gitTest('une branche qui suit main n’est jamais poussée', async (t) => {
+gitTest('une branche à jour qui suit main n’est jamais poussée', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  await commitDans(worktree, 'hover')
+  // La branche est à la tête de main : `+0 -0`, rien à envoyer. La garde doit
+  // tomber avant la réponse « à jour », sinon le bandeau dirait « up to date
+  // with origin/main » au lieu du refus.
   await git(worktree, 'branch', '--set-upstream-to=origin/main', 'gh-20-hover')
+  const statut = await git(worktree, 'status', '--porcelain=v2', '--branch')
+  assert.match(statut, /# branch\.ab \+0 -0/, 'le cas testé est bien celui du retour anticipé')
   const distante = await tete(remote, 'main')
   const avant = await tete(worktree)
 
@@ -279,6 +283,21 @@ gitTest('une branche qui suit main n’est jamais poussée', async (t) => {
     'absente',
     'aucune ref distante n’a été créée',
   )
+})
+
+gitTest('un amont local n’est jamais poussé', async (t) => {
+  const { root, worktree, clone } = await trio(t)
+  // `branch.<b>.remote = .` : l'envoi écrirait une branche du même dépôt.
+  await git(worktree, 'branch', '--set-upstream-to=main', 'gh-20-hover')
+  const avant = await tete(worktree)
+  const distanteMain = await tete(clone, 'main')
+
+  const error = await pushWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
+
+  assert.equal(error.status, 409)
+  assert.equal(error.message, 'the upstream of repo-feat (main) is local: a push needs a remote')
+  assert.equal(await tete(worktree), avant, 'la branche locale n’a pas bougé')
+  assert.equal(await tete(clone, 'main'), distanteMain, 'aucune branche locale n’a été réécrite')
 })
 
 gitTest('un amont élagué n’est pas « à jour » : l’envoi recrée la ref', async (t) => {

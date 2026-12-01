@@ -1063,6 +1063,22 @@ test('un amont qui ne nomme plus de ref est refusé avant l’envoi', async (t) 
   assert.equal(calls.some((call) => call.command.startsWith('push')), false, 'rien à bailler, rien à écrire')
 })
 
+test('un amont illisible est un 502, sans envoi', async (t) => {
+  const dir = await paire(t)
+  const { run, calls } = fauxGit({
+    'repo-feat status --porcelain=v2 --branch': etat('gh-20-hover', { upstream: 'origin/gh-20-hover', ahead: 1 }),
+    'repo-feat for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': Object.assign(new Error('cassé'), {
+      stderr: 'fatal: not a git repository\n',
+    }),
+  })
+
+  const error = await pushWorktree(dir, 'repo-feat', { run }).then(() => null, (refusal) => refusal)
+
+  assert.equal(error.status, 502, 'une lecture que git ne sait pas faire est une panne, pas un refus 409')
+  assert.equal(error.message, 'git cannot read the upstream of repo-feat')
+  assert.equal(calls.some((call) => call.command.startsWith('push')), false, 'aucune écriture')
+})
+
 test('un clone, un worktree détaché, un nom inconnu : refus avant toute écriture', async (t) => {
   const dir = await paire(t)
   const refus = async (answers, name = 'repo-feat') =>
