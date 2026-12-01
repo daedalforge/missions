@@ -4692,3 +4692,244 @@ projects:
     else process.env.GH_TOKEN = before
   }
 })
+
+const JIRA_TICKET_PROJECTS = `
+canonical:
+  states: [to-refine, ready, in-progress, in-review, ready-for-prod, done]
+  types: [bug, story]
+  priorities: [urgent, high, normal, low]
+trackers:
+  - id: mis
+    name: Missions board
+    reference: MIS
+    tracker: github
+    github:
+      owner: example
+      repo: missions
+    map:
+      states:
+        to-refine: to-refine
+        ready: ready
+        in-progress: in-progress
+        in-review: in-review
+        ready-for-prod: ready-for-prod
+        done: done
+      types:
+        bug: Bug
+        story: Feature
+      priorities:
+        urgent: priority:urgent
+        high: priority:high
+        normal: priority:normal
+        low: priority:low
+  - id: alp
+    name: Alpha board
+    reference: EX
+    tracker: jira
+    jira:
+      site: https://example.atlassian.net
+      cloud_id: cloud-1
+      email: me@example.test
+      story_points_field: customfield_10016
+    map:
+      states:
+        to-refine: To Refine
+        ready: Ready to Dev
+        in-progress: In Progress
+        in-review: Code review
+        ready-for-prod: Ready for prod
+        done: Done
+      types:
+        bug: Bug
+        story: Story
+      priorities:
+        urgent: Highest
+        high: High
+        normal: Medium
+        low: Low
+projects:
+  - id: missions
+    name: Missions
+    repo: ~/projects/missions
+`
+
+/** Fake Jira: one issue, its description kept across the PUT, and its comments. */
+function jiraTicketFetch({ description = 'Le besoin est flou.', updated = 't1', comments = [] } = {}) {
+  const state = { description, descriptionDoc: null, updated, puts: [], posts: [] }
+  const fetchImpl = async (url, init = {}) => {
+    const href = String(url)
+    const json = (body, status = 200) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      headers: { get: () => null },
+      text: async () => (body === undefined ? '' : JSON.stringify(body)),
+    })
+    if (init.method === 'PUT') {
+      state.puts.push(JSON.parse(init.body))
+      state.descriptionDoc = state.puts.at(-1).fields.description
+      state.updated = 't2'
+      return json(undefined, 204)
+    }
+    if (init.method === 'POST') {
+      state.posts.push(JSON.parse(init.body))
+      return json({ id: '1001' }, 201)
+    }
+    if (href.includes('/comment')) {
+      return json({
+        total: comments.length,
+        comments: comments.map((comment, index) => ({
+          id: `c${index}`,
+          author: { displayName: comment.author ?? 'Ada' },
+          created: '2026-12-01T10:00:00Z',
+          body: {
+            type: 'doc',
+            version: 1,
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: comment.body ?? 'Note' }] }],
+          },
+        })),
+      })
+    }
+    return json({
+      key: 'EX-1',
+      fields: {
+        summary: 'Une mission',
+        status: { name: 'Ready to Dev' },
+        issuetype: { name: 'Story' },
+        priority: { name: 'High' },
+        labels: [],
+        assignee: { displayName: 'Ada' },
+        updated: state.updated,
+        customfield_10016: 2,
+        description: state.descriptionDoc ?? {
+          type: 'doc',
+          version: 1,
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: state.description }] }],
+        },
+      },
+    })
+  }
+  return { fetchImpl, state }
+}
+
+function jiraEnv(t) {
+  const token = process.env.JIRA_API_TOKEN
+  const email = process.env.JIRA_EMAIL
+  process.env.JIRA_API_TOKEN = 'test-token'
+  process.env.JIRA_EMAIL = 'me@example.test'
+  forgetToken()
+  t.after(() => {
+    if (token === undefined) delete process.env.JIRA_API_TOKEN
+    else process.env.JIRA_API_TOKEN = token
+    if (email === undefined) delete process.env.JIRA_EMAIL
+    else process.env.JIRA_EMAIL = email
+    forgetToken()
+  })
+}
+
+test('GET /ticket lit un ticket Jira par l’hôte, commentaires compris', async (t) => {
+  jiraEnv(t)
+  const { fetchImpl } = jiraTicketFetch({ comments: [{ author: 'Ada', body: 'Un commentaire' }] })
+  const { dir, handler } = await mount(t, { fetchImpl })
+  await writeFile(join(dir, 'missions', 'projects.yml'), JIRA_TICKET_PROJECTS)
+
+  const response = await call(handler, { path: '/missions/api/ticket?key=EX-1' })
+
+  assert.equal(response.status, 200)
+  assert.equal(response.body.key, 'EX-1')
+  assert.equal(response.body.state, 'ready')
+  assert.equal(response.body.rawState, 'Ready to Dev')
+  assert.equal(response.body.points, 2)
+  assert.equal(response.body.assignee, 'Ada')
+  assert.match(response.body.description, /Le besoin est flou\./)
+  assert.equal(response.body.comments[0].body, 'Un commentaire')
+  assert.equal(response.body.comments[0].author, 'Ada')
+})
+
+test('GET /ticket refuse une clé GitHub, une clé inconnue et une autre méthode', async (t) => {
+  jiraEnv(t)
+  const { fetchImpl } = jiraTicketFetch()
+  const { dir, handler } = await mount(t, { fetchImpl })
+  await writeFile(join(dir, 'missions', 'projects.yml'), JIRA_TICKET_PROJECTS)
+
+  const github = await call(handler, { path: '/missions/api/ticket?key=MIS-1' })
+  assert.equal(github.status, 400)
+  assert.match(github.body.error, /GitHub ticket is read with the CLI/)
+
+  const unknown = await call(handler, { path: '/missions/api/ticket?key=ZZ-1' })
+  assert.equal(unknown.status, 404)
+
+  const missing = await call(handler, { path: '/missions/api/ticket' })
+  assert.equal(missing.status, 400)
+
+  const method = await call(handler, { method: 'POST', path: '/missions/api/ticket?key=EX-1', body: {} })
+  assert.equal(method.status, 405)
+})
+
+test('POST /ticket/body applique une correction ciblée, avec l’updated lu', async (t) => {
+  jiraEnv(t)
+  const { fetchImpl, state } = jiraTicketFetch()
+  const { dir, handler } = await mount(t, { fetchImpl })
+  await writeFile(join(dir, 'missions', 'projects.yml'), JIRA_TICKET_PROJECTS)
+
+  const response = await call(handler, {
+    method: 'POST',
+    path: '/missions/api/ticket/body',
+    body: { key: 'EX-1', expectedUpdated: 't1', find: 'est flou.', replace: 'est clair.' },
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(state.puts.length, 1)
+  assert.match(response.body.description, /Le besoin est clair\./)
+  assert.equal(response.body.updated, 't2')
+})
+
+test('POST /ticket/body refuse un ticket changé, un passage ambigu et un corps incomplet', async (t) => {
+  jiraEnv(t)
+  const { fetchImpl, state } = jiraTicketFetch({ description: 'le besoin et le besoin' })
+  const { dir, handler } = await mount(t, { fetchImpl })
+  await writeFile(join(dir, 'missions', 'projects.yml'), JIRA_TICKET_PROJECTS)
+
+  const stale = await call(handler, {
+    method: 'POST',
+    path: '/missions/api/ticket/body',
+    body: { key: 'EX-1', expectedUpdated: 't0', find: 'le besoin', replace: 'x' },
+  })
+  assert.equal(stale.status, 409)
+  assert.match(stale.body.error, /changed since the read/)
+
+  const ambiguous = await call(handler, {
+    method: 'POST',
+    path: '/missions/api/ticket/body',
+    body: { key: 'EX-1', expectedUpdated: 't1', find: 'le besoin', replace: 'x' },
+  })
+  assert.equal(ambiguous.status, 422)
+  assert.match(ambiguous.body.error, /ambiguous \(2 occurrences\)/)
+
+  const missing = await call(handler, {
+    method: 'POST',
+    path: '/missions/api/ticket/body',
+    body: { key: 'EX-1', find: 'le besoin', replace: 'x' },
+  })
+  assert.equal(missing.status, 400)
+  assert.match(missing.body.error, /expectedUpdated is missing/)
+
+  assert.equal(state.puts.length, 0, 'aucune écriture refusée')
+})
+
+test('POST /ticket/comment poste le commentaire daté et rend son permalien', async (t) => {
+  jiraEnv(t)
+  const { fetchImpl, state } = jiraTicketFetch()
+  const { dir, handler } = await mount(t, { fetchImpl })
+  await writeFile(join(dir, 'missions', 'projects.yml'), JIRA_TICKET_PROJECTS)
+
+  const response = await call(handler, {
+    method: 'POST',
+    path: '/missions/api/ticket/comment',
+    body: { key: 'EX-1', text: 'Validation du 2026-12-01\nDeux constats corrigés' },
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(state.posts.length, 1)
+  assert.equal(state.posts[0].body.content.length, 2, 'une ligne par paragraphe')
+  assert.match(response.body.url, /browse\/EX-1\?focusedCommentId=1001/)
+})

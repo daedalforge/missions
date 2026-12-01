@@ -2588,8 +2588,35 @@ test('la validation attend l’accord, ligne par ligne, avant toute écriture', 
   // le journal ou la checklist, ni le code, ni un commit ou un push
   assert.match(
     prompt,
-    /Avant cet accord, ni `gh issue edit`, ni commentaire, ni écriture au journal ou à la checklist, ni code, ni commit, ni push\./,
+    /Avant cet accord, ni écriture du ticket, ni commentaire, ni écriture au journal ou à la checklist, ni code, ni commit, ni push\./,
   )
+})
+
+test('la validation d’une mission Jira lit et écrit par les routes du panneau', () => {
+  // Given une mission d'une board Jira, dans la phase ready
+  const prompt = validationSessionPrompt({
+    ...TEMOIN,
+    key: 'EX-1207',
+    folder: 'EX-1207',
+    state: 'ready',
+    tracker: 'jira',
+    url: 'https://example.atlassian.net/browse/EX-1207',
+  })
+
+  // Then le ticket se lit par la route hôte, qui seule tient le jeton
+  assert.match(prompt, /^Travaille sur la mission EX-1207 — Reload onglet mission\./)
+  assert.match(prompt, /curl -sS "\$DSH_WEB_URL\/missions\/api\/ticket\?key=EX-1207"/)
+  assert.doesNotMatch(prompt, /gh issue view/)
+  // Then les écritures passent par les routes, une correction ciblée à la fois
+  assert.match(prompt, /\/missions\/api\/ticket\/body/)
+  assert.match(prompt, /\/missions\/api\/ticket\/comment/)
+  assert.match(prompt, /"expectedUpdated":"<updated>"/)
+  assert.match(prompt, /missions\/EX-1207\/correction\.json/)
+  // Then la promesse est la même : rien avant l'accord, seules les lignes
+  // validées, aucun code ni état
+  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur, ligne par ligne/)
+  assert.match(prompt, /Aucun code touché, aucun commit, aucun push, aucune PR/)
+  assert.ok(prompt.endsWith(VALIDATION_BRIEF), 'le prompt finit par le brief de validation')
 })
 
 test('seules les lignes validées écrivent le ticket, le commentaire, le journal et la checklist', () => {
@@ -2598,8 +2625,10 @@ test('seules les lignes validées écrivent le ticket, le commentaire, le journa
 
   // Then la porte ne laisse passer que les lignes validées
   assert.match(prompt, /Après la validation seulement, et pour les lignes validées seules/)
-  // Then le corps du ticket est corrigé sans être réécrit
-  assert.match(prompt, /`gh issue edit --body-file`, le reste du corps préservé/)
+  // Then le corps du ticket est corrigé sans être réécrit, par le geste GitHub
+  assert.match(prompt, /corrige le corps du ticket par le geste nommé ci-dessus \(le reste du corps préservé\)/)
+  assert.match(prompt, /gh issue edit 42 -R daedalforge\/missions --body-file missions\/MIS-42\/corps\.md/)
+  assert.match(prompt, /gh issue comment 42 -R daedalforge\/missions --body-file missions\/MIS-42\/commentaire\.md/)
   // Then un commentaire daté enregistre la validation, les constats et leur sort
   assert.match(
     prompt,

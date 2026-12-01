@@ -4002,9 +4002,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     h('button', { type: 'button', className: 'missions-action missions-action--icon', disabled: true, 'aria-label': 'No tracker link' }, h(ActionIcon, { name: 'tracker' })),
                   ),
               // The validation session rereads the ticket against the
-              // repository. It needs a board a CLI can read — GitHub — so a
-              // Jira mission does not offer a button that would always fail.
-              mission.state !== 'done' && mission.tracker === 'github'
+              // repository, on the ready gate only: before the work starts, never
+              // before it is framed and never after it has begun. GitHub is read
+              // with `gh`, Jira through the panel's host routes (the token stays
+              // host-side): both boards offer the gesture.
+              mission.state === 'ready' && (mission.tracker === 'github' || mission.tracker === 'jira')
                 ? h('span', { className: 'missions-tip-anchor', 'data-tip': validationLabel },
                     h('button', {
                       type: 'button',

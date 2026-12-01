@@ -592,7 +592,7 @@ test('le prompt n’est plus construit en ligne dans le gabarit du volet', async
   assert.match(SOURCE, /const VALIDATION_BRIEF =/)
   assert.match(SOURCE, /const validationLabel = 'Validate the mission'/)
   assert.match(SOURCE, /h\(ActionIcon, \{ name: 'audit' \}\)/)
-  assert.match(SOURCE, /mission\.state !== 'done' && mission\.tracker === 'github'/)
+  assert.match(SOURCE, /mission\.state === 'ready' && \(mission\.tracker === 'github' \|\| mission\.tracker === 'jira'\)/)
 })
 
 /** Le bouton de session libre du volet, ou null quand la mission n'en rend pas. */
@@ -681,14 +681,14 @@ function boutonValidationMission(tree) {
   return boutonGeste(tree, 'Validate the mission')
 }
 
-test('le volet rend « Validate the mission » sur une mission GitHub ouverte', () => {
-  // Given chaque état ouvert d'une mission GitHub
+test('le volet rend « Validate the mission » sur une mission prête, GitHub ou Jira', () => {
+  // Given une mission dans la phase « ready for dev », sur les deux boards
   // When le volet rend sa rangée d'actions
   // Then le geste de validation est là, nommé comme ses voisins
-  for (const state of ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod']) {
-    const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
+  for (const tracker of ['github', 'jira']) {
+    const { tree } = monterVolet({ ...MISSION, state: 'ready', tracker, updatedAt: MISSION.updated })
     const bouton = boutonValidationMission(tree)
-    assert.ok(bouton, `le bouton de validation doit être rendu pour ${state}`)
+    assert.ok(bouton, `le bouton de validation doit être rendu pour ${tracker} en ready`)
     assert.equal(bouton.props.className, 'missions-action missions-action--icon')
     assert.doesNotMatch(bouton.props.className, /--primary/)
     assert.notEqual(bouton.props.disabled, true)
@@ -700,15 +700,20 @@ test('le volet rend « Validate the mission » sur une mission GitHub ouverte', 
   }
 })
 
-test('le bouton de validation est absent d’une mission done et d’une board Jira', () => {
-  // Given une mission fermée, puis une mission d'une board Jira
+test('le bouton de validation est absent avant et après ready, et sans board', () => {
+  // Given chaque état hors de la phase ready, puis une mission sans board
   // When le volet rend sa rangée
-  // Then aucune validation n'est offerte : la session ne lirait pas le ticket
-  const done = monterVolet({ ...MISSION, state: 'done', updatedAt: MISSION.updated }).tree
-  assert.equal(boutonValidationMission(done), null, 'aucune validation d’une mission done')
+  // Then aucune validation n'est offerte : le geste est une porte du cadrage
+  for (const state of ['to-refine', 'in-progress', 'in-review', 'ready-for-prod', 'done']) {
+    const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
+    assert.equal(boutonValidationMission(tree), null, `aucune validation en ${state}`)
+  }
 
-  const jira = monterVolet({ ...MISSION, tracker: 'jira', updatedAt: MISSION.updated }).tree
-  assert.equal(boutonValidationMission(jira), null, 'aucune validation sur une board Jira')
+  const jira = monterVolet({ ...MISSION, tracker: 'jira', state: 'in-progress', updatedAt: MISSION.updated }).tree
+  assert.equal(boutonValidationMission(jira), null, 'aucune validation d’une board Jira hors ready')
+
+  const sansBoard = monterVolet({ ...MISSION, state: 'ready', tracker: null, updatedAt: MISSION.updated }).tree
+  assert.equal(boutonValidationMission(sansBoard), null, 'aucune validation sans board lisible')
 })
 
 test('le clic sur la validation ouvre une session avec le prompt de validation, sans envoi', async () => {
@@ -747,6 +752,43 @@ test('le clic sur la validation ouvre une session avec le prompt de validation, 
   assert.doesNotMatch(prompt, /Étape en cours/)
 })
 
+test('le clic sur la validation d’une mission Jira ouvre le prompt des routes du panneau', async () => {
+  const captures = []
+  const services = {
+    getService: (name) =>
+      name === 'uiWorkspace'
+        ? { startSession: (id, options) => captures.push({ id, options }) }
+        : null,
+  }
+  const { tree } = monterVolet(
+    {
+      ...MISSION,
+      key: 'EX-1207',
+      folder: 'EX-1207',
+      state: 'ready',
+      tracker: 'jira',
+      repo: '~/projects/backend',
+      url: 'https://example.atlassian.net/browse/EX-1207',
+      updatedAt: MISSION.updated,
+    },
+    { services, workspaceId: 'w' },
+  )
+
+  await boutonValidationMission(tree).props.onClick()
+
+  assert.equal(captures.length, 1)
+  assert.deepEqual(Object.keys(captures[0].options), ['prompt'])
+  const prompt = captures[0].options.prompt
+  // Then le ticket se lit par la route hôte, jamais par `gh`
+  assert.match(prompt, /curl -sS "\$DSH_WEB_URL\/missions\/api\/ticket\?key=EX-1207"/)
+  assert.doesNotMatch(prompt, /gh issue view/)
+  // Then les écritures passent par les routes, une correction ciblée à la fois
+  assert.match(prompt, /\/missions\/api\/ticket\/body/)
+  assert.match(prompt, /\/missions\/api\/ticket\/comment/)
+  assert.match(prompt, /expectedUpdated/)
+  assert.doesNotMatch(prompt, /Étape en cours/)
+})
+
 test('chaque geste de la rangée ne porte que son icône, nommée', () => {
   const { tree } = monterVolet({
     ...MISSION,
@@ -759,7 +801,6 @@ test('chaque geste de la rangée ne porte que son icône, nommée', () => {
   assert.deepEqual(gestes.map(nomDuGeste), [
     'Pin',
     'Open on the tracker',
-    'Validate the mission',
     'Start a free session',
     'Check the PR feedback',
     'Split into several PRs',
@@ -8205,7 +8246,7 @@ test('la clôture ouvre la rangée, et la primaire la ferme', () => {
   assert.equal(noms[0], 'Pin', 'la punaise ouvre la rangée')
   assert.equal(noms[1], 'Close the local checkout', 'le geste destructif suit la punaise')
   assert.match(noms.at(-1), /^Start a session/, 'la session de l’étape la ferme')
-  assert.equal(noms.length, 6, 'punaise, clôture, ticket, validation, session libre, session de l’étape')
+  assert.equal(noms.length, 5, 'punaise, clôture, ticket, session libre, session de l’étape')
   for (const geste of gestes) {
     assert.equal(textOf(geste), '', 'aucun geste de la rangée ne porte de texte')
     assert.equal(findAll(geste, 'svg').length, 1)

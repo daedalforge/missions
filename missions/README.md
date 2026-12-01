@@ -227,14 +227,18 @@ rassemblent les remarques, corrigent la branche concernée sans rien publier,
 soumettent leur liste au demandeur et n'écrivent — commit, push, réponses —
 qu'après sa validation ; elles ne mergent pas et ne résolvent aucun fil.
 
-### Valider une mission (toutes étapes)
+### Valider une mission (phase ready)
 
-Le volet porte un bouton **Validate the mission** sur toute mission ouverte dont
-la board est GitHub : le clic ouvre une session dédiée sur
+Le volet porte un bouton **Validate the mission** sur une mission **prête**
+(`ready`), d'une board GitHub ou Jira : le clic ouvre une session dédiée sur
 `validationSessionPrompt(mission)`, qui ne joue aucune étape et ne déplace pas
-le ticket. La session relit le ticket au CLI, commentaires compris, puis le
-dossier de la mission (`mission.yml`, journal, checklist) et le terrain — le
-clone du projet sur sa base, le worktree de la mission, et les fichiers, routes,
+le ticket. Le bouton n'apparaît qu'à cette porte : ni avant (`to-refine`), ni
+après (`in-progress`, `in-review`, `ready-for-prod`, `done`).
+
+La session relit le ticket — au CLI sur GitHub, par la route de l'hôte sur
+Jira, le jeton restant chez l'hôte —, commentaires compris, puis le dossier de
+la mission (`mission.yml`, journal, checklist) et le terrain — le clone du
+projet sur sa base, le worktree de la mission, et les fichiers, routes,
 fonctions et tests que la fiche cite, avec `file:line`. Elle juge la cohérence
 business (le problème et pour qui, l'objectif, le périmètre dedans et dehors,
 des critères vérifiables et non contradictoires, les décisions manquantes,
@@ -254,16 +258,20 @@ sa gravité, sa preuve, la correction proposée et le geste attendu — ou
 ne s'applique avant la validation explicite du demandeur, ligne par ligne : une
 ligne refusée reste dehors, la liste se re-présente avec ce qui reste. Après
 l'accord seulement, et pour les lignes validées seules, elle corrige le corps du
-ticket (`gh issue edit --body-file`, le reste préservé), poste un commentaire
-daté qui enregistre la validation, et écrit la section de validation au journal
-et à la checklist. Elle ne touche ni au code, ni à un commit, ni à un push, ni à
-une PR ; elle ne déplace ni le statut, ni les labels, ni la priorité, les
-points, le jalon ou l'assigné. La fusion et la fermeture restent les gestes du
-demandeur.
+ticket par le geste du tracker (`gh issue edit --body-file` sur GitHub,
+`/missions/api/ticket/body` sur Jira), le reste préservé — sur Jira, une
+correction ciblée par ligne validée, dans l'ADF, le reste du corps gardant ses
+mots et sa mise en forme —, poste un commentaire daté qui enregistre la
+validation, et écrit la section de validation au journal et à la checklist.
+Elle ne touche ni au code, ni à un commit, ni à un push, ni à une PR ; elle ne
+déplace ni le statut, ni les labels, ni la priorité, les points, le jalon ou
+l'assigné. La fusion et la fermeture restent les gestes du demandeur.
 
-Le bouton est absent d'une mission `done` et d'une board Jira : la session lit
-un ticket avec `gh`, et un bouton qui échoue toujours serait un bouton mort. Une
-lecture Jira servie par l'hôte (le jeton reste chez lui) est un ticket à part.
+Sur Jira, la session lit le ticket par `/missions/api/ticket` et écrit par
+`/missions/api/ticket/body` et `/missions/api/ticket/comment` : le jeton reste
+chez l'hôte, la session ne le voit jamais. Une correction exige l'`updated` lu
+juste avant (409 si le ticket a changé) et un passage exact trouvé une seule
+fois (422 sinon) — jamais une réécriture complète.
 
 **Depuis le panneau** : le volet de détail se lit en trois onglets —
 **Details** (propriétés et champs ci-dessous), **Journal** et **Checklist** —
