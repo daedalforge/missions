@@ -114,6 +114,30 @@ test('a mission carries the project’s clone, or null when none is declared', (
   assert.equal(withoutRepo.repo, null)
 })
 
+test('a mission row names the tracker of its board', () => {
+  const inverse = invertMap(PROJECT.map)
+
+  // Given two boards of different trackers, and one project that declares none
+  const github = normalizeIssue({
+    project: { ...PROJECT, tracker: 'github' },
+    key: 'MIS-9',
+    title: 'a GitHub mission',
+    inverse,
+  })
+  const jira = normalizeIssue({
+    project: { ...PROJECT, tracker: 'jira' },
+    key: 'EX-9',
+    title: 'a Jira mission',
+    inverse,
+  })
+  const undeclared = normalizeIssue({ project: PROJECT, key: 'MIS-10', title: 'no board', inverse })
+
+  // Then each row carries its board's tracker, never a guessed one
+  assert.equal(github.tracker, 'github')
+  assert.equal(jira.tracker, 'jira')
+  assert.equal(undeclared.tracker, null)
+})
+
 test('le bloc translations du projet suit la mission, ou reste null', () => {
   const inverse = invertMap(PROJECT.map)
   const translations = { locales: ['fr', 'en'], languageFile: 'locales/{locale}.json', reference: 'fr' }
