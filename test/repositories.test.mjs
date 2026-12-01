@@ -17,6 +17,7 @@ import {
   parseLog,
   parseStatus,
   parseWorktreeList,
+  pushWorktree,
   readHistory,
   readRepository,
   readRepositoryNames,
@@ -837,6 +838,171 @@ test('un principal atteint par un lien symbolique hors racine est refusé', asyn
   assert.deepEqual(calls.map((call) => `${call.name} ${call.command}`), [
     'wt worktree list --porcelain',
   ], 'le refus tombe avant la moindre lecture d’état, et avant toute écriture')
+})
+
+/**
+ * L'envoi : la branche d'un worktree part vers son amont. Chaque test répond à
+ * git par une table, pour juger l'argument exact et l'ordre des lectures ; le
+ * vrai git a son propre fichier (`test/push.test.mjs`), où c'est la ref
+ * distante qui répond.
+ */
+const etat = (head, { upstream = null, ahead = 0, behind = 0 } = {}) =>
+  [
+    '# branch.oid 1a2b3c4d',
+    `# branch.head ${head}`,
+    ...(upstream ? [`# branch.upstream ${upstream}`, `# branch.ab +${ahead} -${behind}`] : []),
+  ].join('\n')
+
+test('un premier push pose l’amont sur origin', async (t) => {
+  const dir = await paire(t)
+  const { run, calls } = fauxGit({
+    'repo-feat status --porcelain=v2 --branch': [
+      etat('gh-20-hover'),
+      etat('gh-20-hover', { upstream: 'origin/gh-20-hover' }),
+    ],
+    'repo-feat remote get-url origin': 'git@github.com:daedalforge/missions.git\n',
+    'repo-feat push --set-upstream origin gh-20-hover': '',
+  })
+
+  const result = await pushWorktree(dir, 'repo-feat', { run })
+
+  assert.deepEqual(calls.map((call) => `${call.name} ${call.command}`), [
+    'repo-feat status --porcelain=v2 --branch',
+    'repo-feat remote get-url origin',
+    'repo-feat push --set-upstream origin gh-20-hover',
+    'repo-feat status --porcelain=v2 --branch',
+  ], 'origin est lu avant l’envoi, l’état relu après')
+  assert.deepEqual(result, {
+    ok: true,
+    pushed: true,
+    name: 'repo-feat',
+    branch: 'gh-20-hover',
+    upstream: 'origin/gh-20-hover',
+    ahead: 0,
+    behind: 0,
+  }, 'le second scan cesse de dire « never pushed »')
+  // Une écriture qui traverse le réseau ne demande jamais de mot de passe à un
+  // terminal qui n'existe pas, et garde le plafond d'écriture.
+  const envoi = calls.find((call) => call.command.startsWith('push'))
+  assert.equal(envoi.options.env.GIT_TERMINAL_PROMPT, '0')
+  assert.ok(envoi.options.timeout > GIT_TIMEOUT_MS)
+})
+
+test('une branche en avance sur son amont part sans changer d’amont', async (t) => {
+  const dir = await paire(t)
+  const { run, calls } = fauxGit({
+    'repo-feat status --porcelain=v2 --branch': [
+      etat('gh-20-hover', { upstream: 'origin/gh-20-hover', ahead: 2 }),
+      etat('gh-20-hover', { upstream: 'origin/gh-20-hover' }),
+    ],
+    'repo-feat push': '',
+  })
+
+  const result = await pushWorktree(dir, 'repo-feat', { run })
+
+  assert.deepEqual(calls.map((call) => `${call.name} ${call.command}`), [
+    'repo-feat status --porcelain=v2 --branch',
+    'repo-feat push',
+    'repo-feat status --porcelain=v2 --branch',
+  ], 'un amont posé se pousse sans le nommer : `git push`, jamais un argument de plus')
+  assert.equal(result.pushed, true)
+  assert.equal(result.upstream, 'origin/gh-20-hover', 'l’amont ne change pas')
+  assert.equal(result.ahead, 0, 'l’état relu ne compte plus de commit en avance')
+})
+
+test('rien à pousser ne lance pas git', async (t) => {
+  const dir = await paire(t)
+  const { run, calls } = fauxGit({
+    'repo-feat status --porcelain=v2 --branch': etat('gh-20-hover', { upstream: 'origin/gh-20-hover', behind: 1 }),
+  })
+
+  const result = await pushWorktree(dir, 'repo-feat', { run })
+
+  assert.deepEqual(result, {
+    ok: true,
+    pushed: false,
+    upToDate: true,
+    name: 'repo-feat',
+    branch: 'gh-20-hover',
+    upstream: 'origin/gh-20-hover',
+    behind: 1,
+  })
+  assert.deepEqual(calls.map((call) => `${call.name} ${call.command}`), [
+    'repo-feat status --porcelain=v2 --branch',
+  ], 'aucun processus d’envoi : la route répond sans git')
+})
+
+test('un clone, un worktree détaché, un nom inconnu : refus avant toute écriture', async (t) => {
+  const dir = await paire(t)
+  const refus = async (answers, name = 'repo-feat') =>
+    pushWorktree(dir, name, { run: fauxGit(answers).run }).then(() => null, (refusal) => refusal)
+
+  const clone = await refus({}, 'repo')
+  assert.equal(clone.status, 400)
+  assert.equal(clone.message, 'repo is not a worktree: it has no branch to push')
+
+  const absent = await refus({}, 'ghost')
+  assert.equal(absent.status, 404)
+  assert.match(absent.message, /no git repository named ghost/)
+
+  const traverse = await refus({}, '../etc')
+  assert.equal(traverse.status, 400)
+
+  const detache = fauxGit({ 'repo-feat status --porcelain=v2 --branch': '# branch.head (detached)\n' })
+  const refusDetache = await pushWorktree(dir, 'repo-feat', { run: detache.run }).then(() => null, (refusal) => refusal)
+  assert.equal(refusDetache.status, 409)
+  assert.equal(refusDetache.message, 'the worktree repo-feat is detached: there is no branch to push')
+  assert.deepEqual(detache.calls.map((call) => call.command), ['status --porcelain=v2 --branch'], 'la lecture d’état, rien de plus')
+
+  const invalide = await refus({ 'repo-feat status --porcelain=v2 --branch': etat('feat..x') })
+  assert.equal(invalide.status, 409)
+  assert.match(invalide.message, /^the branch of repo-feat \(feat\.\.x\) is not a name git will accept$/)
+})
+
+test('un worktree sans origin ne pousse pas', async (t) => {
+  const dir = await paire(t)
+  const { run, calls } = fauxGit({
+    'repo-feat status --porcelain=v2 --branch': etat('gh-20-hover'),
+    'repo-feat remote get-url origin': Object.assign(new Error('absent'), { stderr: "fatal: No such remote 'origin'\n" }),
+  })
+
+  const error = await pushWorktree(dir, 'repo-feat', { run }).then(() => null, (refusal) => refusal)
+
+  assert.equal(error.status, 409)
+  assert.equal(error.message, 'the worktree repo-feat has no origin remote to push to')
+  assert.equal(calls.some((call) => call.command.startsWith('push')), false, 'aucun envoi sans remote')
+})
+
+test('un refus de git est un 502 avec sa dernière ligne, et n’écrit rien d’autre', async (t) => {
+  const dir = await paire(t)
+  const { run, calls } = fauxGit({
+    'repo-feat status --porcelain=v2 --branch': etat('gh-20-hover', { upstream: 'origin/gh-20-hover', ahead: 3 }),
+    'repo-feat push': Object.assign(new Error('refus'), {
+      stderr: 'fatal: [rejected] gh-20-hover -> gh-20-hover (non-fast-forward)\nfatal: failed to push some refs\n',
+    }),
+  })
+
+  const error = await pushWorktree(dir, 'repo-feat', { run }).then(() => null, (refusal) => refusal)
+
+  assert.equal(error.status, 502)
+  assert.equal(error.message, 'failed to push some refs', 'la dernière ligne de git, sans préfixe ajouté')
+  assert.deepEqual(calls.map((call) => `${call.name} ${call.command}`), [
+    'repo-feat status --porcelain=v2 --branch',
+    'repo-feat push',
+  ], 'un refus ne relit pas l’état : il n’a rien changé')
+})
+
+test('un état illisible est un 502, sans envoi', async (t) => {
+  const dir = await paire(t)
+  const { run, calls } = fauxGit({
+    'repo-feat status --porcelain=v2 --branch': Object.assign(new Error('cassé'), { stderr: 'fatal: not a git repository\n' }),
+  })
+
+  const error = await pushWorktree(dir, 'repo-feat', { run }).then(() => null, (refusal) => refusal)
+
+  assert.equal(error.status, 502)
+  assert.equal(error.message, 'git cannot read repo-feat')
+  assert.deepEqual(calls.map((call) => call.command), ['status --porcelain=v2 --branch'])
 })
 
 /** Les réponses du scan pour une entrée propre, nommée. */

@@ -226,6 +226,10 @@ window.__ModuleLoader__.load({
     // The tab's other write: delete a worktree's folder and keep its branch.
     // It asks twice when the folder holds ignored entries, then posts again.
     const REPOSITORY_REMOVE_URL = 'missions/api/repositories/remove'
+    // The tab's third write, and its only one that leaves the machine: send a
+    // worktree's branch to its remote. It asks nothing — the gesture destroys
+    // nothing — and a refusal carries git's own sentence in the banner.
+    const REPOSITORY_PUSH_URL = 'missions/api/repositories/push'
     // The tally of the panel's own gestures. One POST per gesture, never an
     // await: counting is a side note, never a step of what the user asked for.
     const USAGE_URL = 'missions/api/usage'
@@ -1019,15 +1023,15 @@ window.__ModuleLoader__.load({
 .missions-repo-head { display: flex; align-items: center; gap: 4px; padding: 0 0 7px; border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 9.5px; letter-spacing: .07em; text-transform: uppercase; }
 .missions-repo-headgrid { flex: 1 1 auto; min-width: 0; padding: 0 10px; }
 .missions-repo-headgrid > span:last-child { justify-self: end; }
-.missions-repo-headmain { flex: none; width: 52px; }
+.missions-repo-headmain { flex: none; width: 80px; }
 .missions-repo-rowitem { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.07)); }
 .missions-repo-rowitem:last-child { border-bottom: 0; }
 .missions-repo { flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 10px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.missions-repo-main-slot { flex: none; width: 52px; }
-.missions-repo-main, .missions-repo-remove { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--dsw-alias-label-tertiary, #7a7168); cursor: pointer; }
-.missions-repo-main:hover:not(:disabled), .missions-repo-remove:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 7%, transparent); color: var(--dsw-alias-label-primary, #1f1f1f); }
-.missions-repo-main:focus-visible, .missions-repo-remove:focus-visible { outline: 2px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 45%, transparent); outline-offset: 1px; }
-.missions-repo-main:disabled, .missions-repo-remove:disabled { opacity: .4; cursor: default; }
+.missions-repo-main-slot { flex: none; width: 80px; }
+.missions-repo-main, .missions-repo-push, .missions-repo-remove { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--dsw-alias-label-tertiary, #7a7168); cursor: pointer; }
+.missions-repo-main:hover:not(:disabled), .missions-repo-push:hover:not(:disabled), .missions-repo-remove:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 7%, transparent); color: var(--dsw-alias-label-primary, #1f1f1f); }
+.missions-repo-main:focus-visible, .missions-repo-push:focus-visible, .missions-repo-remove:focus-visible { outline: 2px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 45%, transparent); outline-offset: 1px; }
+.missions-repo-main:disabled, .missions-repo-push:disabled, .missions-repo-remove:disabled { opacity: .4; cursor: default; }
 .missions-repo-remove:hover:not(:disabled) { color: #cf222e; }
 .missions-repo:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 5%, transparent); }
 .missions-repo:focus-visible { outline: 2px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 45%, transparent); outline-offset: -2px; }
@@ -1174,9 +1178,9 @@ window.__ModuleLoader__.load({
 @media (max-width: 860px) {
   .missions-repo-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr) 78px 52px; }
   .missions-col-commit { display: none; }
-  .missions-repo-headmain { width: 48px; }
-  .missions-repo-main-slot { width: 48px; }
-  .missions-repo-main, .missions-repo-remove { width: 22px; height: 22px; }
+  .missions-repo-headmain { width: 74px; }
+  .missions-repo-main-slot { width: 74px; }
+  .missions-repo-main, .missions-repo-push, .missions-repo-remove { width: 22px; height: 22px; }
 }
 @media (max-width: 900px) {
   .wf-layout { grid-template-columns: minmax(0, 1fr); }
@@ -1512,10 +1516,10 @@ body[data-ds-dark-theme] .missions-panel[data-skin="paper"] .missions-prio[data-
 .missions-panel[data-skin="paper"] .missions-repo-rowitem { border-bottom: 1px solid var(--skin-line); }
 .missions-panel[data-skin="paper"] .missions-repo { border-radius: 6px; color: var(--skin-ink); }
 .missions-panel[data-skin="paper"] .missions-repo:hover { background: color-mix(in srgb, var(--skin-accent) 22%, transparent); }
-.missions-panel[data-skin="paper"] .missions-repo-main, .missions-panel[data-skin="paper"] .missions-repo-remove { color: var(--skin-ink-3); border-radius: 6px; }
-.missions-panel[data-skin="paper"] .missions-repo-main:hover:not(:disabled) { background: color-mix(in srgb, var(--skin-accent) 22%, transparent); color: var(--skin-ink); }
+.missions-panel[data-skin="paper"] .missions-repo-main, .missions-panel[data-skin="paper"] .missions-repo-push, .missions-panel[data-skin="paper"] .missions-repo-remove { color: var(--skin-ink-3); border-radius: 6px; }
+.missions-panel[data-skin="paper"] .missions-repo-main:hover:not(:disabled), .missions-panel[data-skin="paper"] .missions-repo-push:hover:not(:disabled) { background: color-mix(in srgb, var(--skin-accent) 22%, transparent); color: var(--skin-ink); }
 .missions-panel[data-skin="paper"] .missions-repo-remove:hover:not(:disabled) { background: color-mix(in srgb, var(--skin-danger) 18%, transparent); color: var(--skin-danger-strong); }
-.missions-panel[data-skin="paper"] .missions-repo-main:focus-visible, .missions-panel[data-skin="paper"] .missions-repo-remove:focus-visible { outline-color: var(--skin-ink); }
+.missions-panel[data-skin="paper"] .missions-repo-main:focus-visible, .missions-panel[data-skin="paper"] .missions-repo-push:focus-visible, .missions-panel[data-skin="paper"] .missions-repo-remove:focus-visible { outline-color: var(--skin-ink); }
 .missions-panel[data-skin="paper"] .missions-repo-name { font-family: var(--skin-mono); color: var(--skin-ink); }
 .missions-panel[data-skin="paper"] .missions-repo-kind { border-color: var(--skin-line-strong); color: var(--skin-ink-3); }
 .missions-panel[data-skin="paper"] .missions-repo-branch { color: var(--skin-ink-2); font-family: var(--skin-mono); }
@@ -4552,6 +4556,14 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           h('path', { d: 'M8 8.4V2.8' }),
         )
       }
+      if (name === 'push') {
+        // An arrow leaving a tray: the branch's commits go to their remote.
+        return h('svg', common,
+          h('path', { d: 'M8 10.4V2.6' }),
+          h('path', { d: 'M5.4 5.2 8 2.6l2.6 2.6' }),
+          h('path', { d: 'M2.6 9.2v3.2a1 1 0 0 0 1 1h8.8a1 1 0 0 0 1-1V9.2' }),
+        )
+      }
       if (name === 'remove') {
         // A bin: the worktree's folder goes, its branch stays.
         return h('svg', common,
@@ -5925,11 +5937,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
      * row is the button — the tab's job is to get a repository open, not to
      * list it completely.
      *
-     * A worktree carries its two gestures at the end of the row: bring its
-     * branch into the main checkout, then remove its folder. The destructive
-     * one comes last, and both wait while either runs.
+     * A worktree carries its three gestures at the end of the row: send its
+     * branch to its remote, bring that branch into the main checkout, then
+     * remove the folder. The destructive one comes last, and all three wait
+     * while any of them runs.
      */
-    function RepositoryRow({ repository, now, onOpen, onAdopt, onRemove, busy = false, locked = false }) {
+    function RepositoryRow({ repository, now, onOpen, onPush, onAdopt, onRemove, busy = false, locked = false }) {
       const state = repositoryState(repository)
       const branch = repositoryBranch(repository)
       const commit = repositoryCommit(repository)
@@ -5940,6 +5953,14 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const main = repository.main ?? null
       const mainName = main?.name ?? null
       const mainPath = main?.path ?? null
+      // A checkout with no branch has nothing to send: the button stays there,
+      // disarmed, and its tooltip says why. The principal is not consulted —
+      // a push reads the worktree alone.
+      const hasBranch = !repository.detached && Boolean(repository.branch)
+      const upstream = repository.upstream ?? null
+      const pushTitle = hasBranch
+        ? (upstream ? `Push ${branch} to ${upstream}` : `Push ${branch} to origin and set its upstream`)
+        : 'This worktree has a detached HEAD: there is no branch to push'
       // The title says what the click does, not just where the main checkout
       // is: it moves a branch and removes this folder.
       const switchTitle = mainPath
@@ -5971,6 +5992,15 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         ),
         repository.kind === 'worktree'
           ? h(React.Fragment, null,
+              h('span', { className: 'missions-tip-anchor', 'data-tip': pushTitle },
+                h('button', {
+                  type: 'button',
+                  className: 'missions-repo-push',
+                  'aria-label': `Push the worktree ${repository.name}`,
+                  disabled: !hasBranch || locked,
+                  onClick: hasBranch ? () => onPush(repository) : undefined,
+                }, h(ActionIcon, { name: 'push' })),
+              ),
               h('span', { className: 'missions-tip-anchor', 'data-tip': switchTitle },
                 h('button', {
                   type: 'button',
@@ -6006,10 +6036,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
      * session storage: a view switch brings the choice back, the window
      * closing drops it.
      *
-     * It is the one tab that writes, and only through a worktree row's two
-     * buttons: a confirmed gesture, one POST, then the workspace read again.
-     * Reading it stays free — the scan is what the list costs, and it runs on
-     * every open.
+     * It is the one tab that writes, and only through a worktree row's three
+     * buttons: one POST per gesture, then the workspace read again. The two
+     * checkout gestures ask first; the push destroys nothing and goes in one
+     * click. Reading it stays free — the scan is what the list costs, and it
+     * runs on every open.
      *
      * The scan starts when the tab opens, not when the panel mounts: forty
      * clones are two git calls each, and a panel that scanned on every mount
@@ -6231,6 +6262,35 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setReload((value) => value + 1)
       }
 
+      // Sending a worktree's branch is the tab's third write, and the only one
+      // that leaves the machine. It asks nothing: it publishes what the line
+      // already names, destroys nothing, and the banner says what git did.
+      const pushWorktree = async (worktree) => {
+        if (!worktree?.name) return
+        const branch = worktree.branch || 'its branch'
+        const target = worktree.upstream ?? 'origin'
+        track('repository.push', worktree.name)
+        setGesture({ name: worktree.name, state: 'running', message: `Pushing ${branch} to ${target}…` })
+        try {
+          const { response, body } = await post(REPOSITORY_PUSH_URL, worktree.name, false)
+          if (!response.ok) throw new Error(body?.error ?? `push failed (${response.status})`)
+          const held = body.branch ?? branch
+          const upstream = body.upstream ?? target
+          setGesture({
+            name: worktree.name,
+            state: 'done',
+            message: body.pushed === false
+              ? `Nothing to push: ${held} is up to date with ${upstream}.`
+              : `Pushed ${held} to ${upstream}.`,
+          })
+        } catch (error) {
+          setGesture({ name: worktree.name, state: 'error', message: `Not pushed: ${error?.message ?? String(error)}` })
+        }
+        // A refusal changed nothing, a push moved the remote: read again anyway,
+        // so the row shows what git says and never a patched `ahead`.
+        setReload((value) => value + 1)
+      }
+
       const running = gesture?.state === 'running' ? gesture.name : null
 
       return h('div', { className: 'missions-repos' },
@@ -6282,6 +6342,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                       repository,
                       now,
                       onOpen,
+                      onPush: pushWorktree,
                       onAdopt: adoptWorktree,
                       onRemove: removeWorktree,
                       busy: running === repository.name,
@@ -7702,8 +7763,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               ? h(RepositoriesView, {
                   theme,
                   onOpen: openRepository,
-                  // The tab's two writes remove a folder: a drawer open on it
-                  // has nothing left to describe, so it closes with the worktree.
+                  // The tab's checkout gestures remove a folder: a drawer open
+                  // on it has nothing left to describe, so it closes with it.
                   onRemoved: (worktree) => { if (repository && repository.name === worktree.name) setRepository(null) },
                 })
               : tab === 'done'

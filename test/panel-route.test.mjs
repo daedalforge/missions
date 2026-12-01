@@ -1839,8 +1839,11 @@ function fauxGitRun(answers = {}) {
     const name = args[at + 1].split('/').pop()
     const command = args.slice(at + 2).join(' ')
     calls.push(`${name} ${command}`)
-    const answer = answers[`${name} ${command}`]
-    if (answer === undefined) throw Object.assign(new Error('commande imprévue'), { stderr: '' })
+    const entry = answers[`${name} ${command}`]
+    if (entry === undefined) throw Object.assign(new Error('commande imprévue'), { stderr: '' })
+    // Une réponse peut être une file : un geste qui relit l'état après avoir
+    // écrit a besoin de deux réponses différentes pour la même lecture.
+    const answer = Array.isArray(entry) ? entry.shift() : entry
     // Une `Error` en réponse est un échec de git : le module lit `stderr`.
     if (answer instanceof Error) throw Object.assign(answer, { stderr: answer.stderr ?? answer.message })
     return { stdout: answer, stderr: '' }
@@ -2145,6 +2148,123 @@ test('POST repositories/adopt rend le refus de l’état, avec son côté et ses
   assert.deepEqual(refused.body.files, ['yarn.lock'])
   assert.equal(refused.body.error, 'alpha has uncommitted changes (one file: yarn.lock) — commit or stash them first')
   assert.equal(calls.some((line) => line.includes(' switch ')), false, 'un refus n’écrit pas')
+})
+
+test('POST repositories/push envoie la branche d’un worktree, et refuse tout le reste', async (t) => {
+  const root = await workspace(t, ['alpha', { name: 'gamma', kind: 'worktree' }])
+  const { run, calls } = fauxGitRun({
+    'gamma status --porcelain=v2 --branch': [
+      '# branch.head gh-20-hover\n',
+      '# branch.head gh-20-hover\n# branch.upstream origin/gh-20-hover\n# branch.ab +0 -0\n',
+    ],
+    'gamma remote get-url origin': 'git@github.com:daedalforge/missions.git\n',
+    'gamma push --set-upstream origin gh-20-hover': '',
+  })
+  const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
+
+  // Un worktree jamais poussé : l'hôte pose l'amont d'`origin`, puis relit.
+  const ok = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
+  assert.equal(ok.status, 200)
+  assert.deepEqual(ok.body, {
+    ok: true,
+    pushed: true,
+    name: 'gamma',
+    branch: 'gh-20-hover',
+    upstream: 'origin/gh-20-hover',
+    ahead: 0,
+    behind: 0,
+  })
+  assert.equal(ok.headers['cache-control'], 'no-store', 'la réponse d’un geste ne se sert pas du cache')
+  assert.deepEqual(calls, [
+    'gamma status --porcelain=v2 --branch',
+    'gamma remote get-url origin',
+    'gamma push --set-upstream origin gh-20-hover',
+    'gamma status --porcelain=v2 --branch',
+  ])
+
+  // La route n'accepte qu'un POST : la lire n'est pas un geste.
+  const get = await call(handler, { path: '/missions/api/repositories/push' })
+  assert.equal(get.status, 405)
+  assert.equal(get.headers.allow, 'POST')
+
+  // Un nom absent, un nom qui sort de la racine, un dépôt inconnu, un clone.
+  const missing = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: {} })
+  assert.equal(missing.status, 400)
+  assert.match(missing.body.error, /invalid repository name/)
+  const traversal = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: '../etc' } })
+  assert.equal(traversal.status, 400)
+  const unknown = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'ghost' } })
+  assert.equal(unknown.status, 404)
+  const clone = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'alpha' } })
+  assert.equal(clone.status, 400)
+  assert.equal(clone.body.error, 'alpha is not a worktree: it has no branch to push')
+  assert.equal(calls.filter((line) => line.startsWith('gamma push') || line.startsWith('alpha push')).length, 1, 'un seul envoi, celui du worktree')
+})
+
+test('POST repositories/push rend une branche à jour sans lancer git', async (t) => {
+  const root = await workspace(t, [{ name: 'gamma', kind: 'worktree' }])
+  const { run, calls } = fauxGitRun({
+    'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n# branch.upstream origin/gh-20-hover\n# branch.ab +0 -0\n',
+  })
+  const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
+
+  const ok = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
+
+  assert.equal(ok.status, 200)
+  assert.deepEqual(ok.body, {
+    ok: true,
+    pushed: false,
+    upToDate: true,
+    name: 'gamma',
+    branch: 'gh-20-hover',
+    upstream: 'origin/gh-20-hover',
+    behind: 0,
+  }, 'l’état suffit : la route ne paie aucun processus d’envoi')
+  assert.deepEqual(calls, ['gamma status --porcelain=v2 --branch'], 'zéro appel push')
+})
+
+test('POST repositories/push nomme l’état qui l’empêche, et n’écrit rien', async (t) => {
+  const root = await workspace(t, [{ name: 'gamma', kind: 'worktree' }])
+  const refus = async (answers) => {
+    const { run, calls } = fauxGitRun(answers)
+    const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
+    const response = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
+    return { response, calls }
+  }
+
+  // Un HEAD détaché n'a pas de branche à envoyer : la route refuse avant git.
+  const detache = await refus({ 'gamma status --porcelain=v2 --branch': '# branch.head (detached)\n' })
+  assert.equal(detache.response.status, 409)
+  assert.equal(detache.response.body.error, 'the worktree gamma is detached: there is no branch to push')
+  assert.deepEqual(detache.calls, ['gamma status --porcelain=v2 --branch'], 'aucun envoi pour un détaché')
+
+  // Un worktree sans `origin` ni amont n'a aucun remote où aller.
+  const sansOrigin = await refus({
+    'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n',
+    'gamma remote get-url origin': Object.assign(new Error('absent'), { stderr: "fatal: No such remote 'origin'\n" }),
+  })
+  assert.equal(sansOrigin.response.status, 409)
+  assert.equal(sansOrigin.response.body.error, 'the worktree gamma has no origin remote to push to')
+  assert.equal(sansOrigin.calls.some((line) => line.startsWith('gamma push')), false)
+
+  // Un état que git ne sait pas lire n'est pas un refus de la machine : 502.
+  const illisible = await refus({
+    'gamma status --porcelain=v2 --branch': Object.assign(new Error('cassé'), { stderr: 'fatal: not a git repository\n' }),
+  })
+  assert.equal(illisible.response.status, 502)
+  assert.equal(illisible.response.body.error, 'git cannot read gamma')
+  assert.deepEqual(illisible.calls, ['gamma status --porcelain=v2 --branch'])
+
+  // Un refus de git garde sa dernière ligne, et la route la rend telle quelle.
+  const refuse = await refus({
+    'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n# branch.upstream origin/gh-20-hover\n# branch.ab +2 -0\n',
+    'gamma push': Object.assign(new Error('refus'), {
+      stderr: 'fatal: [rejected] gh-20-hover -> gh-20-hover (non-fast-forward)\nfatal: failed to push some refs\n',
+    }),
+  })
+  assert.equal(refuse.response.status, 502)
+  assert.equal(refuse.response.body.error, 'failed to push some refs')
+  assert.deepEqual(refuse.calls, ['gamma status --porcelain=v2 --branch', 'gamma push'])
 })
 
 test('GET repositories/tree n’existe plus : la route répond 404', async (t) => {
