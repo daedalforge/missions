@@ -195,7 +195,7 @@ Chaque exécution travaille dans `~/projects/<clone>-<CLÉ>` — un enfant direc
 de `~/projects`, dérivé du clone et de la clé — et le clone reste sur sa base,
 réservé aux tests manuels avant validation. Le panneau nomme ce chemin dans le
 prompt d'exécution, dans celui des remontées de PR, dans celui de la session
-libre et dans celui de la découpe ; `missions/<dossier>/` et `playbook/`
+libre, dans celui de la validation et dans celui de la découpe ; `missions/<dossier>/` et `playbook/`
 restent dans le clone, que le panneau lit. Une mission découpée garde le même
 worktree : il reste sur la branche d'origine, qui est la dernière partie de la
 pile.
@@ -227,12 +227,51 @@ rassemblent les remarques, corrigent la branche concernée sans rien publier,
 soumettent leur liste au demandeur et n'écrivent — commit, push, réponses —
 qu'après sa validation ; elles ne mergent pas et ne résolvent aucun fil.
 
+### Valider une mission (toutes étapes)
+
+Le volet porte un bouton **Validate the mission** sur toute mission ouverte dont
+la board est GitHub : le clic ouvre une session dédiée sur
+`validationSessionPrompt(mission)`, qui ne joue aucune étape et ne déplace pas
+le ticket. La session relit le ticket au CLI, commentaires compris, puis le
+dossier de la mission (`mission.yml`, journal, checklist) et le terrain — le
+clone du projet sur sa base, le worktree de la mission, et les fichiers, routes,
+fonctions et tests que la fiche cite, avec `file:line`. Elle juge la cohérence
+business (le problème et pour qui, l'objectif, le périmètre dedans et dehors,
+des critères vérifiables et non contradictoires, les décisions manquantes,
+l'estimation, l'accord du corps avec l'état, les labels, le jalon et les
+commentaires) et la cohérence technique (le code cité existe-t-il, l'approche
+est-elle faisable dans ce dépôt, les tests sont-ils possibles, le geste
+duplique-t-il un existant, qu'est-ce qui bloque l'exécution).
+
+`missions/gabarit-mission.md` et les règles du cadrage sont des repères, pas une
+grille : un ticket écrit autrement mais complet n'est pas un constat, un ticket
+conforme au gabarit mais qui se contredit en est un, et aucun constat ne porte
+sur la forme seule (titres, ordre des sections, puces).
+
+La session présente une liste numérotée — un constat par ligne, avec sa nature,
+sa gravité, sa preuve, la correction proposée et le geste attendu — ou
+« aucun constat », preuves de lecture à l'appui, et **s'arrête**. Aucune ligne
+ne s'applique avant la validation explicite du demandeur, ligne par ligne : une
+ligne refusée reste dehors, la liste se re-présente avec ce qui reste. Après
+l'accord seulement, et pour les lignes validées seules, elle corrige le corps du
+ticket (`gh issue edit --body-file`, le reste préservé), poste un commentaire
+daté qui enregistre la validation, et écrit la section de validation au journal
+et à la checklist. Elle ne touche ni au code, ni à un commit, ni à un push, ni à
+une PR ; elle ne déplace ni le statut, ni les labels, ni la priorité, les
+points, le jalon ou l'assigné. La fusion et la fermeture restent les gestes du
+demandeur.
+
+Le bouton est absent d'une mission `done` et d'une board Jira : la session lit
+un ticket avec `gh`, et un bouton qui échoue toujours serait un bouton mort. Une
+lecture Jira servie par l'hôte (le jeton reste chez lui) est un ticket à part.
+
 **Depuis le panneau** : le volet de détail se lit en trois onglets —
 **Details** (propriétés et champs ci-dessous), **Journal** et **Checklist** —
 et les actions restent en pied de volet, sous les onglets. Elles tiennent en une
-seule rangée d'icônes — ouvrir le ticket, vérifier les remontées d'une PR,
-découper la PR en plusieurs, démarrer une session libre, fermer le checkout
-local, archiver une mission terminée, démarrer la session de l'étape — et
+seule rangée d'icônes — ouvrir le ticket, valider la mission, vérifier les
+remontées d'une PR, découper la PR en plusieurs, démarrer une session libre,
+fermer le checkout local, archiver une mission terminée, démarrer la session de
+l'étape — et
 chaque bouton porte son nom dans
 une infobulle (`title`) comme dans
 son libellé accessible (`aria-label`) : l'icône se reconnaît au survol et au
