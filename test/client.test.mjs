@@ -592,7 +592,7 @@ test('le prompt n’est plus construit en ligne dans le gabarit du volet', async
   assert.match(SOURCE, /const VALIDATION_BRIEF =/)
   assert.match(SOURCE, /const validationLabel = 'Validate the mission'/)
   assert.match(SOURCE, /h\(ActionIcon, \{ name: 'audit' \}\)/)
-  assert.match(SOURCE, /mission\.state === 'ready' && \(mission\.tracker === 'github' \|\| mission\.tracker === 'jira'\)/)
+  assert.match(SOURCE, /stateInRange\(mission\.state, 'ready', 'in-review'\) && \(mission\.tracker === 'github' \|\| mission\.tracker === 'jira'\)/)
 })
 
 /** Le bouton de session libre du volet, ou null quand la mission n'en rend pas. */
@@ -681,38 +681,40 @@ function boutonValidationMission(tree) {
   return boutonGeste(tree, 'Validate the mission')
 }
 
-test('le volet rend « Validate the mission » sur une mission prête, GitHub ou Jira', () => {
-  // Given une mission dans la phase « ready for dev », sur les deux boards
+test('le volet rend « Validate the mission » de ready à la revue, GitHub ou Jira', () => {
+  // Given une mission prête, en cours ou en revue, sur les deux boards
   // When le volet rend sa rangée d'actions
   // Then le geste de validation est là, nommé comme ses voisins
   for (const tracker of ['github', 'jira']) {
-    const { tree } = monterVolet({ ...MISSION, state: 'ready', tracker, updatedAt: MISSION.updated })
-    const bouton = boutonValidationMission(tree)
-    assert.ok(bouton, `le bouton de validation doit être rendu pour ${tracker} en ready`)
-    assert.equal(bouton.props.className, 'missions-action missions-action--icon')
-    assert.doesNotMatch(bouton.props.className, /--primary/)
-    assert.notEqual(bouton.props.disabled, true)
-    assert.equal(infobulleDe(tree, bouton), 'Validate the mission')
-    assert.equal(bouton.props['aria-label'], 'Validate the mission')
-    assert.equal(bouton.props.title, undefined, 'plus de title natif')
-    assert.equal(textOf(bouton), '', 'le bouton ne porte pas de texte')
-    assert.equal(findAll(bouton, 'svg').length, 1, 'le bouton porte une icône')
+    for (const state of ['ready', 'in-progress', 'in-review']) {
+      const { tree } = monterVolet({ ...MISSION, state, tracker, updatedAt: MISSION.updated })
+      const bouton = boutonValidationMission(tree)
+      assert.ok(bouton, `le bouton de validation doit être rendu pour ${tracker} en ${state}`)
+      assert.equal(bouton.props.className, 'missions-action missions-action--icon')
+      assert.doesNotMatch(bouton.props.className, /--primary/)
+      assert.notEqual(bouton.props.disabled, true)
+      assert.equal(infobulleDe(tree, bouton), 'Validate the mission')
+      assert.equal(bouton.props['aria-label'], 'Validate the mission')
+      assert.equal(bouton.props.title, undefined, 'plus de title natif')
+      assert.equal(textOf(bouton), '', 'le bouton ne porte pas de texte')
+      assert.equal(findAll(bouton, 'svg').length, 1, 'le bouton porte une icône')
+    }
   }
 })
 
-test('le bouton de validation est absent avant et après ready, et sans board', () => {
-  // Given chaque état hors de la phase ready, puis une mission sans board
+test('le bouton de validation est absent avant ready, après la revue, et sans board', () => {
+  // Given chaque état hors de la fenêtre ready → in-review, puis une mission sans board
   // When le volet rend sa rangée
-  // Then aucune validation n'est offerte : le geste est une porte du cadrage
-  for (const state of ['to-refine', 'in-progress', 'in-review', 'ready-for-prod', 'done']) {
+  // Then aucune validation n'est offerte : la fenêtre est cadrée
+  for (const state of ['to-refine', 'ready-for-prod', 'done']) {
     const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
     assert.equal(boutonValidationMission(tree), null, `aucune validation en ${state}`)
   }
 
-  const jira = monterVolet({ ...MISSION, tracker: 'jira', state: 'in-progress', updatedAt: MISSION.updated }).tree
-  assert.equal(boutonValidationMission(jira), null, 'aucune validation d’une board Jira hors ready')
+  const jira = monterVolet({ ...MISSION, tracker: 'jira', state: 'ready-for-prod', updatedAt: MISSION.updated }).tree
+  assert.equal(boutonValidationMission(jira), null, 'aucune validation d’une board Jira après la revue')
 
-  const sansBoard = monterVolet({ ...MISSION, state: 'ready', tracker: null, updatedAt: MISSION.updated }).tree
+  const sansBoard = monterVolet({ ...MISSION, state: 'in-progress', tracker: null, updatedAt: MISSION.updated }).tree
   assert.equal(boutonValidationMission(sansBoard), null, 'aucune validation sans board lisible')
 })
 
@@ -801,6 +803,7 @@ test('chaque geste de la rangée ne porte que son icône, nommée', () => {
   assert.deepEqual(gestes.map(nomDuGeste), [
     'Pin',
     'Open on the tracker',
+    'Validate the mission',
     'Start a free session',
     'Check the PR feedback',
     'Split into several PRs',

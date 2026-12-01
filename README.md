@@ -216,15 +216,16 @@ déclaration la laisse telle quelle. La punaise est le premier bouton du pied du
 volet : elle ne dépend ni de l'état ni de la déclaration de la mission, et son
 propre refus (un `pins.yml` cassé) laisse l'affichage en place en le disant.
 
-Le pied du volet porte aussi **Validate the mission** sur une mission **prête**
-(`ready`), d'une board GitHub ou Jira : il ouvre une session qui relit le
-ticket — au CLI sur GitHub, par la route de l'hôte sur Jira, le jeton restant
-chez l'hôte —, son dossier et le terrain — le clone, la branche, le worktree,
-les fichiers et routes que la fiche cite —, juge la cohérence business et
-technique, relève les incohérences, les oublis et les manques, et présente une
-liste numérotée de constats, chacun avec sa gravité, sa preuve et la correction
-proposée. Le bouton n'apparaît qu'à cette porte : ni avant (`to-refine`), ni
-après (`in-progress`, `in-review`, `ready-for-prod`, `done`). La session
+Le pied du volet porte aussi **Validate the mission** sur une mission **cadrée**,
+de `ready` à `in-review` (`ready`, `in-progress` ou `in-review`), d'une board
+GitHub ou Jira : il ouvre une session qui relit le ticket — au CLI sur GitHub,
+par la route de l'hôte sur Jira, le jeton restant chez l'hôte —, son dossier et
+le terrain — le clone, la branche, le worktree, les fichiers et routes que la
+fiche cite —, juge la cohérence business et technique, relève les incohérences,
+les oublis et les manques, et présente une liste numérotée de constats, chacun
+avec sa gravité, sa preuve et la correction proposée. Le bouton n'apparaît qu'à
+cette fenêtre : ni avant (`to-refine`), ni après la revue (`ready-for-prod`,
+`done`). La session
 s'arrête après la liste : aucune ligne ne s'applique avant l'accord explicite
 du demandeur, ligne par ligne. Après l'accord seulement, et pour les lignes
 validées seules, elle corrige le corps du ticket (le reste préservé), poste un

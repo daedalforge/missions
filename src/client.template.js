@@ -4002,11 +4002,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     h('button', { type: 'button', className: 'missions-action missions-action--icon', disabled: true, 'aria-label': 'No tracker link' }, h(ActionIcon, { name: 'tracker' })),
                   ),
               // The validation session rereads the ticket against the
-              // repository, on the ready gate only: before the work starts, never
-              // before it is framed and never after it has begun. GitHub is read
-              // with `gh`, Jira through the panel's host routes (the token stays
-              // host-side): both boards offer the gesture.
-              mission.state === 'ready' && (mission.tracker === 'github' || mission.tracker === 'jira')
+              // repository, from the ready gate through the review: never before
+              // the mission is framed, never after the review closes. GitHub is
+              // read with `gh`, Jira through the panel's host routes (the token
+              // stays host-side): both boards offer the gesture.
+              stateInRange(mission.state, 'ready', 'in-review') && (mission.tracker === 'github' || mission.tracker === 'jira')
                 ? h('span', { className: 'missions-tip-anchor', 'data-tip': validationLabel },
                     h('button', {
                       type: 'button',

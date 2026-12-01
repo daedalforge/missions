@@ -227,13 +227,14 @@ rassemblent les remarques, corrigent la branche concernée sans rien publier,
 soumettent leur liste au demandeur et n'écrivent — commit, push, réponses —
 qu'après sa validation ; elles ne mergent pas et ne résolvent aucun fil.
 
-### Valider une mission (phase ready)
+### Valider une mission (de ready à la revue)
 
-Le volet porte un bouton **Validate the mission** sur une mission **prête**
-(`ready`), d'une board GitHub ou Jira : le clic ouvre une session dédiée sur
+Le volet porte un bouton **Validate the mission** sur une mission **cadrée**,
+de `ready` à `in-review` (`ready`, `in-progress` ou `in-review`), d'une board
+GitHub ou Jira : le clic ouvre une session dédiée sur
 `validationSessionPrompt(mission)`, qui ne joue aucune étape et ne déplace pas
-le ticket. Le bouton n'apparaît qu'à cette porte : ni avant (`to-refine`), ni
-après (`in-progress`, `in-review`, `ready-for-prod`, `done`).
+le ticket. Le bouton n'apparaît qu'à cette fenêtre : ni avant (`to-refine`), ni
+après la revue (`ready-for-prod`, `done`).
 
 La session relit le ticket — au CLI sur GitHub, par la route de l'hôte sur
 Jira, le jeton restant chez l'hôte —, commentaires compris, puis le dossier de
