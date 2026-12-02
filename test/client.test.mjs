@@ -585,6 +585,14 @@ test('le prompt n’est plus construit en ligne dans le gabarit du volet', async
   assert.match(template, /const freePrompt = freeSessionPrompt\(mission\)/)
   assert.match(SOURCE, /function freeSessionPrompt\(mission = \{\}\)/)
   assert.match(SOURCE, /const FREE_BRIEF =/)
+  // La session de validation suit le même chemin : prompt dans lib/view.js, bouton
+  // dans le gabarit, et le libellé du geste.
+  assert.match(template, /const validationPrompt = validationSessionPrompt\(mission\)/)
+  assert.match(SOURCE, /function validationSessionPrompt\(mission = \{\}\)/)
+  assert.match(SOURCE, /const VALIDATION_BRIEF =/)
+  assert.match(SOURCE, /const validationLabel = 'Validate the mission'/)
+  assert.match(SOURCE, /h\(ActionIcon, \{ name: 'audit' \}\)/)
+  assert.match(SOURCE, /stateInRange\(mission\.state, 'ready', 'in-review'\) && \(mission\.tracker === 'github' \|\| mission\.tracker === 'jira'\)/)
 })
 
 /** Le bouton de session libre du volet, ou null quand la mission n'en rend pas. */
@@ -668,6 +676,125 @@ test('la rangée du pied aligne les icônes sur une seule ligne', () => {
   assert.match(regle('.missions-drawer-foot'), /flex-direction: column/)
 })
 
+/** Le bouton de validation de la mission, ou null quand la mission n'en rend pas. */
+function boutonValidationMission(tree) {
+  return boutonGeste(tree, 'Validate the mission')
+}
+
+test('le volet rend « Validate the mission » de ready à la revue, GitHub ou Jira', () => {
+  // Given une mission prête, en cours ou en revue, sur les deux boards
+  // When le volet rend sa rangée d'actions
+  // Then le geste de validation est là, nommé comme ses voisins
+  for (const tracker of ['github', 'jira']) {
+    for (const state of ['ready', 'in-progress', 'in-review']) {
+      const { tree } = monterVolet({ ...MISSION, state, tracker, updatedAt: MISSION.updated })
+      const bouton = boutonValidationMission(tree)
+      assert.ok(bouton, `le bouton de validation doit être rendu pour ${tracker} en ${state}`)
+      assert.equal(bouton.props.className, 'missions-action missions-action--icon')
+      assert.doesNotMatch(bouton.props.className, /--primary/)
+      assert.notEqual(bouton.props.disabled, true)
+      assert.equal(infobulleDe(tree, bouton), 'Validate the mission')
+      assert.equal(bouton.props['aria-label'], 'Validate the mission')
+      assert.equal(bouton.props.title, undefined, 'plus de title natif')
+      assert.equal(textOf(bouton), '', 'le bouton ne porte pas de texte')
+      assert.equal(findAll(bouton, 'svg').length, 1, 'le bouton porte une icône')
+    }
+  }
+})
+
+test('le bouton de validation est absent avant ready, après la revue, et sans board', () => {
+  // Given chaque état hors de la fenêtre ready → in-review, puis une mission sans board
+  // When le volet rend sa rangée
+  // Then aucune validation n'est offerte : la fenêtre est cadrée
+  for (const state of ['to-refine', 'ready-for-prod', 'done']) {
+    const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
+    assert.equal(boutonValidationMission(tree), null, `aucune validation en ${state}`)
+  }
+
+  const jira = monterVolet({ ...MISSION, tracker: 'jira', state: 'ready-for-prod', updatedAt: MISSION.updated }).tree
+  assert.equal(boutonValidationMission(jira), null, 'aucune validation d’une board Jira après la revue')
+
+  const sansBoard = monterVolet({ ...MISSION, state: 'in-progress', tracker: null, updatedAt: MISSION.updated }).tree
+  assert.equal(boutonValidationMission(sansBoard), null, 'aucune validation sans board lisible')
+})
+
+test('le clic sur la validation ouvre une session avec le prompt de validation, sans envoi', async () => {
+  const captures = []
+  const services = {
+    getService: (name) =>
+      name === 'uiWorkspace'
+        ? { startSession: (id, options) => captures.push({ id, options }) }
+        : null,
+  }
+  const { tree } = monterVolet(
+    {
+      ...MISSION,
+      state: 'ready',
+      repo: '~/projects/missions',
+      url: 'https://github.com/daedalforge/missions/issues/42',
+      updatedAt: MISSION.updated,
+    },
+    { services, workspaceId: 'w' },
+  )
+
+  // When le demandeur clique sur la validation
+  await boutonValidationMission(tree).props.onClick()
+
+  // Then une session est préremplie avec le prompt de validation seul
+  assert.equal(captures.length, 1)
+  assert.equal(captures[0].id, 'w')
+  assert.deepEqual(Object.keys(captures[0].options), ['prompt'])
+  const prompt = captures[0].options.prompt
+  assert.match(prompt, /Tu ne fais que la validation du besoin de la mission/)
+  assert.match(prompt, /gh issue view 42 -R daedalforge\/missions --json [^\n]*comments/)
+  // Then le ticket est la seule source : ni dossier, ni journal, ni checklist,
+  // ni dépôt, ni playbook
+  assert.doesNotMatch(prompt, /Playbook à lire|Journal de mission|Checklist de mission|Dépôt du projet/)
+  assert.match(prompt, /Type : feat/)
+  assert.match(prompt, /Priorité : high/)
+  // Then ce n'est pas le prompt d'étape : aucune étape n'est jouée
+  assert.doesNotMatch(prompt, /Étape en cours/)
+})
+
+test('le clic sur la validation d’une mission Jira ouvre le prompt des routes du panneau', async () => {
+  const captures = []
+  const services = {
+    getService: (name) =>
+      name === 'uiWorkspace'
+        ? { startSession: (id, options) => captures.push({ id, options }) }
+        : null,
+  }
+  const { tree } = monterVolet(
+    {
+      ...MISSION,
+      key: 'EX-1207',
+      folder: 'EX-1207',
+      state: 'ready',
+      tracker: 'jira',
+      repo: '~/projects/backend',
+      url: 'https://example.atlassian.net/browse/EX-1207',
+      updatedAt: MISSION.updated,
+    },
+    { services, workspaceId: 'w' },
+  )
+
+  await boutonValidationMission(tree).props.onClick()
+
+  assert.equal(captures.length, 1)
+  assert.deepEqual(Object.keys(captures[0].options), ['prompt'])
+  const prompt = captures[0].options.prompt
+  // Then le ticket se lit par la route hôte, jamais par `gh`
+  assert.match(prompt, /curl -sS "\$DSH_WEB_URL\/missions\/api\/ticket\?key=EX-1207"/)
+  assert.doesNotMatch(prompt, /gh issue view/)
+  // Then les écritures passent par les routes, une correction ciblée à la fois
+  assert.match(prompt, /\/missions\/api\/ticket\/body/)
+  assert.match(prompt, /\/missions\/api\/ticket\/comment/)
+  assert.match(prompt, /expectedUpdated/)
+  // Then aucun fichier local, aucune étape
+  assert.doesNotMatch(prompt, /Journal de mission|Checklist de mission|Dépôt du projet|Playbook à lire/)
+  assert.doesNotMatch(prompt, /Étape en cours/)
+})
+
 test('chaque geste de la rangée ne porte que son icône, nommée', () => {
   const { tree } = monterVolet({
     ...MISSION,
@@ -680,6 +807,7 @@ test('chaque geste de la rangée ne porte que son icône, nommée', () => {
   assert.deepEqual(gestes.map(nomDuGeste), [
     'Pin',
     'Open on the tracker',
+    'Validate the mission',
     'Start a free session',
     'Check the PR feedback',
     'Split into several PRs',
@@ -1155,6 +1283,7 @@ const MISSION = {
   key: 'MIS-42', project: 'missions', projectName: 'Missions', title: 'Reload onglet mission',
   type: 'feat', state: 'in-progress', priority: 'high', epic: null, points: null,
   updated: '2026-11-11T10:00:00Z', folder: '/w/missions/MIS-42', branch: 'fix/mis-42', base: 'main',
+  tracker: 'github',
 }
 
 test('chaque carte porte un repère de priorité qui se lit sans la couleur', () => {
@@ -8609,7 +8738,7 @@ test('le relevé se lit comme un rapport : gestes rangés, verdicts, jamais util
   // Le détail retenu s'affiche, les jamais utilisés se comptent, et le geste
   // retiré garde son compte dans une section à part.
   assert.match(texte, /in-review ×4/)
-  assert.match(texte, /Never used \(54\)/)
+  assert.match(texte, /Never used \(55\)/)
   assert.match(texte, /Retired/)
   assert.match(texte, /old.gesture/)
   assert.match(texte, /Dashboard tab/)
@@ -8625,7 +8754,7 @@ test('un relevé absent, vide ou corrompu ne se confondent pas', () => {
   // porte n'est pas franchie — donc une recommandation serait un mensonge.
   const zero = monterUsage({ version: 1, startedAt: USAGE_AGO(2), elements: {} })
   assert.match(textOf(zero.inner), /0 gestures counted/)
-  assert.match(textOf(zero.inner), /Never used \(57\)/)
+  assert.match(textOf(zero.inner), /Never used \(58\)/)
   assert.match(textOf(zero.inner), /No verdict yet: the tally needs 7 days and 20 gestures/)
 
   // Un fichier illisible se dit corrompu, il ne se fait pas passer pour vide.
@@ -9115,6 +9244,14 @@ test('blocage, déclaration, session et remontées comptent un seul POST', async
     spy.geste('mission.session')
     await remontees.props.onClick().catch(() => {})
     spy.geste('mission.feedback-session')
+
+    // La validation de la mission est offerte sur une mission GitHub ouverte,
+    // dans n'importe quel état : elle compte son propre geste.
+    const aValider = monterVoletAvec({ ...MISSION, state: 'ready' })
+    const valider = boutonValidationMission(aValider.inner)
+    assert.ok(valider, 'la validation est rendue hors revue')
+    await valider.props.onClick().catch(() => {})
+    spy.geste('mission.validation-session')
   } finally {
     spy.restore()
   }
@@ -12262,13 +12399,14 @@ test('chaque bouton à icône seule, dans tous les volets, est nommé par un dat
   assert.ok(muets >= 15, 'l’inventaire monte bien tous les gestes muets des volets')
 })
 
-test('l’inventaire couvre les vingt-trois gestes muets, y compris ceux de l’éditeur de workflow', () => {
+test('l’inventaire couvre les vingt-quatre gestes muets, y compris ceux de l’éditeur de workflow', () => {
   // La fiche en comptait dix-neuf : la bascule « Bring … into … » du worktree,
   // icône seule elle aussi, manquait à l'appel, la validation des collègues est
-  // arrivée avec la revue, et l'envoi du worktree avec MIS-119.
+  // arrivée avec la revue, l'envoi du worktree avec MIS-119, et la validation
+  // de la mission avec MIS-125.
   // Given le bundle livré
   // Then il porte un déclencheur par geste muet, et les quatre croix muettes
-  assert.equal((SOURCE.match(/'data-tip':/g) ?? []).length, 23, 'vingt-trois déclencheurs, un par geste muet')
+  assert.equal((SOURCE.match(/'data-tip':/g) ?? []).length, 24, 'vingt-quatre déclencheurs, un par geste muet')
   assert.equal(
     (SOURCE.match(/className: 'missions-drawer-close'[^}]*'data-tip': 'Close'/g) ?? []).length,
     3,

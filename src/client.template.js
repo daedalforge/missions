@@ -3210,12 +3210,16 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // Cutting the mission's PR into a stack is the review's gesture: the
       // session reads the commits, confirms the cuts, and writes the list.
       const splitLabel = 'Split into several PRs'
+      // The validation session rereads the ticket against the repository and
+      // writes nothing before the requester's line-by-line accord.
+      const validationLabel = 'Validate the mission'
       // Every prompt lives in `lib/view.js`, inlined into this bundle: the
       // drawer only picks which one a button sends.
       const prompt = missionSessionPrompt(mission)
       const feedbackPrompt = feedbackSessionPrompt(mission)
       const freePrompt = freeSessionPrompt(mission)
       const splitPrompt = splitSessionPrompt(mission)
+      const validationPrompt = validationSessionPrompt(mission)
 
       // DSH tears the panel down the moment a session opens (`replaceMain` closes
       // it), so a note written after a successful click lives under 50 ms: long
@@ -3250,6 +3254,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // Same gesture again, with the prompt that plays no step and writes
       // nothing: a question, not work on the ticket.
       const startFreeSession = () => openSession(freePrompt)
+      // The validation session reads the ticket and the repository, lists the
+      // findings and stops: nothing is written before the requester's accord.
+      const startValidationSession = () => {
+        track('mission.validation-session')
+        return openSession(validationPrompt)
+      }
       // The split session cuts the mission's PR into a stack: it is the only
       // session allowed to write `branches:`, and it stops before every
       // requester gesture.
@@ -3991,6 +4001,21 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 : h('span', { className: 'missions-tip-anchor', 'data-tip': 'No tracker link' },
                     h('button', { type: 'button', className: 'missions-action missions-action--icon', disabled: true, 'aria-label': 'No tracker link' }, h(ActionIcon, { name: 'tracker' })),
                   ),
+              // The validation session rereads the ticket against the
+              // repository, from the ready gate through the review: never before
+              // the mission is framed, never after the review closes. GitHub is
+              // read with `gh`, Jira through the panel's host routes (the token
+              // stays host-side): both boards offer the gesture.
+              stateInRange(mission.state, 'ready', 'in-review') && (mission.tracker === 'github' || mission.tracker === 'jira')
+                ? h('span', { className: 'missions-tip-anchor', 'data-tip': validationLabel },
+                    h('button', {
+                      type: 'button',
+                      className: 'missions-action missions-action--icon',
+                      onClick: startValidationSession,
+                      'aria-label': validationLabel,
+                    }, h(ActionIcon, { name: 'audit' })),
+                  )
+                : null,
               mission.translations && stateInRange(mission.state, 'in-progress', 'in-review')
                 ? h('span', {
                     className: 'missions-tip-anchor',
@@ -4494,6 +4519,14 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         return h('svg', common,
           h('circle', { cx: 8, cy: 8, r: 6 }),
           h('path', { d: 'M5.3 8.2 7.2 10.1 10.8 6.1' }),
+        )
+      }
+      if (name === 'audit') {
+        // A magnifier: the validation session rereads the ticket against the
+        // repository, and reports what it finds.
+        return h('svg', common,
+          h('circle', { cx: 7.1, cy: 7.1, r: 4.1 }),
+          h('path', { d: 'M10.2 10.2 13.6 13.6' }),
         )
       }
       if (name === 'close') {

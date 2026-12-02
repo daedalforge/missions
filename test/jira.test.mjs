@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
 
-import { create, epics, forgetToken, latestComment, list, setBlocked, setPoints, setPriority } from '../lib/trackers/jira.js'
+import { addComment, create, epics, forgetToken, latestComment, list, readTicket, replaceInDescription, setBlocked, setPoints, setPriority } from '../lib/trackers/jira.js'
 
 const PROJECT = {
   id: 'alpha',
@@ -143,6 +143,7 @@ test('Jira issues are normalized through the project map', async () => {
     priority: 'high',
     points: 5,
     repo: null,
+    tracker: 'jira',
     translations: null,
     epic: 'EX-1000 · Épic EX-1000',
     url: 'https://example.atlassian.net/browse/EX-1207',
@@ -713,4 +714,197 @@ test('create écrit la première forme native quand la carte en accepte plusieur
   await create(project, { title: 'T', type: 'story', priority: 'normal' }, { fetchImpl })
 
   assert.deepEqual(calls[0].fields.issuetype, { name: 'Story' })
+})
+
+test('readTicket rend la fiche, la description aplatie et les commentaires', async () => {
+  const fetchImpl = async (url) => {
+    const href = String(url)
+    if (href.includes('/comment')) {
+      return response({
+        total: 1,
+        comments: [{
+          id: 'c1',
+          author: { displayName: 'Ada' },
+          created: '2026-12-01T10:00:00Z',
+          body: {
+            type: 'doc',
+            version: 1,
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Un commentaire' }] }],
+          },
+        }],
+      })
+    }
+    return response({
+      key: 'EX-1207',
+      fields: {
+        summary: 'Une mission',
+        status: { name: 'Ready to Dev' },
+        issuetype: { name: 'Story' },
+        priority: { name: 'High' },
+        labels: ['blocked'],
+        assignee: { displayName: 'Ada' },
+        reporter: { displayName: 'Bob' },
+        parent: { key: 'EX-1000', fields: { summary: 'Fondations' } },
+        created: '2026-12-01T09:00:00.000+0000',
+        updated: '2026-12-01T12:00:00.000+0000',
+        customfield_10016: 3,
+        description: {
+          type: 'doc',
+          version: 1,
+          content: [
+            { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Contexte' }] },
+            { type: 'paragraph', content: [{ type: 'text', text: 'Le besoin.' }] },
+          ],
+        },
+      },
+    })
+  }
+
+  const ticket = await readTicket(PROJECT, 'EX-1207', { fetchImpl })
+
+  assert.equal(ticket.state, 'ready')
+  assert.equal(ticket.rawState, 'Ready to Dev')
+  assert.equal(ticket.type, 'story')
+  assert.equal(ticket.priority, 'high')
+  assert.equal(ticket.points, 3)
+  assert.equal(ticket.assignee, 'Ada')
+  assert.equal(ticket.reporter, 'Bob')
+  assert.equal(ticket.created, '2026-12-01T09:00:00.000+0000')
+  assert.equal(ticket.epic, 'EX-1000 · Fondations')
+  assert.match(ticket.description, /Contexte\nLe besoin\./)
+  assert.deepEqual(ticket.comments.map((comment) => [comment.author, comment.body]), [['Ada', 'Un commentaire']])
+  assert.match(ticket.comments[0].url, /browse\/EX-1207\?focusedCommentId=c1/)
+})
+
+test('replaceInDescription corrige un passage exact et préserve le reste de l’ADF', async () => {
+  let description = {
+    type: 'doc',
+    version: 1,
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Le ' },
+          { type: 'text', text: 'besoin', marks: [{ type: 'strong' }] },
+          { type: 'text', text: ' est flou.' },
+        ],
+      },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Garde ceci.' }] },
+    ],
+  }
+  let updated = 't1'
+  const puts = []
+  const fetchImpl = async (url, init = {}) => {
+    if (init.method === 'PUT') {
+      const body = JSON.parse(init.body)
+      puts.push(body)
+      description = body.fields.description
+      updated = 't2'
+      return response(undefined, { status: 204 })
+    }
+    return response({ key: 'EX-1207', fields: { description, updated } })
+  }
+
+  const result = await replaceInDescription(PROJECT, 'EX-1207', {
+    find: 'est flou.',
+    replace: 'est clair.',
+    expectedUpdated: 't1',
+    fetchImpl,
+  })
+
+  assert.equal(puts.length, 1)
+  assert.match(result.description, /est clair\./)
+  const nodes = puts[0].fields.description.content
+  assert.equal(nodes[0].content.length, 3, 'les trois nœuds inline restent')
+  assert.equal(nodes[0].content[1].marks[0].type, 'strong', 'la mise en forme voisine reste')
+  assert.equal(nodes[0].content[2].text, ' est clair.')
+  assert.equal(nodes[1].content[0].text, 'Garde ceci.')
+  assert.equal(result.updated, 't2')
+})
+
+test('replaceInDescription refuse un ticket modifié depuis la lecture', async () => {
+  let puts = 0
+  const fetchImpl = async (url, init = {}) => {
+    if (init.method === 'PUT') {
+      puts += 1
+      return response(undefined, { status: 204 })
+    }
+    return response({
+      fields: {
+        description: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }] }] },
+        updated: 't1',
+      },
+    })
+  }
+
+  await assert.rejects(
+    () => replaceInDescription(PROJECT, 'EX-1', { find: 'a', replace: 'b', expectedUpdated: 't0', fetchImpl }),
+    (error) => error.status === 409 && /changed since the read/.test(error.message),
+  )
+  assert.equal(puts, 0, 'aucune écriture sur un ticket modifié')
+})
+
+test('replaceInDescription refuse un passage introuvable ou ambigu, sans écrire', async () => {
+  let puts = 0
+  const fetchImpl = async (url, init = {}) => {
+    if (init.method === 'PUT') {
+      puts += 1
+      return response(undefined, { status: 204 })
+    }
+    return response({
+      fields: {
+        description: {
+          type: 'doc',
+          version: 1,
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'le besoin et le besoin' }] }],
+        },
+        updated: 't1',
+      },
+    })
+  }
+
+  await assert.rejects(
+    () => replaceInDescription(PROJECT, 'EX-1', { find: 'absent', replace: 'x', expectedUpdated: 't1', fetchImpl }),
+    (error) => error.status === 422 && /not found/.test(error.message),
+  )
+  await assert.rejects(
+    () => replaceInDescription(PROJECT, 'EX-1', { find: 'le besoin', replace: 'x', expectedUpdated: 't1', fetchImpl }),
+    (error) => error.status === 422 && /ambiguous \(2 occurrences\)/.test(error.message),
+  )
+  assert.equal(puts, 0)
+})
+
+test('replaceInDescription écrit un saut de ligne en hardBreak, pas en texte brut', async () => {
+  let sent = null
+  const fetchImpl = async (url, init = {}) => {
+    if (init.method === 'PUT') {
+      sent = JSON.parse(init.body)
+      return response(undefined, { status: 204 })
+    }
+    return response({
+      fields: {
+        description: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'avant apres' }] }] },
+        updated: 't1',
+      },
+    })
+  }
+
+  await replaceInDescription(PROJECT, 'EX-1', { find: 'apres', replace: 'ligne 1\nligne 2', expectedUpdated: 't1', fetchImpl })
+
+  const content = sent.fields.description.content[0].content
+  assert.deepEqual(content.map((node) => node.type), ['text', 'hardBreak', 'text'])
+  assert.equal(content[2].text, 'ligne 2')
+})
+
+test('addComment poste le commentaire en ADF et rend son permalien', async () => {
+  let sent = null
+  const fetchImpl = async (url, init = {}) => {
+    sent = JSON.parse(init.body)
+    return response({ id: '1001' }, { status: 201 })
+  }
+
+  const result = await addComment(PROJECT, 'EX-1', { text: 'Validé\nle 2026-12-01', fetchImpl })
+
+  assert.deepEqual(sent.body.content.map((paragraph) => paragraph.content[0].text), ['Validé', 'le 2026-12-01'])
+  assert.match(result.url, /browse\/EX-1\?focusedCommentId=1001/)
 })
