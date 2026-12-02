@@ -533,7 +533,9 @@ test('un clic sur Start a session n’écrit aucune note et ne crée qu’une se
   await bouton.props.onClick()
 
   // Un seul geste : startSession. connectWorkspace créerait une session blanche
-  // que startSession reprendrait aussitôt, pour un aller-retour de plus.
+  // que startSession reprendrait aussitôt, pour un aller-retour de plus. Ce faux
+  // ne monte pas le contrôleur de session : le chemin de référence reste le seul
+  // geste, et la session s'ouvre sans nom — le cas du shell sans contrôleur.
   assert.equal(connected.length, 0)
   assert.equal(opened.length, 1)
   assert.equal(opened[0].id, 'w')
@@ -563,6 +565,114 @@ test('une session que le shell refuse laisse une note courte et lisible', async 
   await bouton.props.onClick()
 
   assert.ok(setters.includes('Session not opened: workspace/not-found'))
+})
+
+/**
+ * Le contrôleur de session d'un volet qui nomme : la création rend un id, le
+ * renommage retient le titre, le composeur retient le brouillon, et la
+ * navigation retient la session ouverte. `rename` se remplace pour juger un
+ * refus du shell.
+ */
+function servicesQuiNomment({ rename = (title) => ({ ok: true, value: { title, seq: 4 } }) } = {}) {
+  const appels = { startSession: [], created: [], renamed: [], prompted: [], opened: [] }
+  return {
+    appels,
+    services: {
+      getService: (name) => {
+        if (name === 'uiWorkspace') {
+          return {
+            startSession: () => appels.startSession.push(true),
+            openSession: (sessionId) => appels.opened.push(sessionId),
+          }
+        }
+        if (name === 'sessions') {
+          return {
+            create: async (options) => {
+              appels.created.push(options)
+              return 's-nouvelle'
+            },
+            using: async (sessionId, options, run) => run({
+              binding: {
+                session: {
+                  rename: async (title) => {
+                    appels.renamed.push(title)
+                    return rename(title)
+                  },
+                },
+              },
+            }),
+          }
+        }
+        if (name === 'conversation') {
+          return { input: { requestDraftInitialization: (binding, options) => appels.prompted.push(options.prompt) } }
+        }
+        return null
+      },
+    },
+  }
+}
+
+test('le volet crée la session, la nomme, puis ouvre son brouillon', async () => {
+  const { services, appels } = servicesQuiNomment()
+  const { tree } = monterVolet(
+    { ...MISSION, state: 'ready', updatedAt: MISSION.updated },
+    { services, workspaceId: 'w' },
+  )
+
+  await boutonSession(tree).props.onClick()
+
+  // La session naît dans le workspace de la mission, et son nom se pose avant
+  // qu'elle soit publiée : la barre latérale ne la montre jamais sans titre.
+  assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
+  assert.deepEqual(appels.renamed, ['MIS-42 · exécution'])
+  assert.deepEqual(appels.opened, ['s-nouvelle'])
+  // startSession crée et ouvre d'un coup, sans rendre d'identité : il ne peut
+  // pas nommer, il reste donc le repli d'un shell sans contrôleur de session.
+  assert.deepEqual(appels.startSession, [])
+  // Le prompt reste un brouillon : il part dans le composeur, rien n'est envoyé.
+  assert.equal(appels.prompted.length, 1)
+  assert.match(appels.prompted[0], /Étape en cours : exécution \(statut ready\)\./)
+})
+
+test('chaque geste du volet nomme sa session', async () => {
+  const cas = [
+    ['la session d’étape', { state: 'ready' }, boutonSession, 'MIS-42 · exécution'],
+    ['la revue validée', { state: 'in-review' }, boutonValidation, 'MIS-42 · revue'],
+    ['les remontées', { state: 'in-review' }, boutonRemontees, 'MIS-42 · remontées'],
+    ['la validation de la mission', { state: 'ready' }, boutonValidationMission, 'MIS-42 · validation'],
+    ['la session libre', { state: 'ready' }, boutonLibre, 'MIS-42 · question'],
+    ['le découpage en PR', { state: 'in-review' }, (tree) => boutonGeste(tree, 'Split into several PRs'), 'MIS-42 · découpage'],
+  ]
+
+  for (const [geste, patch, trouver, titre] of cas) {
+    const { services, appels } = servicesQuiNomment()
+    const { tree } = monterVolet(
+      { ...MISSION, ...patch, updatedAt: MISSION.updated },
+      { services, workspaceId: 'w' },
+    )
+    const bouton = trouver(tree)
+    assert.ok(bouton, `${geste} : le bouton doit être rendu`)
+    await bouton.props.onClick()
+    assert.deepEqual(appels.renamed, [titre], `${geste} : la session porte son nom`)
+  }
+})
+
+test('un renommage refusé ne retire ni le brouillon ni la session', async () => {
+  const { services, appels } = servicesQuiNomment({
+    rename: () => ({ ok: false, error: { message: 'session/title-invalid' } }),
+  })
+  const { tree } = monterVolet(
+    { ...MISSION, state: 'ready', updatedAt: MISSION.updated },
+    { services, workspaceId: 'w' },
+  )
+
+  await boutonSession(tree).props.onClick()
+
+  // Le shell refuse le titre ; le geste reste entier : brouillon posé, session
+  // ouverte. Un nom n'est pas une condition pour travailler.
+  assert.deepEqual(appels.renamed, ['MIS-42 · exécution'])
+  assert.equal(appels.prompted.length, 1)
+  assert.deepEqual(appels.opened, ['s-nouvelle'])
 })
 
 test('le prompt n’est plus construit en ligne dans le gabarit du volet', async () => {
