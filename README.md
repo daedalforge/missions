@@ -69,9 +69,9 @@ pas `workflows/`, elle le cite.
 
 ## Ce qui reste sur le poste (hors dépôt)
 
-Le dépôt ne versionne que le code et la méthode générique. Trois choses vivent
-uniquement sur le poste, parce qu'elles nomment des projets, une équipe ou une
-identité :
+Le dépôt ne versionne que le code et la méthode générique. Quatre choses vivent
+uniquement sur le poste, parce qu'elles nomment des projets, une équipe, une
+identité ou des tâches personnelles :
 
 - `$DSH_HOME/missions/projects.yml` — la déclaration des dépôts et trackers du
   poste. Copier `missions/projects.example.yml` à cet emplacement, puis
@@ -80,6 +80,11 @@ identité :
   par la punaise du volet. Le fichier est ignoré par git : une épingle range la
   liste pour soi, elle ne se partage pas. Le panneau le crée au premier geste ;
   absent, le fichier vaut « rien d'épinglé ».
+- `$DSH_HOME/missions/tasks.yml` — les tâches personnelles de l'onglet
+  **Tasks** : du travail qui n'a pas de ticket, écrit par le formulaire de
+  l'onglet. Le fichier est ignoré par git, n'est jamais envoyé au tracker et
+  n'est pas partagé. Absent, il vaut une liste vide ; cassé, il est signalé et
+  n'est jamais réécrit.
 - `$DSH_HOME/playbook/` — les pages de méthode propres à une équipe ou à une
   entreprise. Le panneau les lit sur le poste ; elles ne partent pas avec le
   clone.
@@ -87,8 +92,8 @@ identité :
   l'empreinte GPG utilisée pour chiffrer les fichiers `.gpg`. Rien de tout cela
   n'est nécessaire au plugin.
 
-Pour retrouver ces réglages sur un autre poste, copier les trois depuis le
-poste d'origine (ou depuis un dépôt privé de dotfiles), puis :
+Pour retrouver ces réglages sur un autre poste, copier ceux dont on a besoin
+depuis le poste d'origine (ou depuis un dépôt privé de dotfiles), puis :
 
 1. `cp missions/projects.example.yml "${DSH_HOME:-$HOME/.dsh}/missions/projects.yml"`
    et adapter les projets ;
@@ -184,9 +189,10 @@ même épinglée. Pendant le défilement de la liste, les épinglées tiennent
 le haut : elles restent visibles au-dessus des lignes qui passent dessous,
 détachées du reste par une règle et un peu d'air. Au repos, la
 liste et le volet vide partagent la largeur : le volet annonce ce qu'une
-mission ouvrira, comme celui de Done. Ce volet est monté dans les cinq onglets
-du panneau — seul l'onglet qui le remplit change ; la liste, elle, garde sa
-grille à une colonne.
+mission ouvrira, comme celui de Done. Ce volet est monté dans les trois onglets
+qui listent des missions — Dashboard, Missions et Done ; **Tasks**,
+**Repositories** et **Settings** prennent la largeur qu'il occupait. La liste,
+elle, garde sa grille à une colonne.
 Le champ de recherche **est** la barre de la liste — `⌘K` l'ouvre, `↑` `↓`
 promènent le surlignage, `Entrée` ouvre la fiche, `Échap` referme le volet puis
 vide la requête, sans quitter la liste. Les filtres (Type, Epic, Project, Priorité,
@@ -318,14 +324,38 @@ comme l'ancien identifiant `noel`, retombe sur Default.
 
 ## La barre et Settings
 
-La barre porte cinq onglets — **Dashboard**, **Missions**, **Done**,
+La barre porte six onglets — **Dashboard**, **Missions**, **Done**, **Tasks**,
 **Repositories**, **Settings** — chacun devant son icône : un trait géométrique
 dans le thème par défaut, un motif manga dans le thème manga. Le libellé reste
 le nom accessible ; l'icône n'est qu'un repère (16 px, `currentColor`). Les
-pastilles de compte restent sur Missions, Done et Repositories. Tant qu'un
-compte n'est pas prouvé, la pastille porte l'icône de refresh du thème, animée,
-à la place du nombre ; le chiffre la remplace à la première réponse entière,
-sans requête de plus.
+pastilles de compte restent sur Missions, Done et Repositories ; **Tasks** n'en
+porte pas, car aucune requête au tracker ne peut prouver un compte de tâches
+personnelles. Tant qu'un compte n'est pas prouvé, la pastille porte l'icône de
+refresh du thème, animée, à la place du nombre ; le chiffre la remplace à la
+première réponse entière, sans requête de plus.
+
+**Tasks** gère les tâches personnelles qui n'ont pas de ticket : un formulaire
+en haut de l'onglet et la liste en dessous, sans volet latéral. Une tâche porte
+un titre obligatoire, une priorité (**Urgent**, **High**, **Normal**, **Low** ;
+Normal par défaut), une catégorie libre et une échéance `YYYY-MM-DD` ; les deux
+derniers sont facultatifs. Le formulaire crée la tâche, puis sert à la
+modifier — **Edit** y charge ses quatre champs, **Save** les enregistre,
+**Cancel** revient à la création. La case à cocher marque une tâche terminée :
+les ouvertes s'affichent d'abord, les terminées ensuite, chaque groupe dans
+l'ordre de création ; **Delete** retire réellement la tâche. Rien de tout cela
+ne passe par le tracker : ni mission, ni label, ni commentaire.
+
+Les tâches vivent dans `missions/tasks.yml`, à côté de `pins.yml`, ignoré par
+git. Un champ est refusé par l'hôte — titre vide, priorité inconnue, échéance
+qui n'est pas une date réelle comme `2026-02-30` ou `10/12/2026` — avec un
+message et sans écrire le fichier ; modifier ou supprimer une tâche d'un
+identifiant inconnu répond 404, et une écriture sur un fichier illisible ou
+portant une entrée invalide répond 409 sans le réécrire. Fichier absent : la
+liste est vide et l'onglet le dit. Fichier cassé : le message s'affiche,
+l'onglet reste utilisable, les tâches valides restent visibles et le fichier
+n'est jamais réparé d'office. L'identifiant d'une tâche est un entier stable,
+attribué au-delà du plus grand identifiant déjà servi : une tâche supprimée ne
+rend pas son numéro.
 
 La pastille de **Missions** se comporte de même : elle attend la première
 réponse de la liste ouverte pour publier son compte. Un zéro n'est donc publié
