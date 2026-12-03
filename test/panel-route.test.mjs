@@ -261,11 +261,17 @@ test('les routes des tâches lisent et écrivent tasks.yml sans appeler de track
   assert.equal(empty.status, 200)
   assert.deepEqual(empty.body, { tasks: [], errors: [] })
 
-  // When une tâche est créée avec ses quatre champs
+  // When une tâche est créée avec son titre, sa description, sa priorité et son échéance
   const created = await call(handler, {
     method: 'POST',
     path: '/missions/api/tasks',
-    body: { action: 'create', title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10' },
+    body: {
+      action: 'create',
+      title: 'Relancer le comptable',
+      description: 'Facture #4210,\npaiement attendu le 15.',
+      priority: 'high',
+      due: '2026-12-10',
+    },
   })
 
   // Then la réponse porte la tâche et la liste, et le fichier la contient
@@ -273,10 +279,13 @@ test('les routes des tâches lisent et écrivent tasks.yml sans appeler de track
   assert.equal(created.body.action, 'create')
   assert.equal(created.body.task.id, 1)
   assert.equal(created.body.task.priority, 'high')
+  assert.equal(created.body.task.description, 'Facture #4210,\npaiement attendu le 15.')
   assert.deepEqual(created.body.tasks.map((task) => task.title), ['Relancer le comptable'])
   const text = await readFile(join(dir, 'missions', 'tasks.yml'), 'utf8')
   assert.match(text, /^# Tâches du poste — jamais versionné\./)
   assert.equal(parse(text).tasks[0].due, '2026-12-10')
+  assert.equal(parse(text).tasks[0].description, 'Facture #4210,\npaiement attendu le 15.')
+  assert.equal(/category/.test(text), false)
 
   // And la lecture suivante relit la même tâche
   const read = await call(handler, { path: '/missions/api/tasks' })
@@ -295,7 +304,7 @@ test('les routes des tâches lisent et écrivent tasks.yml sans appeler de track
   const updated = await call(handler, {
     method: 'POST',
     path: '/missions/api/tasks',
-    body: { action: 'update', id: 2, title: 'Renouveler l’abonnement', priority: 'urgent', category: 'Admin', due: '2027-01-05' },
+    body: { action: 'update', id: 2, title: 'Renouveler l’abonnement', description: 'Avant le 5 janvier.', priority: 'urgent', due: '2027-01-05' },
   })
   assert.equal(updated.status, 200)
   assert.equal(updated.body.task.priority, 'urgent')
@@ -307,6 +316,47 @@ test('les routes des tâches lisent et écrivent tasks.yml sans appeler de track
   assert.deepEqual(deleted.body.tasks.map((task) => task.id), [1])
 
   // Then aucune requête n'est partie vers un tracker et aucune mission n'est née
+  assert.deepEqual(appels, [])
+})
+
+test('la route du compteur publie les tâches ouvertes seules, jamais un nombre non prouvé', async (t) => {
+  const appels = []
+  const fetchImpl = async (url) => {
+    appels.push(String(url))
+    throw new Error('tracker called')
+  }
+  const { dir, handler } = await mount(t, { fetchImpl })
+
+  // Given deux tâches ouvertes et une terminée
+  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Première' } })
+  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Seconde' } })
+  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Terminée' } })
+  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'toggle', id: 3, done: true } })
+
+  // When le compteur est lu
+  const count = await call(handler, { path: '/missions/api/tasks/count' })
+
+  // Then il ne compte que les ouvertes, sans erreur et sans appel au tracker
+  assert.equal(count.status, 200)
+  assert.deepEqual(count.body, { count: 2, errors: [] })
+  assert.deepEqual(appels, [])
+
+  // And une méthode autre que GET est refusée
+  const refused = await call(handler, { method: 'POST', path: '/missions/api/tasks/count' })
+  assert.equal(refused.status, 405)
+  assert.equal(refused.headers.allow, 'GET')
+
+  // Given un store illisible
+  await writeFile(join(dir, 'missions', 'tasks.yml'), 'tasks: [id: 1\n')
+
+  // When le compteur le lit
+  const broken = await call(handler, { path: '/missions/api/tasks/count' })
+
+  // Then il porte son erreur avec le compte : aucun nombre n'est prouvé
+  assert.equal(broken.status, 200)
+  assert.equal(broken.body.errors.length, 1)
+  assert.equal(broken.body.errors[0].project, 'tasks')
+  assert.equal(broken.body.count, 0)
   assert.deepEqual(appels, [])
 })
 

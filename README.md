@@ -327,31 +327,50 @@ comme l'ancien identifiant `noel`, retombe sur Default.
 La barre porte six onglets — **Dashboard**, **Missions**, **Done**, **Tasks**,
 **Repositories**, **Settings** — chacun devant son icône : un trait géométrique
 dans le thème par défaut, un motif manga dans le thème manga. Le libellé reste
-le nom accessible ; l'icône n'est qu'un repère (16 px, `currentColor`). Les
-pastilles de compte restent sur Missions, Done et Repositories ; **Tasks** n'en
-porte pas, car aucune requête au tracker ne peut prouver un compte de tâches
-personnelles. Tant qu'un compte n'est pas prouvé, la pastille porte l'icône de
-refresh du thème, animée, à la place du nombre ; le chiffre la remplace à la
-première réponse entière, sans requête de plus.
+le nom accessible ; l'icône n'est qu'un repère (16 px, `currentColor`). Quatre
+onglets portent une pastille de compte : **Missions**, **Done**, **Tasks** et
+**Repositories**. Celle de Tasks compte les tâches encore ouvertes : elle est
+lue au montage sur la route locale `missions/api/tasks/count`, qu'aucun lecteur
+de tracker ne sert — le store du poste suffit —, et recalée après chaque
+écriture sur la liste que la réponse rend, sans second aller-retour. Tant qu'un
+compte n'est pas prouvé, la pastille porte l'icône de refresh du thème, animée,
+à la place du nombre ; le chiffre la remplace à la première réponse entière,
+sans requête de plus.
 
 **Tasks** gère les tâches personnelles qui n'ont pas de ticket : un formulaire
 en haut de l'onglet et la liste en dessous, sans volet latéral. Une tâche porte
-un titre obligatoire, une priorité (**Urgent**, **High**, **Normal**, **Low** ;
-Normal par défaut), une catégorie libre et une échéance `YYYY-MM-DD` ; les deux
-derniers sont facultatifs. Le formulaire crée la tâche, puis sert à la
-modifier — **Edit** y charge ses quatre champs, **Save** les enregistre,
-**Cancel** revient à la création. La case à cocher marque une tâche terminée :
-les ouvertes s'affichent d'abord, les terminées ensuite, chaque groupe dans
-l'ordre de création ; **Delete** retire réellement la tâche. Rien de tout cela
-ne passe par le tracker : ni mission, ni label, ni commentaire.
+un titre obligatoire, une description multiligne facultative, une priorité
+(**Urgent**, **High**, **Normal**, **Low** ; Normal par défaut) et une échéance
+facultative, choisie au sélecteur de date natif dont la valeur lue est
+`YYYY-MM-DD` ; il n'y a plus de champ Catégorie. Le formulaire crée la tâche,
+puis sert à la modifier — **Edit** y charge ses quatre champs, **Save** les
+enregistre, **Cancel** revient à la création. La ligne montre le titre, la
+description quand elle existe, la priorité et l'échéance. La case à cocher
+marque une tâche terminée : les ouvertes s'affichent d'abord, les terminées
+ensuite, chaque groupe dans l'ordre de création ; **Delete** retire réellement
+la tâche. Rien de tout cela ne passe par le tracker : ni mission, ni label, ni
+commentaire.
+
+Chaque ligne porte aussi **New session**, y compris une tâche terminée : le
+panneau ouvre une session dans son workspace, nommée d'après la tâche, et son
+composer reçoit le titre, la description, la priorité, l'échéance et l'état,
+avec la mention qu'il s'agit d'une tâche personnelle sans ticket ni mission.
+Rien n'est envoyé automatiquement, et `tasks.yml` n'est pas touché : la tâche ne
+note jamais qu'une session l'a ouverte. Tant que le workspace du panneau n'est
+pas résolu, le bouton reste désarmé et l'onglet en donne la raison.
 
 Les tâches vivent dans `missions/tasks.yml`, à côté de `pins.yml`, ignoré par
-git. Un champ est refusé par l'hôte — titre vide, priorité inconnue, échéance
-qui n'est pas une date réelle comme `2026-02-30` ou `10/12/2026` — avec un
-message et sans écrire le fichier ; modifier ou supprimer une tâche d'un
-identifiant inconnu répond 404, et une écriture sur un fichier illisible ou
-portant une entrée invalide répond 409 sans le réécrire. Fichier absent : la
-liste est vide et l'onglet le dit. Fichier cassé : le message s'affiche,
+git. La description accepte plusieurs lignes : elle s'écrit en bloc YAML, sinon
+les retours à la ligne seraient repliés en espaces, et la lecture les rend
+tels quels ; vide, elle vaut `null`. La clé `category` n'est plus lue : un
+`tasks.yml` qui en porte encore une garde sa valeur jusqu'à la première
+écriture, qui la retire — aucune migration n'est faite d'office. Un champ est
+refusé par l'hôte — titre vide, priorité inconnue, échéance qui n'est pas une
+date réelle comme `2026-02-30` ou `10/12/2026`, description qui n'est pas du
+texte — avec un message et sans écrire le fichier ; modifier ou supprimer une
+tâche d'un identifiant inconnu répond 404, et une écriture sur un fichier
+illisible ou portant une entrée invalide répond 409 sans le réécrire. Fichier
+absent : la liste est vide et l'onglet le dit. Fichier cassé : le message s'affiche,
 l'onglet reste utilisable, les tâches valides restent visibles et le fichier
 n'est jamais réparé d'office. L'identifiant d'une tâche est un entier stable,
 attribué au-delà du plus grand identifiant déjà servi : une tâche supprimée ne

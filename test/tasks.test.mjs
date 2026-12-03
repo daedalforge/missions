@@ -29,6 +29,9 @@ async function fixtures(t, files = {}) {
 const ONE_TASK = `tasks:
   - id: 1
     title: Relancer le comptable
+    description: |-
+      Facture #4210,
+      paiement attendu le 15.
     priority: high
     category: Admin
     due: '2026-12-10'
@@ -38,15 +41,16 @@ const ONE_TASK = `tasks:
 nextId: 2
 `
 
-test('créer une tâche l’écrit dans tasks.yml avec ses quatre champs', async (t) => {
+test('créer une tâche l’écrit dans tasks.yml avec sa description et ses trois autres champs', async (t) => {
   const dir = await fixtures(t)
+  const description = 'Facture #4210,\npaiement attendu le 15.'
 
-  // When la tâche est créée avec un titre, une priorité, une catégorie et une échéance
+  // When la tâche est créée avec un titre, une description, une priorité et une échéance
   const result = await saveTask(dir, {
     action: 'create',
     title: 'Relancer le comptable',
+    description,
     priority: 'high',
-    category: 'Admin',
     due: '2026-12-10',
   })
 
@@ -54,21 +58,26 @@ test('créer une tâche l’écrit dans tasks.yml avec ses quatre champs', async
   assert.equal(result.action, 'create')
   assert.equal(result.task.id, 1)
   assert.equal(result.task.title, 'Relancer le comptable')
+  assert.equal(result.task.description, description)
   assert.equal(result.task.priority, 'high')
-  assert.equal(result.task.category, 'Admin')
   assert.equal(result.task.due, '2026-12-10')
   assert.equal(result.task.done, false)
   assert.match(result.task.createdAt, /^\d{4}-\d{2}-\d{2}T/)
   assert.equal(result.task.createdAt, result.task.updatedAt)
 
+  // And la description multiligne s'écrit en bloc, sans clé category
   const text = await readFile(join(dir, TASKS_FILE), 'utf8')
   assert.match(text, /^# Tâches du poste — jamais versionné\.\n/)
+  assert.match(text, /\n    description: \|-\n      Facture #4210,\n      paiement attendu le 15\.\n/)
   assert.match(text, /\n    due: '2026-12-10'\n/)
   assert.match(text, /\n    createdAt: '2026-12-03T/)
+  assert.equal(/category/.test(text), false)
 
+  // And la lecture rend la description sur ses deux lignes, sans clé category
   const loaded = await loadTasks(dir)
   assert.deepEqual(loaded.errors, [])
   assert.deepEqual(loaded.tasks, [result.task])
+  assert.equal('category' in loaded.tasks[0], false)
 })
 
 test('une tâche sans priorité prend normal, et ses champs optionnels restent vides', async (t) => {
@@ -79,8 +88,8 @@ test('une tâche sans priorité prend normal, et ses champs optionnels restent v
 
   // Then la priorité par défaut s'applique et les optionnels sont nuls
   assert.equal(task.title, 'Préparer le document')
+  assert.equal(task.description, null)
   assert.equal(task.priority, 'normal')
-  assert.equal(task.category, null)
   assert.equal(task.due, null)
   assert.equal(task.done, false)
 
@@ -88,17 +97,17 @@ test('une tâche sans priorité prend normal, et ses champs optionnels restent v
   assert.deepEqual(loaded.tasks, [task])
 })
 
-test('modifier les quatre champs met à jour la tâche et garde son identifiant', async (t) => {
+test('modifier le titre, la description, la priorité et l’échéance met à jour la tâche', async (t) => {
   const dir = await fixtures(t, { [TASKS_FILE]: ONE_TASK })
   const [before] = (await loadTasks(dir)).tasks
 
-  // When le titre, la priorité, la catégorie et l'échéance changent
+  // When le titre, la description, la priorité et l'échéance changent
   const result = await saveTask(dir, {
     action: 'update',
     id: 1,
     title: 'Relancer le comptable et l’expert-comptable',
+    description: 'Facture #4210 payée,\nreçu à classer.',
     priority: 'urgent',
-    category: 'Finance',
     due: '2026-12-20',
   })
 
@@ -106,11 +115,15 @@ test('modifier les quatre champs met à jour la tâche et garde son identifiant'
   assert.equal(result.action, 'update')
   assert.equal(result.task.id, 1)
   assert.equal(result.task.title, 'Relancer le comptable et l’expert-comptable')
+  assert.equal(result.task.description, 'Facture #4210 payée,\nreçu à classer.')
   assert.equal(result.task.priority, 'urgent')
-  assert.equal(result.task.category, 'Finance')
   assert.equal(result.task.due, '2026-12-20')
   assert.equal(result.task.createdAt, before.createdAt)
   assert.ok(result.task.updatedAt >= before.updatedAt)
+
+  // And la première écriture retire la clé category héritée du fichier
+  const text = await readFile(join(dir, TASKS_FILE), 'utf8')
+  assert.equal(/category/.test(text), false)
 
   const loaded = await loadTasks(dir)
   assert.deepEqual(loaded.tasks, [result.task])
@@ -185,7 +198,7 @@ test('une saisie invalide est refusée avec 400 sans écrire', async (t) => {
     { action: 'create', title: 'Tâche', due: '10/12/2026' },
     { action: 'create', title: 'Tâche', due: '2026-13-01' },
     { action: 'create', title: 'Tâche', due: '2026-02-29' },
-    { action: 'create', title: 'Tâche', category: 42 },
+    { action: 'create', title: 'Tâche', description: 42 },
     { action: 'create', title: 'Tâche', done: 'yes' },
     { action: 'update', id: 'x', title: 'Tâche' },
     { action: 'rename', id: 1 },

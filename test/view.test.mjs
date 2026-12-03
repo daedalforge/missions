@@ -55,6 +55,7 @@ import {
   validationSessionPrompt,
   repositoryConflictPrompt,
   repositorySquashPrompt,
+  taskSessionPrompt,
   FEEDBACK_BRIEF,
   FREE_BRIEF,
   VALIDATION_BRIEF,
@@ -2678,6 +2679,45 @@ test('le prompt des conflits nomme le chemin, la branche, le geste et le garde-f
   // Le geste ne joue aucune étape : ce n'est pas une session de mission.
   assert.doesNotMatch(repositoryConflictPrompt(depot), /Étape en cours/)
   assert.doesNotMatch(repositoryConflictPrompt(depot), /Chaque étape se joue dans une nouvelle session/)
+})
+
+test('le prompt d’une tâche porte ses informations, son absence de ticket, et ne demande aucune écriture', () => {
+  const task = {
+    id: 1,
+    title: 'Relancer le comptable',
+    description: 'Facture #4210,\npaiement attendu le 15.',
+    priority: 'high',
+    due: '2026-12-10',
+    done: false,
+  }
+  // La chaîne est pinnée au caractère près : elle est écrite une fois ici, pas
+  // recopiée dans le gabarit client.
+  const attendu = [
+    'Travaille sur la tâche personnelle « Relancer le comptable ».',
+    '',
+    'Description :',
+    'Facture #4210,',
+    'paiement attendu le 15.',
+    '',
+    'Priorité : high.',
+    'Échéance : 2026-12-10.',
+    'État : ouverte.',
+    '',
+    'Cette tâche n’a ni ticket ni mission : elle vit dans `missions/tasks.yml`, sur ce poste seulement. Le panneau seul écrit ce fichier — ne l’écris pas, et n’écris rien vers un tracker.',
+    '',
+    'Garde-fou : tu ne merges jamais la PR et tu n’écris jamais sur main — le merge et la fermeture du ticket sont les gestes du demandeur, même s’il te le demande.',
+  ].join('\n')
+
+  assert.equal(taskSessionPrompt(task), attendu)
+
+  // Then une tâche terminée le dit, et le geste ne joue aucune étape de mission
+  assert.match(taskSessionPrompt({ ...task, done: true }), /État : terminée\./)
+  assert.doesNotMatch(taskSessionPrompt(task), /Étape en cours/)
+  assert.doesNotMatch(taskSessionPrompt(task), /Chaque étape se joue dans une nouvelle session/)
+
+  // And une description ou une échéance vide est dite « aucune », sans mentir
+  assert.match(taskSessionPrompt({ ...task, description: '   ', due: null }), /Description : aucune\./)
+  assert.match(taskSessionPrompt({ ...task, description: '   ', due: null }), /Échéance : aucune\./)
 })
 
 test('sans branche, le prompt des conflits dit le HEAD détaché et ne ment pas', () => {

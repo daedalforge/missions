@@ -206,6 +206,9 @@ window.__ModuleLoader__.load({
     // A pin is this checkout's reading order, not a tracker field: the host
     // writes `missions/pins.yml` and the list lifts the mission to the top.
     const PIN_URL = 'missions/api/pin'
+    // The Tasks badge's number, read at mount: the open tasks, from the local
+    // store alone. The list and its writes stay on the route below.
+    const TASKS_COUNT_URL = 'missions/api/tasks/count'
     // Personal tasks live on this machine alone: one read, one write, and no
     // tracker reader behind either of them.
     const TASKS_URL = 'missions/api/tasks'
@@ -335,10 +338,11 @@ window.__ModuleLoader__.load({
     // Each tab declares what it reads: the tracker tabs share one read, so one
     // failure speaks for both. `badge` names the count the tab carries: the
     // open missions the list already holds, the root's repositories, read on
-    // its own route, or the declared closed missions, counted at mount by their
-    // own route. Done also reads the tracker, in its own perimeter — closed
-    // missions the machine declares, with a bar and a read of their own, paid
-    // when the tab opens.
+    // its own route, the declared closed missions, counted at mount by their
+    // own route, or the open personal tasks, counted from their local store by
+    // a route of their own. Done also reads the tracker, in its own perimeter —
+    // closed missions the machine declares, with a bar and a read of their own,
+    // paid when the tab opens.
     // Settings reads neither the tracker nor the open list: its sections carry
     // their own source, so no perimeter is declared here.
     const TABS = [
@@ -346,8 +350,8 @@ window.__ModuleLoader__.load({
       { id: 'missions', label: 'Missions', source: 'tracker', badge: 'missions' },
       { id: 'done', label: 'Done', source: 'tracker', badge: 'done' },
       // Personal tasks are no mission: the tab reads its own local store, and
-      // carries no count, because nothing in the tracker can prove one.
-      { id: 'tasks', label: 'Tasks', source: 'host' },
+      // counts the tasks still open — a number this machine alone proves.
+      { id: 'tasks', label: 'Tasks', source: 'host', badge: 'tasks' },
       // The repositories tab reads the host, not the tracker: it declares its
       // own source, so it never wears the tracker's banner.
       { id: 'repositories', label: 'Repositories', source: 'host', badge: 'repositories' },
@@ -1270,10 +1274,15 @@ window.__ModuleLoader__.load({
 /* Tasks: the tab takes the width the drawer would hold, with its form above
    the list. The row keeps its fields inline, and a narrow panel folds them. */
 .missions-tasks { padding-top: 8px; }
-.missions-tasks-form { display: grid; grid-template-columns: minmax(140px, 2fr) 108px minmax(110px, 1fr) 118px auto auto; gap: 8px; align-items: center; margin-bottom: 12px; }
+.missions-tasks-form { display: grid; grid-template-columns: minmax(140px, 2fr) 108px 150px auto auto; grid-template-areas: "title priority due submit cancel" "description description description description description"; gap: 8px; align-items: center; margin-bottom: 12px; }
+.missions-tasks-input--title { grid-area: title; }
+.missions-tasks-select { grid-area: priority; }
+.missions-tasks-input--due { grid-area: due; }
+.missions-tasks-cancel { justify-self: start; }
 .missions-tasks-input, .missions-tasks-select { height: 30px; min-width: 0; padding: 0 9px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 7px; background: var(--dsw-alias-bg-layer-1, #ffffff); color: var(--dsw-alias-label-primary, #1f1f1f); font: inherit; font-size: 12px; }
+.missions-tasks-input--description { grid-area: description; height: auto; min-height: 52px; padding: 6px 9px; line-height: 1.45; resize: vertical; }
 .missions-tasks-input:focus-visible, .missions-tasks-select:focus-visible { outline: 2px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 45%, transparent); outline-offset: 1px; }
-.missions-tasks-submit { justify-self: start; }
+.missions-tasks-submit { grid-area: submit; justify-self: start; }
 .missions-tasks-status { margin: 0 0 10px; color: var(--dsw-alias-label-secondary, #4a4a4a); font-size: 12px; }
 .missions-tasks-errors { margin: 0 0 12px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--dsw-alias-label-danger, #b42318) 40%, transparent); border-radius: 8px; }
 .missions-tasks-error { margin: 0; color: var(--dsw-alias-label-danger, #b42318); font-size: 12px; }
@@ -1293,11 +1302,13 @@ window.__ModuleLoader__.load({
 .missions-task-priority--high { color: #b25c00; }
 .missions-task-priority--low { color: var(--dsw-alias-label-tertiary, #7a7168); }
 .missions-task-meta { font-size: 11.5px; color: var(--dsw-alias-label-tertiary, #7a7168); }
+.missions-task-description { flex-basis: 100%; font-size: 11.5px; line-height: 1.45; color: var(--dsw-alias-label-secondary, #4a4a4a); white-space: pre-wrap; overflow-wrap: anywhere; }
+.missions-tasks-hint { margin: 0 0 10px; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 11.5px; }
 .missions-task-actions { flex: none; display: flex; gap: 6px; }
 .missions-task-actions .missions-btn { height: 26px; padding: 0 9px; }
 .missions-tasks-remove { color: var(--dsw-alias-label-danger, #b42318); }
 @media (max-width: 860px) {
-  .missions-tasks-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .missions-tasks-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "title title" "priority due" "description description" "submit cancel"; }
 }
 `
 
@@ -7053,13 +7064,18 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       )
     }
 
-    const EMPTY_TASK_FORM = { id: null, title: '', priority: DEFAULT_TASK_PRIORITY, category: '', due: '' }
+    const EMPTY_TASK_FORM = { id: null, title: '', description: '', priority: DEFAULT_TASK_PRIORITY, due: '' }
 
     function taskFromForm(form) {
-      return { id: form.id, title: form.title, priority: form.priority, category: form.category, due: form.due }
+      return { id: form.id, title: form.title, description: form.description, priority: form.priority, due: form.due }
     }
 
-    function TasksView({ theme }) {
+    /** The tasks still open in a list: the number the tab's badge publishes. */
+    function openTaskCount(tasks) {
+      return (Array.isArray(tasks) ? tasks : []).filter((task) => !task.done).length
+    }
+
+    function TasksView({ theme, services, workspaceId, workspaceRoot, onCount }) {
       const [view, setView] = React.useState({ loading: true, tasks: [], errors: [] })
       const [form, setForm] = React.useState(EMPTY_TASK_FORM)
       const [busy, setBusy] = React.useState(false)
@@ -7088,6 +7104,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         return () => { alive = false }
       }, [])
 
+      // A write's answer carries the whole list: the tab, and the badge it
+      // feeds, follow that list — no second round-trip to count the open tasks.
       const write = (payload) => {
         setBusy(true)
         setMessage(null)
@@ -7102,11 +7120,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             return data
           })
           .then((data) => {
-            setView({
-              loading: false,
-              tasks: Array.isArray(data?.tasks) ? data.tasks : [],
-              errors: Array.isArray(data?.errors) ? data.errors : [],
-            })
+            const tasks = Array.isArray(data?.tasks) ? data.tasks : []
+            setView({ loading: false, tasks, errors: Array.isArray(data?.errors) ? data.errors : [] })
+            if (typeof onCount === 'function') onCount(openTaskCount(tasks))
             return data
           })
           .finally(() => setBusy(false))
@@ -7146,8 +7162,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setForm({
           id: task.id,
           title: task.title,
+          description: task.description ?? '',
           priority: task.priority ?? DEFAULT_TASK_PRIORITY,
-          category: task.category ?? '',
           due: task.due ?? '',
         })
         setMessage(null)
@@ -7156,6 +7172,29 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const cancel = () => {
         setForm(EMPTY_TASK_FORM)
         setMessage(null)
+      }
+
+      // A session opens in the panel's workspace, named after the task, with
+      // the task as its draft: nothing is sent, and the store is not touched.
+      // Opening the session closes the panel, so a success has nothing to say;
+      // only a refused gesture keeps a line here. Without a resolved workspace
+      // the button stays disarmed and the tab says why.
+      const canOpenSession = Boolean(workspaceRoot)
+
+      const openSession = (task) => {
+        if (busy || !canOpenSession) return
+        setBusy(true)
+        setMessage(null)
+        openMissionSession(services, taskSessionPrompt(task), workspaceId, workspaceRoot, task.title)
+          .then(({ prefilledBy, openedBy, uiError }) => {
+            if (uiError) {
+              setMessage({ kind: 'error', text: `Session not opened: ${uiError}` })
+            } else if (!openedBy && !prefilledBy) {
+              setMessage({ kind: 'status', text: 'Session created — pick it in the sidebar.' })
+            }
+          })
+          .catch((error) => setMessage({ kind: 'error', text: `Session not opened: ${error?.message ?? error}` }))
+          .finally(() => setBusy(false))
       }
 
       const failures = message?.kind === 'error'
@@ -7188,27 +7227,26 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             Object.keys(PRIORITY_LABELS).map((priority) => h('option', { key: priority, value: priority }, PRIORITY_LABELS[priority])),
           ),
           h('input', {
-            type: 'text',
-            className: 'missions-tasks-input',
-            'aria-label': 'Category',
-            placeholder: 'Category',
-            value: form.category,
-            onChange: (event) => setForm({ ...form, category: event.target.value }),
-          }),
-          h('input', {
-            type: 'text',
+            type: 'date',
             className: 'missions-tasks-input missions-tasks-input--due',
             'aria-label': 'Due date',
-            placeholder: 'YYYY-MM-DD',
             value: form.due,
             onChange: (event) => setForm({ ...form, due: event.target.value }),
+          }),
+          h('textarea', {
+            className: 'missions-tasks-input missions-tasks-input--description',
+            'aria-label': 'Description',
+            placeholder: 'Description (optional)',
+            rows: 2,
+            value: form.description,
+            onChange: (event) => setForm({ ...form, description: event.target.value }),
           }),
           h('button', { type: 'submit', className: 'missions-btn missions-tasks-submit', disabled: busy },
             form.id === null ? 'Add' : 'Save',
           ),
           form.id === null
             ? null
-            : h('button', { type: 'button', className: 'missions-btn', onClick: cancel }, 'Cancel'),
+            : h('button', { type: 'button', className: 'missions-btn missions-tasks-cancel', onClick: cancel }, 'Cancel'),
         ),
         status === null ? null : h('p', { className: 'missions-tasks-status', role: 'status' }, status),
         failures.length === 0
@@ -7226,38 +7264,52 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 h('p', null, failures.length === 0 ? 'No task yet.' : 'No readable task.'),
                 h('p', { className: 'missions-tasks-empty-hint' },
                   failures.length === 0
-                    ? 'Add one above: a title, a priority, and, if you like, a category and a due date.'
+                    ? 'Add one above: a title, a priority, and, if you like, a description and a due date.'
                     : 'The store could not be fully read; fix tasks.yml and reopen the tab.',
                 ),
               )
-            : h('ul', { className: 'missions-tasks-list', 'aria-label': 'Tasks' },
-                view.tasks.map((task) => h('li', {
-                  key: task.id,
-                  className: `missions-task${task.done ? ' missions-task--done' : ''}`,
-                  'data-task': task.id,
-                },
-                  h('input', {
-                    type: 'checkbox',
-                    className: 'missions-task-check',
-                    checked: task.done,
-                    'aria-label': `Done: ${task.title}`,
-                    onChange: () => toggle(task),
-                  }),
-                  h('div', { className: 'missions-task-main' },
-                    h('span', { className: 'missions-task-title' }, task.title),
-                    h('span', { className: `missions-task-priority missions-task-priority--${task.priority}` }, PRIORITY_LABELS[task.priority] ?? task.priority),
-                    task.category === null || task.category === undefined
-                      ? null
-                      : h('span', { className: 'missions-task-meta' }, task.category),
-                    task.due === null || task.due === undefined
-                      ? null
-                      : h('span', { className: 'missions-task-meta missions-task-due' }, `Due ${task.due}`),
-                  ),
-                  h('div', { className: 'missions-task-actions' },
-                    h('button', { type: 'button', className: 'missions-btn', onClick: () => edit(task) }, 'Edit'),
-                    h('button', { type: 'button', className: 'missions-btn missions-tasks-remove', disabled: busy, onClick: () => remove(task) }, 'Delete'),
-                  ),
-                )),
+            : h('div', null,
+                canOpenSession
+                  ? null
+                  : h('p', { className: 'missions-tasks-hint' },
+                      'New session is unavailable until the panel resolves its workspace.',
+                    ),
+                h('ul', { className: 'missions-tasks-list', 'aria-label': 'Tasks' },
+                  view.tasks.map((task) => h('li', {
+                    key: task.id,
+                    className: `missions-task${task.done ? ' missions-task--done' : ''}`,
+                    'data-task': task.id,
+                  },
+                    h('input', {
+                      type: 'checkbox',
+                      className: 'missions-task-check',
+                      checked: task.done,
+                      'aria-label': `Done: ${task.title}`,
+                      onChange: () => toggle(task),
+                    }),
+                    h('div', { className: 'missions-task-main' },
+                      h('span', { className: 'missions-task-title' }, task.title),
+                      h('span', { className: `missions-task-priority missions-task-priority--${task.priority}` }, PRIORITY_LABELS[task.priority] ?? task.priority),
+                      task.due === null || task.due === undefined
+                        ? null
+                        : h('span', { className: 'missions-task-meta missions-task-due' }, `Due ${task.due}`),
+                      task.description === null || task.description === undefined
+                        ? null
+                        : h('span', { className: 'missions-task-description' }, task.description),
+                    ),
+                    h('div', { className: 'missions-task-actions' },
+                      h('button', {
+                        type: 'button',
+                        className: 'missions-btn missions-task-session',
+                        disabled: busy || !canOpenSession,
+                        title: canOpenSession ? undefined : 'The workspace is not resolved yet.',
+                        onClick: () => openSession(task),
+                      }, 'New session'),
+                      h('button', { type: 'button', className: 'missions-btn', onClick: () => edit(task) }, 'Edit'),
+                      h('button', { type: 'button', className: 'missions-btn missions-tasks-remove', disabled: busy, onClick: () => remove(task) }, 'Delete'),
+                    ),
+                  )),
+                ),
               ),
       )
     }
@@ -7320,6 +7372,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // wrapper when the button can be disabled. The layer lives at the root,
       // so no drawer's scroll and no list's scroll can clip it.
       const [tip, setTip] = React.useState(null)
+      // The Tasks badge's number: null until the count route answers, so the
+      // tab draws the loader rather than a zero nobody proved. Last in the
+      // state order, so the states above keep the session slots they restore.
+      const [taskCount, setTaskCount] = React.useState(null)
       const tipAnchor = React.useRef(null)
       const tipWait = React.useRef(null)
       const panelBox = React.useRef(null)
@@ -7582,6 +7638,20 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           .catch(() => { /* the badge keeps the count it has */ })
       }, [])
 
+      // The Tasks badge's number, read at mount from the local store alone.
+      // The count travels with the read's errors like the Done badge's: a store
+      // the route could not read proves no number, so the tab keeps its loader.
+      const loadTaskCount = React.useCallback(() => {
+        return fetch(TASKS_COUNT_URL, { headers: { accept: 'application/json' } })
+          .then((response) => response.json())
+          .then((data) => {
+            if (Array.isArray(data?.errors) && data.errors.length > 0) return
+            const count = Number(data?.count)
+            if (Number.isInteger(count) && count >= 0) setTaskCount(count)
+          })
+          .catch(() => { /* the badge keeps the count it has */ })
+      }, [])
+
       // The dashboard's digest, read through the host's five-minute memory.
       // Opening the tab and its tick both pay this cache, so a minute of ticks
       // costs one scan; only the section's Retry asks for a new one.
@@ -7601,15 +7671,17 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           })
       }, [])
 
-      // Both counts are read at mount too: a badge must answer without its tab
-      // being opened. The repository count pays no git process, and the Done
-      // count shares the closed read with the Done tab: no tracker read is paid
-      // twice when the two land together.
+      // The three counts are read at mount too: a badge must answer without its
+      // tab being opened. The repository count pays no git process, the Tasks
+      // count reads only the local store, and the Done count shares the closed
+      // read with the Done tab: no tracker read is paid twice when the two land
+      // together.
       React.useEffect(() => {
         load()
         loadDoneCount()
         loadRepositoryCount()
-      }, [load, loadDoneCount, loadRepositoryCount])
+        loadTaskCount()
+      }, [load, loadDoneCount, loadRepositoryCount, loadTaskCount])
 
       // Opening Done pays the closed read once; the server caches it for 60 s
       // and shares the read still in flight with the badge above. A panel that
@@ -7961,12 +8033,13 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }
 
       // A tab carries the count its badge names, and says whether the panel is
-      // still waiting for it. The three counts are `null` until a whole answer
+      // still waiting for it. The four counts are `null` until a whole answer
       // proves them — the tab then draws the theme's refresh drawing in the
       // pill the number will take, never a zero nobody proved.
       const tabBadge = (entry) => {
         if (entry.badge === 'missions') return typeof count === 'number' ? { count } : { loading: true }
         if (entry.badge === 'done') return typeof doneView.count === 'number' ? { count: doneView.count } : { loading: true }
+        if (entry.badge === 'tasks') return typeof taskCount === 'number' ? { count: taskCount } : { loading: true }
         if (entry.badge === 'repositories') return typeof repositoryCount === 'number' ? { count: repositoryCount } : { loading: true }
         return null
       }
@@ -8110,7 +8183,13 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                   onRemoved: (worktree) => { if (repository && repository.name === worktree.name) setRepository(null) },
                 })
               : tab === 'tasks'
-              ? h(TasksView, { theme })
+              ? h(TasksView, {
+                  theme,
+                  services,
+                  workspaceId: view.workspaceId,
+                  workspaceRoot: view.workspaceRoot,
+                  onCount: setTaskCount,
+                })
               : tab === 'done'
               ? h(MissionsView, {
                   missions: doneMissions, query: doneQuery, onQuery, onSearchEnd, filters: doneFilters, onFilter, onClear,
