@@ -7,6 +7,9 @@ missions/*/
 # préférence de lecture de ce poste, jamais partagée.
 missions/projects.yml
 missions/pins.yml
+# Les tâches personnelles du poste : elles ne sont pas des missions, ne
+# s'échangent pas et ne partent jamais dans un commit.
+missions/tasks.yml
 # Playbooks du workspace : ils portent des règles propres à un projet ou à une
 # entreprise, donc ils restent locaux. Le panneau les lit sur le poste.
 /playbook/
