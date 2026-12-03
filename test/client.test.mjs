@@ -8967,9 +8967,9 @@ test('le montage et le tick de rafraîchissement ne comptent rien', async () => 
     // Les effets du panneau joués comme React les jouerait au montage.
     for (const effect of effects) effect.fn()
     await new Promise((done) => setTimeout(done, 0))
-    // Le montage lit la liste et les deux comptes de pastilles, et ne compte rien.
-    // L'onglet Missions lit en plus l'index des checklists de l'arbre : quatre
-    // lectures au montage, aucune n'est un geste compté.
+    // Le montage lit la liste et les trois comptes de pastilles, et ne compte
+    // rien. L'onglet Missions lit en plus l'index des checklists de l'arbre :
+    // cinq lectures au montage, aucune n'est un geste compté.
     assert.deepEqual(calls.map((call) => call.method), ['GET', 'GET', 'GET', 'GET', 'GET'], 'le montage lit la liste, les trois comptes et l’index, sans compter')
     assert.deepEqual(calls.map((call) => call.url), ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count', 'missions/api/checklist-index'])
 

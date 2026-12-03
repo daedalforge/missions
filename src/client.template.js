@@ -8033,7 +8033,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }
 
       // A tab carries the count its badge names, and says whether the panel is
-      // still waiting for it. The three counts are `null` until a whole answer
+      // still waiting for it. The four counts are `null` until a whole answer
       // proves them — the tab then draws the theme's refresh drawing in the
       // pill the number will take, never a zero nobody proved.
       const tabBadge = (entry) => {
