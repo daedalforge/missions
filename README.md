@@ -369,8 +369,8 @@ refusé par l'hôte — titre vide, priorité inconnue, échéance qui n'est pas
 date réelle comme `2026-02-30` ou `10/12/2026`, description qui n'est pas du
 texte — avec un message et sans écrire le fichier ; modifier ou supprimer une
 tâche d'un identifiant inconnu répond 404, et une écriture sur un fichier
-illisible ou portant une entrée invalide répond 409 sans le réécrire. Fichier absent : la
-liste est vide et l'onglet le dit. Fichier cassé : le message s'affiche,
+illisible ou portant une entrée invalide répond 409 sans le réécrire. Fichier
+absent : la liste est vide et l'onglet le dit. Fichier cassé : le message s'affiche,
 l'onglet reste utilisable, les tâches valides restent visibles et le fichier
 n'est jamais réparé d'office. L'identifiant d'une tâche est un entier stable,
 attribué au-delà du plus grand identifiant déjà servi : une tâche supprimée ne
