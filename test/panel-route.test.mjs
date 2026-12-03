@@ -248,6 +248,153 @@ projects:
   }
 })
 
+test('les routes des tâches lisent et écrivent tasks.yml sans appeler de tracker', async (t) => {
+  const appels = []
+  const fetchImpl = async (url) => {
+    appels.push(String(url))
+    throw new Error('tracker called')
+  }
+  const { dir, handler } = await mount(t, { fetchImpl })
+
+  // Given le magasin absent, la lecture rend une liste vide
+  const empty = await call(handler, { path: '/missions/api/tasks' })
+  assert.equal(empty.status, 200)
+  assert.deepEqual(empty.body, { tasks: [], errors: [] })
+
+  // When une tâche est créée avec ses quatre champs
+  const created = await call(handler, {
+    method: 'POST',
+    path: '/missions/api/tasks',
+    body: { action: 'create', title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10' },
+  })
+
+  // Then la réponse porte la tâche et la liste, et le fichier la contient
+  assert.equal(created.status, 200)
+  assert.equal(created.body.action, 'create')
+  assert.equal(created.body.task.id, 1)
+  assert.equal(created.body.task.priority, 'high')
+  assert.deepEqual(created.body.tasks.map((task) => task.title), ['Relancer le comptable'])
+  const text = await readFile(join(dir, 'missions', 'tasks.yml'), 'utf8')
+  assert.match(text, /^# Tâches du poste — jamais versionné\./)
+  assert.equal(parse(text).tasks[0].due, '2026-12-10')
+
+  // And la lecture suivante relit la même tâche
+  const read = await call(handler, { path: '/missions/api/tasks' })
+  assert.equal(read.status, 200)
+  assert.deepEqual(read.body.tasks, created.body.tasks)
+
+  // When une seconde tâche est créée puis la première cochée
+  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Renouveler l’abonnement' } })
+  const toggled = await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'toggle', id: 1, done: true } })
+
+  // Then la liste rendue range l'ouverte devant la terminée
+  assert.equal(toggled.status, 200)
+  assert.deepEqual(toggled.body.tasks.map((task) => [task.id, task.done]), [[2, false], [1, true]])
+
+  // When la seconde est modifiée puis supprimée
+  const updated = await call(handler, {
+    method: 'POST',
+    path: '/missions/api/tasks',
+    body: { action: 'update', id: 2, title: 'Renouveler l’abonnement', priority: 'urgent', category: 'Admin', due: '2027-01-05' },
+  })
+  assert.equal(updated.status, 200)
+  assert.equal(updated.body.task.priority, 'urgent')
+  assert.equal(updated.body.task.due, '2027-01-05')
+
+  const deleted = await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'delete', id: 2 } })
+  assert.equal(deleted.status, 200)
+  assert.equal(deleted.body.id, 2)
+  assert.deepEqual(deleted.body.tasks.map((task) => task.id), [1])
+
+  // Then aucune requête n'est partie vers un tracker et aucune mission n'est née
+  assert.deepEqual(appels, [])
+})
+
+test('une tâche invalide ou inconnue est refusée sans écrire le fichier', async (t) => {
+  const { dir, handler } = await mount(t)
+
+  // When la création porte un titre vide, une priorité inconnue ou une échéance irréelle
+  for (const body of [
+    { action: 'create', title: '   ' },
+    { action: 'create', title: 'Tâche', priority: 'foo' },
+    { action: 'create', title: 'Tâche', due: '2026-02-30' },
+    { action: 'create', title: 'Tâche', due: '10/12/2026' },
+  ]) {
+    const response = await call(handler, { method: 'POST', path: '/missions/api/tasks', body })
+    assert.equal(response.status, 400, JSON.stringify(body))
+    assert.match(response.body.error, /title|priority|due/)
+  }
+  await assert.rejects(readFile(join(dir, 'missions', 'tasks.yml'), 'utf8'), { code: 'ENOENT' })
+
+  // And un identifiant inconnu répond 404 sur chaque écriture
+  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Tâche' } })
+  for (const body of [
+    { action: 'update', id: 42, title: 'Fantôme' },
+    { action: 'toggle', id: 42, done: true },
+    { action: 'delete', id: 42 },
+  ]) {
+    const response = await call(handler, { method: 'POST', path: '/missions/api/tasks', body })
+    assert.equal(response.status, 404, JSON.stringify(body))
+    assert.match(response.body.error, /unknown task: 42/)
+  }
+
+  // And une méthode autre que GET et POST est refusée
+  const refused = await call(handler, { method: 'PUT', path: '/missions/api/tasks' })
+  assert.equal(refused.status, 405)
+  assert.equal(refused.headers.allow, 'GET, POST')
+})
+
+test('un magasin cassé ou invalide se lit en erreur et refuse les écritures en 409', async (t) => {
+  const { dir, handler } = await mount(t)
+  const path = join(dir, 'missions', 'tasks.yml')
+
+  // Given un fichier au YAML illisible
+  await writeFile(path, 'tasks: [id: 1\n')
+  const broken = await call(handler, { path: '/missions/api/tasks' })
+  assert.equal(broken.status, 200)
+  assert.equal(broken.body.tasks.length, 0)
+  assert.equal(broken.body.errors.length, 1)
+  assert.equal(broken.body.errors[0].project, 'tasks')
+
+  // When une écriture le vise
+  const refused = await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Tâche' } })
+  assert.equal(refused.status, 409)
+  assert.match(refused.body.error, /tasks\.yml:/)
+
+  // Then le fichier n'a pas été réécrit
+  assert.equal(await readFile(path, 'utf8'), 'tasks: [id: 1\n')
+
+  // Given un fichier lisible portant une entrée invalide
+  const invalid = `tasks:
+  - id: 1
+    title: Valide
+    priority: normal
+    done: false
+    createdAt: '2026-12-03T10:00:00.000Z'
+    updatedAt: '2026-12-03T10:00:00.000Z'
+  - id: 2
+    title: Invalide
+    priority: foo
+    done: false
+    createdAt: '2026-12-03T10:00:00.000Z'
+    updatedAt: '2026-12-03T10:00:00.000Z'
+nextId: 3
+`
+  await writeFile(path, invalid)
+
+  // When l'onglet le lit puis tente une écriture
+  const partial = await call(handler, { path: '/missions/api/tasks' })
+  assert.equal(partial.status, 200)
+  assert.deepEqual(partial.body.tasks.map((task) => task.id), [1])
+  assert.match(partial.body.errors[0].message, /task 2: priority must be one of/)
+
+  const conflict = await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Tâche' } })
+  assert.equal(conflict.status, 409)
+
+  // Then le fichier est intact
+  assert.equal(await readFile(path, 'utf8'), invalid)
+})
+
 test('la lecture ouverte ignore les closes, la lecture done les demande', async (t) => {
   const appels = []
   const fetchImpl = async (url) => {
