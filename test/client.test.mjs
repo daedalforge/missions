@@ -1100,7 +1100,7 @@ test('le bundle cantonne done à l’onglet Done, jamais à la liste ouverte', (
   // il porte le compte des closes déclarées : sa pastille a sa route à part.
   assert.match(SOURCE, /\{ id: 'done', label: 'Done', source: 'tracker', badge: 'done' \},/)
   // Tasks ne lit pas le tracker et ne porte aucun compte.
-  assert.match(SOURCE, /\{ id: 'tasks', label: 'Tasks', source: 'host' \},/)
+  assert.match(SOURCE, /\{ id: 'tasks', label: 'Tasks', source: 'host', badge: 'tasks' \},/)
   assert.match(SOURCE, /const DONE_COUNT_URL = 'missions\/api\/done\/count'/)
   // La liste ouverte ne relit plus done, même si un filtre le nomme : seul le
   // périmètre Done passe `allowDone`.
@@ -1582,10 +1582,11 @@ test('le montage lit l’ouvert et les deux comptes ; Done et le résumé paient
   assert.match(SOURCE, /const url = refresh \? `\$\{LIST_URL\}\?refresh=1` : LIST_URL/)
   assert.match(SOURCE, /const url = `\$\{LIST_URL\}\?done=1\$\{refresh \? '&refresh=1' : ''\}`/)
   assert.match(SOURCE, /const url = refresh \? `\$\{REPOSITORIES_SUMMARY_URL\}\?refresh=1` : REPOSITORIES_SUMMARY_URL/)
-  // Le montage appelle load(), le compte de Done et celui des dépôts, sans
-  // option ; les lignes closes et le résumé attendent l'ouverture de leur
-  // onglet, et le compte des dépôts se relit au tick quel que soit l'onglet.
-  assert.match(SOURCE, /React\.useEffect\(\(\) => \{\n\s+load\(\)\n\s+loadDoneCount\(\)\n\s+loadRepositoryCount\(\)\n\s+\}, \[load, loadDoneCount, loadRepositoryCount\]\)/)
+  // Le montage appelle load(), le compte de Done, celui des dépôts et celui
+  // des tâches, sans option ; les lignes closes et le résumé attendent
+  // l'ouverture de leur onglet, et le compte des dépôts se relit au tick quel
+  // que soit l'onglet.
+  assert.match(SOURCE, /React\.useEffect\(\(\) => \{\n\s+load\(\)\n\s+loadDoneCount\(\)\n\s+loadRepositoryCount\(\)\n\s+loadTaskCount\(\)\n\s+\}, \[load, loadDoneCount, loadRepositoryCount, loadTaskCount\]\)/)
   assert.match(SOURCE, /if \(tab !== 'done'\) return undefined\n\s+loadDone\(\)/)
   assert.match(SOURCE, /if \(tab !== 'dashboard'\) return undefined\n\s+loadSummary\(\)\n\s+return undefined\n\s+\}, \[tab, loadSummary\]\)/)
   // Le tick suit le périmètre de la vue ouverte : le Dashboard relit son
@@ -1938,7 +1939,7 @@ test('la source d’un onglet est déclarée dans TABS, pas recopiée', () => {
   // Done porte le compte des closes déclarées : son badge est nommé, lui aussi.
   assert.match(SOURCE, /\{ id: 'done', label: 'Done', source: 'tracker', badge: 'done' \},/)
   // Tasks ne lit pas le tracker et ne porte aucun compte.
-  assert.match(SOURCE, /\{ id: 'tasks', label: 'Tasks', source: 'host' \},/)
+  assert.match(SOURCE, /\{ id: 'tasks', label: 'Tasks', source: 'host', badge: 'tasks' \},/)
   // Repositories lit l'hôte et porte le compte de la racine : son badge est
   // nommé, pas un booléen, pour que chaque onglet dise quel compte il porte.
   assert.match(SOURCE, /\{ id: 'repositories', label: 'Repositories', source: 'host', badge: 'repositories' \},/)
@@ -4970,6 +4971,9 @@ function repositoriesStates(view, repository = null, count = null) {
     // La couche d'infobulle, éteinte au repos, puis l'état que le volet ou la
     // vue consomme au montage : le volet est monté avant la vue.
     null,
+    // La pastille de Tasks, sans nombre avant sa première réponse : la vue des
+    // dépôts vient après.
+    null,
     view,
   ]
 }
@@ -5058,9 +5062,9 @@ test('la barre porte six onglets, chacun devant son icône et son libellé', () 
   }
 
   const badges = findAll(bar, 'span').filter((node) => String(node.props.className ?? '').split(' ').includes('missions-tab-count'))
-  assert.equal(badges.length, 3, 'chaque compte de la barre garde sa pastille')
+  assert.equal(badges.length, 4, 'chaque compte de la barre garde sa pastille')
   const attendues = badges.filter((node) => node.props.className === 'missions-tab-count missions-tab-count-loader')
-  assert.equal(attendues.length, 3, 'les trois onglets attendent leur compte')
+  assert.equal(attendues.length, 4, 'les quatre onglets attendent leur compte')
   for (const pill of attendues) {
     assert.equal(pill.props.title, 'Loading…')
     assert.equal(textOf(pill), '', 'une pastille en attente ne porte aucun chiffre')
@@ -5864,7 +5868,7 @@ test('sous Settings, le tick ne relit pas la liste des missions ouvertes', async
     // le tick s'arme.
     for (const effect of effects) effect.fn()
     await new Promise((done) => setTimeout(done, 0))
-    assert.deepEqual(appels.map((appel) => appel.url), ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count'], 'le montage lit l’ouvert et les deux pastilles')
+    assert.deepEqual(appels.map((appel) => appel.url), ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count'], 'le montage lit l’ouvert et les trois pastilles')
 
     // Le tick suit le périmètre de la section : ni tracker, ni liste ouverte.
     const tickEffect = effects.find((effect) => String(effect.fn).includes('REFRESH_MS'))
@@ -5899,7 +5903,7 @@ test('ouvrir Done lit les closes une fois, sans toucher à la liste ouverte', as
     montageOuvert.fn()
     doneOuvert.fn()
     await new Promise((resolve) => setTimeout(resolve, 0))
-    assert.deepEqual(appels, ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count'])
+    assert.deepEqual(appels, ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count'])
     assert.equal(doneOuvert.deps[0], 'missions')
 
     // Onglet Done : les mêmes effets ne lisent que les closes.
@@ -5912,7 +5916,7 @@ test('ouvrir Done lit les closes une fois, sans toucher à la liste ouverte', as
     montageDone.fn()
     doneEffect.fn()
     await new Promise((resolve) => setTimeout(resolve, 0))
-    assert.deepEqual(appels, ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/list?done=1'])
+    assert.deepEqual(appels, ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count', 'missions/api/list?done=1'])
     assert.equal(doneEffect.deps[0], 'done')
   } finally {
     globalThis.fetch = vraiFetch
@@ -6362,7 +6366,7 @@ test('le compte de Done est lu au montage, sur sa route, sans payer les lignes c
     await new Promise((done) => setTimeout(done, 0))
 
     // Une seule route dédiée : le montage ne paie aucune ligne close.
-    assert.deepEqual(appels, ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count'])
+    assert.deepEqual(appels, ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count'])
     assert.equal(appels.some((url) => url.includes('done=1')), false, 'le montage ne lit aucune ligne close')
 
     // Le nombre lu est publié tel quel, prêt pour la pastille.
@@ -6495,7 +6499,7 @@ test('le compte est lu au montage, sur Dashboard comme sur Missions, et jamais l
       await new Promise((done) => setTimeout(done, 0))
       assert.deepEqual(
         appels,
-        ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count'],
+        ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count'],
         `onglet ${onglet} : le compte une fois, le scan jamais`,
       )
       assert.equal(appels.filter((url) => url === 'missions/api/repositories').length, 0)
@@ -8757,7 +8761,9 @@ function monterUsage(releve = USAGE_LOADED, selected = null) {
       null,
       // Le tiroir de création, fermé : `UsageTab` vient après.
       false,
-      // La couche d'infobulle, éteinte au repos.
+      // La couche d'infobulle, éteinte au repos, puis la pastille de Tasks,
+      // sans nombre avant sa route : `UsageTab` vient après.
+      null,
       null,
       { loading: false, usage: releve, error: null },
     ],
@@ -8964,8 +8970,8 @@ test('le montage et le tick de rafraîchissement ne comptent rien', async () => 
     // Le montage lit la liste et les deux comptes de pastilles, et ne compte rien.
     // L'onglet Missions lit en plus l'index des checklists de l'arbre : quatre
     // lectures au montage, aucune n'est un geste compté.
-    assert.deepEqual(calls.map((call) => call.method), ['GET', 'GET', 'GET', 'GET'], 'le montage lit la liste, les comptes et l’index, sans compter')
-    assert.deepEqual(calls.map((call) => call.url), ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/checklist-index'])
+    assert.deepEqual(calls.map((call) => call.method), ['GET', 'GET', 'GET', 'GET', 'GET'], 'le montage lit la liste, les trois comptes et l’index, sans compter')
+    assert.deepEqual(calls.map((call) => call.url), ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count', 'missions/api/checklist-index'])
 
     assert.ok(tick, 'le tick de 60 s est armé')
     calls.length = 0
@@ -9280,7 +9286,8 @@ function monterVoletAvec(mission, etatsVolet = []) {
     null,
     // Le tiroir de création, fermé : la vue de l'arbre puis le volet viennent après.
     false,
-    // La couche d'infobulle, éteinte au repos.
+    // La couche d'infobulle, éteinte au repos, puis la pastille de Tasks.
+    null,
     null,
   ]
   // La vue de l'arbre consomme son état (le curseur) avant le volet.
@@ -12149,7 +12156,8 @@ function etatsCreation({ title = '', description = '', epic = '', options = CREA
     { loading: true, data: null, error: null },
     null,
     true,
-    // La couche d'infobulle, éteinte au repos.
+    // La couche d'infobulle, éteinte au repos, puis la pastille de Tasks.
+    null,
     null,
     // Le tiroir : options lues, board et dépôt choisis, puis le formulaire.
     options,
@@ -13001,14 +13009,25 @@ test('applyDeclaration suit les paires renvoyées par le serveur', () => {
   assert.equal('branches' in setSelected2({ ...MISSION, branches: paires }), false)
 })
 
-/* Tasks : l'onglet, son formulaire et sa liste locale. */
+/* Tasks : l'onglet, son formulaire, sa liste locale et sa pastille. */
 
 const EMPTY_TASK_VIEW = { loading: false, tasks: [], errors: [] }
+const EMPTY_TASK_FORM_TEST = { id: null, title: '', description: '', priority: 'normal', due: '' }
+const TASK = {
+  id: 1,
+  title: 'Relancer le comptable',
+  description: 'Facture #4210,\npaiement attendu le 15.',
+  priority: 'high',
+  due: '2026-12-10',
+  done: false,
+  createdAt: '2026-12-03T10:00:00.000Z',
+  updatedAt: '2026-12-03T10:00:00.000Z',
+}
 
-function tachesStates(view, form = { id: null, title: '', priority: 'normal', category: '', due: '' }, busy = false, message = null) {
+function tachesStates(view, { form, busy = false, message = null, count = null, workspaceRoot = null, workspaceId = null } = {}) {
   return [
     EMPTY_BAR,
-    dashboardView(DASH_MISSIONS),
+    { ...dashboardView(DASH_MISSIONS), workspaceId, workspaceRoot },
     'tasks',
     '',
     { ...EMPTY_BAR.filters },
@@ -13016,7 +13035,7 @@ function tachesStates(view, form = { id: null, title: '', priority: 'normal', ca
     'default',
     null,
     EMPTY_BAR,
-    { loading: false, missions: [], errors: [], workspaceId: null, workspaceRoot: null, count: null },
+    { loading: false, missions: [], errors: [], workspaceId, workspaceRoot, count: null },
     '',
     { ...EMPTY_BAR.filters, state: ['done'] },
     null,
@@ -13025,23 +13044,25 @@ function tachesStates(view, form = { id: null, title: '', priority: 'normal', ca
     null,
     false,
     null,
+    // La pastille de Tasks : null tant que sa route n'a pas répondu.
+    count,
     view,
-    form,
+    form ?? EMPTY_TASK_FORM_TEST,
     busy,
     message,
   ]
 }
 
-function monterTaches(view, { form, busy, message } = {}) {
-  const { api, ctx, registered, effects, setters, queue, resetHooks } = charger(undefined, tachesStates(view, form, busy, message), memorySession({ 'missions.tab': 'tasks' }))
+function monterTaches(view, options = {}) {
+  const { api, ctx, registered, effects, setters, queue, resetHooks } = charger(undefined, tachesStates(view, options), memorySession({ 'missions.tab': 'tasks' }))
   api.apply(ctx)
-  const tree = registered.main({})
+  const tree = registered.main({ services: options.services })
   const node = findAll(tree, 'TasksView')[0]
   assert.ok(node, 'l’onglet Tasks porte sa vue')
   return { tree, node, inner: renderTree(node), effects, setters }
 }
 
-test('l’onglet Tasks monte sa vue pleine largeur, sans volet ni pastille', async () => {
+test('l’onglet Tasks monte sa vue pleine largeur, sa pastille en attente, et lit son magasin au montage', async () => {
   const { tree, inner, effects } = monterTaches(EMPTY_TASK_VIEW)
 
   // Then l'onglet rend sa vue, prend la largeur du volet et n'en ouvre aucun
@@ -13052,9 +13073,14 @@ test('l’onglet Tasks monte sa vue pleine largeur, sans volet ni pastille', asy
   const onglet = findAll(tree, 'button').find((button) => button.props.id === 'missions-tab-tasks')
   assert.ok(onglet)
   assert.equal(onglet.props['aria-selected'], 'true')
-  assert.equal(findAll(onglet, 'span').some((span) => String(span.props.className ?? '').includes('missions-tab-count')), false)
   assert.match(textOf(inner), /No task yet\./)
   assert.match(textOf(inner), /Add one above/)
+
+  // And sa pastille attend un nombre prouvé, puis affiche celui de la route
+  const attente = pastilleDe(onglet)
+  assert.equal(attente.props.className, 'missions-tab-count missions-tab-count-loader')
+  assert.equal(attente.props.title, 'Loading…')
+  assert.equal(textOf(pastilleDe(ongletDe(monterTaches(EMPTY_TASK_VIEW, { count: 2 }).tree, 'tasks'))), '2')
 
   // And sa lecture ne demande que le magasin local, jamais le tracker
   const appels = []
@@ -13074,13 +13100,22 @@ test('l’onglet Tasks monte sa vue pleine largeur, sans volet ni pastille', asy
   }
 })
 
-test('l’onglet Tasks rend chaque tâche avec ses quatre champs et l’ordre reçu', () => {
+test('l’onglet Tasks rend le titre, la description, la priorité et l’échéance de chaque ligne', () => {
   const view = {
     loading: false,
     errors: [],
     tasks: [
-      { id: 1, title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10', done: false, createdAt: '2026-12-03T10:00:00.000Z', updatedAt: '2026-12-03T10:00:00.000Z' },
-      { id: 2, title: 'Renouveler l’abonnement', priority: 'normal', category: null, due: null, done: true, createdAt: '2026-12-03T10:00:00.000Z', updatedAt: '2026-12-03T10:00:00.000Z' },
+      TASK,
+      {
+        id: 2,
+        title: 'Renouveler l’abonnement',
+        description: null,
+        priority: 'normal',
+        due: null,
+        done: true,
+        createdAt: '2026-12-03T10:00:00.000Z',
+        updatedAt: '2026-12-03T10:00:00.000Z',
+      },
     ],
   }
   const { inner } = monterTaches(view)
@@ -13089,32 +13124,50 @@ test('l’onglet Tasks rend chaque tâche avec ses quatre champs et l’ordre re
   const lignes = findAll(inner, 'li').filter((li) => String(li.props.className ?? '').startsWith('missions-task'))
   assert.equal(lignes.length, 2)
   assert.match(textOf(lignes[0]), /Relancer le comptable/)
+  assert.match(textOf(lignes[0]), /Facture #4210,/)
+  assert.match(textOf(lignes[0]), /paiement attendu le 15\./)
   assert.match(textOf(lignes[0]), /High/)
-  assert.match(textOf(lignes[0]), /Admin/)
   assert.match(textOf(lignes[0]), /Due 2026-12-10/)
+  assert.doesNotMatch(textOf(lignes[0]), /Admin/, 'la catégorie ne se lit plus')
   assert.match(textOf(lignes[1]), /Renouveler l’abonnement/)
   assert.equal(lignes[1].props.className.includes('missions-task--done'), true, 'la terminée porte son état')
   assert.equal(findAll(lignes[0], 'input')[0].props.type, 'checkbox')
   assert.equal(findAll(lignes[0], 'input')[0].props.checked, false)
   assert.equal(findAll(lignes[1], 'input')[0].props.checked, true)
+
+  // And chaque ligne porte son bouton de session, terminée comprise
+  for (const ligne of lignes) {
+    const bouton = findAll(ligne, 'button').find((node) => textOf(node) === 'New session')
+    assert.ok(bouton, 'la ligne porte le geste de session')
+  }
 })
 
-test('le formulaire Tasks envoie les quatre champs et la liste suit la réponse', async () => {
-  const form = { id: null, title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10' }
+test('le formulaire Tasks présente une description multiligne et un sélecteur de date, sans catégorie', () => {
+  const { inner } = monterTaches(EMPTY_TASK_VIEW)
+
+  // Then le formulaire porte les quatre champs, la date au sélecteur natif
+  const champs = findAll(inner, 'form')[0].children.flat()
+  assert.equal(champs.some((node) => node?.props?.['aria-label'] === 'Category'), false, 'plus de champ Category')
+  const zone = findAll(inner, 'textarea').find((node) => node.props['aria-label'] === 'Description')
+  assert.ok(zone, 'la description est une zone de texte')
+  assert.equal(zone.props.rows, 2)
+  const echeance = findAll(inner, 'input').find((node) => node.props['aria-label'] === 'Due date')
+  assert.equal(echeance.props.type, 'date')
+  assert.equal(echeance.props.placeholder, undefined, 'le sélecteur n’a pas de gabarit texte')
+})
+
+test('le formulaire Tasks envoie les quatre champs et la liste comme la pastille suivent la réponse', async () => {
+  const form = { id: null, title: 'Relancer le comptable', description: 'Facture #4210.', priority: 'high', due: '2026-12-10' }
   const { inner, setters } = monterTaches(EMPTY_TASK_VIEW, { form })
   const appels = []
   const vraie = globalThis.fetch
+  const reponses = [
+    { action: 'create', task: { ...TASK, description: 'Facture #4210.' }, tasks: [{ ...TASK, description: 'Facture #4210.' }], errors: [] },
+    { action: 'toggle', task: { ...TASK, description: 'Facture #4210.', done: true }, tasks: [{ ...TASK, description: 'Facture #4210.', done: true }], errors: [] },
+  ]
   globalThis.fetch = async (url, options) => {
     appels.push({ url: String(url), body: JSON.parse(options.body) })
-    return {
-      ok: true,
-      json: async () => ({
-        action: 'create',
-        task: { id: 1, title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10', done: false },
-        tasks: [{ id: 1, title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10', done: false }],
-        errors: [],
-      }),
-    }
+    return { ok: true, json: async () => reponses[appels.length - 1] }
   }
   try {
     // When le formulaire est soumis
@@ -13124,17 +13177,163 @@ test('le formulaire Tasks envoie les quatre champs et la liste suit la réponse'
     globalThis.fetch = vraie
   }
 
-  // Then la route reçoit l'action et les quatre champs, et la vue reçoit la liste
+  // Then la route reçoit l'action et les quatre champs, sans catégorie
   assert.deepEqual(appels, [{
     url: 'missions/api/tasks',
-    body: { action: 'create', id: null, title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10' },
+    body: { action: 'create', id: null, title: 'Relancer le comptable', description: 'Facture #4210.', priority: 'high', due: '2026-12-10' },
   }])
   assert.ok(setters.some((next) => next && Array.isArray(next.tasks) && next.tasks.length === 1), 'la réponse remplace la liste')
   assert.equal(setters.some((next) => next && next.kind === 'status'), true, 'le succès se dit')
+
+  // And la pastille prend le compte des ouvertes que la réponse porte
+  assert.equal(setters.includes(1), true, 'une tâche ouverte est publiée')
+})
+
+test('cocher une tâche republie le compte des ouvertes sans relire le magasin', async () => {
+  const { inner, setters } = monterTaches({ loading: false, tasks: [TASK], errors: [] })
+  const appels = []
+  const vraie = globalThis.fetch
+  globalThis.fetch = async (url, options) => {
+    appels.push({ url: String(url), body: JSON.parse(options.body) })
+    return { ok: true, json: async () => ({ tasks: [{ ...TASK, done: true }], errors: [] }) }
+  }
+  try {
+    const ligne = findAll(inner, 'li').find((li) => String(li.props.className ?? '').includes('missions-task'))
+    findAll(ligne, 'input')[0].props.onChange()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  } finally {
+    globalThis.fetch = vraie
+  }
+
+  // Then la route reçoit le basculement, et la pastille tombe à zéro
+  assert.deepEqual(appels, [{ url: 'missions/api/tasks', body: { action: 'toggle', id: 1, done: true } }])
+  assert.equal(appels.filter((appel) => appel.url === 'missions/api/tasks/count').length, 0, 'aucun second aller-retour')
+  assert.equal(setters.includes(0), true, 'plus aucune tâche ouverte')
+})
+
+test('le bouton New session ouvre une session nommée et préremplie, sans rien envoyer ni écrire', async () => {
+  const { services, appels } = servicesQuiNomment()
+  const { inner } = monterTaches(
+    { loading: false, tasks: [TASK], errors: [] },
+    { services, workspaceId: 'w', workspaceRoot: '/w' },
+  )
+  const vraiFetch = globalThis.fetch
+  const ecritures = []
+  globalThis.fetch = async (url, options = {}) => {
+    ecritures.push({ url: String(url), method: options.method ?? 'GET' })
+    return { ok: true, json: async () => ({ tasks: [TASK], errors: [] }) }
+  }
+  try {
+    const ligne = findAll(inner, 'li').find((li) => String(li.props.className ?? '').includes('missions-task'))
+    const bouton = findAll(ligne, 'button').find((node) => textOf(node) === 'New session')
+    await bouton.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  } finally {
+    globalThis.fetch = vraiFetch
+  }
+
+  // Then la session est nommée d'après la tâche et son brouillon la décrit
+  assert.deepEqual(appels.renamed, ['Relancer le comptable'])
+  assert.deepEqual(appels.opened, ['s-nouvelle'])
+  const prompt = appels.prompted[0]
+  assert.match(prompt, /^Travaille sur la tâche personnelle « Relancer le comptable »\./)
+  assert.match(prompt, /Facture #4210,/)
+  assert.match(prompt, /paiement attendu le 15\./)
+  assert.match(prompt, /Priorité : high\./)
+  assert.match(prompt, /Échéance : 2026-12-10\./)
+  assert.match(prompt, /État : ouverte\./)
+  assert.match(prompt, /ni ticket ni mission/)
+  assert.doesNotMatch(prompt, /Étape en cours/)
+
+  // And rien n'est envoyé, et la tâche n'est pas réécrite
+  assert.equal('sent' in appels, false)
+  assert.deepEqual(ecritures, [], 'le geste ne lit ni n’écrit le magasin')
+})
+
+test('sans workspace résolu, le bouton New session est désarmé et l’onglet dit pourquoi', () => {
+  const { inner } = monterTaches({ loading: false, tasks: [TASK], errors: [] })
+
+  // Then chaque ligne garde le bouton, désarmé, et l'onglet porte la raison
+  const ligne = findAll(inner, 'li').find((li) => String(li.props.className ?? '').includes('missions-task'))
+  const bouton = findAll(ligne, 'button').find((node) => textOf(node) === 'New session')
+  assert.ok(bouton, 'le bouton reste rendu')
+  assert.equal(bouton.props.disabled, true, 'le geste est désarmé')
+  assert.equal(bouton.props.title, 'The workspace is not resolved yet.')
+  assert.match(textOf(inner), /New session is unavailable until the panel resolves its workspace\./)
+})
+
+test('la pastille des tâches publie le compte ouvert au montage, jamais un zéro non prouvé', async () => {
+  function fetchAvec(payload) {
+    return async (url) => {
+      const cible = String(url)
+      if (cible === 'missions/api/tasks/count') return { ok: true, json: async () => payload }
+      return { ok: true, json: async () => ({ missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' }) }
+    }
+  }
+  const vraiFetch = globalThis.fetch
+  try {
+    // Given un store sain de deux tâches ouvertes
+    const appels = []
+    globalThis.fetch = async (url) => {
+      appels.push(String(url))
+      return fetchAvec({ count: 2, errors: [] })(url)
+    }
+    const { api, ctx, registered, effects, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], memorySession())
+    api.apply(ctx)
+    registered.main({})
+    const montage = effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
+    assert.ok(montage, 'le compte des tâches est une dépendance de l’effet de montage')
+
+    // When le montage lit le compteur
+    await montage.fn()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    // Then la route locale est appelée, et le nombre est publié
+    assert.equal(appels.includes('missions/api/tasks/count'), true)
+    assert.equal(setters.includes(2), true)
+
+    // Given un store illisible, la même lecture porte ses erreurs
+    globalThis.fetch = fetchAvec({ count: 0, errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }] })
+    const casse = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], memorySession())
+    casse.api.apply(casse.ctx)
+    casse.registered.main({})
+    const lecture = casse.effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
+
+    // When le compteur lit un store cassé
+    await lecture.fn()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    // Then aucun nombre n'est publié : la pastille garde son attente
+    assert.equal(casse.setters.filter((value) => typeof value === 'number').length, 0)
+  } finally {
+    globalThis.fetch = vraiFetch
+  }
+})
+
+test('un magasin absent dit son vide, un magasin cassé ou invalide dit son erreur', () => {
+  const vide = monterTaches(EMPTY_TASK_VIEW)
+  assert.match(textOf(vide.inner), /No task yet\./)
+  assert.match(textOf(vide.inner), /Add one above/)
+
+  const casse = monterTaches({
+    loading: false,
+    tasks: [],
+    errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }],
+  })
+  assert.match(textOf(casse.inner), /No readable task\./)
+  assert.match(textOf(casse.inner), /tasks\.yml: unexpected end of the stream/)
+
+  const partiel = monterTaches({
+    loading: false,
+    tasks: [TASK],
+    errors: [{ project: 'tasks', message: 'tasks.yml: task 2: priority must be one of urgent, high, normal, low' }],
+  })
+  assert.match(textOf(partiel.inner), /Relancer le comptable/)
+  assert.match(textOf(partiel.inner), /task 2: priority must be one of/)
 })
 
 test('un refus d’écriture affiche le message du serveur sans vider la saisie', async () => {
-  const form = { id: null, title: 'Tâche', priority: 'normal', category: '', due: '2026-02-30' }
+  const form = { id: null, title: 'Tâche', description: '', priority: 'normal', due: '2026-02-30' }
   const { inner, setters } = monterTaches(EMPTY_TASK_VIEW, { form })
   const vraie = globalThis.fetch
   globalThis.fetch = async () => ({
@@ -13163,10 +13362,10 @@ test('un refus d’écriture affiche le message du serveur sans vider la saisie'
   assert.match(textOf(bandeau), /due is not a real date: 2026-02-30/)
 })
 
-test('cocher, modifier puis supprimer une tâche envoie chaque action à la route', async () => {
+test('Edit charge les quatre champs et Delete supprime la ligne', async () => {
   const tasks = [
-    { id: 1, title: 'Première', priority: 'normal', category: null, due: null, done: false },
-    { id: 2, title: 'Seconde', priority: 'low', category: null, due: null, done: true },
+    TASK,
+    { id: 2, title: 'Seconde', description: null, priority: 'low', due: null, done: true },
   ]
   const { inner, setters } = monterTaches({ loading: false, tasks, errors: [] })
   const appels = []
@@ -13177,49 +13376,21 @@ test('cocher, modifier puis supprimer une tâche envoie chaque action à la rout
   }
   try {
     const ligne = findAll(inner, 'li').find((li) => String(li.props.className ?? '').includes('missions-task'))
-    const case1 = findAll(ligne, 'input')[0]
 
-    // When la case de la première tâche est cochée
-    case1.props.onChange()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    // When Edit charge la tâche
+    findAll(ligne, 'button').find((bouton) => textOf(bouton) === 'Edit').props.onClick()
 
-    // Then la route reçoit le basculement de cette tâche
-    assert.deepEqual(appels[0], { action: 'toggle', id: 1, done: true })
+    // Then le formulaire reçoit les quatre champs, description comprise
+    assert.ok(setters.some((next) => next && next.id === 1 && next.title === TASK.title && next.description === TASK.description), 'Edit remplit le formulaire')
 
-    // When Edit charge la tâche, puis Delete la supprime
-    const boutons = findAll(ligne, 'button')
-    boutons.find((bouton) => textOf(bouton) === 'Edit').props.onClick()
-    assert.ok(setters.some((next) => next && next.id === 1 && next.title === 'Première'), 'Edit remplit le formulaire')
-
+    // When Delete vise la seconde tâche
     const seconde = findAll(inner, 'li').filter((li) => String(li.props.className ?? '').includes('missions-task'))[1]
     findAll(seconde, 'button').find((bouton) => textOf(bouton) === 'Delete').props.onClick()
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     // Then la route reçoit la suppression réelle
-    assert.deepEqual(appels[1], { action: 'delete', id: 2 })
+    assert.deepEqual(appels, [{ action: 'delete', id: 2 }])
   } finally {
     globalThis.fetch = vraie
   }
-})
-
-test('un magasin absent dit son vide, un magasin cassé ou invalide dit son erreur', () => {
-  const vide = monterTaches(EMPTY_TASK_VIEW)
-  assert.match(textOf(vide.inner), /No task yet\./)
-  assert.match(textOf(vide.inner), /Add one above/)
-
-  const casse = monterTaches({
-    loading: false,
-    tasks: [],
-    errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }],
-  })
-  assert.match(textOf(casse.inner), /No readable task\./)
-  assert.match(textOf(casse.inner), /tasks\.yml: unexpected end of the stream/)
-
-  const partiel = monterTaches({
-    loading: false,
-    tasks: [{ id: 1, title: 'Valide', priority: 'normal', category: null, due: null, done: false }],
-    errors: [{ project: 'tasks', message: 'tasks.yml: task 2: priority must be one of urgent, high, normal, low' }],
-  })
-  assert.match(textOf(partiel.inner), /Valide/)
-  assert.match(textOf(partiel.inner), /task 2: priority must be one of/)
 })
