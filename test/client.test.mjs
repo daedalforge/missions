@@ -1099,6 +1099,8 @@ test('le bundle cantonne done à l’onglet Done, jamais à la liste ouverte', (
   // Done est un onglet déclaré entre Missions et Repositories, pas un filtre, et
   // il porte le compte des closes déclarées : sa pastille a sa route à part.
   assert.match(SOURCE, /\{ id: 'done', label: 'Done', source: 'tracker', badge: 'done' \},/)
+  // Tasks ne lit pas le tracker et ne porte aucun compte.
+  assert.match(SOURCE, /\{ id: 'tasks', label: 'Tasks', source: 'host' \},/)
   assert.match(SOURCE, /const DONE_COUNT_URL = 'missions\/api\/done\/count'/)
   // La liste ouverte ne relit plus done, même si un filtre le nomme : seul le
   // périmètre Done passe `allowDone`.
@@ -1935,6 +1937,8 @@ test('la source d’un onglet est déclarée dans TABS, pas recopiée', () => {
   assert.match(SOURCE, /\{ id: 'missions', label: 'Missions', source: 'tracker', badge: 'missions' \},/)
   // Done porte le compte des closes déclarées : son badge est nommé, lui aussi.
   assert.match(SOURCE, /\{ id: 'done', label: 'Done', source: 'tracker', badge: 'done' \},/)
+  // Tasks ne lit pas le tracker et ne porte aucun compte.
+  assert.match(SOURCE, /\{ id: 'tasks', label: 'Tasks', source: 'host' \},/)
   // Repositories lit l'hôte et porte le compte de la racine : son badge est
   // nommé, pas un booléen, pour que chaque onglet dise quel compte il porte.
   assert.match(SOURCE, /\{ id: 'repositories', label: 'Repositories', source: 'host', badge: 'repositories' \},/)
@@ -5003,7 +5007,7 @@ function montrerRepositories(view, repository = null, session = memorySession(),
   return { tree, node, inner, effects, setters, session, rerendre }
 }
 
-test('la barre d’onglets place Done et Repositories entre Missions et Workflows', () => {
+test('la barre d’onglets place Done, Tasks et Repositories entre Missions et Settings', () => {
   assert.match(SOURCE, /const REPOSITORIES_URL = 'missions\/api\/repositories'/)
   assert.match(SOURCE, /const REPOSITORY_URL = 'missions\/api\/repositories\/detail'/)
 
@@ -5012,7 +5016,8 @@ test('la barre d’onglets place Done et Repositories entre Missions et Workflow
   const start = SOURCE.indexOf('const TABS = [')
   const tabs = SOURCE.slice(start, SOURCE.indexOf(']', start))
   assert.ok(tabs.indexOf("'missions'") < tabs.indexOf("'done'"))
-  assert.ok(tabs.indexOf("'done'") < tabs.indexOf("'repositories'"))
+  assert.ok(tabs.indexOf("'done'") < tabs.indexOf("'tasks'"))
+  assert.ok(tabs.indexOf("'tasks'") < tabs.indexOf("'repositories'"))
   assert.ok(tabs.indexOf("'repositories'") < tabs.indexOf("'settings'"))
   assert.equal(tabs.includes("'usage'"), false, 'Usage ne vit plus dans la barre')
   assert.equal(tabs.includes("'workflows'"), false, 'Workflows ne vit plus dans la barre')
@@ -5025,20 +5030,20 @@ test('la barre d’onglets place Done et Repositories entre Missions et Workflow
   assert.match(textOf(tree), /Select a repository to see its remote/)
 })
 
-test('la barre porte cinq onglets, chacun devant son icône et son libellé', () => {
+test('la barre porte six onglets, chacun devant son icône et son libellé', () => {
   const tree = monter([EMPTY_BAR, vueSansReponse()], memorySession())
   const bar = findAll(tree, 'div').find((node) => node.props.className === 'missions-tabs')
   assert.ok(bar, 'la barre est rendue')
 
-  // Done et Repositories quittent la barre avec Usage et Workflows : il reste
-  // les quatre vues de travail, puis Settings qui range les deux dernières.
+  // Les vues de travail restent dans la barre, Tasks comprise : Settings range
+  // les anciennes vues Usage, Workflows et Playbook.
   const onglets = findAll(bar, 'button').filter((node) => node.props.role === 'tab')
   assert.deepEqual(onglets.map((node) => node.props.id), [
     'missions-tab-dashboard', 'missions-tab-missions', 'missions-tab-done',
-    'missions-tab-repositories', 'missions-tab-settings',
+    'missions-tab-tasks', 'missions-tab-repositories', 'missions-tab-settings',
   ])
 
-  const labels = ['Dashboard', 'Missions', 'Done', 'Repositories', 'Settings']
+  const labels = ['Dashboard', 'Missions', 'Done', 'Tasks', 'Repositories', 'Settings']
   for (const [index, label] of labels.entries()) {
     const html = renderTree(onglets[index])
     // L'icône n'enlève rien au nom : le libellé reste le nom accessible.
@@ -5920,7 +5925,7 @@ test('un clic sur l’onglet Repositories bascule le panneau et ferme le volet',
   const tree = registered.main({})
 
   const boutons = findAll(tree, 'button').filter((button) => button.props.role === 'tab')
-  assert.equal(boutons.length, 5, 'Dashboard, Missions, Done, Repositories, Settings')
+  assert.equal(boutons.length, 6, 'Dashboard, Missions, Done, Tasks, Repositories, Settings')
   const bouton = boutons.find((button) => button.props.id === 'missions-tab-repositories')
   assert.ok(bouton, 'l’onglet a un identifiant stable')
   assert.equal(bouton.props['aria-selected'], 'false')
@@ -8848,7 +8853,7 @@ test('le relevé se lit comme un rapport : gestes rangés, verdicts, jamais util
   // Le détail retenu s'affiche, les jamais utilisés se comptent, et le geste
   // retiré garde son compte dans une section à part.
   assert.match(texte, /in-review ×4/)
-  assert.match(texte, /Never used \(55\)/)
+  assert.match(texte, /Never used \(56\)/)
   assert.match(texte, /Retired/)
   assert.match(texte, /old.gesture/)
   assert.match(texte, /Dashboard tab/)
@@ -8864,7 +8869,7 @@ test('un relevé absent, vide ou corrompu ne se confondent pas', () => {
   // porte n'est pas franchie — donc une recommandation serait un mensonge.
   const zero = monterUsage({ version: 1, startedAt: USAGE_AGO(2), elements: {} })
   assert.match(textOf(zero.inner), /0 gestures counted/)
-  assert.match(textOf(zero.inner), /Never used \(58\)/)
+  assert.match(textOf(zero.inner), /Never used \(59\)/)
   assert.match(textOf(zero.inner), /No verdict yet: the tally needs 7 days and 20 gestures/)
 
   // Un fichier illisible se dit corrompu, il ne se fait pas passer pour vide.
@@ -9069,7 +9074,7 @@ test('chaque onglet de la barre compte son geste, sauf celui déjà ouvert', () 
     api.apply(ctx)
     const tree = registered.main({})
     const onglets = findAll(tree, 'button').filter((node) => node.props.className === 'missions-tab')
-    assert.equal(onglets.length, 5, 'cinq onglets : dashboard, missions, done, repositories, settings')
+    assert.equal(onglets.length, 6, 'six onglets : dashboard, missions, done, tasks, repositories, settings')
 
     // L'onglet où l'on est déjà ne compte rien : un geste, pas un état.
     const courant = onglets.find((node) => node.props.id === 'missions-tab-dashboard')
@@ -12994,4 +12999,227 @@ test('applyDeclaration suit les paires renvoyées par le serveur', () => {
   const vue2 = setView2({ missions: [{ ...MISSION, branches: paires }] })
   assert.equal('branches' in vue2.missions[0], false)
   assert.equal('branches' in setSelected2({ ...MISSION, branches: paires }), false)
+})
+
+/* Tasks : l'onglet, son formulaire et sa liste locale. */
+
+const EMPTY_TASK_VIEW = { loading: false, tasks: [], errors: [] }
+
+function tachesStates(view, form = { id: null, title: '', priority: 'normal', category: '', due: '' }, busy = false, message = null) {
+  return [
+    EMPTY_BAR,
+    dashboardView(DASH_MISSIONS),
+    'tasks',
+    '',
+    { ...EMPTY_BAR.filters },
+    null,
+    'default',
+    null,
+    EMPTY_BAR,
+    { loading: false, missions: [], errors: [], workspaceId: null, workspaceRoot: null, count: null },
+    '',
+    { ...EMPTY_BAR.filters, state: ['done'] },
+    null,
+    'usage',
+    { loading: true, data: null, error: null },
+    null,
+    false,
+    null,
+    view,
+    form,
+    busy,
+    message,
+  ]
+}
+
+function monterTaches(view, { form, busy, message } = {}) {
+  const { api, ctx, registered, effects, setters, queue, resetHooks } = charger(undefined, tachesStates(view, form, busy, message), memorySession({ 'missions.tab': 'tasks' }))
+  api.apply(ctx)
+  const tree = registered.main({})
+  const node = findAll(tree, 'TasksView')[0]
+  assert.ok(node, 'l’onglet Tasks porte sa vue')
+  return { tree, node, inner: renderTree(node), effects, setters }
+}
+
+test('l’onglet Tasks monte sa vue pleine largeur, sans volet ni pastille', async () => {
+  const { tree, inner, effects } = monterTaches(EMPTY_TASK_VIEW)
+
+  // Then l'onglet rend sa vue, prend la largeur du volet et n'en ouvre aucun
+  assert.equal(findAll(tree, 'TasksView').length, 1)
+  assert.equal(findAll(tree, 'DashboardView').length, 0)
+  assert.equal(findAll(tree, 'MissionsView').length, 0)
+  assert.equal(findAll(tree, 'aside').length, 0, 'aucun volet latéral dans cet onglet')
+  const onglet = findAll(tree, 'button').find((button) => button.props.id === 'missions-tab-tasks')
+  assert.ok(onglet)
+  assert.equal(onglet.props['aria-selected'], 'true')
+  assert.equal(findAll(onglet, 'span').some((span) => String(span.props.className ?? '').includes('missions-tab-count')), false)
+  assert.match(textOf(inner), /No task yet\./)
+  assert.match(textOf(inner), /Add one above/)
+
+  // And sa lecture ne demande que le magasin local, jamais le tracker
+  const appels = []
+  const vraiFetch = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    appels.push(String(url))
+    return { ok: true, json: async () => ({ tasks: [], errors: [] }) }
+  }
+  try {
+    const lecture = effects.find((effect) => String(effect.fn).includes('TASKS_URL'))
+    assert.ok(lecture, 'l’onglet lit son magasin au montage')
+    lecture.fn()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.deepEqual(appels, ['missions/api/tasks'])
+  } finally {
+    globalThis.fetch = vraiFetch
+  }
+})
+
+test('l’onglet Tasks rend chaque tâche avec ses quatre champs et l’ordre reçu', () => {
+  const view = {
+    loading: false,
+    errors: [],
+    tasks: [
+      { id: 1, title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10', done: false, createdAt: '2026-12-03T10:00:00.000Z', updatedAt: '2026-12-03T10:00:00.000Z' },
+      { id: 2, title: 'Renouveler l’abonnement', priority: 'normal', category: null, due: null, done: true, createdAt: '2026-12-03T10:00:00.000Z', updatedAt: '2026-12-03T10:00:00.000Z' },
+    ],
+  }
+  const { inner } = monterTaches(view)
+
+  // Then la liste garde l'ordre rendu par l'hôte et montre les quatre champs
+  const lignes = findAll(inner, 'li').filter((li) => String(li.props.className ?? '').startsWith('missions-task'))
+  assert.equal(lignes.length, 2)
+  assert.match(textOf(lignes[0]), /Relancer le comptable/)
+  assert.match(textOf(lignes[0]), /High/)
+  assert.match(textOf(lignes[0]), /Admin/)
+  assert.match(textOf(lignes[0]), /Due 2026-12-10/)
+  assert.match(textOf(lignes[1]), /Renouveler l’abonnement/)
+  assert.equal(lignes[1].props.className.includes('missions-task--done'), true, 'la terminée porte son état')
+  assert.equal(findAll(lignes[0], 'input')[0].props.type, 'checkbox')
+  assert.equal(findAll(lignes[0], 'input')[0].props.checked, false)
+  assert.equal(findAll(lignes[1], 'input')[0].props.checked, true)
+})
+
+test('le formulaire Tasks envoie les quatre champs et la liste suit la réponse', async () => {
+  const form = { id: null, title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10' }
+  const { inner, setters } = monterTaches(EMPTY_TASK_VIEW, { form })
+  const appels = []
+  const vraie = globalThis.fetch
+  globalThis.fetch = async (url, options) => {
+    appels.push({ url: String(url), body: JSON.parse(options.body) })
+    return {
+      ok: true,
+      json: async () => ({
+        action: 'create',
+        task: { id: 1, title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10', done: false },
+        tasks: [{ id: 1, title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10', done: false }],
+        errors: [],
+      }),
+    }
+  }
+  try {
+    // When le formulaire est soumis
+    findAll(inner, 'form')[0].props.onSubmit({ preventDefault() {} })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  } finally {
+    globalThis.fetch = vraie
+  }
+
+  // Then la route reçoit l'action et les quatre champs, et la vue reçoit la liste
+  assert.deepEqual(appels, [{
+    url: 'missions/api/tasks',
+    body: { action: 'create', id: null, title: 'Relancer le comptable', priority: 'high', category: 'Admin', due: '2026-12-10' },
+  }])
+  assert.ok(setters.some((next) => next && Array.isArray(next.tasks) && next.tasks.length === 1), 'la réponse remplace la liste')
+  assert.equal(setters.some((next) => next && next.kind === 'status'), true, 'le succès se dit')
+})
+
+test('un refus d’écriture affiche le message du serveur sans vider la saisie', async () => {
+  const form = { id: null, title: 'Tâche', priority: 'normal', category: '', due: '2026-02-30' }
+  const { inner, setters } = monterTaches(EMPTY_TASK_VIEW, { form })
+  const vraie = globalThis.fetch
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 400,
+    json: async () => ({ error: 'due is not a real date: 2026-02-30' }),
+  })
+  try {
+    // When la soumission est refusée par l'hôte
+    findAll(inner, 'form')[0].props.onSubmit({ preventDefault() {} })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  } finally {
+    globalThis.fetch = vraie
+  }
+
+  // Then le message du serveur devient l'erreur de la vue, sans remise à zéro du formulaire
+  const erreur = setters.find((next) => next && next.kind === 'error')
+  assert.deepEqual(erreur, { kind: 'error', text: 'due is not a real date: 2026-02-30' })
+  assert.equal(setters.some((next) => next && next.id === null && next.title === ''), false, 'la saisie reste dans le formulaire')
+
+  // And l'erreur s'affiche dans le bandeau de l'onglet
+  const rendu = monterTaches(EMPTY_TASK_VIEW, { message: { kind: 'error', text: 'due is not a real date: 2026-02-30' } })
+  const bandeau = findAll(rendu.inner, 'div').find((node) => node.props.className === 'missions-tasks-errors')
+  assert.ok(bandeau)
+  assert.equal(bandeau.props.role, 'alert')
+  assert.match(textOf(bandeau), /due is not a real date: 2026-02-30/)
+})
+
+test('cocher, modifier puis supprimer une tâche envoie chaque action à la route', async () => {
+  const tasks = [
+    { id: 1, title: 'Première', priority: 'normal', category: null, due: null, done: false },
+    { id: 2, title: 'Seconde', priority: 'low', category: null, due: null, done: true },
+  ]
+  const { inner, setters } = monterTaches({ loading: false, tasks, errors: [] })
+  const appels = []
+  const vraie = globalThis.fetch
+  globalThis.fetch = async (url, options) => {
+    appels.push(JSON.parse(options.body))
+    return { ok: true, json: async () => ({ tasks, errors: [] }) }
+  }
+  try {
+    const ligne = findAll(inner, 'li').find((li) => String(li.props.className ?? '').includes('missions-task'))
+    const case1 = findAll(ligne, 'input')[0]
+
+    // When la case de la première tâche est cochée
+    case1.props.onChange()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    // Then la route reçoit le basculement de cette tâche
+    assert.deepEqual(appels[0], { action: 'toggle', id: 1, done: true })
+
+    // When Edit charge la tâche, puis Delete la supprime
+    const boutons = findAll(ligne, 'button')
+    boutons.find((bouton) => textOf(bouton) === 'Edit').props.onClick()
+    assert.ok(setters.some((next) => next && next.id === 1 && next.title === 'Première'), 'Edit remplit le formulaire')
+
+    const seconde = findAll(inner, 'li').filter((li) => String(li.props.className ?? '').includes('missions-task'))[1]
+    findAll(seconde, 'button').find((bouton) => textOf(bouton) === 'Delete').props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    // Then la route reçoit la suppression réelle
+    assert.deepEqual(appels[1], { action: 'delete', id: 2 })
+  } finally {
+    globalThis.fetch = vraie
+  }
+})
+
+test('un magasin absent dit son vide, un magasin cassé ou invalide dit son erreur', () => {
+  const vide = monterTaches(EMPTY_TASK_VIEW)
+  assert.match(textOf(vide.inner), /No task yet\./)
+  assert.match(textOf(vide.inner), /Add one above/)
+
+  const casse = monterTaches({
+    loading: false,
+    tasks: [],
+    errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }],
+  })
+  assert.match(textOf(casse.inner), /No readable task\./)
+  assert.match(textOf(casse.inner), /tasks\.yml: unexpected end of the stream/)
+
+  const partiel = monterTaches({
+    loading: false,
+    tasks: [{ id: 1, title: 'Valide', priority: 'normal', category: null, due: null, done: false }],
+    errors: [{ project: 'tasks', message: 'tasks.yml: task 2: priority must be one of urgent, high, normal, low' }],
+  })
+  assert.match(textOf(partiel.inner), /Valide/)
+  assert.match(textOf(partiel.inner), /task 2: priority must be one of/)
 })

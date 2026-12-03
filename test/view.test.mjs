@@ -2821,7 +2821,7 @@ test('le registre déclare chaque geste du ticket, une fois, avec son libellé e
   // de MIS-53 suit la priorité qu'elle prolonge. Le registre ne prend pas
   // d'autre liberté avec le contrat.
   assert.deepEqual(ids, [
-    'tab.dashboard', 'tab.missions', 'tab.done', 'tab.repositories', 'tab.workflows', 'tab.usage',
+    'tab.dashboard', 'tab.missions', 'tab.done', 'tab.tasks', 'tab.repositories', 'tab.workflows', 'tab.usage',
     'tab.playbook',
     'filter.search', 'filter.state', 'filter.type', 'filter.epic', 'filter.project', 'filter.priority',
     'filter.missing', 'filter.clear', 'list.refresh', 'list.retry',
