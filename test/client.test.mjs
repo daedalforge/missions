@@ -228,7 +228,7 @@ test('le volet déclare la branche et la base, et bloque sans elles', () => {
   assert.match(SOURCE, /onSaved: applyDeclaration/)
   // Le volet est remonté quand la mission change : sinon Save écrirait les
   // valeurs de la mission précédente dans la suivante.
-  assert.match(SOURCE, /h\(MissionDrawer, \{/)
+  assert.match(SOURCE, /h\(MissionDrawer, \{\s*key: selected\.key,\s*mission: selected,/)
   assert.match(SOURCE, /local only, nothing to commit/)
   // Un conflit d'états bloque la session : le volet doit le dire, et la note ne
   // renvoie plus au dossier pour un état qu'aucun formulaire ne corrige.
@@ -971,15 +971,27 @@ test('should confirm the archive through the panel modal, naming the folders', a
   }
 })
 
-test('should confirm the local checkout from More, naming the branch and the worktrees', async () => {
+test('should confirm the local checkout from More, naming the real worktrees', async () => {
   const appels = []
   const vrai = globalThis.fetch
   globalThis.fetch = async (url, init = {}) => {
     appels.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null })
+    if (String(url) === 'missions/api/repositories') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          repositories: [
+            { kind: 'worktree', name: 'missions-MIS-42-checkout', branch: 'fix/mis-42', path: '/w/missions-MIS-42-checkout', main: { name: 'missions', path: '/w/missions' } },
+            { kind: 'worktree', name: 'elsewhere', branch: 'other', path: '/w/elsewhere', main: { name: 'missions', path: '/w/missions' } },
+          ],
+        }),
+      }
+    }
     return {
       ok: true,
       status: 200,
-      json: async () => ({ branch: 'fix/mis-42', base: 'main', cloneSha: 'abc1234', worktreesRemoved: ['missions-MIS-42'] }),
+      json: async () => ({ branch: 'fix/mis-42', base: 'main', cloneSha: 'abc1234', worktreesRemoved: ['/w/missions-MIS-42-checkout'] }),
     }
   }
   try {
@@ -990,17 +1002,43 @@ test('should confirm the local checkout from More, naming the branch and the wor
     // When the rare danger opens its modal, nothing is deleted yet.
     close.props.onClick()
     assert.equal(appels.filter((appel) => appel.url === 'missions/api/local-close').length, 0)
+    await nextTurn()
     const avec = rendu.rerendre()
     const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
     assert.ok(dialog)
     assert.match(textOf(dialog), /fix\/mis-42/)
-    assert.match(textOf(dialog), /missions-MIS-42/, 'la modale nomme le worktree supprimé')
+    assert.match(textOf(dialog), /missions-MIS-42-checkout/, 'la modale nomme le worktree lu, pas un nom dérivé')
+    assert.match(textOf(dialog), /\/w\/missions-MIS-42-checkout/)
+    assert.doesNotMatch(textOf(dialog), /elsewhere/, 'un worktree d’une autre branche reste dehors')
 
     // Then the confirm posts the key and the project, once.
     await findAll(dialog, 'button').find((node) => textOf(node) === 'Close the checkout').props.onClick()
     const posts = appels.filter((appel) => appel.url === 'missions/api/local-close')
     assert.equal(posts.length, 1)
     assert.deepEqual(posts[0].body, { key: 'MIS-42', project: 'missions' })
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should report a refused local close and keep the drawer open', async () => {
+  const vrai = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    if (String(url) === 'missions/api/repositories') return { ok: true, status: 200, json: async () => ({ repositories: [] }) }
+    return { ok: false, status: 409, json: async () => ({ error: 'pull request #7 is not merged' }) }
+  }
+  try {
+    const rendu = monterVolet({ ...MISSION, state: 'ready-for-prod', repo: '~/projects/missions', updatedAt: MISSION.updated })
+    const close = itemDeMore(ouvrirMore(rendu), 'Close the local checkout')
+    close.props.onClick()
+    await nextTurn()
+    const avec = rendu.rerendre()
+    const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+    await findAll(dialog, 'button').find((node) => textOf(node) === 'Close the checkout').props.onClick()
+
+    const note = rendu.setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
+    assert.equal(note.error, true)
+    assert.match(note.text, /Local close refused: pull request #7 is not merged/)
   } finally {
     globalThis.fetch = vrai
   }
@@ -1046,6 +1084,123 @@ test('should not open a session with S while the primary is blocked', async () =
     assert.equal(captures.length, 0)
   } finally {
     globalThis.document.addEventListener = vrai
+  }
+})
+
+test('should create, name, prefill and open the mission session', async () => {
+  // Given the session controller that names what it creates.
+  const { services, appels } = servicesQuiNomment()
+  const { tree } = monterVolet(
+    { ...MISSION, state: 'ready', updatedAt: MISSION.updated },
+    { services, workspaceId: 'w' },
+  )
+
+  // When the primary session opens.
+  await boutonSession(tree).props.onClick()
+
+  // Then the session is created in the mission workspace, named before it is
+  // opened, and the prompt is only drafted.
+  assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
+  assert.deepEqual(appels.renamed, ['MIS-42 · exécution'])
+  assert.deepEqual(appels.opened, ['s-nouvelle'])
+  assert.deepEqual(appels.ordre, ['rename', 'open'])
+  assert.equal(appels.prompted.length, 1)
+  assert.match(appels.prompted[0], /Étape en cours : exécution \(statut ready\)\./)
+  assert.deepEqual(appels.startSession, [], 'le contrôleur nommant remplace startSession')
+})
+
+test('should keep the draft and the session when the rename is refused', async () => {
+  // Given a shell that refuses the title.
+  const { services, appels } = servicesQuiNomment({
+    rename: () => ({ ok: false, error: { message: 'session/title-invalid' } }),
+  })
+  const { tree } = monterVolet(
+    { ...MISSION, state: 'ready', updatedAt: MISSION.updated },
+    { services, workspaceId: 'w' },
+  )
+
+  // When the session opens, the gesture stays whole: draft set, session opened.
+  await boutonSession(tree).props.onClick()
+
+  assert.deepEqual(appels.renamed, ['MIS-42 · exécution'])
+  assert.equal(appels.prompted.length, 1)
+  assert.deepEqual(appels.opened, ['s-nouvelle'])
+})
+
+test('should offer the free session for every state but done, in More', () => {
+  const labelsOf = (mission) => moreItemsOf(monterVolet(mission)).map((node) => (
+    textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label'))
+  ))
+  for (const state of ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod']) {
+    assert.equal(labelsOf({ ...MISSION, state, updatedAt: MISSION.updated }).includes('Start a free session'), true, `session libre en ${state}`)
+  }
+  assert.equal(labelsOf({ ...MISSION, state: 'done', updatedAt: MISSION.updated }).includes('Start a free session'), false)
+})
+
+test('should offer Validate in More only from ready to review, on a named board', () => {
+  const labelsOf = (mission) => moreItemsOf(monterVolet(mission)).map((node) => (
+    textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label'))
+  ))
+  for (const tracker of ['github', 'jira']) {
+    for (const state of ['ready', 'in-progress', 'in-review']) {
+      assert.equal(labelsOf({ ...MISSION, tracker, state, updatedAt: MISSION.updated }).includes('Validate the mission'), true, `${tracker} ${state}`)
+    }
+  }
+  for (const state of ['to-refine', 'ready-for-prod', 'done', null]) {
+    assert.equal(labelsOf({ ...MISSION, state, updatedAt: MISSION.updated }).includes('Validate the mission'), false, `validate en ${state}`)
+  }
+  assert.equal(labelsOf({ ...MISSION, tracker: null, state: 'ready', updatedAt: MISSION.updated }).includes('Validate the mission'), false)
+})
+
+test('should hide Check feedback outside review', () => {
+  for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod', 'done', null]) {
+    assert.equal(boutonRemontees(monterVolet({ ...MISSION, state, updatedAt: MISSION.updated }).tree), null, `remontées en ${state}`)
+  }
+  assert.ok(boutonRemontees(monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated }).tree))
+})
+
+test('should render the dashboard note as a status, and its failure as an alert', () => {
+  const ok = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], {
+    now: DASH_NOW,
+    note: { error: false, text: 'Session created — pick it in the sidebar.' },
+  }).tree
+  const status = findAll(ok, 'p').find((node) => String(node.props.className ?? '').startsWith('missions-queue-note'))
+  assert.equal(status.props.role, 'status')
+  assert.doesNotMatch(status.props.className, /--error/)
+
+  const ko = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], {
+    now: DASH_NOW,
+    note: { error: true, text: 'Session not opened: no workspace' },
+  }).tree
+  const alerte = findAll(ko, 'p').find((node) => String(node.props.className ?? '').startsWith('missions-queue-note'))
+  assert.equal(alerte.props.role, 'alert')
+  assert.match(alerte.props.className, /--error/)
+})
+
+test('should disable Clean up while a worktree gesture runs, and close the drawer it removes', async () => {
+  const vrai = globalThis.fetch
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ removed: true }) })
+  try {
+    // Given a running gesture, the cleanup is closed like the row menus.
+    const running = charger(undefined, [
+      ...repositoriesStates(scanReady(CLEANUP_SCAN), null),
+      { name: 'clean-merged', state: 'running', message: 'Cleaning…' },
+    ], memorySession())
+    running.api.apply(running.ctx)
+    const inner = renderTree(findAll(running.registered.main({}), 'RepositoriesView')[0])
+    const cleanup = findAll(inner, 'button').find((node) => textOf(node).startsWith('Clean up'))
+    assert.equal(cleanup.props.disabled, true)
+
+    // Given the clean worktree's drawer open, its removal closes the drawer.
+    const clean = CLEANUP_SCAN.repositories[1]
+    const rendu = montrerRepositories(scanReady(CLEANUP_SCAN), clean)
+    findAll(rendu.inner, 'button').find((node) => textOf(node).startsWith('Clean up')).props.onClick()
+    const avec = rendu.rerendre()
+    findAll(avec, 'button').find((node) => textOf(node) === 'Clean up 1').props.onClick()
+    await nextTurn()
+    assert.ok(rendu.setters.includes(null), 'le volet du worktree nettoyé se ferme')
+  } finally {
+    globalThis.fetch = vrai
   }
 })
 
@@ -2382,9 +2537,39 @@ test('should count the row session with the dashboard source', async () => {
   }
 })
 
+test('should clear the dashboard note before the next gesture', async () => {
+  const vrai = globalThis.fetch
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ missions: [], errors: [], repositories: [] }) })
+  try {
+    const services = { getService: () => ({ startSession: () => { throw new Error('workspace/not-found') } }) }
+    const { api, ctx, registered, setters } = charger(
+      undefined,
+      [EMPTY_BAR, dashboardView([{ ...MISSION, state: 'ready' }]), 'dashboard'],
+      memorySession(),
+    )
+    api.apply(ctx)
+    const dash = renderTree(findAll(registered.main({ services }), 'DashboardView')[0])
+    await findAll(dash, 'button').find((node) => textOf(node) === 'Start session').props.onClick()
+    const failure = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
+    assert.equal(failure.error, true)
+
+    // A refresh clears the note instead of leaving the old failure on screen.
+    findAll(dash, 'button').find((node) => textOf(node) === 'Refresh').props.onClick()
+    const after = setters.slice(setters.indexOf(failure) + 1)
+    assert.ok(after.includes(null), 'la note tombe au rafraîchissement')
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
 test('should keep the dashboard drawer under the queue below 960 px', () => {
-  assert.match(SOURCE, /@media \(max-width: 960px\) \{\n  \.missions-content\[data-view="dashboard"\] \{ flex-direction: column; \}/)
+  // The panel is not always as wide as the window: the switch is a container
+  // query on the panel itself, not a viewport media query.
+  assert.match(SOURCE, /@container \(max-width: 960px\) \{\n  \.missions-content\[data-view="dashboard"\] \{ flex-direction: column; \}/)
   assert.match(SOURCE, /\.missions-content\[data-view="dashboard"\] \.missions-drawer \{ width: 100%; max-width: none; max-height: 55%;/)
+  assert.match(regle('.missions-panel'), /container-type: inline-size/)
+  // The confirmation is fixed: it must cover the drawer even when the fiche scrolls.
+  assert.match(regle('.missions-confirm'), /position: fixed/)
 })
 
 test('should count all open missions in the header, blocked and ready to ship included', () => {
@@ -6820,7 +7005,7 @@ test('should open the worktrees tab with one counted gesture and show the loader
   }
 })
 
-test('should name every branch and the mission worktree when closing a split mission', () => {
+test('should name every pair and every linked checkout when closing a split mission', async () => {
   const mission = {
     ...MISSION,
     repo: '~/projects/missions',
@@ -6831,16 +7016,33 @@ test('should name every branch and the mission worktree when closing a split mis
     ],
     updatedAt: MISSION.updated,
   }
-  const rendu = monterVolet(mission)
-  const tree = ouvrirMore(rendu)
-  itemDeMore(tree, 'Close the local checkout').props.onClick()
-  const avec = rendu.rerendre()
-  const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+  const vrai = globalThis.fetch
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      repositories: [
+        { kind: 'worktree', name: 'wt-p1', branch: 'fix/mis-42-p1', path: '/w/wt-p1' },
+        { kind: 'worktree', name: 'wt-p2', branch: 'fix/mis-42', path: '/w/wt-p2' },
+        { kind: 'worktree', name: 'autre', branch: 'feat/autre', path: '/w/autre' },
+      ],
+    }),
+  })
+  try {
+    const rendu = monterVolet(mission)
+    itemDeMore(ouvrirMore(rendu), 'Close the local checkout').props.onClick()
+    await nextTurn()
+    const avec = rendu.rerendre()
+    const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
 
-  // Then the modal names every pair's branch and the conventional worktree.
-  assert.match(textOf(dialog), /fix\/mis-42-p1, fix\/mis-42/)
-  assert.match(textOf(dialog), /missions-MIS-42/)
-  assert.doesNotMatch(textOf(dialog), /the worktree of this mission/)
+    // Then the modal names every pair's branch and every linked checkout read.
+    assert.match(textOf(dialog), /fix\/mis-42-p1, fix\/mis-42/)
+    assert.match(textOf(dialog), /wt-p1/)
+    assert.match(textOf(dialog), /wt-p2/)
+    assert.doesNotMatch(textOf(dialog), /autre/)
+  } finally {
+    globalThis.fetch = vrai
+  }
 })
 
 test('should send one pin only when P is pressed twice while the write runs', async () => {
@@ -7182,7 +7384,7 @@ test('should keep the repository drawer sections Details, Worktrees and History'
 
   // The read is the existing workspace scan, not a new route.
   assert.match(SOURCE, /readRoute\(REPOSITORIES_URL\)/)
-  assert.match(SOURCE, /row\?\.kind === 'worktree' && row\?\.main\?\.path === repository\.path/)
+  assert.match(SOURCE, /row\?\.main\?\.name === repository\.name \|\| row\?\.main\?\.path === repository\.path/)
 })
 
 test('un clic de ligne ouvre le volet, la croix et Échap le ferment', () => {
