@@ -720,7 +720,7 @@ test('chaque geste du volet nomme sa session', async () => {
     ['la revue validée', { state: 'in-review' }, boutonValidation, 'MIS-42 · revue'],
     ['les remontées', { state: 'in-review' }, boutonRemontees, 'MIS-42 · remontées'],
     ['la validation de la mission', { state: 'ready' }, boutonValidationMission, 'MIS-42 · validation'],
-    ['la revue à l’aveugle', { state: 'in-review' }, blindReviewButton, 'MIS-42 · revue aveugle'],
+    ['the blind review', { state: 'in-review' }, blindReviewButton, 'MIS-42 · revue aveugle'],
     ['la session libre', { state: 'ready' }, boutonLibre, 'MIS-42 · question'],
     ['le découpage en PR', { state: 'in-review' }, (tree) => boutonGeste(tree, 'Split into several PRs'), 'MIS-42 · découpage'],
   ]
