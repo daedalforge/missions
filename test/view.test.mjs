@@ -26,7 +26,11 @@ import {
   branchesToPush,
   branchFieldValue,
   checkoutsToFix,
+  cleanableWorktrees,
   COLD_CHECKOUT_DAYS,
+  DASHBOARD_SEGMENTS,
+  dashboardEpics,
+  dashboardSegments,
   EMPTY_FILTERS,
   epicOptions,
   epicParts,
@@ -87,11 +91,9 @@ import {
   QUIET_AFTER_DAYS,
   readFilterSnapshot,
   readTab,
-  readWorktreesShown,
   readRepositoryFilters,
   relativeAge,
   REPOSITORIES_FILTERS_KEY,
-  REPOSITORIES_WORKTREES_KEY,
   REPOSITORY_FILTER_LABELS,
   REPOSITORY_FILTER_OPTIONS,
   repositoryBranch,
@@ -134,7 +136,6 @@ import {
   writeFilterSnapshot,
   worktreeLabel,
   writeTab,
-  writeWorktreesShown,
 } from '../lib/view.js'
 // L'échelle est définie dans `view.js` et ré-exportée par `mission.js` : la
 // route lit ce second nom, le volet lit le premier, et les deux sont la même
@@ -1912,45 +1913,6 @@ test('endPoints énumère entrée, gestes et sorties, et tolère un modèle abse
   assert.deepEqual(endPoints({ entry: 'a', nodes: [] }), [{ id: 'a', kind: 'etat' }], 'une étape sans sortie déclarée')
 })
 
-test('la session garde le switch des worktrees, et rien quand il est fermé', () => {
-  const storage = memoryStorage()
-
-  // Le défaut est fermé : une session vierge ne range aucune clé.
-  assert.equal(readWorktreesShown(storage), false)
-  assert.equal(storage.entries.has(REPOSITORIES_WORKTREES_KEY), false)
-
-  writeWorktreesShown(storage, true)
-  assert.deepEqual([...storage.entries], [[REPOSITORIES_WORKTREES_KEY, '1']])
-  assert.equal(readWorktreesShown(storage), true)
-
-  // Fermer le switch revient au défaut sans laisser de valeur « 0 ».
-  writeWorktreesShown(storage, false)
-  assert.equal(storage.entries.has(REPOSITORIES_WORKTREES_KEY), false)
-  assert.equal(readWorktreesShown(storage), false)
-})
-
-test('une valeur étrangère ou un stockage en panne garde les worktrees cachés', () => {
-  const storage = memoryStorage()
-  for (const value of ['0', 'true', 'oui', '']) {
-    storage.setItem(REPOSITORIES_WORKTREES_KEY, value)
-    assert.equal(readWorktreesShown(storage), false, `« ${value} » ne vaut pas « 1 »`)
-  }
-  storage.setItem(REPOSITORIES_WORKTREES_KEY, '1')
-  assert.equal(readWorktreesShown(storage), true)
-
-  assert.equal(readWorktreesShown(undefined), false)
-  assert.equal(readWorktreesShown({}), false)
-  const throwing = {
-    getItem: () => { throw new Error('blocked') },
-    setItem: () => { throw new Error('quota') },
-    removeItem: () => { throw new Error('blocked') },
-  }
-  assert.equal(readWorktreesShown(throwing), false)
-  assert.doesNotThrow(() => writeWorktreesShown(throwing, true))
-  assert.doesNotThrow(() => writeWorktreesShown(throwing, false))
-  assert.doesNotThrow(() => writeWorktreesShown(null, true))
-})
-
 test('les dépôts se lisent du plus récent au plus ancien, et à nom égal par nom', () => {
   const rows = [
     { name: 'delta', lastCommit: null },
@@ -3038,9 +3000,9 @@ test('le registre déclare chaque geste du ticket, une fois, avec son libellé e
     'search.q', 'search.family', 'preview.kind', 'mission.open',
     'dashboard.view-all', 'mission.archive.batch',
     'mission.tab.details', 'mission.tab.journal', 'mission.tab.checklist', 'mission.priority',
-    'mission.points', 'mission.block', 'mission.pin', 'mission.declare', 'mission.open-tracker', 'mission.close-checkout', 'mission.archive', 'mission.tolgee',
+    'mission.points', 'mission.block', 'mission.pin', 'mission.action', 'mission.action.more', 'mission.declare', 'mission.open-tracker', 'mission.close-checkout', 'mission.archive', 'mission.tolgee',
     'mission.session', 'mission.blind-review', 'mission.feedback-session', 'mission.split-session', 'mission.validation-session',
-    'repository.open', 'repository.push', 'repository.adopt', 'repository.remove', 'repository.tab.details', 'repository.tab.history',
+    'repository.open', 'repository.push', 'repository.adopt', 'repository.remove', 'repository.kind', 'repository.action', 'repository.cleanup', 'repository.tab.details', 'repository.tab.worktrees', 'repository.tab.history',
     'repository.branch', 'repository.more', 'repository.resolve', 'repository.squash',
     'workflow.step', 'workflow.save', 'workflow.reload', 'workflow.gesture.add', 'workflow.gesture.remove',
     'workflow.arc.add', 'workflow.arc.update', 'workflow.arc.remove',
@@ -3787,4 +3749,66 @@ test('les branches à pousser couvrent chaque paire d’une mission découpée',
   const rows = branchesToPush(missions, repositories)
   assert.deepEqual(rows.map((row) => row.repository.name), ['p1', 'p2'])
   assert.deepEqual(rows.map((row) => row.label), ['+2 commits', '+3 commits'])
+})
+
+
+test('should offer the five dashboard segments with their counts', () => {
+  // Given one mission in review, one in progress, a bug to refine, an urgent
+  // story and a done mission that no segment may count.
+  const missions = [
+    { key: 'MIS-1', state: 'in-review', type: 'story', priority: 'normal', updatedAt: '2026-11-01T00:00:00Z' },
+    { key: 'MIS-2', state: 'in-progress', type: 'story', priority: 'normal', updatedAt: '2026-10-01T00:00:00Z' },
+    { key: 'MIS-3', state: 'to-refine', type: 'bug', priority: 'low', updatedAt: '2026-11-02T00:00:00Z' },
+    { key: 'MIS-4', state: 'ready', type: 'story', priority: 'urgent', updatedAt: '2026-11-03T00:00:00Z' },
+    { key: 'MIS-5', state: 'done', type: 'bug', priority: 'high', updatedAt: '2026-11-04T00:00:00Z' },
+  ]
+
+  // When the queue is built.
+  const segments = dashboardSegments(missions)
+
+  // Then the five lenses are declared, each with its own rows.
+  assert.deepEqual(segments.map((segment) => segment.id), DASHBOARD_SEGMENTS.map((segment) => segment.id))
+  assert.deepEqual(segments.map((segment) => segment.label), ['Needs you', 'In flight', 'Bugs', 'High-priority', 'All open'])
+  assert.deepEqual(segments.map((segment) => segment.missions.length), [3, 1, 1, 1, 4])
+  assert.deepEqual(segments[4].missions.map((mission) => mission.key), ['MIS-4', 'MIS-1', 'MIS-2', 'MIS-3'])
+  assert.equal(segments[0].missions.some((mission) => mission.key === 'MIS-5'), false)
+})
+
+test('should list the epics the queue may filter on, once each and sorted', () => {
+  // Given repeated epics, a blank one and a mission without one.
+  const missions = [
+    { key: 'MIS-1', epic: 'Dashboard v1' },
+    { key: 'MIS-2', epic: 'Dashboard v1' },
+    { key: 'MIS-3', epic: 'Missions v1' },
+    { key: 'MIS-4', epic: '   ' },
+    { key: 'MIS-5' },
+  ]
+
+  // When the filter is built.
+  const epics = dashboardEpics(missions)
+
+  // Then each name appears once, in alphabetical order, and the blank stays out.
+  assert.deepEqual(epics, ['Dashboard v1', 'Missions v1'])
+  assert.deepEqual(dashboardEpics([]), [])
+})
+
+test('should only offer clean worktrees with nothing left ahead of them', () => {
+  // Given a clean merged worktree, a dirty one, one ahead of its upstream, one
+  // with no upstream, a detached one and a clone.
+  const repositories = [
+    { name: 'clean', kind: 'worktree', branch: 'feat/clean', upstream: 'origin/feat/clean', tracking: true, ahead: 0, dirty: 0, detached: false },
+    { name: 'dirty', kind: 'worktree', branch: 'feat/dirty', upstream: 'origin/feat/dirty', tracking: true, ahead: 0, dirty: 1 },
+    { name: 'ahead', kind: 'worktree', branch: 'feat/ahead', upstream: 'origin/feat/ahead', tracking: true, ahead: 2, dirty: 0 },
+    { name: 'never-pushed', kind: 'worktree', branch: 'feat/new', upstream: null, ahead: 0, dirty: 0 },
+    { name: 'unmeasured', kind: 'worktree', branch: 'feat/unmeasured', upstream: 'origin/feat/unmeasured', tracking: false, ahead: 0, dirty: 0 },
+    { name: 'detached', kind: 'worktree', branch: null, detached: true, upstream: null, ahead: 0, dirty: 0 },
+    { name: 'clone', kind: 'clone', branch: 'main', upstream: 'origin/main', ahead: 0, dirty: 0 },
+    { name: 'unreadable', kind: 'worktree', branch: 'feat/broken', error: 'not a git repository' },
+  ]
+
+  // When the cleanup eligibility is read.
+  const cleanable = cleanableWorktrees(repositories)
+
+  // Then only the provably clean, merged worktree is proposed.
+  assert.deepEqual(cleanable.map((row) => row.name), ['clean'])
 })
