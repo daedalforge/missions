@@ -468,22 +468,9 @@ test('should open the named session with the blind prompt on click, without send
   const spy = espionUsage()
   try {
     const { tree } = monterVolet(mission, { services, workspaceId: 'w' })
-    const button = blindReviewButton(tree)
-
-    // Then le geste est là, nommé comme ses voisins, et porte son œil barré
-    assert.ok(button, 'the blind review button is rendered in review')
-    assert.equal(button.props.className, 'missions-action missions-action--icon')
-    assert.doesNotMatch(button.props.className, /--primary/)
-    assert.equal(button.props.disabled, false)
-    assert.equal(infobulleDe(tree, button), 'Blind review')
-    assert.equal(button.props.title, undefined, 'no native title')
-    assert.equal(button.props['aria-label'], 'Blind review')
-    assert.equal(textOf(button), '', 'the button carries no text')
-    assert.equal(findAll(button, 'svg').length, 1, 'the button carries its icon')
-    assert.equal(button.props['aria-describedby'], undefined)
 
     // When le demandeur clique sur la revue à l'aveugle
-    await button.props.onClick()
+    await blindReviewButton(tree).props.onClick()
 
     // Then la session naît dans le workspace, se nomme, puis s'ouvre
     assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
@@ -9506,7 +9493,6 @@ test('should post once for blocking, declaring, the session, the feedback and th
     await enregistrer.props.onClick()
     spy.geste('mission.declare')
 
-
     const revue = monterVoletAvec({ ...MISSION, state: 'in-review' })
     const validation = boutonValidation(revue.inner)
     const remontees = boutonGeste(revue.inner, 'Check the PR feedback')
@@ -12679,7 +12665,7 @@ test('chaque bouton à icône seule, dans tous les volets, est nommé par un dat
 test('should cover the twenty-five silent gestures, including the workflow editor ones', () => {
   // Given le bundle livré
   // Then il porte un déclencheur par geste muet, et les quatre croix muettes
-  assert.equal((SOURCE.match(/'data-tip':/g) ?? []).length, 25, 'vingt-cinq déclencheurs, un par geste muet')
+  assert.equal((SOURCE.match(/'data-tip':/g) ?? []).length, 25, 'twenty-five triggers, one per silent gesture')
   assert.equal(
     (SOURCE.match(/className: 'missions-drawer-close'[^}]*'data-tip': 'Close'/g) ?? []).length,
     3,

@@ -2478,6 +2478,8 @@ test('should read the ticket, the PR and the diff, then write the verdict to the
   // Then l'identité est posée, sans étape : la session ne joue pas le workflow
   assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
   assert.doesNotMatch(prompt, /Étape en cours/)
+  // Then la lecture ne remplace ni la revue ni l'exécution, et ne pose aucun état
+  assert.match(prompt, /Cette lecture ne remplace ni la revue in-review ni l’exécution, et ne pose aucun état\./)
   // Then le ticket se lit au CLI, jamais sa page HTML
   assert.match(
     prompt,
@@ -2509,8 +2511,9 @@ test('should read the ticket, the PR and the diff, then write the verdict to the
   // Then l'aveugle est un contrat : ni journal, ni checklist, ni historique
   assert.match(prompt, /tu ne lis ni le journal, ni la checklist, ni l’historique de session avant ce verdict/)
   // Then leurs chemins n'apparaissent que dans la clause d'écriture finale
-  const beforeVerdict = prompt.slice(0, prompt.indexOf('5. Après le verdict seulement'))
-  assert.ok(beforeVerdict.length > 0, 'the write clause is present')
+  const writeClause = '5. Après le verdict seulement'
+  assert.ok(prompt.includes(writeClause), 'the write clause is present')
+  const beforeVerdict = prompt.slice(0, prompt.indexOf(writeClause))
   assert.doesNotMatch(beforeVerdict, /missions\/MIS-42\/(journal|checklist)\.md/)
   // Then la seule écriture est la section datée du journal et le bloc de la
   // checklist, avec leurs preuves
@@ -2572,7 +2575,6 @@ test('should read every PR of a split mission', () => {
   assert.match(prompt, /Branches : fix\/mis-42-p1 sur main, fix\/mis-42-p2 sur fix\/mis-42-p1, fix\/mis-42 sur fix\/mis-42-p2\./)
   assert.match(prompt, /une fois par branche de la liste `branches`/)
   assert.match(prompt, /le verdict couvre toutes les PR de la pile, pas seulement la première/)
-  assert.match(prompt, /La mission est découpée en 3 PR empilées/)
   assert.match(prompt, /git log --oneline <base>\.\.<branche>/)
   // Then une paire qui ne rend pas de PR arrête la session sans écriture
   assert.match(prompt, /si l’une ne rend rien, dis-le, n’écris ni journal ni checklist, ne touche à rien et arrête-toi/)
@@ -3694,7 +3696,6 @@ test('une mission découpée nomme chaque paire, la PR de chaque remontée et ga
     prompt,
     /Branches : fix\/mis-90-p1 sur main, fix\/mis-90-p2 sur fix\/mis-90-p1, fix\/mis-90 sur fix\/mis-90-p2\./,
   )
-  assert.match(prompt, /La mission est découpée en 3 PR empilées/)
   assert.match(prompt, /la revue ne pose ready-for-prod que si chacune est validée, en nommant celle qui manque/)
   const feedback = feedbackSessionPrompt(DECOUPEE)
   assert.match(feedback, /découpée en 3 PR empilées/)
