@@ -242,6 +242,38 @@ push, ni à une PR, ni à l'état, aux labels ou aux champs, ni au journal ou à
 checklist. Aucun constat ne porte sur la forme seule : un ticket écrit autrement
 mais complet n'est pas un constat.
 
+Le pied du volet porte aussi **Blind review** quand la mission est **au travail**
+ou **en revue** (`in-progress`, `in-review`), les deux états où elle a une PR à
+relire : le clic ouvre une session dédiée sur `blindReviewPrompt(mission)`, qui
+ne joue aucune étape et ne déplace pas le ticket. Le bouton est absent avant
+(`to-refine`, `ready`), après la revue (`ready-for-prod`, `done`) et sur un état
+inconnu ; il reste rendu mais désarmé quand le verrou de session refuse (dépôt,
+branche ou base manquante, conflit d'états), avec le même message dans
+l'infobulle, `aria-describedby="missions-session-blocked"` et la note
+`Session blocked:` sous le volet. La session lit **le ticket au CLI**, retrouve
+la PR de la branche (`gh pr list --head <branche> --state all`), lit la PR et son
+diff (`gh pr view`, `gh pr diff`), les commits depuis la base
+(`git log --oneline <base>..<branche>`), puis les pages qui portent les règles et
+les standards : `playbook/workspace.md` (les quatorze interdits et le standard
+global — titres de PR et messages de commit en anglais), `playbook/execution.md`
+(règles de code, de test et de commit, fiche du dépôt) et `playbook/<projet>.md`
+quand elle existe. La lecture est **à l'aveugle** : ni journal, ni checklist, ni
+historique de session avant le verdict — un contrat de prompt, pas une isolation
+technique. Chaque constat cite la règle violée avec sa page et sa section, sa
+gravité (`bloquant` / `majeur` / `mineur`), sa preuve et la correction
+proposée ; un constat sans règle citée n'est pas un constat, et « aucun
+constat » reste une réponse valable, preuves de lecture à l'appui. Le verdict
+s'écrit **au journal et à la checklist seuls** — section
+`Revue à l'aveugle — <date>`, bloc de preuves (verdict, PR et tête lue, pages
+lues, constats, contrôles exécutés) — : la session n'écrit ni code, ni commit,
+ni push, ni review ou commentaire de PR, ni corps ou commentaire de ticket, ni
+label, statut ou champ, elle ne merge pas et n'écrit pas sur `main`. Sans PR,
+elle le dit et s'arrête sans écrire ; sur une mission découpée, elle lit chaque
+PR de la pile ; si le worktree de mission manque ou n'est pas sur la branche,
+elle le dit et s'arrête sans écrire. Ce geste rejoue une lecture : il ne
+remplace ni la revue `in-review` (qui constate la validation des collègues et
+pose `ready-for-prod`), ni l'exécution, et ne pose aucun état.
+
 Une ligne de mission fait 38 px et un filet sépare deux missions voisines,
 jamais avant la première ni après la dernière. Sous 900 px, le volet garde la
 largeur de celui de Done (`max-width: 46 %`) et la liste prend le reste : rien

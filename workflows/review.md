@@ -4,6 +4,10 @@ L'exécution a construit la branche et la PR ; les collègues ont relu le diff ;
 la revue constate leur validation, l'enregistre dans le ticket et pose le
 label. Le diff n'est pas relu ici : il l'a été à l'aveugle en exécution.
 
+Le bouton **Blind review** du volet peut rejouer une lecture à l'aveugle du
+diff, à la demande, au travail comme en revue ; ce geste ne remplace pas la
+revue et ne pose aucun état.
+
 `Entrée : in-review → Sortie : ready-for-prod`.
 
 Document de l'étape : [`playbook/revue.md`](../playbook/revue.md) — à lire
