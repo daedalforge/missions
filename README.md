@@ -337,27 +337,40 @@ compte n'est pas prouvé, la pastille porte l'icône de refresh du thème, anim�
 à la place du nombre ; le chiffre la remplace à la première réponse entière,
 sans requête de plus.
 
-**Tasks** gère les tâches personnelles qui n'ont pas de ticket : un formulaire
-en haut de l'onglet et la liste en dessous, sans volet latéral. Une tâche porte
-un titre obligatoire, une description multiligne facultative, une priorité
+**Tasks** gère les tâches personnelles qui n'ont pas de ticket, avec le layout
+des missions : une colonne de liste qui porte sa barre de recherche, et un volet
+de détail à droite de 380 px (au plus 46 % de la largeur). Une tâche porte un
+titre obligatoire, une description multiligne facultative, une priorité
 (**Urgent**, **High**, **Normal**, **Low** ; Normal par défaut) et une échéance
 facultative, choisie au sélecteur de date natif dont la valeur lue est
-`YYYY-MM-DD` ; il n'y a plus de champ Catégorie. Le formulaire crée la tâche,
-puis sert à la modifier — **Edit** y charge ses quatre champs, **Save** les
-enregistre, **Cancel** revient à la création. La ligne montre le titre, la
-description quand elle existe, la priorité et l'échéance. La case à cocher
-marque une tâche terminée : les ouvertes s'affichent d'abord, les terminées
-ensuite, chaque groupe dans l'ordre de création ; **Delete** retire réellement
-la tâche. Rien de tout cela ne passe par le tracker : ni mission, ni label, ni
+`YYYY-MM-DD` ; il n'y a plus de champ Catégorie.
+
+La barre cherche dans la référence, le titre et la description, sans tenir
+compte de la casse ni des accents : `#12` comme `12` trouvent la tâche `#12`,
+jamais `#112`. `⌘K` (ou `Ctrl+K`) amène le focus dans le champ, `↑` et `↓`
+déplacent le surlignage, `Entrée` ouvre la tâche surlignée, et `Échap` ferme le
+volet ouvert avant de vider la requête. Chaque ligne ne montre que sa référence
+`#<id>` et son titre : les ouvertes passent avant les terminées, chaque groupe
+dans l'ordre du fichier, et une tâche terminée garde sa ligne, titre barré.
+
+Le volet montre la référence, le titre, la description, la priorité, l'échéance
+et l'état terminé. Il porte les gestes : **Done**/**Reopen** bascule l'état,
+**Edit** charge les quatre champs, **Save** les enregistre, **Cancel** rend le
+détail, **Delete** retire la tâche du fichier et vide le volet. Au repos, le
+volet reste vide et invite à sélectionner une tâche ; **New task** le remplit
+d'un formulaire vide (titre, description, priorité, échéance) avec **Add** et
+**Cancel**. Un refus de l'hôte — 400 sur une saisie invalide, 404 sur une tâche
+inconnue, 409 sur un `tasks.yml` illisible — s'affiche dans le volet sans perdre
+la liste. Rien de tout cela ne passe par le tracker : ni mission, ni label, ni
 commentaire.
 
-Chaque ligne porte aussi **New session**, y compris une tâche terminée : le
+Le volet porte aussi **New session**, y compris pour une tâche terminée : le
 panneau ouvre une session dans son workspace, nommée d'après la tâche, et son
 composer reçoit le titre, la description, la priorité, l'échéance et l'état,
 avec la mention qu'il s'agit d'une tâche personnelle sans ticket ni mission.
 Rien n'est envoyé automatiquement, et `tasks.yml` n'est pas touché : la tâche ne
 note jamais qu'une session l'a ouverte. Tant que le workspace du panneau n'est
-pas résolu, le bouton reste désarmé et l'onglet en donne la raison.
+pas résolu, le bouton reste désarmé et le volet en donne la raison.
 
 Les tâches vivent dans `missions/tasks.yml`, à côté de `pins.yml`, ignoré par
 git. La description accepte plusieurs lignes : elle s'écrit en bloc YAML, sinon
