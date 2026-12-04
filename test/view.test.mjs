@@ -2505,6 +2505,12 @@ test('should read the ticket, the PR and the diff, then write the verdict to the
   assert.match(prompt, /playbook\/execution\.md/)
   assert.match(prompt, /règles de code, de test et de commit/)
   assert.match(prompt, /playbook\/missions\.md/)
+  // Then les pages du playbook se lisent depuis le clone, pas depuis le worktree
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/workspace\.md`/)
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/execution\.md`/)
+  // Then le worktree est le lieu des lectures, le clone celui des écritures
+  assert.match(prompt, /Place-toi dans le worktree de la mission \(`cd ~\/projects\/missions-MIS-42`\)/)
+  assert.match(prompt, /reviens dans le clone du projet \(`cd ~\/projects\/missions`\)/)
   // Then chaque constat cite sa règle : un constat sans règle n'en est pas un
   assert.match(prompt, /Chaque constat cite la règle violée avec sa page et sa section/)
   assert.match(prompt, /un constat sans règle citée n’est pas un constat/)
