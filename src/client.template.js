@@ -388,6 +388,7 @@ window.__ModuleLoader__.load({
     // and one branch's history.
     const REPOSITORY_TABS = [
       { id: 'details', label: 'Details' },
+      { id: 'worktrees', label: 'Worktrees' },
       { id: 'history', label: 'History' },
     ]
 
@@ -3366,7 +3367,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             runPrimary()
           } else if (key === 'a' && mission.state === 'done') {
             event.preventDefault()
-            track('mission.action', 'archive')
             setConfirmArchive(true)
           }
         }
@@ -3410,6 +3410,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const sessionName = (kind) => `${mission.key} · ${kind}`
       // Every prompt lives in `lib/view.js`, inlined into this bundle: the
       // drawer only picks which one a button sends.
+      // A split mission declares several branches; the close modal names every
+      // one of them, and the worktree the mission convention derives.
+      const closeBranches = missionPairs(mission).map((pair) => pair.branch)
+      const closeBranchText = closeBranches.length > 0 ? closeBranches.join(', ') : (mission.branch ?? '—')
+      const closeWorktree = missionWorktree(mission)
       const prompt = missionSessionPrompt(mission)
       const feedbackPrompt = feedbackSessionPrompt(mission)
       const blindPrompt = blindReviewPrompt(mission, { workspaceRoot })
@@ -3445,9 +3450,14 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // The one gesture the step offers: the session outside review, the
       // colleagues' validation inside it. The shortcut S and the primary button
       // both go through here, so they cannot diverge.
-      const runPrimary = () => (mission.state === 'done'
-        ? setConfirmArchive(true)
-        : startSession(mission.state === 'in-review' ? 'validate' : 'session'))
+      const runPrimary = () => {
+        if (mission.state === 'done') {
+          setConfirmArchive(true)
+          return Promise.resolve()
+        }
+        if (blocker !== null) return Promise.resolve()
+        return startSession(mission.state === 'in-review' ? 'validate' : 'session')
+      }
       // Same gesture, same prefill path, other prompt: the session reads the
       // PR's remarks and hands back; the merge stays the requester's.
       const startFeedbackSession = () => {
@@ -4170,7 +4180,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 onCancel: () => setConfirmClose(false),
                 onConfirm: closeLocalCheckout,
               },
-                h('p', null, `This deletes the local branch ${mission.branch ?? '—'} and removes the worktrees of this mission in ${mission.projectName ?? mission.project ?? 'its repository'}. The clone returns to its base; the remote and the ticket are untouched.`),
+                h('p', null, `This deletes the local branch ${closeBranchText} and removes the worktree ${closeWorktree ?? 'of this mission'} (and every other checkout of these branches) in ${mission.projectName ?? mission.project ?? 'its repository'}. The clone returns to its base; the remote and the ticket are untouched.`),
               )
             : null,
 
@@ -4283,10 +4293,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 ? h('button', {
                     type: 'button',
                     className: 'missions-action missions-action--primary',
-                    onClick: () => {
-                      track('mission.action', 'archive')
-                      setConfirmArchive(true)
-                    },
+                    onClick: () => setConfirmArchive(true),
                     disabled: archiving,
                   }, archiving ? 'Archiving…' : 'Archive')
                 : h('button', {
@@ -6753,6 +6760,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const [note, setNote] = React.useState(null)
       // The rare gesture lives in one named menu, like the mission drawer's.
       const [moreOpen, setMoreOpen] = React.useState(false)
+      // The linked checkouts of this repository, read from the workspace scan
+      // when the Worktrees section opens; kept after, like the history.
+      const [worktreesView, setWorktreesView] = React.useState({ loading: false, data: null, error: null })
 
       // Another repository is another drawer: its sections start over.
       React.useEffect(() => {
@@ -6810,6 +6820,28 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       React.useEffect(() => {
         if (section !== 'history' || history.data) return
         loadHistory(null, 0)
+      }, [section, repository.name])
+
+      // The linked checkouts are a read of the workspace, not of this
+      // repository alone: the scan already carries every worktree's principal.
+      React.useEffect(() => {
+        if (section !== 'worktrees' || worktreesView.data !== null || worktreesView.loading) return undefined
+        let alive = true
+        setWorktreesView({ loading: true, data: null, error: null })
+        readRoute(REPOSITORIES_URL)
+          .then((data) => {
+            if (!alive) return
+            const rows = Array.isArray(data?.repositories) ? data.repositories : []
+            setWorktreesView({
+              loading: false,
+              error: null,
+              data: rows.filter((row) => row?.kind === 'worktree' && row?.main?.path === repository.path),
+            })
+          })
+          .catch((error) => {
+            if (alive) setWorktreesView({ loading: false, data: [], error: error?.message ?? String(error) })
+          })
+        return () => { alive = false }
       }, [section, repository.name])
 
       React.useEffect(() => {
@@ -6915,7 +6947,26 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             ? h('div', { className: 'missions-repos-error', role: 'alert' }, detail.error)
             : !detail.data
               ? h(PanelLoader, { theme })
-              : section === 'history'
+              : section === 'worktrees'
+                ? h('section', { className: 'missions-repo-worktrees', 'aria-label': 'Linked worktrees' },
+                    worktreesView.loading && worktreesView.data === null
+                      ? h(PanelLoader, { theme })
+                      : worktreesView.error
+                        ? h('div', { className: 'missions-repos-error', role: 'alert' }, worktreesView.error)
+                        : (worktreesView.data ?? []).length === 0
+                          ? h('p', { className: 'missions-drawer-note' }, 'No worktree of this repository in the workspace root.')
+                          : h('ul', { className: 'missions-rows' },
+                              (worktreesView.data ?? []).map((worktree) => h('li', { key: worktree.name, className: 'missions-rowitem' },
+                                h('div', { className: 'missions-repo-worktree-row' },
+                                  h('span', { className: 'missions-repo-name' }, worktree.name),
+                                  h('span', { className: 'missions-repo-branch' }, repositoryBranch(worktree)),
+                                  h('span', { className: 'missions-repo-state', 'data-dirty': repositoryState(worktree).dirty ? 'true' : 'false' }, repositoryState(worktree).label),
+                                  h('span', { className: 'missions-repo-root', title: worktree.path }, worktree.path),
+                                ),
+                              )),
+                            ),
+                  )
+                : section === 'history'
                 ? h(RepositoryHistory, {
                     history,
                     theme,
@@ -6936,11 +6987,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                       ),
                     ),
         ),
-        // The footer is the mission drawer's: the same classes, the same icon
-        // family, so the gestures read as one of the panel's actions. Each
-        // button stays visible without its precondition — the scan does not
-        // read a conflict, and a loading detail has no branch — and the prompt
-        // says what to do when there is nothing to resolve or fold.
+        // The footer is the mission drawer's: the same named-action bar, so the
+        // gestures read as one of the panel's actions. Resolve is the primary
+        // only when the detail reports an unmerged entry; the fold lives in
+        // More, with the reason written next to it.
         h('div', { className: 'missions-drawer-foot' },
           note ? h('p', { className: 'missions-drawer-note' }, note) : null,
           h('div', { className: 'missions-drawer-actions', role: 'toolbar', 'aria-label': 'Repository actions' },

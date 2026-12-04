@@ -862,7 +862,7 @@ test('should render Archive as the primary of a done mission, with no session', 
 
 test('should render the ship session as the primary and the checkout danger in More', () => {
   // Given a mission ready to ship.
-  const rendu = monterVolet({ ...MISSION, state: 'ready-for-prod', updatedAt: MISSION.updated })
+  const rendu = monterVolet({ ...MISSION, state: 'ready-for-prod', repo: '~/projects/missions', updatedAt: MISSION.updated })
   const session = boutonSession(rendu.tree)
   assert.equal(nomDuGeste(session), 'Start a session — ship')
   assert.match(session.props.className, /missions-action--primary/)
@@ -964,6 +964,8 @@ test('should confirm the archive through the panel modal, naming the folders', a
     const posts = appels.filter((appel) => appel.url === 'missions/api/archive')
     assert.equal(posts.length, 1)
     assert.deepEqual(posts[0].body, { key: 'MIS-42', project: 'missions' })
+    const actions = appels.filter((appel) => appel.url === 'missions/api/usage' && appel.body?.element === 'mission.action')
+    assert.deepEqual(actions.map((appel) => appel.body), [{ element: 'mission.action', detail: 'archive' }], 'une archive, un seul geste compté')
   } finally {
     globalThis.fetch = vrai
   }
@@ -981,7 +983,7 @@ test('should confirm the local checkout from More, naming the branch and the wor
     }
   }
   try {
-    const rendu = monterVolet({ ...MISSION, state: 'ready-for-prod', updatedAt: MISSION.updated })
+    const rendu = monterVolet({ ...MISSION, state: 'ready-for-prod', repo: '~/projects/missions', updatedAt: MISSION.updated })
     const tree = ouvrirMore(rendu)
     const close = itemDeMore(tree, 'Close the local checkout')
 
@@ -992,6 +994,7 @@ test('should confirm the local checkout from More, naming the branch and the wor
     const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
     assert.ok(dialog)
     assert.match(textOf(dialog), /fix\/mis-42/)
+    assert.match(textOf(dialog), /missions-MIS-42/, 'la modale nomme le worktree supprimé')
 
     // Then the confirm posts the key and the project, once.
     await findAll(dialog, 'button').find((node) => textOf(node) === 'Close the checkout').props.onClick()
@@ -1003,22 +1006,44 @@ test('should confirm the local checkout from More, naming the branch and the wor
   }
 })
 
-test('should confirm the archive with the keyboard shortcut A', () => {
+test('should open the archive modal with the keyboard shortcut A', () => {
   // Given a done mission whose key listener is captured.
-  const { tree, effects } = monterVolet({ ...MISSION, state: 'done', updatedAt: MISSION.updated })
+  const rendu = monterVolet({ ...MISSION, state: 'done', updatedAt: MISSION.updated })
   const keydown = []
   const vrai = globalThis.document.addEventListener
   globalThis.document.addEventListener = (type, fn) => { if (type === 'keydown') keydown.push(fn) }
   try {
-    const effect = effects.find((entry) => String(entry.fn).includes('runPrimary'))
+    const effect = rendu.effects.find((entry) => String(entry.fn).includes('runPrimary'))
     assert.ok(effect, 'le volet pose son écouteur clavier')
     effect.fn()
 
-    // When A is pressed, the archive modal opens — the same gesture as the primary.
+    // When A is pressed, the archive modal opens with its confirm.
     assert.equal(keydown.length, 1)
     keydown[0]({ key: 'a', target: { tagName: 'BODY' }, preventDefault() {} })
-    const avec = findAll(tree, 'button')
-    assert.ok(avec, 'le volet reste rendu')
+    const avec = rendu.rerendre()
+    const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+    assert.ok(dialog, 'la modale d’archive s’ouvre au clavier')
+    assert.ok(findAll(dialog, 'button').find((node) => textOf(node) === 'Confirm archive'))
+  } finally {
+    globalThis.document.addEventListener = vrai
+  }
+})
+
+test('should not open a session with S while the primary is blocked', async () => {
+  // Given a mission without a branch, whose session is blocked.
+  const captures = []
+  const services = { getService: () => ({ startSession: (id, options) => captures.push(options?.prompt) }) }
+  const rendu = monterVolet({ ...MISSION, branch: null, updatedAt: MISSION.updated }, { services })
+  const keydown = []
+  const vrai = globalThis.document.addEventListener
+  globalThis.document.addEventListener = (type, fn) => { if (type === 'keydown') keydown.push(fn) }
+  try {
+    rendu.effects.find((entry) => String(entry.fn).includes('runPrimary')).fn()
+    keydown[0]({ key: 's', target: { tagName: 'BODY' }, preventDefault() {} })
+    await nextTurn()
+
+    // Then the shortcut obeys the same lock as the button: no session opens.
+    assert.equal(captures.length, 0)
   } finally {
     globalThis.document.addEventListener = vrai
   }
@@ -6915,6 +6940,71 @@ function fauxConfirm(reponses) {
   return { questions, restore: () => { globalThis.confirm = vraiConfirm } }
 }
 
+test('should open the row session with the real helper and write the pin from the queue', async () => {
+  const prompts = []
+  const appels = []
+  const vrai = globalThis.fetch
+  globalThis.fetch = async (url, init = {}) => {
+    appels.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null })
+    return { ok: true, status: 200, json: async () => ({}) }
+  }
+  try {
+    // Given the panel on its dashboard, one ready mission.
+    const services = {
+      getService: (name) => (name === 'uiWorkspace'
+        ? { startSession: (id, options) => prompts.push(options?.prompt) }
+        : null),
+    }
+    const { api, ctx, registered } = charger(
+      undefined,
+      [EMPTY_BAR, dashboardView([{ ...MISSION, state: 'ready' }]), 'dashboard'],
+      memorySession(),
+    )
+    api.apply(ctx)
+    const dash = renderTree(findAll(registered.main({ services }), 'DashboardView')[0])
+
+    // When the row session opens, the real helper captures the mission prompt.
+    await findAll(dash, 'button').find((node) => textOf(node) === 'Start session').props.onClick()
+    assert.equal(prompts.length, 1)
+    assert.match(prompts[0], /Étape en cours : exécution/)
+    assert.match(prompts[0], /Garde-fou : tu ne merges jamais la PR/)
+    // A draft is written, nothing is sent: no send route was posted.
+    assert.equal(appels.some((appel) => /send|message/.test(appel.url)), false)
+
+    // When the row pin is clicked, the local file receives the flag.
+    await findAll(dash, 'button').find((node) => textOf(node) === 'Pin').props.onClick()
+    const pin = appels.find((appel) => appel.url === 'missions/api/pin')
+    assert.deepEqual(pin.body, { key: 'MIS-42', pinned: true })
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should keep the repository drawer sections Details, Worktrees and History', () => {
+  const repository = REPO_SCAN.repositories[1]
+  const worktree = { ...REPO_SCAN.repositories[2], name: 'missions-gh20', main: { name: 'missions', path: repository.path } }
+  const { inner } = voletDepot(repository, {
+    section: 'worktrees',
+    worktrees: { loading: false, error: null, data: [worktree] },
+  })
+
+  // Then the tab is there, selected when its section is the open one.
+  const tabs = findAll(inner, 'button').filter((node) => node.props.className === 'missions-repo-tab')
+  assert.deepEqual(tabs.map(textOf), ['Details', 'Worktrees', 'History'])
+  assert.equal(tabs[1].props['aria-selected'], 'true')
+
+  // And the section lists the linked checkout with its branch, state and path.
+  const panel = findAll(inner, 'section').find((node) => node.props['aria-label'] === 'Linked worktrees')
+  assert.ok(panel)
+  assert.match(textOf(panel), /missions-gh20/)
+  assert.match(textOf(panel), /gh-20-hover/)
+  assert.match(textOf(panel), /\/Users\/moi\/projects\/missions-gh20/)
+
+  // The read is the existing workspace scan, not a new route.
+  assert.match(SOURCE, /readRoute\(REPOSITORIES_URL\)/)
+  assert.match(SOURCE, /row\?\.kind === 'worktree' && row\?\.main\?\.path === repository\.path/)
+})
+
 test('un clic de ligne ouvre le volet, la croix et Échap le ferment', () => {
   const repository = REPO_SCAN.repositories[1]
   const { tree, inner, effects, setters } = montrerRepositories(scanReady(REPO_SCAN), repository, memorySession())
@@ -6984,11 +7074,11 @@ test('l’onglet Repositories a sa grille et ses deux thèmes', () => {
 })
 
 /** Le volet d'un dépôt, monté avec les services que le panneau lui passe. */
-function voletDepot(repository, { services = undefined, note = null, moreOpen = false, detail = undefined } = {}) {
+function voletDepot(repository, { services = undefined, note = null, moreOpen = false, detail = undefined, section = 'details', worktrees = null } = {}) {
   const state = detail ?? scanReady({ ...repository, remote: 'https://github.com/daedalforge/missions.git' })
   const { api, ctx, registered, setters } = charger(
     undefined,
-    [...repositoriesStates(state, repository), 'details', null, note, moreOpen],
+    [...repositoriesStates(state, repository), section, null, note, moreOpen, worktrees ?? { loading: false, data: null, error: null }],
     memorySession(),
   )
   api.apply(ctx)
@@ -8111,7 +8201,6 @@ test('should count each drawer tab, the priority, the estimation and the tracker
     // The tracker left the bar for More: its click counts the item and the opening.
     const base = monterVoletAvec({ ...MISSION, url: 'https://github.com/daedalforge/missions/issues/42' })
     const ouvert = ouvrirMore({ tree: base.inner, rerendre: () => base.rerendre().inner })
-    console.log('MOREDEBUG', findAll(ouvert, 'button').filter((n) => textOf(n) === 'More').map((n) => n.props['aria-expanded']), base.setters.filter((x) => typeof x === 'boolean'))
     const tracker = findAll(ouvert, 'a').find((node) => node.props.role === 'menuitem' && textOf(node).startsWith('Open on the tracker'))
     assert.ok(tracker, 'le lien du tracker est dans More')
     tracker.props.onClick()

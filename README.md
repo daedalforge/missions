@@ -218,9 +218,26 @@ changement d'onglet : revenir sur Missions rouvre la fiche,
 un volet fermé le reste. La fiche **lit et
 écrit** au même endroit — ses onglets, sa déclaration de branche, sa priorité,
 son blocage et sa punaise restent ses seuls gestes ; surligner une action de
-déclaration la laisse telle quelle. La punaise est le premier bouton du pied du
-volet : elle ne dépend ni de l'état ni de la déclaration de la mission, et son
-propre refus (un `pins.yml` cassé) laisse l'affichage en place en le disant.
+déclaration la laisse telle quelle, et `Save branch` est le seul bouton qui
+l'écrit. Le pied du volet est une **barre d'action nommée**, réglée par l'état :
+un bouton texte **primaire** (`Start a session — <étape>`, `PR validated` en
+revue, `Start a session — ship` en `ready-for-prod`, `Archive` en `done`), un
+secondaire texte `Check feedback` en revue, la punaise `Pin` / `Unpin` dans
+tous les états, et un menu **More** qui nomme et décrit les gestes rares :
+`Validate the mission`, `Tolgee import`, `Split into several PRs`, `Open on the
+tracker`, `Start a free session`, et le danger `Close the local checkout` en
+`ready-for-prod`. Aucun geste rare ne prend la place du primaire ; la punaise
+ne dépend ni de l'état ni de la déclaration de la mission, et son propre refus
+(un `pins.yml` cassé) laisse l'affichage en place en le disant. L'archive est
+le primaire de `done` : son clic ouvre la modale du panneau, qui nomme
+`missions/<dossier>/` et `missions/archives/<dossier>/`, et `Confirm archive`
+est le second clic ; la fermeture locale, danger de **More**, ouvre la même
+modale, qui nomme la branche (toutes les paires d'une mission découpée), le
+worktree de mission et tout autre checkout de ces branches. `window.confirm`
+n'est jamais employé. Les raccourcis suivent la barre : `S` joue le geste
+primaire (et obéit au même verrou), `P` la punaise, `A` l'archive d'une mission
+`done`, `M` ouvre **More**, et `Échap` ferme **More**, puis la modale, puis le
+volet.
 
 Le menu **More** porte aussi **Validate the mission** sur une mission **cadrée**,
 de `ready` à `in-review` (`ready`, `in-progress` ou `in-review`), d'une board
@@ -299,8 +316,9 @@ file et ses comptes ; l'en-tête porte `Refresh`, `Open Missions`, et la portée
 `N need you · N open · N projects`. Le clic d'une ligne ne change pas d'onglet ;
 le volet du Dashboard offre `Open full mission` pour la fiche complète dans
 l'onglet Missions. Sous 960 px, le volet passe sous la file. Les missions
-bloquées restent hors de la file — elles attendent une autre mission, pas vous —
-mais comptent dans les ouvertes.
+bloquées restent hors de `Needs you`, `In flight`, `Bugs` et `High-priority` —
+elles attendent une autre mission, pas vous — mais `All open` les liste et la
+portée les compte.
 
 **Repositories** croise les missions ouvertes avec le scan des dépôts — la route
 `missions/api/repositories/summary`, mémorisée cinq minutes
@@ -314,16 +332,13 @@ bouton **Retry** est le seul à forcer. Un scan en échec garde les lignes et
 nomme l'échec, jamais un zéro.
 
 Done et Repositories gardent leur volet, comme avant : la fiche de la mission
-close ou celle du dépôt choisi, et l'invitation quand rien n'est choisi.
-`Blocks` entrant vers une mission qui n'a pas atteint la revue. Leur état vide
-le dit, chacun dans son vocabulaire (« No unblocked bug before its release. »,
-« No unblocked high-priority story before its release. », « Nothing in progress
-is unblocked. », « Nothing unblocked is waiting on you. »). Le lien *View all N*
-de chaque carte transporte ce qu'elle cadre — ses états, jamais `ready-for-prod`,
-et son type ou sa priorité quand elle en porte un — et N compte ses seules
-lignes non bloquées ; la liste ouverte, elle, garde les missions bloquées de ce
-cadre, à leur étage. La ligne de section continue de
-compter toutes les missions ouvertes, prêtes à partir et bloquées incluses.
+close ou celle du dépôt choisi, et l'invitation quand rien n'est choisi. Un
+segment vide
+le dit dans son vocabulaire (« Nothing is waiting on you. », « Nothing is in
+progress. », « No unblocked bug before its release. », « No unblocked
+high-priority story before its release. », « No open mission is assigned to you
+yet. »). La portée de l'en-tête continue de compter toutes les missions
+ouvertes, prêtes à partir et bloquées incluses.
 
 Un projet peut déclarer ses **traductions** dans sa copie locale de
 `missions/projects.yml` — `translations.locales`,
@@ -450,7 +465,7 @@ commit — jamais dans le chemin — et son filtre **State** garde les lignes qu
 répondent à l'un des quatre états : **Clean**, **Dirty**, **Detached**,
 **Unreadable**. Les états se recouvrent (un dépôt détaché et sale répond aux
 deux), la recherche et les états se combinent, et le tout s'applique au genre
-que le switch montre : l'en-tête et les pastilles, eux, restent les comptes du
+que le segment montre : l'en-tête et les pastilles, eux, restent les comptes du
 scan. Quand aucune ligne ne répond, la liste le dit et un bouton efface la
 barre. Le choix ne vit que la session — `missions.repositories.filters` dans
 `sessionStorage` — et une barre vide n'y laisse aucune clé.
