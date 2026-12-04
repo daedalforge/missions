@@ -372,10 +372,6 @@ window.__ModuleLoader__.load({
     ]
     const SETTINGS_IDS = SETTINGS_VIEWS.map((entry) => entry.id)
 
-    // A widget shows this many rows at most, then hands the rest to the list:
-    // the dashboard answers "what now", it is not a smaller copy of the list.
-    const WIDGET_ROWS = 10
-
     // What the tab state may hold: the ids the bar actually renders, so a
     // stored tab that no longer exists falls back to the first one.
     const TAB_IDS = TABS.map((entry) => entry.id)
@@ -895,7 +891,58 @@ window.__ModuleLoader__.load({
 .missions-sect-error .missions-retry { flex: none; margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .missions-sect-arrow, .missions-rowarrow { transition: none; } }
 @container (max-width: 820px) { .missions-sectgrid { grid-template-columns: minmax(0, 1fr); } .missions-dash-card--flight, .missions-dash-card--queue, .missions-dash-card--bugs, .missions-dash-card--stories, .missions-dash-card--branches, .missions-dash-card--checkouts { grid-column: auto; } }
-.missions-drawer { flex: none; width: 380px; max-width: 46%; display: flex; flex-direction: column; gap: 16px; padding: 16px 22px 24px; overflow: auto; border-left: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); animation: missions-slide .14s ease; }
+.missions-queue-headtools { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.missions-queue-epic { height: 28px; max-width: 190px; padding: 0 8px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 7px; background: var(--dsw-alias-bg-layer-1, #ffffff); color: inherit; font: inherit; font-size: 11.5px; }
+.missions-queue-note { margin: 9px 0 0; color: var(--dsw-alias-label-danger, #b42318); font-size: 11.5px; }
+/* The queue's five segments: a pressed pill carries the segment and its count. */
+.missions-segments { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 11px; }
+.missions-segment { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary, #4a4a4a); font: inherit; font-size: 12px; cursor: pointer; }
+.missions-segment:hover { border-color: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 22%, transparent); color: var(--dsw-alias-label-primary, #1f1f1f); }
+.missions-segment[aria-pressed="true"] { border-color: transparent; background: var(--dsw-alias-button-primary-fill, #1f1f1f); color: var(--dsw-alias-label-primary-foreground, #ffffff); font-weight: 600; }
+.missions-segment-count { min-width: 17px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); font-size: 10.5px; font-variant-numeric: tabular-nums; text-align: center; }
+.missions-queue-group { margin-top: 12px; }
+.missions-queue-grouptitle { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 10.5px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+.missions-queue-groupcount { color: var(--dsw-alias-label-tertiary, #7a7168); font-weight: 500; }
+.missions-queue-item { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.07)); }
+.missions-queue-item:last-child { border-bottom: 0; }
+.missions-queue-open { display: grid; grid-template-columns: 6px 60px minmax(0, 1fr) minmax(0, .7fr) 14px 42px; align-items: center; gap: 9px; flex: 1; min-width: 0; height: 33px; padding: 0 1px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.missions-queue-open:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 5%, transparent); }
+.missions-queue-open:focus-visible { outline: 2px solid color-mix(in srgb, #0969da 78%, transparent); outline-offset: -2px; }
+.missions-rowepic { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 10.5px; }
+.missions-queue-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.missions-action--compact { height: 27px; padding: 0 9px; border-radius: 7px; font-size: 11px; }
+/* A named gesture's menu: the drawer's opens upwards, a row's downwards. */
+.missions-more { position: relative; display: inline-flex; }
+.missions-menu { position: absolute; z-index: 30; bottom: calc(100% + 6px); left: 0; min-width: 250px; max-width: 320px; padding: 4px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 9px; background: var(--dsw-alias-bg-layer-1, #ffffff); box-shadow: 0 14px 34px color-mix(in srgb, #000 18%, transparent); display: flex; flex-direction: column; }
+.missions-menu--row { top: calc(100% + 4px); right: 0; bottom: auto; left: auto; }
+.missions-menu-item { display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 7px 9px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.missions-menu-item:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 6%, transparent); }
+.missions-menu-item:focus-visible { outline: 2px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 45%, transparent); outline-offset: -2px; }
+.missions-menu-item:disabled { opacity: .5; cursor: default; }
+.missions-menu-label { font-size: 12px; font-weight: 550; }
+.missions-menu-desc { color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 10.5px; line-height: 1.35; }
+.missions-menu-item--danger .missions-menu-label { color: var(--dsw-alias-label-danger, #b42318); }
+/* The panel's confirmation overlays the drawer it belongs to. */
+.missions-confirm { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; padding: 18px; background: color-mix(in srgb, #000 26%, transparent); }
+.missions-confirm-box { width: min(100%, 430px); padding: 16px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 12px; background: var(--dsw-alias-bg-layer-1, #ffffff); color: var(--dsw-alias-label-primary, #1f1f1f); box-shadow: 0 24px 60px color-mix(in srgb, #000 26%, transparent); }
+.missions-confirm-title { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
+.missions-confirm-body { font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-secondary, #4a4a4a); }
+.missions-confirm-body p { margin: 0; }
+.missions-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.missions-confirm-primary { border-color: transparent; background: var(--dsw-alias-button-primary-fill, #1f1f1f); color: var(--dsw-alias-label-primary-foreground, #ffffff); font-weight: 600; }
+.missions-confirm-danger { border-color: transparent; background: var(--dsw-alias-label-danger, #b42318); color: #ffffff; font-weight: 600; }
+.missions-drawer-goto { margin-left: auto; height: 26px; padding: 0 9px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 7px; background: transparent; color: var(--dsw-alias-label-secondary, #4a4a4a); font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer; }
+.missions-drawer-goto:hover { color: var(--dsw-alias-label-primary, #1f1f1f); background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
+.missions-drawer-goto + .missions-drawer-close { margin-left: 4px; }
+@media (max-width: 860px) {
+  .missions-queue-open { grid-template-columns: 6px 54px minmax(0, 1fr) 42px; }
+  .missions-rowepic, .missions-queue-open .missions-prio { display: none; }
+}
+@media (max-width: 960px) {
+  .missions-content[data-view="dashboard"] { flex-direction: column; }
+  .missions-content[data-view="dashboard"] .missions-drawer { width: 100%; max-width: none; max-height: 55%; border-left: 0; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); }
+}
+.missions-drawer { position: relative; flex: none; width: 380px; max-width: 46%; display: flex; flex-direction: column; gap: 16px; padding: 16px 22px 24px; overflow: auto; border-left: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); animation: missions-slide .14s ease; }
 @keyframes missions-slide { from { opacity: 0 } to { opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .missions-drawer { animation: none; } }
 .missions-drawer-head { display: flex; align-items: flex-start; gap: 12px; }
@@ -1084,6 +1131,12 @@ window.__ModuleLoader__.load({
 .missions-repo-age { justify-self: end; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .missions-repos-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .missions-repos-headtools { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.missions-cleanup:disabled { opacity: .55; cursor: default; }
+.missions-repo-menu-anchor { position: relative; flex: none; display: inline-flex; align-items: center; }
+.missions-repo-menu { display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 27px; padding: 0; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 7px; background: transparent; color: var(--dsw-alias-label-secondary, #4a4a4a); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.missions-repo-menu:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); color: var(--dsw-alias-label-primary, #1f1f1f); }
+.missions-repo-menu:disabled { opacity: .55; cursor: default; }
+.missions-confirm-paragraph { white-space: pre-line; }
 .missions-repos-filters { margin: 0 0 10px; }
 .missions-repos-total { color: var(--dsw-alias-label-primary, #1f1f1f); font-size: 12px; font-weight: 600; }
 .missions-repos-root { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-tertiary, #7a7168); font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 10.5px; }
@@ -1757,61 +1810,89 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
     }
 
     /**
-     * One row of a dashboard card: state dot, key, title, age, and — in the
-     * queue only — the verb the state asks for. The whole row is the button:
-     * the dashboard's job is to get the mission open, not to act on it.
+     * One row of the work queue: state dot, key, title, epic, priority and age,
+     * then — outside the row's own button — the two gestures the study measured
+     * the most: the session and the pin. The row opens the mission in the
+     * dashboard's drawer; it never changes tab.
      */
-    function DashboardRow({ mission, now, verb, onOpen }) {
+    function DashboardRow({ mission, now, onOpen, onSession, onPin, pinBusy = false }) {
       const age = missionAge(mission.updatedAt, now)
-      const verbLabel = verb ? actionVerb(mission.state) : ''
-      return h('li', { className: 'missions-rowitem' },
+      const step = missionStep(mission)
+      const sessionName = step ? `Start a session — ${step}` : 'Start a session'
+      const blocked = executionBlocker(mission)
+      return h('li', {
+        className: 'missions-queue-item',
+        'data-state': mission.state,
+        'data-pinned': mission.pinned ? 'true' : 'false',
+      },
         h('button', {
           type: 'button',
-          className: 'missions-row',
-          'data-state': mission.state,
+          className: 'missions-queue-open',
           onClick: () => onOpen(mission),
           title: `Open ${mission.key}`,
-          'aria-label': `${mission.key} ${mission.title}${age.label ? `, ${age.label}` : ''}${
+          'aria-label': `Open ${mission.key} ${mission.title}${age.label ? `, ${age.label}` : ''}${
             age.quiet ? ', not updated for a week' : ''
-          }${verbLabel ? `, ${verbLabel}` : ''}`,
+          }`,
         },
           h('span', { className: 'missions-rowdot', 'aria-hidden': 'true' }),
           h('span', { className: 'missions-rowkey' }, mission.key),
           h('span', { className: 'missions-rowtitle' }, mission.title),
+          mission.epic ? h('span', { className: 'missions-rowepic' }, mission.epic) : null,
+          h(PriorityMark, { priority: mission.priority }),
           h('span', { className: 'missions-rowage', 'data-quiet': age.quiet ? 'true' : 'false' }, age.label),
-          verb
-            ? h('span', { className: 'missions-rowverb' },
-                verbLabel,
-                h('span', { className: 'missions-rowarrow', 'aria-hidden': 'true' }, '→'),
-              )
-            : null,
+        ),
+        h('div', { className: 'missions-queue-actions' },
+          h('button', {
+            type: 'button',
+            className: 'missions-action missions-action--compact',
+            onClick: () => onSession(mission),
+            disabled: blocked !== null,
+            title: blocked ?? sessionName,
+            'aria-label': sessionName,
+          }, 'Start session'),
+          h('button', {
+            type: 'button',
+            className: mission.pinned
+              ? 'missions-action missions-action--compact missions-action--pinned'
+              : 'missions-action missions-action--compact',
+            onClick: () => onPin(mission),
+            disabled: pinBusy === mission.key,
+            title: mission.pinned ? 'Unpin' : 'Pin',
+            'aria-pressed': mission.pinned ? 'true' : 'false',
+            'aria-label': mission.pinned ? 'Unpin' : 'Pin',
+          }, mission.pinned ? 'Unpin' : 'Pin'),
         ),
       )
     }
 
     /**
-     * The foot of a widget: what the card does not show, and the way to the
-     * list. The link only appears when the card holds more rows than it shows;
-     * its label carries the card's total — every unblocked row, shown or not.
-     * The list it opens is wider than the card: it keeps the blocked missions
-     * of the frame the link carries — its states, and its type or priority
-     * when it has them — so it can hold more rows than the number the link was
-     * opened with. The note is the card's own — points, hidden rows — and when
-     * the card fits with nothing to note, the foot returns nothing at all: no
-     * empty rule under the last row.
+     * The five segments of the queue, each with its count. A `button` with
+     * `aria-pressed` is the mode's native form: the keyboard, the focus ring and
+     * the pressed state come with it.
      */
-    function widgetFoot({ note, total, onViewAll, cap = WIDGET_ROWS }) {
-      const more = total > cap
-      if (!note && !more) return null
-      return h(React.Fragment, null,
-        note ? h('span', { className: 'missions-dash-card-note' }, note) : null,
-        more
-          ? h('button', { type: 'button', className: 'missions-dash-link', onClick: onViewAll },
-              `View all ${total}`,
-              h('span', { className: 'missions-dash-link-arrow', 'aria-hidden': 'true' }, '→'),
-            )
-          : null,
+    function DashboardSegments({ segments, active, onSegment }) {
+      return h('div', { className: 'missions-segments', role: 'group', 'aria-label': 'Work queue segments' },
+        segments.map((entry) => h('button', {
+          key: entry.id,
+          type: 'button',
+          className: 'missions-segment',
+          'data-segment': entry.id,
+          'aria-pressed': active === entry.id ? 'true' : 'false',
+          onClick: () => onSegment(entry.id),
+        },
+          h('span', { className: 'missions-segment-label' }, entry.label),
+          h('span', { className: 'missions-segment-count' }, String(entry.missions.length)),
+        )),
       )
+    }
+
+    /** What a segment says instead of a row when its lens is empty. */
+    const EMPTY_SEGMENT = {
+      needs: 'Nothing is waiting on you.',
+      flight: 'Nothing is in progress.',
+      bugs: 'No unblocked bug before its release.',
+      priority: 'No unblocked high-priority story before its release.',
+      open: 'No open mission is assigned to you.',
     }
 
     /**
@@ -1860,12 +1941,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
     }
 
     /**
-     * The dashboard: a section per domain, a card per widget. Missions opens on
-     * the four lenses the list makes you filter by hand; Repositories digests
-     * the read its own tab makes — the root's cached scan — so no section pays
-     * for a second read. A section whose read failed keeps what it already
-     * showed and names the failure: the digest never turns a broken read into a
-     * zero.
+     * The dashboard: one work queue — five segments, the pinned rows first —
+     * then the repository digest. The queue is not a digest any more: it shows
+     * every row of its segment, and its rows act without leaving the tab. A
+     * section whose read failed keeps what it already showed and names the
+     * failure: the digest never turns a broken read into a zero.
      */
     function DashboardView({
       missions = [],
@@ -1873,26 +1953,35 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       theme,
       failed,
       now = Date.now(),
+      segment = 'needs',
+      onSegment = () => {},
+      epic = null,
+      onEpic = () => {},
       onOpen,
       onOpenAll,
-      onViewAll,
+      onRefresh = () => {},
+      onSession = () => {},
+      onPin = () => {},
+      pinBusy = null,
+      note = null,
       summary = null,
       summaryError = null,
       onOpenSection,
       onOpenRepository,
       onRetrySummary,
     }) {
-      const queue = needsYou(missions)
-      const flight = inFlight(missions)
-      const bugs = assignedBugs(missions)
-      const stories = highPriorityStories(missions)
-      const scope = dashboardScope(missions)
-      const points = pointsTotal(flight)
+      const scoped = epic ? missions.filter((mission) => mission.epic === epic) : missions
+      const segments = dashboardSegments(scoped)
+      const active = segments.find((entry) => entry.id === segment) ?? segments[0]
+      const epics = dashboardEpics(missions)
+      const scope = dashboardScope(scoped)
 
-      // In flight is sorted oldest first, so the first row carries the oldest
-      // age; it formats like the rows do (hours below a day, empty when the date
-      // is unreadable) so the foot never claims "oldest 0 d".
-      const oldest = flight.length > 0 ? missionAge(flight[0].updatedAt, now).label : ''
+      // Pinned rows sit above every segment: a pin is a reading order, and the
+      // study measured it as one of the two gestures the queue carries. A
+      // pinned row leaves its segment below so it is never listed twice.
+      const openMissions = scoped.filter((mission) => mission.state !== 'done')
+      const pinned = pinnedFirst(openMissions).filter((mission) => mission.pinned === true)
+      const rows = active.missions.filter((mission) => mission.pinned !== true)
 
       const scopeLabel = [
         `${scope.needYou} ${scope.needYou === 1 ? 'needs' : 'need'} you`,
@@ -1900,27 +1989,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         `${scope.projects} ${scope.projects === 1 ? 'project' : 'projects'}`,
       ].join(' · ')
 
-      const foot = []
-      if (points.counted > 0) foot.push(`${points.total} pt${points.total > 1 ? 's' : ''} in flight`)
-      if (oldest) foot.push(`oldest ${oldest}`)
-      const flightNote = foot.length > 0 ? foot.join(' · ') : null
-
-      // The cards show the head of their list; the foot says how many rows stay
-      // behind and opens them in the list, filtered on the states the card
-      // shows. That is the whole point of the cap: the dashboard stays a digest,
-      // and the list stays the place where everything is reachable.
-      const queueShown = queue.slice(0, WIDGET_ROWS)
-      const flightShown = flight.slice(0, WIDGET_ROWS)
-      const bugsShown = bugs.slice(0, WIDGET_ROWS)
-      const storiesShown = stories.slice(0, WIDGET_ROWS)
-      const queueHidden = queue.length - queueShown.length
-      const bugsHidden = bugs.length - bugsShown.length
-      const storiesHidden = stories.length - storiesShown.length
-
       // A failed read is not an empty queue: the panel's banner says what broke,
-      // so the digest stays quiet instead of claiming there is no work. A warm
+      // so the queue stays quiet instead of claiming there is no work. A warm
       // refresh keeps what it already shows; only a cold mount has nothing.
-      const body = missions.length === 0
+      const queueBody = missions.length === 0
         ? failed
           ? null
           : loading
@@ -1929,76 +2001,66 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 h('p', null, 'No mission is assigned to you yet.'),
                 h('p', { className: 'missions-dash-empty-hint' }, 'This is where your queue will appear as soon as the tracker returns one.'),
               )
-        : h('div', { className: 'missions-sectgrid' },
-              h(DashboardCard, {
-                title: 'Bugs',
-                sub: 'Unresolved, not ready to ship. Oldest first.',
-                meta: bugs.length,
-                className: 'missions-dash-card--bugs',
-                footer: widgetFoot({
-                  note: bugsHidden > 0 ? `${bugsHidden} more ${bugsHidden === 1 ? 'bug' : 'bugs'}` : null,
-                  total: bugs.length,
-                  onViewAll: () => onViewAll({ type: 'bug', state: stateOptions(bugs) }),
-                }),
-              },
-                bugs.length === 0
-                  ? h('p', { className: 'missions-card-empty' }, 'No unblocked bug before its release.')
-                  : h('ul', { className: 'missions-rows' },
-                      bugsShown.map((mission) => h(DashboardRow, { key: mission.key, mission, now, verb: false, onOpen })),
-                    ),
-              ),
-              h(DashboardCard, {
-                title: 'High-priority stories',
-                sub: 'Urgent or high, not ready to ship. Oldest first.',
-                meta: stories.length,
-                className: 'missions-dash-card--stories',
-                footer: widgetFoot({
-                  note: storiesHidden > 0 ? `${storiesHidden} more ${storiesHidden === 1 ? 'story' : 'stories'}` : null,
-                  total: stories.length,
-                  onViewAll: () => onViewAll({ type: 'story', priority: ['urgent', 'high'], state: stateOptions(stories) }),
-                }),
-              },
-                stories.length === 0
-                  ? h('p', { className: 'missions-card-empty' }, 'No unblocked high-priority story before its release.')
-                  : h('ul', { className: 'missions-rows' },
-                      storiesShown.map((mission) => h(DashboardRow, { key: mission.key, mission, now, verb: false, onOpen })),
-                    ),
-              ),
-              h(DashboardCard, {
-                title: 'In flight',
-                sub: 'Started, not shipped.',
-                meta: flight.length,
-                className: 'missions-dash-card--flight',
-                footer: widgetFoot({
-                  note: flightNote,
-                  total: flight.length,
-                  onViewAll: () => onViewAll({ state: stateOptions(flight) }),
-                }),
-              },
-                flight.length === 0
-                  ? h('p', { className: 'missions-card-empty' }, 'Nothing in progress is unblocked.')
-                  : h('ul', { className: 'missions-rows' },
-                      flightShown.map((mission) => h(DashboardRow, { key: mission.key, mission, now, verb: false, onOpen })),
-                    ),
-              ),
-              h(DashboardCard, {
-                title: 'Needs you',
-                sub: 'Waiting on your next move, most urgent first.',
-                meta: queue.length,
-                className: 'missions-dash-card--queue',
-                footer: widgetFoot({
-                  note: queueHidden > 0 ? `${queueHidden} more waiting` : null,
-                  total: queue.length,
-                  onViewAll: () => onViewAll({ state: stateOptions(queue) }),
-                }),
-              },
-                queue.length === 0
-                  ? h('p', { className: 'missions-card-empty' }, 'Nothing unblocked is waiting on you.')
-                  : h('ul', { className: 'missions-rows' },
-                      queueShown.map((mission) => h(DashboardRow, { key: mission.key, mission, now, verb: true, onOpen })),
-                    ),
-              ),
-            )
+        : h(React.Fragment, null,
+            pinned.length > 0
+              ? h('div', { className: 'missions-queue-group', 'data-group': 'pinned' },
+                  h('h3', { className: 'missions-queue-grouptitle' }, 'Pinned',
+                    h('span', { className: 'missions-queue-groupcount' }, String(pinned.length)),
+                  ),
+                  h('ul', { className: 'missions-rows' },
+                    pinned.map((mission) => h(DashboardRow, {
+                      key: mission.key,
+                      mission,
+                      now,
+                      onOpen,
+                      onSession,
+                      onPin,
+                      pinBusy,
+                    })),
+                  ),
+                )
+              : null,
+            rows.length === 0
+              ? h('p', { className: 'missions-card-empty' }, pinned.length > 0
+                  ? 'Every row of this segment is pinned above.'
+                  : EMPTY_SEGMENT[active.id] ?? 'No mission in this segment.')
+              : h('ul', { className: 'missions-rows' },
+                  rows.map((mission) => h(DashboardRow, {
+                    key: mission.key,
+                    mission,
+                    now,
+                    onOpen,
+                    onSession,
+                    onPin,
+                    pinBusy,
+                  })),
+                ),
+          )
+
+      const missionSection = h('section', { className: 'missions-sect missions-queue', 'aria-labelledby': 'missions-sect-missions' },
+        h('header', { className: 'missions-sect-head' },
+          h('h2', { className: 'missions-sect-title', id: 'missions-sect-missions' }, 'Missions'),
+          h('span', { className: 'missions-sect-scope' }, scopeLabel),
+          h('div', { className: 'missions-queue-headtools' },
+            epics.length > 0
+              ? h('select', {
+                  className: 'missions-queue-epic',
+                  'aria-label': 'Filter by epic',
+                  value: epic ?? '',
+                  onChange: (event) => onEpic(event.target.value === '' ? null : event.target.value),
+                },
+                  h('option', { value: '' }, 'All epics'),
+                  epics.map((name) => h('option', { key: name, value: name, selected: name === epic }, name)),
+                )
+              : null,
+            h('button', { type: 'button', className: 'missions-btn', onClick: () => onRefresh() }, 'Refresh'),
+            h('button', { type: 'button', className: 'missions-btn', onClick: onOpenAll }, 'Open Missions'),
+          ),
+        ),
+        note ? h('p', { className: 'missions-queue-note', role: 'alert' }, note) : null,
+        h(DashboardSegments, { segments, active: active.id, onSegment }),
+        queueBody,
+      )
 
       // The repository digest. A cold failure has no rows to keep, so its cards
       // stay empty and the section's line names the root's failure; a warm one
@@ -2086,17 +2148,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         : null
 
       return h('div', { className: 'missions-dashboard' },
-        h('section', { className: 'missions-sect', 'aria-labelledby': 'missions-sect-missions' },
-          h('header', { className: 'missions-sect-head' },
-            h('h2', { className: 'missions-sect-title', id: 'missions-sect-missions' }, 'Missions'),
-            h('span', { className: 'missions-sect-scope' }, scopeLabel),
-            h('button', { type: 'button', className: 'missions-sect-link', onClick: onOpenAll },
-              'Open Missions',
-              h('span', { className: 'missions-sect-arrow', 'aria-hidden': 'true' }, '→'),
-            ),
-          ),
-          body,
-        ),
+        missionSection,
         repositoriesSection,
       )
     }
@@ -3109,7 +3161,31 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       )
     }
 
-    function MissionDrawer({ mission, services, workspaceId, workspaceRoot, onClose, onSaved, onProjectSaved, onPrioritySaved, onPointsSaved, onPinSaved, onArchived, theme }) {
+    /**
+     * The panel's confirmation: a dialog that names what the gesture moves or
+     * deletes, with the gesture's own word on the button that does it. The
+     * browser's `window.confirm` is never used here — it cannot name the folder,
+     * the branch or the worktrees.
+     */
+    function ConfirmDialog({ title, confirmLabel, danger = false, busy = false, onCancel, onConfirm, children }) {
+      return h('div', { className: 'missions-confirm', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        h('div', { className: 'missions-confirm-box' },
+          h('h3', { className: 'missions-confirm-title' }, title),
+          h('div', { className: 'missions-confirm-body' }, children),
+          h('div', { className: 'missions-confirm-actions' },
+            h('button', { type: 'button', className: 'missions-btn', onClick: onCancel, disabled: busy }, 'Cancel'),
+            h('button', {
+              type: 'button',
+              className: danger ? 'missions-btn missions-confirm-danger' : 'missions-btn missions-confirm-primary',
+              onClick: onConfirm,
+              disabled: busy,
+            }, busy ? 'Working…' : confirmLabel),
+          ),
+        ),
+      )
+    }
+
+    function MissionDrawer({ mission, services, workspaceId, workspaceRoot, origin = 'missions', onOpenFullMission, onClose, onSaved, onProjectSaved, onPrioritySaved, onPointsSaved, onPinSaved, onArchived, theme }) {
       const [note, setNote] = React.useState(null)
       // A declared branch always wins; otherwise show the convention's name.
       // It stays a suggestion: only Save writes it to mission.yml.
@@ -3161,18 +3237,15 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // be cut after one frame. The count only grows on a success, so opening
       // the drawer and a refusal stamp nothing.
       const [pinStamp, setPinStamp] = React.useState(0)
-      // Closing the local checkout deletes the branch: the first click only
-      // arms it, the second one sends the key. The host re-checks everything.
-      const [armedClose, setArmedClose] = React.useState(false)
-      // The guard is a ref: a click must see the previous click's decision even
-      // before React re-renders the label.
-      const armedCloseRef = React.useRef(false)
+      // Closing the local checkout deletes the branch: the panel's modal asks
+      // first, and only its confirm sends the key. The host re-checks
+      // everything before touching anything.
+      const [confirmClose, setConfirmClose] = React.useState(false)
       const [closing, setClosing] = React.useState(false)
       const [closeNote, setCloseNote] = React.useState(null)
-      // Archiving moves the folder, nothing is deleted: the first click still
-      // only arms it, so a stray click never moves a mission.
-      const [armedArchive, setArmedArchive] = React.useState(false)
-      const armedArchiveRef = React.useRef(false)
+      // Archiving moves the folder, nothing is deleted: the panel's modal names
+      // the folder and its destination, so a stray click never moves a mission.
+      const [confirmArchive, setConfirmArchive] = React.useState(false)
       const [archiving, setArchiving] = React.useState(false)
       const [archiveNote, setArchiveNote] = React.useState(null)
       // The Tolgee import: the report stays on screen, the XLIFF is written in
@@ -3186,6 +3259,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const [projectNow, setProjectNow] = React.useState(mission.project ?? '')
       const [writingProject, setWritingProject] = React.useState(false)
       const [projectNote, setProjectNote] = React.useState(null)
+      // The rare gestures live in one named menu, opened by `More` and closed by
+      // Escape before the drawer itself. Last in the state order so the slots
+      // above never move.
+      const [moreOpen, setMoreOpen] = React.useState(false)
 
       React.useEffect(() => {
         let alive = true
@@ -3211,10 +3288,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setArmedBlock(false)
         setReason('')
         setBlockNote(null)
-        // A refreshed list is another mission's answer: the close guard
-        // disarms rather than carrying to another branch.
-        armedCloseRef.current = false
-        setArmedClose(false)
+        // A refreshed list is another mission's answer: the close modal
+        // closes rather than carrying to another branch.
+        setConfirmClose(false)
         setCloseNote(null)
       }, [mission.key, mission.blocked])
 
@@ -3239,11 +3315,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setPinNote(null)
       }, [mission.key, mission.pinned])
 
-      // The archive guard follows the mission shown: a refreshed row must not
-      // carry the previous mission's armed click.
+      // The archive modal follows the mission shown: a refreshed row must not
+      // carry the previous mission's confirmation.
       React.useEffect(() => {
-        armedArchiveRef.current = false
-        setArmedArchive(false)
+        setConfirmArchive(false)
         setArchiveNote(null)
       }, [mission.key, mission.state])
 
@@ -3254,23 +3329,66 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setTolgeeUntranslated([])
       }, [mission.key])
 
+      // Escape closes the menu, then the modals, then the drawer. The keyboard
+      // carries the study's shortcuts: S the primary action, P the pin, A the
+      // archive of a done mission, M More.
       React.useEffect(() => {
         const onKey = (event) => {
-          if (event.key === 'Escape') onClose()
+          if (event.key === 'Escape') {
+            if (moreOpen) {
+              setMoreOpen(false)
+              return
+            }
+            if (confirmArchive) {
+              setConfirmArchive(false)
+              return
+            }
+            if (confirmClose) {
+              setConfirmClose(false)
+              return
+            }
+            onClose()
+            return
+          }
+          const target = event.target
+          const tag = target?.tagName
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return
+          if (event.metaKey || event.ctrlKey || event.altKey) return
+          const key = String(event.key).toLowerCase()
+          if (key === 'm') {
+            event.preventDefault()
+            setMoreOpen((open) => !open)
+          } else if (key === 'p') {
+            event.preventDefault()
+            writePin()
+          } else if (key === 's' && mission.state !== 'done') {
+            event.preventDefault()
+            runPrimary()
+          } else if (key === 'a' && mission.state === 'done') {
+            event.preventDefault()
+            track('mission.action', 'archive')
+            setConfirmArchive(true)
+          }
         }
         document.addEventListener('keydown', onKey)
         return () => document.removeEventListener('keydown', onKey)
-      }, [onClose])
+      }, [onClose, moreOpen, confirmArchive, confirmClose, mission.state])
 
       const blocker = executionBlocker(mission)
       // The free session plays no step: only `done` closes it, and its button
       // stays live in cadrage, before the branch exists.
       const freeBlocker = freeSessionBlocker(mission)
       const step = missionStep(mission)
-      const sessionLabel = step ? `Start a session — ${step}` : 'Start a session'
-      // The label says « remontées » without imitating the step session: the
-      // review's own gesture stays the primary, and the last of the row.
-      const feedbackLabel = 'Check the PR feedback'
+      // The step session names its step; the ship step is the one the requester
+      // asked to see named `ship`, not by its playbook name.
+      const sessionLabel = mission.state === 'ready-for-prod'
+        ? 'Start a session — ship'
+        : step ? `Start a session — ${step}` : 'Start a session'
+      // The review's second gesture: the primary validates, this one reads the
+      // remarks. Its name is the study's — `Check feedback`, not a sentence.
+      const feedbackLabel = 'Check feedback'
+      // The review's third reading: the same remarks, played without knowing
+      // what they say.
       const blindLabel = 'Blind review'
       // The review's own gesture: the colleagues validated the PR and the
       // session records it. It replaces the step session in `in-review`.
@@ -3319,13 +3437,21 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         }
       }
 
-      const startSession = () => {
-        track('mission.session')
+      const startSession = (action = 'session') => {
+        track('mission.action', action)
+        track('mission.session', `drawer:${origin}`)
         return openSession(prompt, sessionName(step ?? 'session'))
       }
+      // The one gesture the step offers: the session outside review, the
+      // colleagues' validation inside it. The shortcut S and the primary button
+      // both go through here, so they cannot diverge.
+      const runPrimary = () => (mission.state === 'done'
+        ? setConfirmArchive(true)
+        : startSession(mission.state === 'in-review' ? 'validate' : 'session'))
       // Same gesture, same prefill path, other prompt: the session reads the
       // PR's remarks and hands back; the merge stays the requester's.
       const startFeedbackSession = () => {
+        track('mission.action', 'feedback')
         track('mission.feedback-session')
         return openSession(feedbackPrompt, sessionName('remontées'))
       }
@@ -3349,6 +3475,30 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         track('mission.split-session')
         return openSession(splitPrompt, sessionName('découpage'))
       }
+
+      // The rare gestures, named, each with the description of what it plays.
+      // The menu closes before the gesture runs; the tally records the gesture
+      // and the item, so the bar and the menu are told apart.
+      const moreItems = [
+        ...(stateInRange(mission.state, 'ready', 'in-review') && (mission.tracker === 'github' || mission.tracker === 'jira')
+          ? [{ id: 'validate', label: validationLabel, description: 'Reread the ticket against the repository; nothing is written before your accord.', run: startValidationSession }]
+          : []),
+        ...(mission.translations && stateInRange(mission.state, 'in-progress', 'in-review')
+          ? [{ id: 'tolgee', label: 'Tolgee import', description: 'Report the diff’s translation keys before importing.', run: () => importTolgee(), disabled: importingTolgee }]
+          : []),
+        ...(mission.state === 'in-review' && missionPairs(mission).length <= 1
+          ? [{ id: 'split', label: splitLabel, description: 'Cut the mission PR into a stack of PRs.', run: startSplitSession, disabled: blocker !== null }]
+          : []),
+        ...(mission.url
+          ? [{ id: 'tracker', label: 'Open on the tracker', description: 'Open the ticket on the tracker.', href: mission.url }]
+          : []),
+        ...(mission.state !== 'done'
+          ? [{ id: 'free-session', label: freeLabel, description: 'Ask a question in a session that writes nothing.', run: startFreeSession, disabled: freeBlocker !== null }]
+          : []),
+        ...(mission.state === 'ready-for-prod'
+          ? [{ id: 'close-checkout', label: 'Close the local checkout', description: 'Delete the branch and its worktrees; the host re-reads everything first.', run: () => setConfirmClose(true), danger: true, disabled: blocker !== null }]
+          : []),
+      ]
 
       // The host names the folder, the drawer only echoes it back: a save for a
       // key that two projects declare must land in the folder the row shows.
@@ -3493,6 +3643,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const writePin = async () => {
         if (writingPin) return
         const next = !pinnedNow
+        track('mission.action', 'pin')
         track('mission.pin', next ? 'pin' : 'unpin')
         setWritingPin(true)
         setPinNote(null)
@@ -3515,18 +3666,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         }
       }
 
-      // Two clicks, no dialog: the first arms, the second asks the host to
-      // close. The button says what it will delete before it does it.
+      // The modal was the first click's answer; this is the confirmed one. The
+      // success note names every worktree the host removed, with the branch.
       const closeLocalCheckout = async () => {
-        if (!armedCloseRef.current) {
-          armedCloseRef.current = true
-          setCloseNote({ error: false, text: 'This deletes the branch and its worktrees. Click again to confirm.' })
-          setArmedClose(true)
-          return
-        }
+        setConfirmClose(false)
+        track('mission.action', 'close-checkout')
         track('mission.close-checkout')
-        armedCloseRef.current = false
-        setArmedClose(false)
         setClosing(true)
         setCloseNote(null)
         try {
@@ -3537,10 +3682,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           })
           const data = await response.json().catch(() => ({}))
           if (!response.ok) throw new Error(data?.error ?? `local close failed (${response.status})`)
-          const worktrees = Array.isArray(data.worktreesRemoved) ? data.worktreesRemoved.length : 0
+          const removed = Array.isArray(data.worktreesRemoved) ? data.worktreesRemoved : []
           setCloseNote({
             error: false,
-            text: `Local checkout closed: ${data.branch} deleted${worktrees > 0 ? `, ${worktrees} worktree(s) removed` : ''}, clone on ${data.base} (${data.cloneSha}).`,
+            text: `Local checkout closed: ${data.branch} deleted${removed.length > 0 ? `, worktrees removed: ${removed.join(', ')}` : ', no worktree to remove'}, clone on ${data.base} (${data.cloneSha}).`,
           })
         } catch (error) {
           setCloseNote({ error: true, text: `Local close refused: ${error?.message ?? error}` })
@@ -3549,18 +3694,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         }
       }
 
-      // Two clicks, no dialog: the folder leaves Done, nothing is deleted. The
-      // first click says where it goes; the host re-reads the tracker before
-      // moving anything, and the row leaves the list once it agrees.
+      // The modal named the folder and its destination; this moves it. The host
+      // re-reads the tracker before moving anything, and the row leaves the list
+      // once it agrees.
       const archiveMission = async () => {
-        if (!armedArchiveRef.current) {
-          armedArchiveRef.current = true
-          setArmedArchive(true)
-          setArchiveNote({ error: false, text: 'This moves the mission folder to missions/archives/. Click again to confirm.' })
-          return
-        }
-        armedArchiveRef.current = false
-        setArmedArchive(false)
+        setConfirmArchive(false)
+        track('mission.action', 'archive')
         track('mission.archive')
         setArchiving(true)
         setArchiveNote(null)
@@ -3864,7 +4003,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               className: 'missions-declare-save',
               onClick: saveDeclaration,
               disabled: saving || !dirty,
-            }, saving ? 'Saving…' : 'Save'),
+            }, saving ? 'Saving…' : 'Save branch'),
           declareNote
             ? h('p', { className: declareNote.error ? 'missions-declare-note missions-declare-note--error' : 'missions-declare-note', role: declareNote.error ? 'alert' : 'status' }, declareNote.text)
             : null,
@@ -3979,6 +4118,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               h('div', { className: 'missions-drawer-key' }, mission.key),
               h('h2', { className: 'missions-drawer-title' }, mission.title),
             ),
+            // On the dashboard the drawer is the mission's fiche, not its full
+            // page: the door to the Missions tab stays one named gesture away.
+            onOpenFullMission
+              ? h('button', { type: 'button', className: 'missions-drawer-goto', onClick: onOpenFullMission }, 'Open full mission')
+              : null,
             h('button', { type: 'button', className: 'missions-drawer-close', onClick: onClose, 'aria-label': 'Close', 'data-tip': 'Close' },
               h('svg', { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6 },
                 h('path', { d: 'M4 4l8 8M12 4l-8 8', 'stroke-linecap': 'round' }),
@@ -4003,197 +4147,157 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             ? h('p', { id: 'missions-session-blocked', className: 'missions-drawer-note' }, doneNote)
             : blocker ? h('p', { id: 'missions-session-blocked', className: 'missions-drawer-note missions-drawer-note--blocked' }, `Session blocked: ${blocker}.`) : null,
 
+          // The dialogs of the two destructive gestures: the panel's own, so
+          // the folder, the branch and the worktrees are named before anything
+          // moves, and no browser prompt is involved.
+          confirmArchive
+            ? h(ConfirmDialog, {
+                title: 'Archive the mission',
+                confirmLabel: 'Confirm archive',
+                busy: archiving,
+                onCancel: () => setConfirmArchive(false),
+                onConfirm: archiveMission,
+              },
+                h('p', null, `This moves missions/${folderName ?? mission.key}/ to missions/archives/${folderName ?? mission.key}/. Nothing is deleted; the ticket is untouched.`),
+              )
+            : null,
+          confirmClose
+            ? h(ConfirmDialog, {
+                title: 'Close the local checkout',
+                confirmLabel: 'Close the checkout',
+                danger: true,
+                busy: closing,
+                onCancel: () => setConfirmClose(false),
+                onConfirm: closeLocalCheckout,
+              },
+                h('p', null, `This deletes the local branch ${mission.branch ?? '—'} and removes the worktrees of this mission in ${mission.projectName ?? mission.project ?? 'its repository'}. The clone returns to its base; the remote and the ticket are untouched.`),
+              )
+            : null,
+
           h('div', { className: 'missions-drawer-foot' },
-            // Every action of the foot shares one row: icon only, its name in
-            // `data-tip` for the pointer and in `aria-label` for the screen
-            // reader. The gestures a blocker can disable sit in a wrapper, which
-            // is what receives the events.
-            h('div', { className: 'missions-drawer-actions' },
+            // A named bar, not a row of icons: the secondary texts first, then
+            // the pin, the More menu of rare gestures, and the primary last.
+            h('div', { className: 'missions-drawer-actions', role: 'toolbar', 'aria-label': 'Mission actions' },
+              mission.state === 'in-review'
+                ? h('button', {
+                    type: 'button',
+                    className: 'missions-action',
+                    onClick: startFeedbackSession,
+                    disabled: blocker !== null,
+                    title: blocker ?? feedbackLabel,
+                    'aria-label': feedbackLabel,
+                    'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
+                  }, feedbackLabel)
+                : null,
+              // The blind review reads the same remarks without the diff: it
+              // follows the feedback, as in the study, and is closed by the
+              // same lock so the two readings cannot diverge.
+              mission.state === 'in-review'
+                ? h('button', {
+                    type: 'button',
+                    className: 'missions-action',
+                    onClick: startBlindReviewSession,
+                    disabled: blocker !== null,
+                    title: blocker ?? blindLabel,
+                    'aria-label': blindLabel,
+                    'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
+                  }, blindLabel)
+                : null,
               // A pin is this checkout's reading order, not the tracker's: the
-              // button is offered in every state and says where it stands.
-              h('span', {
-                className: 'missions-tip-anchor',
-                'data-tip': writingPin ? 'Saving the pin…' : pinnedNow ? 'Unpin' : 'Pin',
-              }, h('button', {
+              // button is offered in every state, named, and says where it
+              // stands.
+              h('button', {
                 type: 'button',
                 className: pinnedNow
-                  ? 'missions-action missions-action--icon missions-action--pin missions-action--pinned'
-                  : 'missions-action missions-action--icon missions-action--pin',
+                  ? 'missions-action missions-action--pin missions-action--pinned'
+                  : 'missions-action missions-action--pin',
                 onClick: writePin,
                 disabled: writingPin,
                 'aria-pressed': pinnedNow ? 'true' : 'false',
-                'data-pinned': pinnedNow ? 'true' : 'false',
+                title: writingPin ? 'Saving the pin…' : pinnedNow ? 'Unpin' : 'Pin',
                 'aria-label': writingPin ? 'Saving the pin…' : pinnedNow ? 'Unpin' : 'Pin',
-              }, h('span', {
-                // The drawing is re-keyed on every successful write: React
-                // remounts it, which replays the stamp — never on opening,
-                // where no row has been stamped yet.
-                key: `${pinnedNow ? 'pin-up' : 'pin-down'}-${pinStamp}`,
-                className: pinStamp > 0
-                  ? 'missions-pin-icon missions-pin-icon--stamped'
-                  : 'missions-pin-icon',
-              }, h(ActionIcon, { name: 'pin', pinned: pinnedNow })))),
-              // Only the step that follows the merge may delete the branch: the
-              // panel shows the gesture there and nowhere else, and the host
-              // re-reads the state before touching anything. It opens the row so
-              // it never sits next to the primary; its first click arms it, its
-              // second confirms, and the button itself says which state it is in.
-              mission.state === 'ready-for-prod'
-                ? h('span', {
-                    className: 'missions-tip-anchor',
-                    'data-tip': blocker ?? (closing ? 'Closing…' : armedClose ? 'Confirm — close the local checkout' : 'Close the local checkout'),
-                  }, h('button', {
-                    type: 'button',
-                    className: closing || !armedClose
-                      ? 'missions-action missions-action--icon missions-action--danger'
-                      : 'missions-action missions-action--icon missions-action--danger missions-action--danger-armed',
-                    onClick: closeLocalCheckout,
-                    disabled: closing || blocker !== null,
-                    'aria-label': closing ? 'Closing…' : armedClose ? 'Confirm — close the local checkout' : 'Close the local checkout',
-                    'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
-                  }, h(ActionIcon, { name: closing || !armedClose ? 'close' : 'confirm' })))
+              },
+                h('span', {
+                  // The drawing is re-keyed on every successful write: React
+                  // remounts it, which replays the stamp — never on opening,
+                  // where no row has been stamped yet.
+                  key: `${pinnedNow ? 'pin-up' : 'pin-down'}-${pinStamp}`,
+                  className: pinStamp > 0
+                    ? 'missions-pin-icon missions-pin-icon--stamped'
+                    : 'missions-pin-icon',
+                }, h(ActionIcon, { name: 'pin', pinned: pinnedNow })),
+                pinnedNow ? 'Unpin' : 'Pin',
+              ),
+              // The rare gestures live in one named menu, each item with its
+              // description. The menu is a disclosure, not a second toolbar.
+              moreItems.length > 0
+                ? h('div', { className: 'missions-more' },
+                    h('button', {
+                      type: 'button',
+                      className: 'missions-action',
+                      onClick: () => setMoreOpen(!moreOpen),
+                      'aria-haspopup': 'menu',
+                      'aria-expanded': moreOpen ? 'true' : 'false',
+                    }, 'More'),
+                    moreOpen
+                      ? h('div', { className: 'missions-menu', role: 'menu', 'aria-label': 'More mission actions' },
+                          moreItems.map((item) => item.href
+                            ? h('a', {
+                                key: item.id,
+                                className: 'missions-menu-item',
+                                role: 'menuitem',
+                                href: item.href,
+                                target: '_blank',
+                                rel: 'noreferrer noopener',
+                                onClick: () => {
+                                  track('mission.action.more', item.id)
+                                  track('mission.open-tracker')
+                                  setMoreOpen(false)
+                                },
+                              },
+                                h('span', { className: 'missions-menu-label' }, item.label),
+                                h('span', { className: 'missions-menu-desc' }, item.description),
+                              )
+                            : h('button', {
+                                key: item.id,
+                                type: 'button',
+                                role: 'menuitem',
+                                className: item.danger ? 'missions-menu-item missions-menu-item--danger' : 'missions-menu-item',
+                                disabled: item.disabled === true,
+                                onClick: () => {
+                                  track('mission.action.more', item.id)
+                                  setMoreOpen(false)
+                                  return item.run()
+                                },
+                              },
+                                h('span', { className: 'missions-menu-label' }, item.label),
+                                h('span', { className: 'missions-menu-desc' }, item.description),
+                              )),
+                        )
+                      : null,
+                  )
                 : null,
-              // A done mission can be archived: its folder moves to
-              // missions/archives/. Two clicks, like the close: the first arms
-              // it, the second posts, and the button itself shows its state.
+              // The primary closes the bar: the step session, the review's
+              // validation, the archive. A text button in every state.
               mission.state === 'done'
-                ? h('span', {
-                    className: 'missions-tip-anchor',
-                    'data-tip': archiving ? 'Archiving…' : armedArchive ? 'Confirm — archive the mission' : 'Archive',
-                  }, h('button', {
+                ? h('button', {
                     type: 'button',
-                    className: armedArchive && !archiving
-                      ? 'missions-action missions-action--icon missions-action--armed'
-                      : 'missions-action missions-action--icon',
-                    onClick: archiveMission,
+                    className: 'missions-action missions-action--primary',
+                    onClick: () => {
+                      track('mission.action', 'archive')
+                      setConfirmArchive(true)
+                    },
                     disabled: archiving,
-                    'aria-label': archiving ? 'Archiving…' : armedArchive ? 'Confirm — archive the mission' : 'Archive',
-                  }, h(ActionIcon, { name: armedArchive && !archiving ? 'confirm' : 'archive' })))
-                : null,
-              mission.url
-                ? h('a', {
-                    className: 'missions-action missions-action--icon',
-                    href: mission.url,
-                    target: '_blank',
-                    rel: 'noreferrer noopener',
-                    'data-tip': 'Open on the tracker',
-                    'aria-label': 'Open on the tracker',
-                    onClick: () => track('mission.open-tracker'),
-                  }, h(ActionIcon, { name: 'tracker' }))
-                : h('span', { className: 'missions-tip-anchor', 'data-tip': 'No tracker link' },
-                    h('button', { type: 'button', className: 'missions-action missions-action--icon', disabled: true, 'aria-label': 'No tracker link' }, h(ActionIcon, { name: 'tracker' })),
-                  ),
-              // The validation session rereads the ticket against the
-              // repository, from the ready gate through the review: never before
-              // the mission is framed, never after the review closes. GitHub is
-              // read with `gh`, Jira through the panel's host routes (the token
-              // stays host-side): both boards offer the gesture.
-              stateInRange(mission.state, 'ready', 'in-review') && (mission.tracker === 'github' || mission.tracker === 'jira')
-                ? h('span', { className: 'missions-tip-anchor', 'data-tip': validationLabel },
-                    h('button', {
-                      type: 'button',
-                      className: 'missions-action missions-action--icon',
-                      onClick: startValidationSession,
-                      'aria-label': validationLabel,
-                    }, h(ActionIcon, { name: 'audit' })),
-                  )
-                : null,
-              mission.translations && stateInRange(mission.state, 'in-progress', 'in-review')
-                ? h('span', {
-                    className: 'missions-tip-anchor',
-                    'data-tip': importingTolgee ? 'Checking the translations…' : 'Tolgee import',
-                  }, h('button', {
+                  }, archiving ? 'Archiving…' : 'Archive')
+                : h('button', {
                     type: 'button',
-                    className: 'missions-action missions-action--icon',
-                    onClick: importTolgee,
-                    disabled: importingTolgee,
-                    'aria-label': importingTolgee ? 'Checking the translations…' : 'Tolgee import',
-                  }, h(ActionIcon, { name: 'tolgee' })))
-                : null,
-              // The free session asks a question: it opens in every state but
-              // done, and sits before the state's own gestures so those stay
-              // neighbours and the primary stays last.
-              mission.state === 'done'
-                ? null
-                : h('span', { className: 'missions-tip-anchor', 'data-tip': freeBlocker ?? freeLabel },
-                    h('button', {
-                      type: 'button',
-                      className: 'missions-action missions-action--icon',
-                      onClick: startFreeSession,
-                      disabled: freeBlocker !== null,
-                      'aria-label': freeLabel,
-                      'aria-describedby': freeBlocker ? 'missions-session-blocked' : undefined,
-                    }, h(ActionIcon, { name: 'free' })),
-                  ),
-              // Only a mission in review has remarks to check: the client does
-              // not know whether a PR exists, so the state alone decides, and
-              // the session stops with a word when `gh` finds none.
-              mission.state === 'in-review'
-                ? h('span', { className: 'missions-tip-anchor', 'data-tip': blocker ?? feedbackLabel },
-                    h('button', {
-                      type: 'button',
-                      className: 'missions-action missions-action--icon',
-                      onClick: startFeedbackSession,
-                      disabled: blocker !== null,
-                      'aria-label': feedbackLabel,
-                      'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
-                    }, h(ActionIcon, { name: 'feedback' })),
-                  )
-                : null,
-              mission.state === 'in-review'
-                ? h('span', { className: 'missions-tip-anchor', 'data-tip': blocker ?? blindLabel },
-                    h('button', {
-                      type: 'button',
-                      className: 'missions-action missions-action--icon',
-                      onClick: startBlindReviewSession,
-                      disabled: blocker !== null,
-                      'aria-label': blindLabel,
-                      'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
-                    }, h(ActionIcon, { name: 'blind' })),
-                  )
-                : null,
-              // A mission in review, declared as one pair, can be cut into a
-              // stack of PRs; once the list is written, the button disappears.
-              mission.state === 'in-review' && missionPairs(mission).length <= 1
-                ? h('span', { className: 'missions-tip-anchor', 'data-tip': blocker ?? splitLabel },
-                    h('button', {
-                      type: 'button',
-                      className: 'missions-action missions-action--icon',
-                      onClick: startSplitSession,
-                      disabled: blocker !== null,
-                      'aria-label': splitLabel,
-                      'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
-                    }, h(ActionIcon, { name: 'split' })),
-                  )
-                : null,
-              // The colleagues' validation is the review's own gesture: it
-              // replaces the step session, stays next to the remarks, and is
-              // the row's primary and last.
-              mission.state === 'in-review'
-                ? h('span', { className: 'missions-tip-anchor', 'data-tip': blocker ?? validateLabel },
-                    h('button', {
-                      type: 'button',
-                      className: 'missions-action missions-action--icon missions-action--primary',
-                      onClick: startSession,
-                      disabled: blocker !== null,
-                      'aria-label': validateLabel,
-                      'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
-                    }, h(ActionIcon, { name: 'validate' })),
-                  )
-                : null,
-              // Outside review, the step session stays the primary and the last.
-              mission.state === 'in-review'
-                ? null
-                : h('span', { className: 'missions-tip-anchor', 'data-tip': blocker ?? sessionLabel },
-                    h('button', {
-                      type: 'button',
-                      className: 'missions-action missions-action--icon missions-action--primary',
-                      onClick: startSession,
-                      disabled: blocker !== null,
-                      'aria-label': sessionLabel,
-                      'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
-                    }, h(ActionIcon, { name: 'session' })),
-                  ),
+                    className: 'missions-action missions-action--primary',
+                    onClick: () => runPrimary(),
+                    disabled: blocker !== null,
+                    title: blocker ?? (mission.state === 'in-review' ? validateLabel : sessionLabel),
+                    'aria-label': mission.state === 'in-review' ? validateLabel : sessionLabel,
+                    'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
+                  }, mission.state === 'in-review' ? validateLabel : sessionLabel),
             ),
           ),
         )
@@ -6081,7 +6185,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
      * remove the folder. The destructive one comes last, and all three wait
      * while any of them runs.
      */
-    function RepositoryRow({ repository, now, onOpen, onPush, onAdopt, onRemove, busy = false, locked = false }) {
+    function RepositoryRow({ repository, now, onOpen, onPush, onAdopt, onRemove, menuOpen = false, onMenu = () => {}, busy = false, locked = false }) {
       const state = repositoryState(repository)
       const branch = repositoryBranch(repository)
       const commit = repositoryCommit(repository)
@@ -6137,34 +6241,60 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           h('span', { className: 'missions-repo-age' }, age),
         ),
         repository.kind === 'worktree'
-          ? h(React.Fragment, null,
-              h('span', { className: 'missions-tip-anchor', 'data-tip': pushTitle },
-                h('button', {
-                  type: 'button',
-                  className: 'missions-repo-push',
-                  'aria-label': `Push the worktree ${repository.name}`,
-                  disabled: !hasBranch || pushesMain || locked,
-                  onClick: hasBranch && !pushesMain ? () => onPush(repository) : undefined,
-                }, h(ActionIcon, { name: 'push' })),
-              ),
-              h('span', { className: 'missions-tip-anchor', 'data-tip': switchTitle },
-                h('button', {
-                  type: 'button',
-                  className: 'missions-repo-main',
-                  'aria-label': mainName ? `Bring ${repository.name} into ${mainName}` : 'Bring the worktree into its main checkout',
-                  disabled: !mainName || locked,
-                  onClick: mainName ? () => onAdopt(repository) : undefined,
-                }, h(MainWorktreeIcon)),
-              ),
-              h('span', { className: 'missions-tip-anchor', 'data-tip': removeTitle },
-                h('button', {
-                  type: 'button',
-                  className: 'missions-repo-remove',
-                  'aria-label': `Remove the worktree ${repository.name}`,
-                  disabled: locked,
-                  onClick: () => onRemove(repository),
-                }, h(ActionIcon, { name: 'remove' })),
-              ),
+          ? h('span', { className: 'missions-repo-menu-anchor' },
+              h('button', {
+                type: 'button',
+                className: 'missions-repo-menu',
+                'aria-haspopup': 'menu',
+                'aria-expanded': menuOpen ? 'true' : 'false',
+                'aria-label': `Actions for the worktree ${repository.name}`,
+                title: `Actions for the worktree ${repository.name}`,
+                disabled: locked,
+                onClick: () => onMenu(menuOpen ? null : repository.name),
+              }, '⋯'),
+              menuOpen
+                ? h('div', { className: 'missions-menu missions-menu--row', role: 'menu', 'aria-label': `Actions for ${repository.name}` },
+                    h('button', {
+                      type: 'button',
+                      role: 'menuitem',
+                      className: 'missions-menu-item',
+                      disabled: !hasBranch || pushesMain || locked,
+                      onClick: () => {
+                        onMenu(null)
+                        if (hasBranch && !pushesMain) onPush(repository)
+                      },
+                    },
+                      h('span', { className: 'missions-menu-label' }, 'Push'),
+                      h('span', { className: 'missions-menu-desc' }, pushTitle),
+                    ),
+                    h('button', {
+                      type: 'button',
+                      role: 'menuitem',
+                      className: 'missions-menu-item',
+                      disabled: !mainName || locked,
+                      onClick: () => {
+                        onMenu(null)
+                        if (mainName) onAdopt(repository)
+                      },
+                    },
+                      h('span', { className: 'missions-menu-label' }, 'Bring into main'),
+                      h('span', { className: 'missions-menu-desc' }, switchTitle),
+                    ),
+                    h('button', {
+                      type: 'button',
+                      role: 'menuitem',
+                      className: 'missions-menu-item missions-menu-item--danger',
+                      disabled: locked,
+                      onClick: () => {
+                        onMenu(null)
+                        onRemove(repository)
+                      },
+                    },
+                      h('span', { className: 'missions-menu-label' }, 'Remove worktree'),
+                      h('span', { className: 'missions-menu-desc' }, removeTitle),
+                    ),
+                  )
+                : null,
             )
           : h('span', { className: 'missions-repo-main-slot', 'aria-hidden': 'true' }),
       )
@@ -6239,10 +6369,13 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // checkouts it listed before the click are not the ones git now has.
       const [gesture, setGesture] = React.useState(null)
       const [reload, setReload] = React.useState(0)
-      // The worktrees are hidden until the session asks: the switch reads its
-      // default from the session, never from a setting that outlives the app.
-      const [worktreesShown, setWorktreesShown] = React.useState(() => readWorktreesShown(filterStorage()))
+      // The list shows one kind at a time: All, the clones, or the worktrees.
+      // The segments are the tab's own reading, not a setting that outlives it.
+      const [segment, setSegment] = React.useState('all')
       const [filters, setFilters] = React.useState(() => readRepositoryFilters(filterStorage()))
+      // The menu of one worktree's named actions, and the panel's confirmation.
+      const [menu, setMenu] = React.useState(null)
+      const [dialog, setDialog] = React.useState(null)
 
       React.useEffect(() => {
         let alive = true
@@ -6275,44 +6408,43 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
 
       const data = scan.data
       const rows = sortRepositories(data.repositories)
-      // The sort runs once on the whole scan; splitting the rows afterwards
-      // keeps either list in the same order whatever the switch says.
+      // The sort runs once on the whole scan; the segment only filters it, so
+      // every kind keeps the same order.
       const clones = rows.filter((repository) => repository.kind !== 'worktree')
       const worktrees = rows.filter((repository) => repository.kind === 'worktree')
-      const repositories = worktreesShown ? worktrees : clones
+      const repositories = segment === 'clones' ? clones : segment === 'worktrees' ? worktrees : rows
       const counts = repositoryFilterCounts(repositories)
       const visible = filterRepositories(repositories, filters)
-      const hiddenWorktrees = !worktreesShown && worktrees.length > 0
-      const hiddenLabel = `${worktrees.length === 1 ? 'The only worktree' : `All ${worktrees.length} worktrees`} of the workspace root ${worktrees.length === 1 ? 'is' : 'are'} hidden.`
-      const revealHint = `Show worktrees lists ${worktrees.length === 1 ? 'it' : 'them'}.`
-      const noWorktree = worktreesShown && worktrees.length === 0
-      const noWorktreeLabel = 'No worktree in the workspace root.'
-      const noWorktreeHint = `Show worktrees is on: turn it off to see the ${clones.length} ${clones.length === 1 ? 'repository' : 'repositories'}.`
-      let emptyLabel = 'No repository in the workspace root.'
-      let emptyHint = data.root ? `Scanned ${data.root}.` : 'The host did not name the root it scanned.'
-      if (hiddenWorktrees) {
-        emptyLabel = hiddenLabel
-        emptyHint = `${revealHint}${data.root ? ` Scanned ${data.root}.` : ''}`
-      } else if (noWorktree) {
-        emptyLabel = noWorktreeLabel
-        emptyHint = noWorktreeHint
-      }
-      const toggleWorktrees = (shown) => {
-        setWorktreesShown(shown)
-        writeWorktreesShown(filterStorage(), shown)
-      }
+      const cleanable = cleanableWorktrees(worktrees)
+      const segments = [
+        { id: 'all', label: 'All', count: rows.length },
+        { id: 'clones', label: 'Clones', count: clones.length },
+        { id: 'worktrees', label: 'Worktrees', count: worktrees.length },
+      ]
+      const emptyLabel = segment === 'clones'
+        ? 'No clone in the workspace root.'
+        : segment === 'worktrees'
+          ? 'No worktree in the workspace root.'
+          : 'No repository in the workspace root.'
+      const emptyHint = data.root ? `Scanned ${data.root}.` : 'The host did not name the root it scanned.'
       const applyFilters = (next) => {
         setFilters(next)
         writeRepositoryFilters(filterStorage(), next)
       }
       const clearFilters = () => applyFilters({ query: '', state: null })
+      const changeSegment = (next) => {
+        track('repository.kind', next)
+        setSegment(next)
+      }
       const now = Date.now()
       const missing = Array.isArray(data.errors) ? data.errors : []
-      // The host is the only judge of both writes: it answers the same shape,
-      // and a refusal carries the sentence the banner shows.
-      const ask = (question) => {
-        const scope = typeof globalThis.confirm === 'function' ? globalThis : (typeof window !== 'undefined' && typeof window.confirm === 'function' ? window : null)
-        return !scope || scope.confirm(question)
+      // The panel's own confirmation, one at a time: it names the worktree, its
+      // branch and its path, which a browser prompt could not.
+      const ask = (options) => new Promise((resolve) => setDialog({ ...options, resolve }))
+      const answer = (value) => {
+        const current = dialog
+        setDialog(null)
+        current?.resolve(value)
       }
       const post = async (url, name, acceptIgnored) => {
         const response = await fetch(url, {
@@ -6340,15 +6472,21 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         if (!worktree || !worktree.main?.name) return
         const mainName = worktree.main.name
         const branch = worktree.branch || 'its branch'
-        const question = `Bring ${branch} into ${mainName}?\n\n${mainName} will check out ${branch}, and the worktree ${worktree.name} (${worktree.path}) will be removed. Both trees must be clean: one uncommitted change refuses the switch.`
-        if (!ask(question)) return
+        const question = `${mainName} will check out ${branch}, and the worktree ${worktree.name} (${worktree.path}) will be removed. Both trees must be clean: one uncommitted change refuses the switch.`
+        if (!(await ask({ title: `Bring ${branch} into ${mainName}`, body: question, confirmLabel: 'Bring into main' }))) return
+        track('repository.action', 'adopt')
         track('repository.adopt', worktree.name)
         setGesture({ name: worktree.name, state: 'running', message: `Bringing ${branch} into ${mainName}…` })
         try {
           let { response, body } = await post(REPOSITORY_ADOPT_URL, worktree.name, false)
           if (!response.ok && body?.ignored) {
             const refused = ignoredRefusal(worktree.name, body)
-            if (!ask(refused.question)) {
+            if (!(await ask({
+              title: `Ignored entries in ${worktree.name}`,
+              body: refused.question,
+              confirmLabel: 'Remove them too',
+              danger: true,
+            }))) {
               setGesture({ name: worktree.name, state: 'error', message: `Nothing was removed: ${worktree.name} still holds ignored ${refused.noun}.` })
               return
             }
@@ -6379,15 +6517,21 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const removeWorktree = async (worktree) => {
         if (!worktree?.name) return
         const branch = worktree.branch || 'its branch'
-        const question = `Remove the worktree ${worktree.name} (${worktree.path})?\n\nOnly the folder goes: the branch ${branch} is kept. A worktree with uncommitted changes refuses the removal.`
-        if (!ask(question)) return
+        const question = `Only the folder goes: the branch ${branch} is kept. A worktree with uncommitted changes refuses the removal.`
+        if (!(await ask({ title: `Remove the worktree ${worktree.name}`, body: `${worktree.path}\n\n${question}`, confirmLabel: 'Remove worktree', danger: true }))) return
+        track('repository.action', 'remove')
         track('repository.remove', worktree.name)
         setGesture({ name: worktree.name, state: 'running', message: `Removing ${worktree.name}…` })
         try {
           let { response, body } = await post(REPOSITORY_REMOVE_URL, worktree.name, false)
           if (!response.ok && body?.ignored) {
             const refused = ignoredRefusal(worktree.name, body)
-            if (!ask(refused.question)) {
+            if (!(await ask({
+              title: `Ignored entries in ${worktree.name}`,
+              body: refused.question,
+              confirmLabel: 'Remove them too',
+              danger: true,
+            }))) {
               setGesture({ name: worktree.name, state: 'error', message: `Nothing was removed: ${worktree.name} still holds ignored ${refused.noun}.` })
               return
             }
@@ -6431,6 +6575,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         if (!worktree?.name) return
         const branch = worktree.branch || 'its branch'
         const target = worktree.upstream ?? 'origin'
+        track('repository.action', 'push')
         track('repository.push', worktree.name)
         setGesture({ name: worktree.name, state: 'running', message: `Pushing ${branch} to ${target}…` })
         try {
@@ -6449,6 +6594,40 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setReload((value) => value + 1)
       }
 
+      // The cleanup is a loop of single removals, never one bulk command: the
+      // host re-reads each checkout and refuses the ones that moved since the
+      // scan. A refusal is reported, not forced; the branches stay.
+      const cleanUpWorktrees = async () => {
+        const list = cleanableWorktrees(worktrees)
+        if (list.length === 0) return
+        const confirmed = await ask({
+          title: 'Clean up the merged worktrees',
+          body: `Remove ${list.length} clean worktree(s) whose branch has nothing left ahead of its upstream. Their branches are kept, and the host re-reads every checkout before removing it:\n\n${list.map((row) => `${row.name} — ${row.branch} (${row.path})`).join('\n')}`,
+          confirmLabel: `Clean up ${list.length}`,
+          danger: true,
+        })
+        if (!confirmed) return
+        track('repository.cleanup', String(list.length))
+        setGesture({ name: 'cleanup', state: 'running', message: `Cleaning up ${list.length} worktree(s)…` })
+        const removed = []
+        const kept = []
+        for (const worktree of list) {
+          try {
+            const { response, body } = await post(REPOSITORY_REMOVE_URL, worktree.name, false)
+            if (!response.ok) kept.push(`${worktree.name} (${body?.error ?? response.status})`)
+            else removed.push(worktree.name)
+          } catch (error) {
+            kept.push(`${worktree.name} (${error?.message ?? error})`)
+          }
+        }
+        setGesture({
+          name: 'cleanup',
+          state: kept.length > 0 ? (removed.length > 0 ? 'partial' : 'error') : 'done',
+          message: `Cleaned up ${removed.length} worktree(s); ${kept.length} kept${kept.length > 0 ? `: ${kept.join(', ')}` : ''}. Branches are kept.`,
+        })
+        setReload((value) => value + 1)
+      }
+
       const running = gesture?.state === 'running' ? gesture.name : null
 
       return h('div', { className: 'missions-repos' },
@@ -6461,14 +6640,30 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           : null,
         h('div', { className: 'missions-repos-head' },
           h('span', { className: 'missions-repos-total' }, scanLabel(data)),
-          data.root || worktrees.length > 0 || worktreesShown
-            ? h('div', { className: 'missions-repos-headtools' },
-                data.root ? h('span', { className: 'missions-repos-root', title: data.root }, data.root) : null,
-                worktrees.length > 0 || worktreesShown
-                  ? h(Switch, { label: 'Show worktrees', checked: worktreesShown, onChange: toggleWorktrees })
-                  : null,
-              )
-            : null,
+          h('div', { className: 'missions-repos-headtools' },
+            data.root ? h('span', { className: 'missions-repos-root', title: data.root }, data.root) : null,
+            h('button', {
+              type: 'button',
+              className: 'missions-btn missions-cleanup',
+              disabled: cleanable.length === 0,
+              title: cleanable.length === 0
+                ? 'No clean, merged worktree to clean up'
+                : `Clean up ${cleanable.length} clean worktree(s); their branches are kept`,
+              onClick: cleanUpWorktrees,
+            }, cleanable.length > 0 ? `Clean up (${cleanable.length})` : 'Clean up'),
+          ),
+        ),
+        h('div', { className: 'missions-segments', role: 'group', 'aria-label': 'Repository kinds' },
+          segments.map((entry) => h('button', {
+            key: entry.id,
+            type: 'button',
+            className: 'missions-segment',
+            'aria-pressed': segment === entry.id ? 'true' : 'false',
+            onClick: () => changeSegment(entry.id),
+          },
+            h('span', { className: 'missions-segment-label' }, entry.label),
+            h('span', { className: 'missions-segment-count' }, String(entry.count)),
+          )),
         ),
         repositories.length === 0
           ? h('div', { className: 'missions-dash-empty' },
@@ -6503,11 +6698,22 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                       onPush: pushWorktree,
                       onAdopt: adoptWorktree,
                       onRemove: removeWorktree,
+                      menuOpen: menu === repository.name,
+                      onMenu: setMenu,
                       busy: running === repository.name,
                       locked: running !== null,
                     })),
                   ),
             ),
+        dialog
+          ? h(ConfirmDialog, {
+              title: dialog.title,
+              confirmLabel: dialog.confirmLabel,
+              danger: dialog.danger === true,
+              onCancel: () => answer(false),
+              onConfirm: () => answer(true),
+            }, h('p', { className: 'missions-confirm-paragraph' }, dialog.body))
+          : null,
         missing.length > 0
           ? h('p', { className: 'missions-repos-note' },
               `${missing.length === 1 ? 'One repository was' : `${missing.length} repositories were`} left unreadable: `,
@@ -6545,6 +6751,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // short line — a successful open tears the panel down before a note
       // could be read, so the happy path says nothing.
       const [note, setNote] = React.useState(null)
+      // The rare gesture lives in one named menu, like the mission drawer's.
+      const [moreOpen, setMoreOpen] = React.useState(false)
 
       // Another repository is another drawer: its sections start over.
       React.useEffect(() => {
@@ -6614,6 +6822,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
 
       const shown = detail.data ?? repository
       const state = repositoryState(shown)
+      const conflict = shown.conflict === true
       const ahead = Number(shown.ahead ?? 0)
       const behind = Number(shown.behind ?? 0)
       const upstreamLine = shown.upstream ? `${ahead} ahead · ${behind} behind` : 'no upstream'
@@ -6654,6 +6863,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             : null
       const squashPrompt = repositorySquashPrompt(shown)
       const openSquashSession = async () => {
+        track('repository.action', 'squash')
         track('repository.squash')
         try {
           const { prefilledBy, openedBy, uiError } = await openMissionSession(services, squashPrompt, workspaceId, shown.path)
@@ -6733,22 +6943,43 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         // says what to do when there is nothing to resolve or fold.
         h('div', { className: 'missions-drawer-foot' },
           note ? h('p', { className: 'missions-drawer-note' }, note) : null,
-          h('div', { className: 'missions-drawer-actions' },
+          h('div', { className: 'missions-drawer-actions', role: 'toolbar', 'aria-label': 'Repository actions' },
+            // The conflict is the drawer's one primary: a working tree with an
+            // unmerged entry is the state that asks for a gesture.
             h('button', {
               type: 'button',
-              className: 'missions-action missions-action--icon',
+              className: conflict ? 'missions-action missions-action--primary' : 'missions-action',
               onClick: openConflictSession,
-              'data-tip': 'Resolve conflicts',
               'aria-label': 'Resolve conflicts',
-            }, h(ActionIcon, { name: 'resolve' })),
-            h('span', { className: 'missions-tip-anchor', 'data-tip': squashBlocker ?? squashLabel },
+              title: conflict ? 'Resolve conflicts — the working tree has unmerged entries' : 'Resolve conflicts',
+            }, 'Resolve conflicts'),
+            // The fold is rare and destructive to the history: it lives in More,
+            // where its name and its blocker are both written.
+            h('div', { className: 'missions-more' },
               h('button', {
                 type: 'button',
-                className: 'missions-action missions-action--icon missions-action--primary',
-                onClick: openSquashSession,
-                disabled: squashBlocker !== null,
-                'aria-label': squashBlocker ?? squashLabel,
-              }, h(ActionIcon, { name: 'squash' })),
+                className: 'missions-action',
+                onClick: () => setMoreOpen(!moreOpen),
+                'aria-haspopup': 'menu',
+                'aria-expanded': moreOpen ? 'true' : 'false',
+              }, 'More'),
+              moreOpen
+                ? h('div', { className: 'missions-menu', role: 'menu', 'aria-label': 'More repository actions' },
+                    h('button', {
+                      type: 'button',
+                      role: 'menuitem',
+                      className: 'missions-menu-item',
+                      disabled: squashBlocker !== null,
+                      onClick: () => {
+                        setMoreOpen(false)
+                        openSquashSession()
+                      },
+                    },
+                      h('span', { className: 'missions-menu-label' }, squashLabel),
+                      h('span', { className: 'missions-menu-desc' }, squashBlocker ?? 'Fold the mission branch into one commit in this checkout.'),
+                    ),
+                  )
+                : null,
             ),
           ),
         ),
@@ -7722,6 +7953,13 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // tab draws the loader rather than a zero nobody proved. Last in the
       // state order, so the states above keep the session slots they restore.
       const [taskCount, setTaskCount] = React.useState(null)
+      // The queue's reading state: its segment and its epic filter. They live
+      // in the panel so the dashboard stays a pure render, and they come last,
+      // like `taskCount`, so the session slots above never move.
+      const [dashboardSegment, setDashboardSegment] = React.useState('needs')
+      const [dashboardEpic, setDashboardEpic] = React.useState(null)
+      const [dashboardNote, setDashboardNote] = React.useState(null)
+      const [pinningKey, setPinningKey] = React.useState(null)
       const tipAnchor = React.useRef(null)
       const tipWait = React.useRef(null)
       const panelBox = React.useRef(null)
@@ -8311,17 +8549,53 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         if (term) track('filter.search', term)
       }
 
-      // A widget's link opens the list on the rows the widget showed: its
-      // states, its type, its priority — no search, no other filter. The bar is
-      // reset rather than completed, so the card's count stays what the card
-      // counted; the list itself keeps the blocked missions at their stage.
-      const onViewAll = (filters = {}) => {
-        track('dashboard.view-all', Object.keys(filters).join(','))
-        setSelected(null)
-        setQuery('')
-        setFilters({ ...EMPTY_FILTERS, ...filters })
-        setTab('missions')
-        setRepository(null)
+      // The queue opens a session from its own row, through the same helper the
+      // drawer uses: the prompt is written in the composer, nothing is sent.
+      // The tally tells the row's source apart from the drawer's.
+      const startDashboardSession = async (mission) => {
+        const step = missionStep(mission)
+        track('mission.session', 'bar:dashboard')
+        try {
+          const { prefilledBy, openedBy, uiError } = await openMissionSession(
+            services, missionSessionPrompt(mission), view.workspaceId, view.workspaceRoot,
+            `${mission.key} · ${step ?? 'session'}`,
+          )
+          if (uiError) setDashboardNote(`Session not opened: ${uiError}`)
+          else if (!openedBy && !prefilledBy) setDashboardNote('Session created — pick it in the sidebar.')
+        } catch (error) {
+          setDashboardNote(`Session not opened: ${error?.message ?? error}`)
+        }
+      }
+
+      // The pin is the queue's other measured gesture: one POST writes
+      // `pins.yml`, and the refreshed flag moves the row to the Pinned group
+      // without a tracker read.
+      const pinDashboardMission = async (mission) => {
+        if (pinningKey !== null) return
+        const next = mission.pinned !== true
+        track('mission.pin', next ? 'pin' : 'unpin')
+        setPinningKey(mission.key)
+        setDashboardNote(null)
+        try {
+          const response = await fetch(PIN_URL, {
+            method: 'POST',
+            headers: { accept: 'application/json', 'content-type': 'application/json' },
+            body: JSON.stringify({ key: mission.key, pinned: next }),
+          })
+          const data = await response.json().catch(() => ({}))
+          if (!response.ok) throw new Error(data?.error ?? `pin failed (${response.status})`)
+          applyPin({ key: mission.key, pinned: next })
+        } catch (error) {
+          setDashboardNote(`Pin failed: ${error?.message ?? error}`)
+        } finally {
+          setPinningKey(null)
+        }
+      }
+
+      const refreshDashboard = () => {
+        track('list.refresh', 'dashboard')
+        load({ refresh: true })
+        return loadSummary({ refresh: true })
       }
 
       // Opening a mission is one gesture wherever the row lives: the list, the
@@ -8419,7 +8693,23 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
 
       const missionDrawer = selected === null
         ? null
-        : h(MissionDrawer, { key: selected.key, mission: selected, services, workspaceId, workspaceRoot, onClose: () => setSelected(null), onSaved: applyDeclaration, onProjectSaved: applyProject, onPrioritySaved: applyPriority, onPointsSaved: applyPoints, onPinSaved: applyPin, onArchived: applyArchive, theme })
+        : h(MissionDrawer, {
+            key: selected.key,
+            mission: selected,
+            services,
+            workspaceId,
+            workspaceRoot,
+            origin: tab,
+            onOpenFullMission: tab === 'dashboard' ? () => changeTab('missions') : undefined,
+            onClose: () => setSelected(null),
+            onSaved: applyDeclaration,
+            onProjectSaved: applyProject,
+            onPrioritySaved: applyPriority,
+            onPointsSaved: applyPoints,
+            onPinSaved: applyPin,
+            onArchived: applyArchive,
+            theme,
+          })
 
       const createDrawer = tab === 'missions' && creating
         ? h(MissionCreateDrawer, { key: 'create', onClose: () => setCreating(false), onCreated })
@@ -8447,7 +8737,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               h('p', { className: 'missions-drawer-hint' }, 'Select a repository to see its remote, its upstream and its last commits.'),
             )
         : tab === 'dashboard'
-        ? emptyDrawer
+        ? missionDrawer ?? emptyDrawer
         : tab === 'missions'
         ? createDrawer ?? missionDrawer ?? emptyDrawer
         : missionDrawer ?? emptyDrawer
@@ -8502,7 +8792,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             )
           : null,
 
-        h('div', { className: 'missions-content' },
+        h('div', { className: 'missions-content', 'data-view': tab },
           tab === 'tasks'
             ? h(TasksView, {
                 theme,
@@ -8554,13 +8844,21 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     loading,
                     theme,
                     failed,
+                    segment: dashboardSegment,
+                    onSegment: setDashboardSegment,
+                    epic: dashboardEpic,
+                    onEpic: setDashboardEpic,
+                    note: dashboardNote,
+                    onOpen: (mission) => openMission(mission, 'dashboard'),
+                    onOpenAll: () => { setSelected(null); changeTab('missions') },
+                    onRefresh: refreshDashboard,
+                    onSession: startDashboardSession,
+                    onPin: pinDashboardMission,
+                    pinBusy: pinningKey,
                     summary: summaryView.data,
                     // Only a read that failed carries an error: a warm refresh
                     // keeps the data the section already shows.
                     summaryError: summaryView.error,
-                    onOpen: (mission) => { openMission(mission); setTab('missions') },
-                    onOpenAll: () => { setSelected(null); changeTab('missions') },
-                    onViewAll,
                     onOpenSection: (next) => changeTab(next),
                     // A row of the digest opens what it names: the repository
                     // drawer for a checkout. The tab follows, so the drawer is

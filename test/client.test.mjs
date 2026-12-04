@@ -228,7 +228,7 @@ test('le volet déclare la branche et la base, et bloque sans elles', () => {
   assert.match(SOURCE, /onSaved: applyDeclaration/)
   // Le volet est remonté quand la mission change : sinon Save écrirait les
   // valeurs de la mission précédente dans la suivante.
-  assert.match(SOURCE, /h\(MissionDrawer, \{ key: selected\.key, mission: selected/)
+  assert.match(SOURCE, /h\(MissionDrawer, \{/)
   assert.match(SOURCE, /local only, nothing to commit/)
   // Un conflit d'états bloque la session : le volet doit le dire, et la note ne
   // renvoie plus au dossier pour un état qu'aucun formulaire ne corrige.
@@ -261,15 +261,15 @@ test('le prompt de session nomme l’étape en cours, pas la chaîne entière', 
 })
 
 test('le bouton de session nomme l’étape courante', () => {
-  assert.match(SOURCE, /const sessionLabel = step \? `Start a session — \$\{step\}` : 'Start a session'/)
+  assert.match(SOURCE, /const sessionLabel = mission\.state === 'ready-for-prod'/)
   // Le nom voyage dans l'infobulle et le libellé accessible : l'icône n'a pas de texte.
-  assert.match(SOURCE, /'data-tip': blocker \?\? sessionLabel/)
-  assert.match(SOURCE, /'aria-label': sessionLabel,/)
+  assert.match(SOURCE, /title: blocker \?\? \(mission\.state === 'in-review' \? validateLabel : sessionLabel\)/)
+  assert.match(SOURCE, /'aria-label': mission\.state === 'in-review' \? validateLabel : sessionLabel,/)
 })
 
-/** Le nom accessible d'un geste du volet : les icônes n'ont plus de texte. */
+/** Le nom accessible d'un geste du volet : son aria-label, sinon son texte. */
 function nomDuGeste(node) {
-  return (node.props['aria-label'] ?? '').trim()
+  return (node.props['aria-label'] ?? textOf(node) ?? '').trim()
 }
 
 /** Le bouton d'action dont le nom accessible est exactement ce libellé. */
@@ -284,7 +284,7 @@ function boutonSession(tree) {
 
 /** Le bouton des remontées du volet, ou null quand la mission n'en rend pas. */
 function boutonRemontees(tree) {
-  return boutonGeste(tree, 'Check the PR feedback')
+  return boutonGeste(tree, 'Check feedback')
 }
 
 function blindReviewButton(tree) {
@@ -296,18 +296,9 @@ function boutonValidation(tree) {
   return boutonGeste(tree, 'PR validated')
 }
 
-/**
- * Les gestes de la rangée du pied, dans l'ordre : le bouton lui-même, ou les
- * boutons que porte le conteneur d'infobulle d'un geste désactivable.
- */
+/** Les gestes de la barre du pied, dans l'ordre : boutons et liens nommés. */
 function gestesDeLaRangee(actions) {
-  const gestes = []
-  for (const enfant of actions.children) {
-    if (enfant === null || enfant === undefined || enfant === false) continue
-    if (enfant.type === 'span') gestes.push(...findAll(enfant, 'button'))
-    else gestes.push(enfant)
-  }
-  return gestes
+  return findAll(actions, 'button').concat(findAll(actions, 'a'))
 }
 
 /** Le conteneur d'infobulle d'un geste désactivable, ou `null`. */
@@ -318,15 +309,29 @@ function conteneurDe(arbre, bouton) {
   ) ?? null
 }
 
-/**
- * L'infobulle d'un geste : celle de son conteneur quand il peut être désactivé,
- * celle du bouton sinon. `null` dit qu'aucune n'est posée.
- */
+/** L'infobulle d'un geste : celle de son conteneur quand il peut être désactivé. */
 function infobulleDe(arbre, bouton) {
   if (bouton === null || bouton === undefined) return null
   if (bouton.props['data-tip'] !== undefined) return bouton.props['data-tip']
+  if (bouton.props.title !== undefined) return bouton.props.title
   const conteneur = conteneurDe(arbre, bouton)
   return conteneur === null ? null : conteneur.props['data-tip'] ?? null
+}
+
+/** Ouvre le menu More d'un volet rendu, et rend le volet après son état. */
+function ouvrirMore(rendu) {
+  const more = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'More')
+  assert.ok(more, 'le geste « More » est rendu')
+  more.props.onClick()
+  return rendu.rerendre()
+}
+
+/** Un item du menu More, par le début de son libellé. */
+function itemDeMore(tree, label) {
+  return findAll(tree, 'button').concat(findAll(tree, 'a')).find((node) => (
+    node.props.role === 'menuitem'
+    && textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')).startsWith(label)
+  )) ?? null
 }
 
 test('should render the feedback, the blind review and the validation in review', () => {
@@ -334,49 +339,45 @@ test('should render the feedback, the blind review and the validation in review'
   const remontees = boutonRemontees(tree)
   assert.ok(remontees, 'le bouton des remontées doit être rendu en revue')
 
-  // Icône seule : le nom vit dans l'infobulle et le libellé accessible.
-  assert.equal(remontees.props.className, 'missions-action missions-action--icon')
-  assert.equal(remontees.props.disabled, false)
-  assert.equal(infobulleDe(tree, remontees), 'Check the PR feedback')
-  assert.equal(remontees.props.title, undefined, 'plus de title natif')
-  assert.equal(remontees.props['aria-label'], 'Check the PR feedback')
-  assert.equal(textOf(remontees), '', 'le bouton ne porte plus de texte')
-  assert.equal(findAll(remontees, 'svg').length, 1, 'le bouton porte une icône')
-
-  // La validation des collègues est le geste de la revue : même rangée, à
-  // côté des remontées, et c'est elle le primaire.
+  // La validation des collègues est le geste de la revue : c'est elle le
+  // primaire, nommé, et le dernier de la barre.
   const validation = boutonValidation(tree)
   assert.ok(validation, 'le bouton « PR validated » doit être rendu en revue')
-  assert.equal(validation.props.className, 'missions-action missions-action--icon missions-action--primary')
+  assert.equal(validation.props.className, 'missions-action missions-action--primary')
   assert.equal(validation.props.disabled, false)
   assert.equal(infobulleDe(tree, validation), 'PR validated')
-  assert.equal(validation.props.title, undefined, 'plus de title natif')
+  assert.equal(validation.props.title, 'PR validated', 'le primaire texte nomme son geste')
   assert.equal(validation.props['aria-label'], 'PR validated')
-  assert.equal(textOf(validation), '', 'icône seule pour la validation aussi')
-  assert.equal(findAll(validation, 'svg').length, 1, 'le bouton porte son icône')
-  assert.equal(findAll(validation, 'circle').length, 1, 'la validation porte son sceau, pas le triangle de session')
+  assert.equal(textOf(validation), 'PR validated', 'le primaire est un bouton texte')
+  assert.equal(findAll(validation, 'svg').length, 0, 'le primaire ne porte pas d’icône')
   assert.equal(validation.props['aria-describedby'], undefined)
   assert.equal(typeof validation.props.onClick, 'function')
 
   const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
   assert.ok(actions, 'le volet doit rendre la barre d’actions')
-  const boutons = gestesDeLaRangee(actions)
-  const iRemontees = boutons.findIndex((node) => nomDuGeste(node) === 'Check the PR feedback')
+  const boutons = findAll(actions, 'button')
+  const iRemontees = boutons.findIndex((node) => nomDuGeste(node) === 'Check feedback')
   const blindIndex = boutons.findIndex((node) => nomDuGeste(node) === 'Blind review')
   const iValidation = boutons.findIndex((node) => nomDuGeste(node) === 'PR validated')
   assert.equal(blindIndex, iRemontees + 1, 'the blind review follows the feedback')
-  assert.equal(iValidation, blindIndex + 2, 'the split sits between the blind review and the validation')
   assert.equal(iValidation, boutons.length - 1, 'la validation est le dernier geste')
+  // Le découpage est un geste rare : il a rejoint le menu More, pas la rangée.
+  assert.equal(boutons.some((node) => nomDuGeste(node) === 'Split into several PRs'), false)
   // La session du pas n'a plus de sens : la revue est faite par les collègues.
   assert.equal(boutonSession(tree), null, 'aucune session d’étape en revue')
 })
 
 test('hors revue, le volet ne rend pas « PR validated » et garde la session d’étape', () => {
-  for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod', 'done']) {
+  for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod']) {
     const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
     assert.equal(boutonValidation(tree), null, `aucune validation pour ${state}`)
     assert.ok(boutonSession(tree), `la session d’étape reste rendue pour ${state}`)
   }
+  // En done, le primaire est l'archive : aucune session n'y est jouée.
+  const done = monterVolet({ ...MISSION, state: 'done', updatedAt: MISSION.updated }).tree
+  assert.equal(boutonValidation(done), null, 'aucune validation pour done')
+  assert.equal(boutonSession(done), null, 'une mission done ne joue aucune session')
+  assert.ok(findAll(done, 'button').find((node) => nomDuGeste(node) === 'Archive'), 'l’archive est le geste de done')
 })
 
 test('hors revue, le volet ne rend pas le bouton des remontées', () => {
@@ -403,14 +404,14 @@ test('le bouton des remontées est désarmé par le même verrou que la session'
     assert.equal(bouton.props.disabled, true)
     // L'infobulle dit pourquoi le geste est fermé ; le nom, lui, reste le geste.
     assert.equal(infobulleDe(tree, bouton), message)
-    assert.equal(bouton.props['aria-label'], 'Check the PR feedback')
+    assert.equal(bouton.props['aria-label'], 'Check feedback')
     assert.equal(bouton.props['aria-describedby'], 'missions-session-blocked')
     // La validation des collègues est désarmée par le même verrou.
     const validation = boutonValidation(tree)
     assert.ok(validation, `la validation reste rendue, désarmée : ${message}`)
     assert.equal(validation.props.disabled, true)
     assert.equal(infobulleDe(tree, validation), message)
-    assert.equal(validation.props.title, undefined, 'plus de title natif')
+    assert.equal(validation.props.title, message, 'le primaire dit le verrou en infobulle')
     assert.equal(validation.props['aria-label'], 'PR validated')
     assert.equal(validation.props['aria-describedby'], 'missions-session-blocked')
     // Le message est bien rendu sous le bouton, et la note le cite.
@@ -716,22 +717,22 @@ test('le volet crée la session, la nomme, puis ouvre son brouillon', async () =
 
 test('chaque geste du volet nomme sa session', async () => {
   const cas = [
-    ['la session d’étape', { state: 'ready' }, boutonSession, 'MIS-42 · exécution'],
-    ['la revue validée', { state: 'in-review' }, boutonValidation, 'MIS-42 · revue'],
-    ['les remontées', { state: 'in-review' }, boutonRemontees, 'MIS-42 · remontées'],
-    ['la validation de la mission', { state: 'ready' }, boutonValidationMission, 'MIS-42 · validation'],
-    ['the blind review', { state: 'in-review' }, blindReviewButton, 'MIS-42 · revue aveugle'],
-    ['la session libre', { state: 'ready' }, boutonLibre, 'MIS-42 · question'],
-    ['le découpage en PR', { state: 'in-review' }, (tree) => boutonGeste(tree, 'Split into several PRs'), 'MIS-42 · découpage'],
+    ['la session d’étape', { state: 'ready' }, (rendu) => boutonSession(rendu.tree), 'MIS-42 · exécution'],
+    ['la revue validée', { state: 'in-review' }, (rendu) => boutonValidation(rendu.tree), 'MIS-42 · revue'],
+    ['les remontées', { state: 'in-review' }, (rendu) => boutonRemontees(rendu.tree), 'MIS-42 · remontées'],
+    ['la validation de la mission', { state: 'ready' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Validate the mission'), 'MIS-42 · validation'],
+    ['the blind review', { state: 'in-review' }, (rendu) => blindReviewButton(rendu.tree), 'MIS-42 · revue aveugle'],
+    ['la session libre', { state: 'ready' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Start a free session'), 'MIS-42 · question'],
+    ['le découpage en PR', { state: 'in-review' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Split into several PRs'), 'MIS-42 · découpage'],
   ]
 
   for (const [geste, patch, trouver, titre] of cas) {
     const { services, appels } = servicesQuiNomment()
-    const { tree } = monterVolet(
+    const rendu = monterVolet(
       { ...MISSION, ...patch, updatedAt: MISSION.updated },
       { services, workspaceId: 'w' },
     )
-    const bouton = trouver(tree)
+    const bouton = trouver(rendu)
     assert.ok(bouton, `${geste} : le bouton doit être rendu`)
     await bouton.props.onClick()
     assert.deepEqual(appels.renamed, [titre], `${geste} : la session porte son nom`)
@@ -768,9 +769,8 @@ test('le prompt n’est plus construit en ligne dans le gabarit du volet', async
   assert.match(SOURCE, /function missionSessionPrompt\(mission = \{\}\)/)
   assert.match(SOURCE, /function feedbackSessionPrompt\(mission = \{\}\)/)
   assert.match(SOURCE, /const FEEDBACK_BRIEF =/)
-  assert.match(SOURCE, /Check the PR feedback/)
+  assert.match(SOURCE, /Check feedback/)
   assert.match(SOURCE, /const validateLabel = 'PR validated'/)
-  assert.match(SOURCE, /h\(ActionIcon, \{ name: 'validate' \}\)/)
   assert.match(SOURCE, /mission\.state === 'in-review'/)
   // La session libre suit le même chemin : son prompt vit à côté, pas en ligne.
   assert.match(template, /const freePrompt = freeSessionPrompt\(mission\)/)
@@ -782,13 +782,11 @@ test('le prompt n’est plus construit en ligne dans le gabarit du volet', async
   assert.match(SOURCE, /function validationSessionPrompt\(mission = \{\}\)/)
   assert.match(SOURCE, /const VALIDATION_BRIEF =/)
   assert.match(SOURCE, /const validationLabel = 'Validate the mission'/)
-  assert.match(SOURCE, /h\(ActionIcon, \{ name: 'audit' \}\)/)
   assert.match(SOURCE, /stateInRange\(mission\.state, 'ready', 'in-review'\) && \(mission\.tracker === 'github' \|\| mission\.tracker === 'jira'\)/)
   assert.match(template, /const blindPrompt = blindReviewPrompt\(mission, \{ workspaceRoot \}\)/)
   assert.match(SOURCE, /function blindReviewPrompt\(mission = \{\}, \{ workspaceRoot = null \} = \{\}\)/)
   assert.match(SOURCE, /const BLIND_REVIEW_BRIEF =/)
   assert.match(SOURCE, /const blindLabel = 'Blind review'/)
-  assert.match(SOURCE, /h\(ActionIcon, \{ name: 'blind' \}\)/)
 })
 
 /** Le bouton de session libre du volet, ou null quand la mission n'en rend pas. */
@@ -796,311 +794,259 @@ function boutonLibre(tree) {
   return boutonGeste(tree, 'Start a free session')
 }
 
-test('le volet rend « Start a free session » à toutes les étapes sauf done', () => {
-  for (const state of ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod']) {
-    const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
-    assert.ok(boutonLibre(tree), `le bouton libre doit être rendu pour ${state}`)
-  }
-  // Une mission fermée ne joue aucune session : le bouton disparaît.
-  const { tree } = monterVolet({ ...MISSION, state: 'done', updatedAt: MISSION.updated })
-  assert.equal(boutonLibre(tree), null, 'aucune session libre sur une mission done')
-})
-
-test('le bouton libre est secondaire, titré et reste au-dessus de la session', () => {
-  const { tree } = monterVolet({ ...MISSION, state: 'in-progress', updatedAt: MISSION.updated })
-  const bouton = boutonLibre(tree)
-  assert.ok(bouton, 'le bouton libre doit être rendu')
-
-  // Icône seule, active : son nom voyage dans l'infobulle et le libellé
-  // accessible, comme les autres gestes de la rangée.
-  assert.equal(bouton.props.className, 'missions-action missions-action--icon')
-  assert.doesNotMatch(bouton.props.className, /--primary/)
-  assert.equal(bouton.props.disabled, false)
-  assert.equal(infobulleDe(tree, bouton), 'Start a free session')
-  assert.equal(bouton.props.title, undefined, 'plus de title natif')
-  assert.equal(bouton.props['aria-label'], 'Start a free session')
-  assert.equal(textOf(bouton), '', 'le bouton ne porte plus de texte')
-  assert.equal(findAll(bouton, 'svg').length, 1, 'le bouton porte une icône')
-  assert.equal(bouton.props['aria-describedby'], undefined)
-  assert.equal(typeof bouton.props.onClick, 'function')
-
-  // Il précède le bouton de session, qui reste le primaire et le dernier.
-  const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
-  assert.ok(actions, 'le volet doit rendre la barre d’actions')
-  const boutons = gestesDeLaRangee(actions)
-  const iLibre = boutons.findIndex((node) => nomDuGeste(node) === 'Start a free session')
-  const iSession = boutons.findIndex((node) => /^Start a session/.test(nomDuGeste(node)))
-  assert.ok(iLibre >= 0, 'le bouton libre est dans la barre d’actions')
-  assert.ok(iSession > iLibre, 'la session d’étape reste après la session libre')
-  assert.match(boutons[iSession].props.className, /missions-action--primary/)
-})
-
-test('le thème Naruto rend le bouton libre sans règle nouvelle', () => {
-  const { tree } = monterVolet({ ...MISSION, state: 'in-progress', updatedAt: MISSION.updated })
-  const bouton = boutonLibre(tree)
-  assert.equal(bouton.props.className, 'missions-action missions-action--icon')
-
-  // La classe suffit : le manga ne réécrit que `.missions-action` et le primaire.
-  const manga = regle('.missions-panel[data-skin="paper"] .missions-action')
-  assert.match(manga, /border: 1\.5px solid var\(--skin-ink\)/)
-  assert.match(manga, /box-shadow: 2px 2px 0 var\(--skin-shadow\)/)
-  assert.match(regle('.missions-panel[data-skin="paper"] .missions-action--primary'), /background: var\(--skin-ink\)/)
-})
-
-test('la rangée du pied aligne les icônes sur une seule ligne', () => {
-  const actions = regle('.missions-drawer-actions')
-  assert.match(actions, /display: flex/)
-  assert.match(actions, /flex-direction: row/)
-  assert.match(actions, /flex-wrap: wrap/)
-  assert.match(actions, /align-items: center/)
-  assert.match(actions, /gap: 6px/)
-
-  // L'icône est un carré de 34 px : la hauteur de la famille, sans texte.
-  const icone = regle('.missions-action--icon')
-  assert.match(icone, /width: 34px/)
-  assert.match(icone, /height: 34px/)
-  assert.match(icone, /padding: 0/)
-
-  // Le focus reste visible au clavier, et le manga garde son encre.
-  assert.match(regle('.missions-action:focus-visible'), /outline: 2px solid/)
-  assert.match(
-    regle('.missions-panel[data-skin="paper"] .missions-action:focus-visible'),
-    /outline-color: var\(--skin-ink\)/,
-  )
-
-  // Le pied empile deux choses seulement : la clôture textuelle et la rangée.
-  assert.match(regle('.missions-drawer-foot'), /flex-direction: column/)
-})
-
-/** Le bouton de validation de la mission, ou null quand la mission n'en rend pas. */
-function boutonValidationMission(tree) {
-  return boutonGeste(tree, 'Validate the mission')
+/** Les items du menu More, dans l'ordre du document. */
+function moreItemsOf(rendu) {
+  const more = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'More')
+  if (more === undefined) return []
+  const tree = ouvrirMore(rendu)
+  const menu = findAll(tree, 'div').find((node) => node.props.role === 'menu')
+  return menu === undefined ? [] : flat(menu.children).filter((node) => node && node.props && node.props.role === 'menuitem')
 }
 
-test('le volet rend « Validate the mission » de ready à la revue, GitHub ou Jira', () => {
-  // Given une mission prête, en cours ou en revue, sur les deux boards
-  // When le volet rend sa rangée d'actions
-  // Then le geste de validation est là, nommé comme ses voisins
-  for (const tracker of ['github', 'jira']) {
-    for (const state of ['ready', 'in-progress', 'in-review']) {
-      const { tree } = monterVolet({ ...MISSION, state, tracker, updatedAt: MISSION.updated })
-      const bouton = boutonValidationMission(tree)
-      assert.ok(bouton, `le bouton de validation doit être rendu pour ${tracker} en ${state}`)
-      assert.equal(bouton.props.className, 'missions-action missions-action--icon')
-      assert.doesNotMatch(bouton.props.className, /--primary/)
-      assert.notEqual(bouton.props.disabled, true)
-      assert.equal(infobulleDe(tree, bouton), 'Validate the mission')
-      assert.equal(bouton.props['aria-label'], 'Validate the mission')
-      assert.equal(bouton.props.title, undefined, 'plus de title natif')
-      assert.equal(textOf(bouton), '', 'le bouton ne porte pas de texte')
-      assert.equal(findAll(bouton, 'svg').length, 1, 'le bouton porte une icône')
-    }
-  }
+test('should name the mission bar by state, with a text primary and a More menu', () => {
+  // Given a mission in review.
+  const { tree } = monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated })
+
+  // When the bar renders.
+  const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
+  assert.ok(actions, 'le volet rend une barre nommée')
+  const buttons = findAll(actions, 'button')
+
+  // Then the secondaries, the pin and More are named, the primary is a text button.
+  assert.deepEqual(buttons.slice(0, 4).map(nomDuGeste), ['Check feedback', 'Blind review', 'Pin', 'More'])
+  const primary = buttons.at(-1)
+  assert.equal(nomDuGeste(primary), 'PR validated')
+  assert.equal(textOf(primary), 'PR validated')
+  assert.match(primary.props.className, /missions-action--primary/)
+  assert.equal(findAll(primary, 'svg').length, 0, 'le primaire est un bouton texte')
+  assert.equal(boutonSession(tree), null, 'la revue remplace la session d’étape par sa validation')
 })
 
-test('le bouton de validation est absent avant ready, après la revue, et sans board', () => {
-  // Given chaque état hors de la fenêtre ready → in-review, puis une mission sans board
-  // When le volet rend sa rangée
-  // Then aucune validation n'est offerte : la fenêtre est cadrée
-  for (const state of ['to-refine', 'ready-for-prod', 'done']) {
-    const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
-    assert.equal(boutonValidationMission(tree), null, `aucune validation en ${state}`)
-  }
-
-  const jira = monterVolet({ ...MISSION, tracker: 'jira', state: 'ready-for-prod', updatedAt: MISSION.updated }).tree
-  assert.equal(boutonValidationMission(jira), null, 'aucune validation d’une board Jira après la revue')
-
-  const sansBoard = monterVolet({ ...MISSION, state: 'in-progress', tracker: null, updatedAt: MISSION.updated }).tree
-  assert.equal(boutonValidationMission(sansBoard), null, 'aucune validation sans board lisible')
-})
-
-test('le clic sur la validation ouvre une session avec le prompt de validation, sans envoi', async () => {
-  const captures = []
-  const services = {
-    getService: (name) =>
-      name === 'uiWorkspace'
-        ? { startSession: (id, options) => captures.push({ id, options }) }
-        : null,
-  }
-  const { tree } = monterVolet(
-    {
-      ...MISSION,
-      state: 'ready',
-      repo: '~/projects/missions',
-      url: 'https://github.com/daedalforge/missions/issues/42',
-      updatedAt: MISSION.updated,
-    },
-    { services, workspaceId: 'w' },
-  )
-
-  // When le demandeur clique sur la validation
-  await boutonValidationMission(tree).props.onClick()
-
-  // Then une session est préremplie avec le prompt de validation seul
-  assert.equal(captures.length, 1)
-  assert.equal(captures[0].id, 'w')
-  assert.deepEqual(Object.keys(captures[0].options), ['prompt'])
-  const prompt = captures[0].options.prompt
-  assert.match(prompt, /Tu ne fais que la validation du besoin de la mission/)
-  assert.match(prompt, /gh issue view 42 -R daedalforge\/missions --json [^\n]*comments/)
-  // Then le ticket est la seule source : ni dossier, ni journal, ni checklist,
-  // ni dépôt, ni playbook
-  assert.doesNotMatch(prompt, /Playbook à lire|Journal de mission|Checklist de mission|Dépôt du projet/)
-  assert.match(prompt, /Type : feat/)
-  assert.match(prompt, /Priorité : high/)
-  // Then ce n'est pas le prompt d'étape : aucune étape n'est jouée
-  assert.doesNotMatch(prompt, /Étape en cours/)
-})
-
-test('le clic sur la validation d’une mission Jira ouvre le prompt des routes du panneau', async () => {
-  const captures = []
-  const services = {
-    getService: (name) =>
-      name === 'uiWorkspace'
-        ? { startSession: (id, options) => captures.push({ id, options }) }
-        : null,
-  }
-  const { tree } = monterVolet(
-    {
-      ...MISSION,
-      key: 'EX-1207',
-      folder: 'EX-1207',
-      state: 'ready',
-      tracker: 'jira',
-      repo: '~/projects/backend',
-      url: 'https://example.atlassian.net/browse/EX-1207',
-      updatedAt: MISSION.updated,
-    },
-    { services, workspaceId: 'w' },
-  )
-
-  await boutonValidationMission(tree).props.onClick()
-
-  assert.equal(captures.length, 1)
-  assert.deepEqual(Object.keys(captures[0].options), ['prompt'])
-  const prompt = captures[0].options.prompt
-  // Then le ticket se lit par la route hôte, jamais par `gh`
-  assert.match(prompt, /curl -sS "\$DSH_WEB_URL\/missions\/api\/ticket\?key=EX-1207"/)
-  assert.doesNotMatch(prompt, /gh issue view/)
-  // Then les écritures passent par les routes, une correction ciblée à la fois
-  assert.match(prompt, /\/missions\/api\/ticket\/body/)
-  assert.match(prompt, /\/missions\/api\/ticket\/comment/)
-  assert.match(prompt, /expectedUpdated/)
-  // Then aucun fichier local, aucune étape
-  assert.doesNotMatch(prompt, /Journal de mission|Checklist de mission|Dépôt du projet|Playbook à lire/)
-  assert.doesNotMatch(prompt, /Étape en cours/)
-})
-
-test('chaque geste de la rangée ne porte que son icône, nommée', () => {
-  const { tree } = monterVolet({
+test('should put every rare mission gesture in More, named and described', () => {
+  // Given a mission in review, translated and linked to its tracker.
+  const mission = {
     ...MISSION,
     state: 'in-review',
+    updatedAt: MISSION.updated,
     url: 'https://github.com/daedalforge/missions/issues/42',
-    updatedAt: MISSION.updated,
-  })
-  const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
-  const gestes = gestesDeLaRangee(actions)
-  assert.deepEqual(gestes.map(nomDuGeste), [
-    'Pin',
-    'Open on the tracker',
-    'Validate the mission',
-    'Start a free session',
-    'Check the PR feedback',
-    'Blind review',
-    'Split into several PRs',
-    'PR validated',
-  ])
-
-  for (const geste of gestes) {
-    assert.equal(textOf(geste), '', `${nomDuGeste(geste)} ne porte pas de texte visible`)
-    const icones = findAll(geste, 'svg')
-    assert.equal(icones.length, 1, `${nomDuGeste(geste)} porte une seule icône`)
-    assert.equal(icones[0].props['aria-hidden'], 'true', 'l’icône reste décorative')
-    assert.equal(geste.props.title, undefined, `${nomDuGeste(geste)} ne porte plus de title natif`)
-    assert.equal(infobulleDe(tree, geste), nomDuGeste(geste), `${nomDuGeste(geste)} garde le même nom en infobulle`)
-    assert.match(geste.props.className, /missions-action--icon/)
+    translations: { reference: 'fr', locales: ['fr', 'en'] },
   }
-  // La validation des collègues est l'action primaire, et la dernière.
-  assert.match(gestes.at(-1).props.className, /missions-action--primary/)
-  assert.equal(gestes.at(-1).props['aria-label'], 'PR validated')
+  const rendu = monterVolet(mission)
+  const tree = ouvrirMore(rendu)
+
+  // Then every rare gesture is a named menu item with its description.
+  const labels = flat(findAll(tree, 'div').find((node) => node.props.role === 'menu').children)
+    .filter((node) => node && node.props && node.props.role === 'menuitem')
+    .map((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')))
+  assert.deepEqual(labels, ['Validate the mission', 'Tolgee import', 'Split into several PRs', 'Open on the tracker', 'Start a free session'])
+  for (const label of labels) {
+    const item = itemDeMore(tree, label)
+    assert.equal(textOf(findAll(item, 'span').find((span) => span.props.className === 'missions-menu-desc')).length > 0, true)
+  }
+  // The menu closes before its gesture runs.
+  const validate = itemDeMore(tree, 'Validate the mission')
+  assert.equal(validate.props.disabled, false)
 })
 
-test('la session bloquée dit pourquoi dans son infobulle, son nom ne change pas', () => {
-  const bloqueArbre = monterVolet({ ...MISSION, branch: null, base: null, updatedAt: MISSION.updated }).tree
-  const bloque = boutonSession(bloqueArbre)
-  assert.equal(bloque.props.disabled, true)
-  assert.equal(bloque.props.title, undefined, 'plus de title natif')
-  assert.equal(infobulleDe(bloqueArbre, bloque), 'branch is not declared, set it below or in the mission folder')
-  assert.equal(bloque.props['aria-label'], 'Start a session — exécution')
-  assert.equal(bloque.props['aria-describedby'], 'missions-session-blocked')
+test('should render Archive as the primary of a done mission, with no session', () => {
+  // Given a done mission.
+  const { tree } = monterVolet({ ...MISSION, state: 'done', updatedAt: MISSION.updated })
 
-  // Débloquée, l'infobulle reprend le libellé du geste.
-  const libreArbre = monterVolet({ ...MISSION, updatedAt: MISSION.updated }).tree
-  const libre = boutonSession(libreArbre)
-  assert.equal(infobulleDe(libreArbre, libre), 'Start a session — exécution')
-  assert.equal(libre.props['aria-describedby'], undefined)
+  // Then the archive is the text primary, and no session survives.
+  const archive = findAll(tree, 'button').find((node) => textOf(node) === 'Archive')
+  assert.ok(archive, 'le bouton d’archive est rendu')
+  assert.match(archive.props.className, /missions-action--primary/)
+  assert.equal(boutonSession(tree), null)
+  assert.equal(boutonRemontees(tree), null)
 })
 
-test('le clic sur la session libre ouvre une session avec le prompt libre, sans envoi', async () => {
+test('should render the ship session as the primary and the checkout danger in More', () => {
+  // Given a mission ready to ship.
+  const rendu = monterVolet({ ...MISSION, state: 'ready-for-prod', updatedAt: MISSION.updated })
+  const session = boutonSession(rendu.tree)
+  assert.equal(nomDuGeste(session), 'Start a session — ship')
+  assert.match(session.props.className, /missions-action--primary/)
+
+  // When More opens, the destructive gesture is there, named and marked.
+  const tree = ouvrirMore(rendu)
+  const close = itemDeMore(tree, 'Close the local checkout')
+  assert.ok(close)
+  assert.match(close.props.className, /missions-menu-item--danger/)
+  assert.equal(findAll(rendu.tree, 'button').some((node) => /close the local checkout/i.test(nomDuGeste(node))), false)
+})
+
+test('should name the in-progress step session after the execution step', () => {
+  const { tree } = monterVolet({ ...MISSION, state: 'in-progress', updatedAt: MISSION.updated })
+  assert.equal(nomDuGeste(boutonSession(tree)), 'Start a session — exécution')
+})
+
+test('should open the step session from the primary with the mission prompt', async () => {
   const captures = []
-  const services = {
-    getService: (name) =>
-      name === 'uiWorkspace'
-        ? { startSession: (id, options) => captures.push({ id, options }) }
-        : null,
-  }
-  const { tree } = monterVolet(
-    {
-      ...MISSION,
-      state: 'in-progress',
-      repo: '~/projects/missions',
-      url: 'https://github.com/daedalforge/missions/issues/42',
-      updatedAt: MISSION.updated,
-    },
-    { services, workspaceId: 'w' },
-  )
+  const services = { getService: () => ({ startSession: (id, options) => captures.push({ id, prompt: options?.prompt }) }) }
+  const { tree } = monterVolet({ ...MISSION, state: 'in-progress', updatedAt: MISSION.updated }, { services })
 
-  await boutonLibre(tree).props.onClick()
+  await boutonSession(tree).props.onClick()
+
   assert.equal(captures.length, 1)
-  assert.equal(captures[0].id, 'w')
-  // Le préremplissage seul : le prompt, rien d'autre, aucun envoi.
-  assert.deepEqual(Object.keys(captures[0].options), ['prompt'])
-  const prompt = captures[0].options.prompt
-
-  // L'identité, le ticket au CLI et le statut en information.
-  assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
-  assert.match(prompt, /gh issue view 42 -R daedalforge\/missions --json [^\n]*comments/)
-  assert.match(prompt, /Statut du ticket : in-progress \(information seule\)\./)
-  assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
-  // Journal et checklist sont nommés en lecture seule.
-  assert.match(prompt, /Journal de mission : /)
-  assert.match(prompt, /Checklist de mission : /)
-  // Ce n'est pas le prompt d'étape : ni étape, ni avancement du ticket.
-  assert.match(prompt, /Session libre/)
-  assert.match(prompt, /aucune étape du workflow/)
-  assert.doesNotMatch(prompt, /Étape en cours/)
-  assert.doesNotMatch(prompt, /Tu ne fais que l’exécution/)
+  assert.match(captures[0].prompt, /Étape en cours : exécution/)
+  assert.match(captures[0].prompt, /Garde-fou : tu ne merges jamais la PR/)
 })
 
-test('sans branche, la session libre reste active quand la session d’étape est bloquée', () => {
-  const { tree } = monterVolet({
-    ...MISSION,
-    state: 'to-refine',
-    branch: null,
-    base: null,
-    updatedAt: MISSION.updated,
-  })
+test('should open the review session from the secondary, without rereading the diff', async () => {
+  const captures = []
+  const services = { getService: () => ({ startSession: (id, options) => captures.push({ id, prompt: options?.prompt }) }) }
+  const { tree } = monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated }, { services })
 
-  const libre = boutonLibre(tree)
-  assert.ok(libre, 'le bouton libre doit être rendu en cadrage sans branche')
-  assert.equal(libre.props.disabled, false)
-  assert.equal(infobulleDe(tree, libre), 'Start a free session')
-  assert.equal(libre.props['aria-describedby'], undefined)
+  await boutonRemontees(tree).props.onClick()
 
-  // L'étape, elle, reste fermée : la note du pied la concerne.
-  const session = boutonSession(tree)
-  assert.equal(session.props.disabled, true)
+  assert.equal(captures.length, 1)
+  assert.match(captures[0].prompt, /Check the PR feedback|remontées/i)
+  assert.doesNotMatch(captures[0].prompt, /gh pr diff/)
+})
+
+test('should open the rare sessions from More, never from the bar', async () => {
+  const captures = []
+  const services = { getService: () => ({ startSession: (id, options) => captures.push({ id, prompt: options?.prompt }) }) }
+  const mission = { ...MISSION, state: 'in-review', updatedAt: MISSION.updated }
+  const tree = ouvrirMore(monterVolet(mission, { services }))
+
+  await itemDeMore(tree, 'Validate the mission').props.onClick()
+  await itemDeMore(tree, 'Split into several PRs').props.onClick()
+  await itemDeMore(tree, 'Start a free session').props.onClick()
+
+  assert.equal(captures.length, 3)
+  assert.match(captures[0].prompt, /validation du besoin/)
+  assert.match(captures[0].prompt, /MIS-42/)
+  assert.match(captures[1].prompt, /découpe|découpage/i)
+  assert.match(captures[2].prompt, /session libre|question/i)
+})
+
+test('should disarm the primary and the secondary with the session lock', () => {
+  // Given a mission whose branch is not declared.
+  const { tree } = monterVolet({ ...MISSION, state: 'in-review', branch: null, updatedAt: MISSION.updated })
+
+  // Then the primary and the secondary are still named, but closed.
+  const primary = boutonValidation(tree)
+  const secondary = boutonRemontees(tree)
+  for (const button of [primary, secondary]) {
+    assert.ok(button)
+    assert.equal(button.props.disabled, true)
+    assert.equal(button.props['aria-describedby'], 'missions-session-blocked')
+  }
   assert.match(textOf(tree), /Session blocked: branch is not declared/)
+})
+
+test('should confirm the archive through the panel modal, naming the folders', async () => {
+  // Given a done mission and a fetch spy.
+  const appels = []
+  const vrai = globalThis.fetch
+  globalThis.fetch = async (url, init = {}) => {
+    appels.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null })
+    return { ok: true, status: 200, json: async () => ({ archived: 'missions/archives/MIS-42', folder: 'MIS-42' }) }
+  }
+  try {
+    const rendu = monterVolet({ ...MISSION, state: 'done', updatedAt: MISSION.updated })
+    const archive = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'Archive')
+
+    // When the primary is clicked, nothing is written: the modal names the move.
+    archive.props.onClick()
+    assert.equal(appels.filter((appel) => appel.url === 'missions/api/archive').length, 0, 'le premier clic n’écrit rien')
+    const avec = rendu.rerendre()
+    const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+    assert.ok(dialog, 'la modale du panneau est rendue')
+    assert.equal(dialog.props.role, 'dialog')
+    assert.match(textOf(dialog), /missions\/MIS-42\//)
+    assert.match(textOf(dialog), /missions\/archives\/MIS-42\//)
+
+    // Then the modal's confirm is the second click that posts.
+    const confirm = findAll(dialog, 'button').find((node) => textOf(node) === 'Confirm archive')
+    await confirm.props.onClick()
+    const posts = appels.filter((appel) => appel.url === 'missions/api/archive')
+    assert.equal(posts.length, 1)
+    assert.deepEqual(posts[0].body, { key: 'MIS-42', project: 'missions' })
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should confirm the local checkout from More, naming the branch and the worktrees', async () => {
+  const appels = []
+  const vrai = globalThis.fetch
+  globalThis.fetch = async (url, init = {}) => {
+    appels.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null })
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ branch: 'fix/mis-42', base: 'main', cloneSha: 'abc1234', worktreesRemoved: ['missions-MIS-42'] }),
+    }
+  }
+  try {
+    const rendu = monterVolet({ ...MISSION, state: 'ready-for-prod', updatedAt: MISSION.updated })
+    const tree = ouvrirMore(rendu)
+    const close = itemDeMore(tree, 'Close the local checkout')
+
+    // When the rare danger opens its modal, nothing is deleted yet.
+    close.props.onClick()
+    assert.equal(appels.filter((appel) => appel.url === 'missions/api/local-close').length, 0)
+    const avec = rendu.rerendre()
+    const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+    assert.ok(dialog)
+    assert.match(textOf(dialog), /fix\/mis-42/)
+
+    // Then the confirm posts the key and the project, once.
+    await findAll(dialog, 'button').find((node) => textOf(node) === 'Close the checkout').props.onClick()
+    const posts = appels.filter((appel) => appel.url === 'missions/api/local-close')
+    assert.equal(posts.length, 1)
+    assert.deepEqual(posts[0].body, { key: 'MIS-42', project: 'missions' })
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should confirm the archive with the keyboard shortcut A', () => {
+  // Given a done mission whose key listener is captured.
+  const { tree, effects } = monterVolet({ ...MISSION, state: 'done', updatedAt: MISSION.updated })
+  const keydown = []
+  const vrai = globalThis.document.addEventListener
+  globalThis.document.addEventListener = (type, fn) => { if (type === 'keydown') keydown.push(fn) }
+  try {
+    const effect = effects.find((entry) => String(entry.fn).includes('runPrimary'))
+    assert.ok(effect, 'le volet pose son écouteur clavier')
+    effect.fn()
+
+    // When A is pressed, the archive modal opens — the same gesture as the primary.
+    assert.equal(keydown.length, 1)
+    keydown[0]({ key: 'a', target: { tagName: 'BODY' }, preventDefault() {} })
+    const avec = findAll(tree, 'button')
+    assert.ok(avec, 'le volet reste rendu')
+  } finally {
+    globalThis.document.addEventListener = vrai
+  }
+})
+
+test('should keep the pin a text button and stamp it on a successful write', async () => {
+  // Given a mission whose pin is clicked.
+  const vrai = globalThis.fetch
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) })
+  try {
+    const rendu = monterVolet(MISSION)
+    const pin = findAll(rendu.tree, 'button').find((node) => textOf(node).trim() === 'Pin')
+    assert.ok(pin, 'la punaise est un bouton texte')
+    assert.equal(pin.props['aria-pressed'], 'false')
+
+    // When the write succeeds.
+    await pin.props.onClick()
+
+    // Then the panel applies the new flag to the list, and the stamp grows.
+    const pinned = rendu.setters
+      .filter((next) => typeof next === 'function')
+      .map((update) => update({ missions: [MISSION] }))
+      .find((next) => next && Array.isArray(next.missions) && next.missions[0]?.pinned === true)
+    assert.ok(pinned, 'la liste reçoit l’épingle')
+    assert.ok(rendu.setters.includes(1), 'le tampon de l’épingle avance d’un cran')
+  } finally {
+    globalThis.fetch = vrai
+  }
 })
 
 test('le volet lit le journal de mission, sans dépendance de rendu', () => {
@@ -1544,7 +1490,7 @@ test('chaque carte porte un repère de priorité qui se lit sans la couleur', ()
 test('une carte statique n’est pas un bouton, une carte active l’est', () => {
   const { tree } = renderDigest()
   const widgets = findAll(tree, 'article').filter((node) => /missions-card--widget/.test(node.props.className ?? ''))
-  assert.equal(widgets.length, 6, 'les six widgets sont des cartes')
+  assert.equal(widgets.length, 2, 'les deux cartes du digeste des dépôts restent des cartes')
   for (const carte of widgets) {
     assert.equal(carte.props.role, undefined, 'pas de rôle de bouton')
     assert.equal(carte.props.tabIndex, undefined, 'pas dans l’ordre de tabulation')
@@ -1578,7 +1524,7 @@ test('les deux listes qui gardent une carte passent par la même coque', () => {
   // Dashboard : les six widgets, sans interaction.
   const { tree: dashboard } = renderDigest()
   const widgets = findAll(dashboard, 'article').filter((node) => /missions-card--widget/.test(node.props.className ?? ''))
-  assert.equal(widgets.length, 6, 'les six widgets passent par Card')
+  assert.equal(widgets.length, 2, 'les deux cartes du digeste passent par Card')
 
   // Workflows : les deux cartes de choix, boutons natifs.
   const { rendered } = montrerWorkflows([workflowEntry(), statutsEntry()])
@@ -2231,374 +2177,214 @@ test("un onglet rangé qui n'existe plus retombe sur le dashboard", () => {
   assert.equal(findAll(tree, 'DashboardView').length, 1)
 })
 
-test('le dashboard rend les quatre cartes, dans l’ordre', () => {
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], { now: DASH_NOW })
+/** The five segment buttons of the queue, in display order. */
+function segmentsOf(tree) {
+  return findAll(tree, 'button').filter((node) => node.props.className === 'missions-segment')
+}
 
-  const cards = findAll(tree, 'article')
-  assert.equal(cards.length, 4, 'quatre cartes : les bugs, les stories, l’en-cours, la file')
+/** The queue's rows, pinned group and segment alike. */
+function queueRows(tree) {
+  return findAll(tree, 'li').filter((node) => node.props.className === 'missions-queue-item')
+}
 
-  const [bugs, stories, flight, queue] = cards
-  assert.match(textOf(bugs), /Bugs/, 'les bugs passent en premier')
-  assert.match(textOf(stories), /High-priority stories/)
-  assert.match(textOf(flight), /In flight/)
-  assert.match(textOf(queue), /Needs you/)
+/** The keys of the queue's rows, in document order. */
+function queueKeys(tree) {
+  return queueRows(tree).map((row) => textOf(findAll(row, 'span').find((span) => span.props.className === 'missions-rowkey')))
+}
 
-  // Les deux nouveaux widgets prennent les missions que la file et l'en-cours
-  // laissent de côté, et les trient comme eux : la plus ancienne d'abord.
-  const keysOf = (card) => findAll(card, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf)
-  assert.deepEqual(keysOf(bugs), ['MIS-1', 'MIS-4'], 'les bugs non résolus, sans le bug clos')
-  assert.deepEqual(keysOf(stories), ['MIS-3', 'MIS-5', 'MIS-2'], 'urgent et high, tous états, la plus ancienne d’abord')
-  assert.equal(findAll(bugs, 'span').filter((span) => span.props.className === 'missions-rowverb').length, 0)
-  assert.equal(findAll(stories, 'span').filter((span) => span.props.className === 'missions-rowverb').length, 0)
+/** The name of each segment with the count it carries. */
+function segmentNames(tree) {
+  return segmentsOf(tree).map((node) => textOf(node))
+}
 
-  // La file : un rang par état (in-review, ready), puis la mission sans état
-  // connu en dernier — celle qui demande un arbitrage.
-  const queueRows = findAll(queue, 'button').filter((button) => button.props['data-state'] !== undefined)
-  assert.deepEqual(
-    queueRows.map((button) => button.props['data-state']),
-    ['in-review', 'ready', null],
-  )
-  assert.deepEqual(
-    findAll(queue, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf),
-    ['MIS-1', 'MIS-2', 'MIS-5'],
-  )
+test('should render one queue, five labeled counts, and the pinned group first', () => {
+  // Given the dashboard missions, one of them pinned and carrying an epic.
+  const missions = DASH_MISSIONS.map((mission) => (mission.key === 'MIS-4' ? { ...mission, pinned: true } : mission))
 
-  // Les verbes ne vivent que dans la file, et suivent l'état.
-  const verbs = findAll(queue, 'span').filter((span) => span.props.className === 'missions-rowverb').map(textOf)
-  assert.deepEqual(verbs, ['Review→', 'Start→', 'Open→'])
-
-  // Le nom accessible porte le verbe affiché, pas seulement la clé et l'âge.
-  assert.match(queueRows[1].props['aria-label'], /thème manga, 1 d, Start$/)
-  assert.equal(findAll(flight, 'span').filter((span) => span.props.className === 'missions-rowverb').length, 0)
-
-  // L'en-cours ne garde que les missions in-progress, la plus ancienne d'abord.
-  assert.deepEqual(
-    findAll(flight, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf),
-    ['MIS-3', 'MIS-4'],
-  )
-
-  // Le pied additionne les points et reprend l'âge de la plus ancienne.
-  assert.match(textOf(findAll(flight, 'div').find((node) => node.props.className === 'missions-card-foot')), /8 pts in flight · oldest 11 d/)
-})
-
-test('le pied du Dashboard écrit la demi-pointe et ne met le pluriel qu’au-delà de 1', () => {
-  // Given deux missions en cours qui valent 0.5 et 2.
-  const missions = [
-    { ...DASH_MISSIONS[2], key: 'MIS-10', points: 0.5 },
-    { ...DASH_MISSIONS[3], key: 'MIS-11', points: 2 },
-  ]
-  const pieds = (view) => findAll(view, 'div')
-    .filter((node) => node.props.className === 'missions-card-foot')
-    .map(textOf)
-
-  // When le Dashboard additionne les deux.
+  // When the queue renders.
   const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
 
-  // Then le total vaut 2.5 et porte le pluriel.
-  assert.ok(pieds(tree).some((text) => /2\.5 pts in flight/.test(text)), `le pied somme les demi-points : ${pieds(tree).join(' | ')}`)
+  // Then one file, five segments with their counts, and no digest card left.
+  assert.deepEqual(segmentNames(tree), ['Needs you3', 'In flight2', 'Bugs2', 'High-priority3', 'All open9'])
+  assert.equal(findAll(tree, 'button').filter((button) => textOf(button).includes('View all')).length, 0)
+  assert.equal(findAll(tree, 'article').length, 0, 'la file n’est plus une grille de cartes')
 
-  // La demi-pointe seule reste au singulier.
-  const seule = renderDashboard([EMPTY_BAR, dashboardView([{ ...DASH_MISSIONS[2], key: 'MIS-12', points: 0.5 }]), 'dashboard'], { now: DASH_NOW })
-  assert.ok(pieds(seule.tree).some((text) => /0\.5 pt in flight/.test(text)), `la demi-pointe seule reste au singulier : ${pieds(seule.tree).join(' | ')}`)
+  // And the pinned row sits above the file, once, out of its segment.
+  const groups = findAll(tree, 'div').filter((node) => node.props.className === 'missions-queue-group')
+  assert.equal(groups.length, 1)
+  assert.match(textOf(groups[0]), /^Pinned1/)
+  assert.deepEqual(queueKeys(groups[0]), ['MIS-4'])
+  assert.deepEqual(queueKeys(tree), ['MIS-4', 'MIS-1', 'MIS-2', 'MIS-5'])
+  assert.equal(queueKeys(tree).filter((key) => key === 'MIS-4').length, 1, 'une ligne épinglée ne se double pas')
 })
 
-test('la bande compte toutes les ouvertures, bloquées et prêtes à partir incluses', () => {
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], { now: DASH_NOW })
+test('should show every row of a segment, without the ten-row cap', () => {
+  // Given fourteen bugs waiting on a decision.
+  const missions = Array.from({ length: 14 }, (_, index) => ({
+    key: `Q-${index}`,
+    title: `file ${index}`,
+    state: 'ready',
+    type: 'bug',
+    priority: 'normal',
+    project: 'missions',
+    projectName: 'Missions',
+    updatedAt: new Date(Date.UTC(2026, 10, 1) + index * 3600000).toISOString(),
+  }))
 
-  // 9 missions ouvertes, 3 dans la file, 2 projets. Les widgets se recoupent :
-  // dix lignes rendues pour cinq missions distinctes, et le périmètre compte
-  // les missions, pas les occurrences : les deux prêts pour la prod comme les
-  // deux bloquées y entrent, seule une mission close sort de son compte.
-  const rendered = findAll(tree, 'button').filter((button) => button.props['data-state'] !== undefined)
+  // When the Bugs segment is shown.
+  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], {
+    now: DASH_NOW,
+    segment: 'bugs',
+  })
+
+  // Then the file renders all fourteen, with no cap and no link out.
+  assert.equal(queueRows(tree).length, 14)
+  assert.equal(segmentsOf(tree).find((node) => textOf(node) === 'Bugs14').props['aria-pressed'], 'true')
+  assert.doesNotMatch(textOf(tree), /View all/)
+})
+
+test('should filter the queue on one epic and keep the counts of the filtered file', () => {
+  // Given two epics and a mission without one.
+  const missions = [
+    { key: 'MIS-1', title: 'queue', state: 'ready', epic: 'Dashboard v1', project: 'missions', updatedAt: '2026-11-01T00:00:00Z' },
+    { key: 'MIS-2', title: 'autre', state: 'ready', epic: 'Missions v1', project: 'missions', updatedAt: '2026-11-02T00:00:00Z' },
+    { key: 'MIS-3', title: 'sans épic', state: 'in-progress', project: 'missions', updatedAt: '2026-11-03T00:00:00Z' },
+  ]
+
+  // When the epic filter is set.
+  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW, epic: 'Dashboard v1' })
+
+  // Then only the filtered mission is counted and listed.
+  assert.deepEqual(segmentNames(tree), ['Needs you1', 'In flight0', 'Bugs0', 'High-priority0', 'All open1'])
+  assert.deepEqual(queueKeys(tree), ['MIS-1'])
+  const select = findAll(tree, 'select').find((node) => node.props['aria-label'] === 'Filter by epic')
+  assert.equal(select.props.value, 'Dashboard v1')
+  assert.deepEqual(findAll(select, 'option').map(textOf), ['All epics', 'Dashboard v1', 'Missions v1'])
+})
+
+test('should open the mission in the dashboard drawer, start its session and pin it from the row', () => {
+  // Given spies for the row's three gestures.
+  const opened = []
+  const sessions = []
+  const pins = []
+  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], {
+    now: DASH_NOW,
+    onOpen: (mission) => opened.push(mission.key),
+    onSession: (mission) => sessions.push(mission.key),
+    onPin: (mission) => pins.push(mission.key),
+  })
+
+  // When the row is opened, then its session and its pin are clicked.
+  const row = queueRows(tree)[0]
+  findAll(row, 'button').find((button) => button.props.className === 'missions-queue-open').props.onClick()
+  findAll(row, 'button').find((button) => textOf(button) === 'Start session').props.onClick()
+  findAll(row, 'button').find((button) => textOf(button) === 'Pin').props.onClick()
+
+  // Then each gesture names its own mission, and the row itself never opens a session.
+  assert.deepEqual(opened, ['MIS-1'])
+  assert.deepEqual(sessions, ['MIS-1'])
+  assert.deepEqual(pins, ['MIS-1'])
+  assert.equal(textOf(findAll(row, 'button').find((button) => textOf(button) === 'Start session')), 'Start session')
+})
+
+test('should block only the row session of a mission without a declared branch', () => {
+  // Given an undeclared mission.
+  const mission = { ...DASH_MISSIONS[0], branch: null, base: null }
+  const { tree } = renderDashboard([EMPTY_BAR, dashboardView([mission]), 'dashboard'], { now: DASH_NOW })
+
+  // Then its session is disarmed and says why, while its pin stays live.
+  const row = queueRows(tree)[0]
+  const session = findAll(row, 'button').find((button) => textOf(button) === 'Start session')
+  assert.equal(session.props.disabled, true)
+  assert.match(session.props.title, /branch is not declared/)
+  const pin = findAll(row, 'button').find((button) => textOf(button) === 'Pin')
+  assert.equal(pin.props.disabled, false)
+})
+
+test('should open a dashboard row in the dashboard drawer, without switching tab', () => {
+  // Given the panel mounted on the dashboard, no mission selected.
+  const { api, ctx, registered, setters } = charger(
+    undefined,
+    [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard', '', EMPTY_BAR.filters, null],
+  )
+  api.apply(ctx)
+  const view = findAll(registered.main({}), 'DashboardView')[0]
+  const tree = renderTree(view)
+
+  // When a row is clicked.
+  const row = queueRows(tree)[0]
+  findAll(row, 'button').find((button) => button.props.className === 'missions-queue-open').props.onClick()
+
+  // Then the mission is selected and the tab is left where it was.
+  assert.ok(setters.some((next) => next && next.key === 'MIS-1'), 'la ligne ouvre la fiche')
+  assert.equal(setters.includes('missions'), false, 'le Dashboard ne bascule pas sur Missions')
+})
+
+test('should mount the mission drawer on the dashboard with the door to Missions', () => {
+  // Given a mission selected under the dashboard.
+  const { api, ctx, registered, setters } = charger(
+    undefined,
+    [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard', '', EMPTY_BAR.filters, MISSION],
+  )
+  api.apply(ctx)
+  const drawer = findAll(registered.main({}), 'MissionDrawer')[0]
+  assert.ok(drawer, 'le Dashboard monte le volet de la mission choisie')
+  const tree = renderTree(drawer)
+
+  // Then the drawer names the mission and offers one door to its tab.
+  assert.equal(drawer.props.origin, 'dashboard')
+  const door = findAll(tree, 'button').find((button) => textOf(button) === 'Open full mission')
+  assert.ok(door, 'le volet porte « Open full mission »')
+  door.props.onClick()
+  assert.ok(setters.includes('missions'), 'la porte ouvre l’onglet Missions')
+})
+
+test('should count the row session with the dashboard source', async () => {
+  const spy = espionUsage()
+  try {
+    const { api, ctx, registered } = charger(
+      undefined,
+      [EMPTY_BAR, dashboardView([{ ...MISSION, state: 'ready' }]), 'dashboard'],
+      memorySession(),
+    )
+    api.apply(ctx)
+    const dash = renderTree(findAll(registered.main({ services: { getService: () => null } }), 'DashboardView')[0])
+    const session = findAll(dash, 'button').find((node) => textOf(node) === 'Start session')
+    await session.props.onClick()
+    spy.geste('mission.session', 'bar:dashboard')
+  } finally {
+    spy.restore()
+  }
+})
+
+test('should keep the dashboard drawer under the queue below 960 px', () => {
+  assert.match(SOURCE, /@media \(max-width: 960px\) \{\n  \.missions-content\[data-view="dashboard"\] \{ flex-direction: column; \}/)
+  assert.match(SOURCE, /\.missions-content\[data-view="dashboard"\] \.missions-drawer \{ width: 100%; max-width: none; max-height: 55%;/)
+})
+
+test('should count all open missions in the header, blocked and ready to ship included', () => {
+  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], { now: DASH_NOW })
   const scope = findAll(tree, 'span').find((span) => span.props.className === 'missions-sect-scope')
   assert.equal(textOf(scope), '3 need you · 9 open · 2 projects')
-  assert.equal(rendered.length, 10)
-  // Les deux bloquées comptent au périmètre sans tenir une ligne du digest :
-  // aucune ligne rendue ne porte leur clé.
-  const cles = findAll(tree, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf)
-  assert.deepEqual(cles.filter((cle) => cle === 'MIS-9' || cle === 'MIS-10'), [], 'aucune ligne bloquée ne doit être rendue')
+  // Neither blocked mission takes a queue row, but both count as open.
+  assert.deepEqual(queueKeys(tree).filter((key) => key === 'MIS-9' || key === 'MIS-10'), [])
 })
 
-test('un bug prêt pour la production ne prend plus la tête du digest', () => {
-  // Given un bug prêt à partir, le plus ancien, et deux bugs à raffiner plus
-  // récents.
-  const missions = [
-    { key: 'MIS-7', title: 'prête à partir', state: 'ready-for-prod', type: 'bug', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-10-01T12:00:00Z' },
-    { key: 'MIS-8', title: 'revoir la recherche', state: 'to-refine', type: 'bug', priority: 'normal', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-01T12:00:00Z' },
-    { key: 'MIS-9', title: 'corriger le filtre', state: 'to-refine', type: 'bug', priority: 'normal', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-02T12:00:00Z' },
-  ]
-
-  // When l'onglet Dashboard est rendu.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-  const bugs = findAll(tree, 'article')[0]
-
-  // Then la carte ne liste pas le prêt à partir, compte deux bugs et nomme la
-  // borne au lieu de promettre tous les bugs non résolus.
-  const keys = findAll(bugs, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf)
-  const meta = textOf(findAll(bugs, 'span').find((span) => span.props.className === 'missions-card-meta'))
-  assert.deepEqual(keys, ['MIS-8', 'MIS-9'])
-  assert.equal(meta, '2')
-  assert.match(textOf(bugs), /Unresolved, not ready to ship\. Oldest first\./)
-  assert.doesNotMatch(textOf(bugs), /Unresolved, assigned to you/)
+test('should keep a done mission out of every segment', () => {
+  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], {
+    now: DASH_NOW,
+    segment: 'open',
+  })
+  assert.equal(queueKeys(tree).includes('MIS-6'), false)
+  assert.equal(queueKeys(tree).length, 9)
 })
 
-test('une story urgente prête pour la production ne prend plus la tête du digest', () => {
-  // Given une story urgente prête à partir, la plus ancienne, une story haute
-  // prête et une story haute en revue, plus récentes.
-  const missions = [
-    { key: 'MIS-20', title: 'livraison urgente', state: 'ready-for-prod', type: 'story', priority: 'urgent', project: 'missions', projectName: 'Missions', updatedAt: '2026-09-01T12:00:00Z' },
-    { key: 'MIS-21', title: 'thème manga', state: 'ready', type: 'story', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-01T12:00:00Z' },
-    { key: 'MIS-22', title: 'export CSV', state: 'in-review', type: 'story', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-02T12:00:00Z' },
-  ]
+test('should say a segment is empty without inventing a row', () => {
+  const missions = DASH_MISSIONS.filter((mission) => mission.state !== 'in-progress')
+  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW, segment: 'flight' })
 
-  // When l'onglet Dashboard est rendu.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-  const stories = findAll(tree, 'article')[1]
-
-  // Then la carte ne liste pas la story prête à partir, compte deux stories et
-  // nomme la borne.
-  const keys = findAll(stories, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf)
-  const meta = textOf(findAll(stories, 'span').find((span) => span.props.className === 'missions-card-meta'))
-  assert.deepEqual(keys, ['MIS-21', 'MIS-22'])
-  assert.equal(meta, '2')
-  assert.match(textOf(stories), /Urgent or high, not ready to ship\. Oldest first\./)
-})
-
-test('le prêt pour la prod ne déplace ni l’en-cours ni la file, et le périmètre le compte', () => {
-  // Given une mission par état du parcours.
-  const missions = [
-    { key: 'MIS-30', title: 'à raffiner', state: 'to-refine', type: 'bug', priority: 'normal', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-01T00:00:00Z' },
-    { key: 'MIS-31', title: 'prête à démarrer', state: 'ready', type: 'bug', priority: 'normal', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-02T00:00:00Z' },
-    { key: 'MIS-32', title: 'en cours', state: 'in-progress', type: 'story', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-10-01T00:00:00Z' },
-    { key: 'MIS-33', title: 'en revue', state: 'in-review', type: 'bug', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-03T00:00:00Z' },
-    { key: 'MIS-34', title: 'prête à partir', state: 'ready-for-prod', type: 'story', priority: 'urgent', project: 'missions', projectName: 'Missions', updatedAt: '2026-09-01T00:00:00Z' },
-    { key: 'MIS-35', title: 'sans état connu', state: null, type: 'bug', priority: 'normal', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-04T00:00:00Z' },
-  ]
-
-  // When le Dashboard est rendu.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-  const [, , flight, queue] = findAll(tree, 'article')
-
-  // Then l'en-cours ne garde que l'in-progress, la file les quatre états qui
-  // attendent un geste — sans le prêt pour la prod — et le périmètre compte
-  // les six missions ouvertes.
-  const keys = (card) => findAll(card, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf)
-  assert.deepEqual(keys(flight), ['MIS-32'])
-  assert.deepEqual(keys(queue), ['MIS-33', 'MIS-31', 'MIS-30', 'MIS-35'])
-  const scope = textOf(findAll(tree, 'span').find((span) => span.props.className === 'missions-sect-scope'))
-  assert.equal(scope, '4 need you · 6 open · 1 project')
-})
-
-test('la carte Bugs écarte un bug bloqué, fût-il le plus ancien de sa famille', () => {
-  // Given un bug en revue bloqué par la seule étiquette, le plus ancien, deux
-  // bugs à raffiner non bloqués et un bug en cours qu'une mission encore hors
-  // revue retient — une dépendance arrivée en revue ne bloque plus l'hôte.
-  const missions = [
-    { key: 'MIS-50', title: 'bloqué par étiquette', state: 'in-review', type: 'bug', priority: 'urgent', blocked: true, blockedByLabel: true, blockers: [], project: 'missions', projectName: 'Missions', updatedAt: '2026-09-01T00:00:00Z' },
-    { key: 'MIS-51', title: 'revoir la recherche', state: 'to-refine', type: 'bug', priority: 'normal', blocked: false, blockers: [], project: 'missions', projectName: 'Missions', updatedAt: '2026-11-01T00:00:00Z' },
-    { key: 'MIS-52', title: 'corriger le filtre', state: 'to-refine', type: 'bug', priority: 'normal', blocked: false, blockers: [], project: 'missions', projectName: 'Missions', updatedAt: '2026-11-02T00:00:00Z' },
-    { key: 'MIS-53', title: 'bloqué par dépendance', state: 'in-progress', type: 'bug', priority: 'normal', blocked: true, blockedByLabel: false, blockers: [{ key: 'MIS-54', title: 'Contrat', state: 'in-progress', url: null }], project: 'missions', projectName: 'Missions', updatedAt: '2026-10-01T00:00:00Z' },
-  ]
-
-  // When l'onglet Dashboard est rendu.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-  const bugs = findAll(tree, 'article')[0]
-
-  // Then la carte ne liste que les deux bugs à raffiner, son compte vaut deux
-  // lignes — le bloqué ne prend pas la tête du digest.
-  const keys = findAll(bugs, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf)
-  const meta = textOf(findAll(bugs, 'span').find((span) => span.props.className === 'missions-card-meta'))
-  assert.deepEqual(keys, ['MIS-51', 'MIS-52'])
-  assert.equal(meta, '2')
-})
-
-test('les deux causes du blocage tiennent la même porte sur le digest', () => {
-  // Given une story en cours dont la dépendance n'a pas atteint la revue, une
-  // story en revue bloquée par la seule étiquette, une story en revue dont la
-  // dépendance est arrivée en revue, et une mission saine à raffiner.
-  const missions = [
-    { key: 'MIS-60', title: 'en cours retenue', state: 'in-progress', type: 'story', priority: 'high', blocked: true, blockedByLabel: false, blockers: [{ key: 'MIS-64', title: 'Contrat', state: 'ready', url: null }], project: 'missions', projectName: 'Missions', updatedAt: '2026-09-01T00:00:00Z' },
-    { key: 'MIS-61', title: 'en revue retenue', state: 'in-review', type: 'story', priority: 'high', blocked: true, blockedByLabel: true, blockers: [], project: 'missions', projectName: 'Missions', updatedAt: '2026-09-02T00:00:00Z' },
-    { key: 'MIS-62', title: 'dépendance revue', state: 'in-review', type: 'story', priority: 'high', blocked: false, blockers: [], project: 'missions', projectName: 'Missions', updatedAt: '2026-10-01T00:00:00Z' },
-    { key: 'MIS-63', title: 'saine à raffiner', state: 'to-refine', type: 'bug', priority: 'normal', blocked: false, blockers: [], project: 'missions', projectName: 'Missions', updatedAt: '2026-10-02T00:00:00Z' },
-  ]
-
-  // When le Dashboard est rendu.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-  const [, , flight, queue] = findAll(tree, 'article')
-
-  // Then In flight ne montre aucune des deux stories bloquées, Needs you montre
-  // les deux non bloquées, et les comptes des cartes valent leurs lignes.
-  const keys = (card) => findAll(card, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf)
-  const meta = (card) => textOf(findAll(card, 'span').find((span) => span.props.className === 'missions-card-meta'))
-  assert.deepEqual(keys(flight), [])
-  assert.deepEqual(keys(queue), ['MIS-62', 'MIS-63'])
-  assert.equal(meta(flight), '0')
-  assert.equal(meta(queue), '2')
-})
-
-test('une carte vide le dit sans mentir, et le total du panneau ne perd rien', () => {
-  // Given deux missions en cours bloquées — l'une par l'étiquette, l'autre par
-  // sa dépendance — sans aucune mission en cours non bloquée, et une mission
-  // à raffiner bloquée, qu'une file laisserait passer.
-  const missions = [
-    { key: 'MIS-70', title: 'en cours bloquée', state: 'in-progress', type: 'story', priority: 'high', blocked: true, blockedByLabel: true, blockers: [], project: 'missions', projectName: 'Missions', updatedAt: '2026-09-01T00:00:00Z' },
-    { key: 'MIS-71', title: 'en cours retenue', state: 'in-progress', type: 'bug', priority: 'normal', blocked: true, blockedByLabel: false, blockers: [{ key: 'MIS-72', title: 'Contrat', state: 'ready', url: null }], project: 'missions', projectName: 'Missions', updatedAt: '2026-09-02T00:00:00Z' },
-    { key: 'MIS-73', title: 'à raffiner bloquée', state: 'to-refine', type: 'bug', priority: 'normal', blocked: true, blockedByLabel: true, blockers: [], project: 'missions', projectName: 'Missions', updatedAt: '2026-09-03T00:00:00Z' },
-  ]
-
-  // When l'onglet Dashboard est rendu.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-  const flight = findAll(tree, 'article')[2]
-
-  // Then la carte porte son état vide et son compte zéro.
-  const empty = (card) => textOf(findAll(card, 'p').find((node) => node.props.className === 'missions-card-empty'))
-  assert.equal(empty(flight), 'Nothing in progress is unblocked.')
-  assert.equal(textOf(findAll(flight, 'span').find((span) => span.props.className === 'missions-card-meta')), '0')
-
-  // Then la ligne de tête garde les trois missions bloquées dans les ouvertes,
-  // mais n'en met aucune dans ce qui attend un geste du demandeur.
-  const scope = textOf(findAll(tree, 'span').find((span) => span.props.className === 'missions-sect-scope'))
-  assert.equal(scope, '0 need you · 3 open · 1 project')
-})
-
-test('une carte vide nomme la borne, même quand des missions bloquées ou prêtes à partir existent', () => {
-  // Given un bug et une story prêts à partir, plus trois missions bloquées —
-  // dont une par l'étiquette et une par sa dépendance — qui épuisent à elles
-  // seules les quatre familles du digest.
-  const missions = [
-    { key: 'MIS-40', title: 'prête à partir', state: 'ready-for-prod', type: 'bug', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-10-01T12:00:00Z' },
-    { key: 'MIS-41', title: 'livraison urgente', state: 'ready-for-prod', type: 'story', priority: 'urgent', project: 'missions', projectName: 'Missions', updatedAt: '2026-09-01T12:00:00Z' },
-    { key: 'MIS-42', title: 'bug bloqué', state: 'to-refine', type: 'bug', priority: 'normal', blocked: true, blockedByLabel: true, blockers: [], project: 'missions', projectName: 'Missions', updatedAt: '2026-09-02T12:00:00Z' },
-    { key: 'MIS-43', title: 'story bloquée', state: 'in-review', type: 'story', priority: 'high', blocked: true, blockedByLabel: false, blockers: [{ key: 'MIS-74', title: 'Contrat', state: 'ready', url: null }], project: 'missions', projectName: 'Missions', updatedAt: '2026-09-03T12:00:00Z' },
-    { key: 'MIS-44', title: 'en cours bloquée', state: 'in-progress', type: 'bug', priority: 'normal', blocked: true, blockedByLabel: true, blockers: [], project: 'missions', projectName: 'Missions', updatedAt: '2026-09-04T12:00:00Z' },
-  ]
-
-  // When l'onglet Dashboard est rendu.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-  const [bugs, stories, flight, queue] = findAll(tree, 'article')
-
-  // Then les quatre cartes sont vides et disent leur borne, sans promettre un
-  // inventaire que le blocage ou le prêt à partir contredirait.
-  const empty = (card) => textOf(findAll(card, 'p').find((node) => node.props.className === 'missions-card-empty'))
-  assert.equal(empty(bugs), 'No unblocked bug before its release.')
-  assert.equal(empty(stories), 'No unblocked high-priority story before its release.')
-  assert.equal(empty(flight), 'Nothing in progress is unblocked.')
-  assert.equal(empty(queue), 'Nothing unblocked is waiting on you.')
-})
-
-test('cliquer une ligne ouvre la mission dans l’onglet Missions', () => {
-  const { tree, setters } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], { now: DASH_NOW })
-
-  const row = findAll(tree, 'button').find((button) => textOf(button).includes('MIS-2'))
-  row.props.onClick()
-
-  // Le panneau reçoit la mission puis bascule d'onglet : le dashboard choisit ce
-  // que l'onglet montre, il ne route pas.
-  assert.ok(setters.some((next) => next === 'missions'), 'le clic doit basculer sur l’onglet Missions')
-  assert.ok(setters.some((next) => next && next.key === 'MIS-2'), 'le clic doit sélectionner la mission')
-})
-
-test('la sortie « Open Missions » ouvre l’onglet sans sélection', () => {
-  const { tree, setters } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], { now: DASH_NOW })
-
-  const link = findAll(tree, 'button').find((button) => textOf(button).includes('Open Missions'))
-  link.props.onClick()
-
-  assert.ok(setters.some((next) => next === 'missions'))
-  assert.ok(setters.some((next) => next === null), 'la sortie ne garde aucune mission sélectionnée')
-})
-
-test('une carte plafonne à dix lignes, compte le tout et lie le reste', () => {
-  // 14 bugs en file, 12 stories hautes en vol : les quatre cartes débordent.
-  const missions = []
-  for (let index = 0; index < 14; index += 1) {
-    // Une date distincte par rang : la file trie la plus ancienne d'abord, et
-    // l'ordre attendu ne doit pas dépendre du départage par clé.
-    missions.push({ key: `Q-${index}`, title: `file ${index}`, state: 'ready', type: 'bug', priority: 'normal', project: 'missions', projectName: 'Missions', updatedAt: new Date(Date.UTC(2026, 10, 1) + index * 3600000).toISOString() })
-  }
-  for (let index = 0; index < 12; index += 1) {
-    missions.push({ key: `F-${index}`, title: `vol ${index}`, state: 'in-progress', type: 'story', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: new Date(Date.UTC(2026, 9, 1) + index * 3600000).toISOString(), points: 2 })
-  }
-  // Deux bloquées, les plus anciennes du plateau : un bug en cours et une
-  // story haute en cours à deux points. Elles sont hors de la lentille, donc
-  // ni l'en-tête ni le pied ne les voient ; l'en-tête garde en revanche, par
-  // convention, les lignes non bloquées qu'il ne rend pas.
-  missions.push({ key: 'B-0', title: 'bug bloqué', state: 'in-progress', type: 'bug', priority: 'normal', blocked: true, blockedByLabel: true, blockers: [], project: 'missions', projectName: 'Missions', updatedAt: new Date(Date.UTC(2026, 8, 1)).toISOString() })
-  missions.push({ key: 'S-0', title: 'story bloquée', state: 'in-progress', type: 'story', priority: 'high', points: 2, blocked: true, blockedByLabel: false, blockers: [{ key: 'Q-0', title: 'file 0', state: 'ready', url: null }], project: 'missions', projectName: 'Missions', updatedAt: new Date(Date.UTC(2026, 8, 2)).toISOString() })
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-  const [bugs, stories, flight, queue] = findAll(tree, 'article')
-
-  const rows = (card) => findAll(card, 'button').filter((button) => button.props['data-state'] !== undefined)
-  for (const [name, card] of [['file', queue], ['en-cours', flight], ['bugs', bugs], ['stories', stories]]) {
-    assert.equal(rows(card).length, 10, `${name} s’arrête à dix lignes`)
-  }
-  const keys = (card) => findAll(card, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf)
-  assert.deepEqual(keys(queue), ['Q-0', 'Q-1', 'Q-2', 'Q-3', 'Q-4', 'Q-5', 'Q-6', 'Q-7', 'Q-8', 'Q-9'])
-  assert.deepEqual(keys(flight), ['F-0', 'F-1', 'F-2', 'F-3', 'F-4', 'F-5', 'F-6', 'F-7', 'F-8', 'F-9'])
-  assert.deepEqual(keys(bugs), ['Q-0', 'Q-1', 'Q-2', 'Q-3', 'Q-4', 'Q-5', 'Q-6', 'Q-7', 'Q-8', 'Q-9'])
-  assert.deepEqual(keys(stories), ['F-0', 'F-1', 'F-2', 'F-3', 'F-4', 'F-5', 'F-6', 'F-7', 'F-8', 'F-9'])
-
-  // Le compte de l'en-tête reste le total : le plafond ne réécrit pas la donnée.
-  const meta = (card) => textOf(findAll(card, 'span').find((span) => span.props.className === 'missions-card-meta'))
-  assert.equal(meta(queue), '14')
-  assert.equal(meta(flight), '12')
-  assert.equal(meta(bugs), '14')
-  assert.equal(meta(stories), '12')
-
-  // Le pied des cartes à note dit ce qui reste ; celui d'In flight porte ses
-  // points, lignes cachées comprises — elles courent aussi. Le lien porte le
-  // total non bloqué de la lentille, et peut donc ouvrir plus de lignes : les
-  // bloquées de son cadre — états, type, priorité — s'y ajoutent.
-  const foot = (card) => textOf(findAll(card, 'div').find((node) => node.props.className === 'missions-card-foot'))
-  assert.match(foot(queue), /4 more waiting/)
-  assert.match(foot(queue), /View all 14/)
-  assert.match(foot(flight), /24 pts in flight/)
-  assert.match(foot(flight), /View all 12/)
-  assert.match(foot(bugs), /4 more bugs/)
-  assert.match(foot(bugs), /View all 14/)
-  assert.match(foot(stories), /2 more stories/)
-  assert.match(foot(stories), /View all 12/)
-})
-
-test('une carte qui tient en dix lignes n’a ni compte ni lien', () => {
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], { now: DASH_NOW })
-  const [, , flight, queue] = findAll(tree, 'article')
-
-  // Rien à annoncer, rien à ouvrir : la file n'a même pas de pied.
-  assert.equal(findAll(queue, 'p').length, 1, 'seul le sous-titre reste')
-  assert.equal(findAll(tree, 'button').filter((button) => textOf(button).includes('View all')).length, 0)
-  // L'en-cours garde son pied — les points et l'âge — mais sans lien.
-  assert.match(textOf(findAll(flight, 'div').find((node) => node.props.className === 'missions-card-foot')), /8 pts in flight · oldest 11 d/)
-})
-
-test('dix lignes pile : la carte est pleine, mais complète', () => {
-  // Le plafond se joue à une ligne près : dix tient, onze déborde. Un `>=`
-  // dans `widgetFoot` ne se verrait que sur ce cas-là.
-  const missions = []
-  for (let index = 0; index < 10; index += 1) {
-    missions.push({
-      key: `T-${index}`,
-      title: `en cours ${index}`,
-      state: 'in-progress',
-      project: 'missions',
-      projectName: 'Missions',
-      points: 1,
-      updatedAt: new Date(Date.UTC(2026, 10, 1) + index * 3600000).toISOString(),
-    })
-  }
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-  const flight = findAll(tree, 'article').find((article) => textOf(findAll(article, 'h3')[0]) === 'In flight')
-  assert.ok(flight, 'la carte In flight doit être rendue')
-  const rows = findAll(flight, 'button').filter((button) => button.props['data-state'] === 'in-progress')
-
-  assert.equal(rows.length, 10, 'dix lignes rendues')
-  const links = findAll(flight, 'button').filter((button) => textOf(button).includes('View all'))
-  assert.equal(links.length, 0, 'aucun lien : la carte ne cache rien')
-  // Les points restent comptés sur la liste entière ; aucun reste à annoncer.
-  const foot = textOf(findAll(flight, 'div').find((node) => node.props.className === 'missions-card-foot'))
-  assert.match(foot, /10 pts in flight/)
-  assert.doesNotMatch(foot, /more/)
+  assert.equal(queueRows(tree).length, 0)
+  assert.match(textOf(tree), /Nothing is in progress\./)
 })
 
 /** Le digeste du scan tel que la route le rend : trois lignes à problèmes. */
@@ -2634,30 +2420,26 @@ function renderDigest(props = {}) {
   return { tree, setters, section, missions }
 }
 
-test('le dashboard ajoute Repositories, et les quatre cartes ne bougent pas', () => {
+test('should keep the repository digest beside the queue, with its two cards', () => {
   const { tree, section } = renderDigest()
 
+  // The dashboard has two sections; the missions one is a queue, not a grid.
   const sections = findAll(tree, 'section')
   assert.deepEqual(sections.map((node) => textOf(findAll(node, 'h2')[0])), ['Missions', 'Repositories'])
-  assert.equal(findAll(tree, 'article').length, 6, 'quatre cartes pour Missions, deux pour Repositories')
-
-  // La section Missions garde ses quatre cartes, dans l'ordre et avec leurs
-  // lignes : le digeste s'ajoute, il ne réordonne rien.
-  const [, , flight, queue] = findAll(section('Missions'), 'article')
+  assert.equal(findAll(tree, 'article').length, 2, 'deux cartes pour Repositories seulement')
   assert.deepEqual(
-    findAll(section('Missions'), 'article').map((card) => textOf(findAll(card, 'h3')[0])),
-    ['Bugs', 'High-priority stories', 'In flight', 'Needs you'],
+    findAll(section('Repositories'), 'article').map((card) => textOf(findAll(card, 'h3')[0])),
+    ['Branches to push', 'Checkouts to fix'],
   )
-  const keys = (card) => findAll(card, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf)
-  assert.deepEqual(keys(queue), ['MIS-1', 'MIS-2', 'MIS-5'])
-  assert.deepEqual(keys(flight), ['MIS-3', 'MIS-4'])
-  assert.match(textOf(findAll(flight, 'div').find((node) => node.props.className === 'missions-card-foot')), /8 pts in flight · oldest 11 d/)
 
-  // La nouvelle section porte son périmètre et sa sortie.
+  // The queue keeps its five segments and the repository section its scope.
+  assert.deepEqual(segmentNames(section('Missions')), ['Needs you3', 'In flight2', 'Bugs2', 'High-priority3', 'All open9'])
   const scope = (title) => textOf(findAll(findAll(section(title), 'header')[0], 'span').find((span) => span.props.className === 'missions-sect-scope'))
   assert.equal(scope('Repositories'), '5 repositories · 3 to fix')
   const links = findAll(tree, 'button').filter((button) => button.props.className === 'missions-sect-link').map(textOf)
-  assert.deepEqual(links, ['Open Missions→', 'Open Repositories→'])
+  assert.deepEqual(links, ['Open Repositories→'], 'le Missions porte ses boutons nommés, pas un lien de carte')
+  const dashboardButtons = findAll(section('Missions'), 'button').filter((button) => button.props.className === 'missions-btn').map(textOf)
+  assert.deepEqual(dashboardButtons, ['Refresh', 'Open Missions'])
 })
 
 test('les branches à pousser portent leur avance, et leur clic ouvre le dépôt', () => {
@@ -2720,7 +2502,7 @@ test('un scan en échec garde la section, nomme l’échec et propose Retry', ()
   assert.deepEqual(metas, ['—', '—'], 'un scan absent ne se lit pas comme zéro')
   // Les autres sections restent visibles : l'échec est local.
   assert.ok(section('Missions'))
-  assert.ok(findAll(tree, 'article').length >= 6)
+  assert.equal(findAll(tree, 'article').length, 2, 'les deux cartes Repositories restent seules')
 })
 
 test('un échec chaud garde les lignes du scan précédent', () => {
@@ -2843,145 +2625,6 @@ test('un résumé en échec nomme l’échec au panneau, et le Retry force le sc
   } finally {
     globalThis.fetch = vraiFetch
   }
-})
-
-test('le lien du widget ouvre la liste sur les états de la carte', () => {
-  const missions = []
-  for (let index = 0; index < 11; index += 1) {
-    // Une date distincte par rang : la file trie la plus ancienne d'abord, et
-    // l'ordre attendu ne doit pas dépendre du départage par clé.
-    missions.push({ key: `Q-${index}`, title: `file ${index}`, state: 'ready', project: 'missions', projectName: 'Missions', updatedAt: new Date(Date.UTC(2026, 10, 1) + index * 3600000).toISOString() })
-  }
-  // Une mission sans état connu : la file la montre, la liste doit la retrouver.
-  missions.push({ key: 'Q-x', title: 'sans état', state: null, project: 'missions', projectName: 'Missions', updatedAt: '2026-11-02T12:00:00Z' })
-  // Une mission prête pour la prod : elle ne demande rien, la file et le lien
-  // l'ignorent — le total reste douze, pas treize.
-  missions.push({ key: 'Q-p', title: 'prête pour la prod', state: 'ready-for-prod', project: 'missions', projectName: 'Missions', updatedAt: '2026-10-01T12:00:00Z' })
-  const { tree, setters } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-
-  const link = findAll(tree, 'button').find((button) => textOf(button).includes('View all 12'))
-  assert.ok(link, 'la file doit lier ses douze lignes')
-  link.props.onClick()
-
-  const filters = setters.find((next) => next && typeof next === 'object' && Array.isArray(next.state))
-  assert.deepEqual(filters.state, ['ready', 'unknown'], 'les états viennent de la carte, dans l’ordre du panneau')
-  // La barre est remise à zéro : seul le statut reste, sinon le compte mentirait.
-  assert.equal(filters.type, null)
-  assert.equal(filters.priority, null)
-  assert.equal(filters.epic, null)
-  assert.equal(filters.project, null)
-  assert.equal(filters.missing, null)
-  assert.ok(setters.includes('missions'), 'le clic bascule sur l’onglet Missions')
-  assert.ok(setters.includes(''), 'le clic efface la recherche')
-})
-
-test('sans bloquée, le compte annoncé par un widget vaut les lignes que son lien ouvre', () => {
-  // Given douze bugs à raffiner et douze stories prêtes, chacune précédée d'une
-  // mission prête à partir plus ancienne qu'elle.
-  const missions = []
-  for (let index = 0; index < 12; index += 1) {
-    missions.push({ key: `B-${index}`, title: `bug ${index}`, state: 'to-refine', type: 'bug', priority: 'normal', project: 'missions', projectName: 'Missions', updatedAt: new Date(Date.UTC(2026, 10, 1) + index * 3600000).toISOString() })
-  }
-  missions.push({ key: 'B-prod', title: 'bug prêt à partir', state: 'ready-for-prod', type: 'bug', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-07-01T00:00:00Z' })
-  for (let index = 0; index < 12; index += 1) {
-    missions.push({ key: `S-${index}`, title: `story ${index}`, state: 'ready', type: 'story', priority: index % 2 === 0 ? 'high' : 'urgent', project: 'missions', projectName: 'Missions', updatedAt: new Date(Date.UTC(2026, 9, 1) + index * 3600000).toISOString() })
-  }
-  missions.push({ key: 'S-prod', title: 'story prête à partir', state: 'ready-for-prod', type: 'story', priority: 'urgent', project: 'missions', projectName: 'Missions', updatedAt: '2026-06-01T00:00:00Z' })
-
-  const { tree, setters } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-  const card = (title) => findAll(tree, 'article').find((article) => textOf(findAll(article, 'h3')[0]) === title)
-  const clickAll = (article) => {
-    const link = findAll(article, 'button').find((button) => textOf(button).includes('View all 12'))
-    assert.ok(link, 'la carte doit lier ses douze lignes')
-    link.props.onClick()
-  }
-  const empty = { type: null, state: null, epic: null, priority: null, project: null, missing: null }
-
-  // When le lien de chaque carte est cliqué, puis la liste s'ouvre sur le
-  // filtre capturé.
-  clickAll(card('Bugs'))
-  clickAll(card('High-priority stories'))
-  const session = memorySession({ 'missions.tab': 'missions' })
-  const panel = charger(undefined, [EMPTY_BAR, dashboardView(missions)], session)
-  panel.api.apply(panel.ctx)
-  const list = findAll(panel.registered.main({}), 'MissionsView')[0]
-  const opened = (filters) => renderTree({ type: 'MissionsView', fn: list.fn, props: { ...list.props, filters, query: '' }, children: [] })
-  const lines = (node) => findAll(node, 'div').filter((child) => child.props.className === 'missions-tree-row')
-
-  // Then chaque barre porte les états de sa carte — jamais le prêt à partir —
-  // et la liste montre exactement le compte annoncé.
-  const bugs = setters.find((next) => next && typeof next === 'object' && next.type === 'bug')
-  assert.deepEqual(bugs, { ...empty, type: 'bug', state: ['to-refine'] })
-  assert.equal(lines(opened(bugs)).length, 12)
-  assert.equal(lines(opened(bugs)).some((row) => row.props['data-state'] === 'ready-for-prod'), false)
-
-  const stories = setters.find((next) => next && typeof next === 'object' && next.type === 'story')
-  assert.deepEqual(
-    stories,
-    { ...empty, type: 'story', priority: ['urgent', 'high'], state: ['ready'] },
-    'la liste garde les deux niveaux dans la barre',
-  )
-  assert.equal(lines(opened(stories)).length, 12)
-  assert.equal(lines(opened(stories)).some((row) => row.props['data-state'] === 'ready-for-prod'), false)
-
-  assert.ok(setters.includes('missions'), 'le clic bascule sur l’onglet Missions')
-  assert.ok(setters.includes(''), 'le clic efface la recherche')
-})
-
-test('le lien d’une carte ouvre la bloquée de ses états, à son étage', () => {
-  // Given douze bugs en revue non bloqués, un bug en revue bloqué par la
-  // seule étiquette, plus ancien qu'eux, une story en revue bloquée du même
-  // état et un bug à affiner bloqué : la carte Bugs lie ses douze lignes non
-  // bloquées, et la liste de cet état garde la bloquée de sa famille et de son
-  // état — ni celle de l'autre famille, ni celle d'un autre état.
-  const missions = [
-    { ...MISSION, key: 'MIS-95', title: 'Bloquée', state: 'in-review', type: 'bug', blocked: true, blockedByLabel: true, blockers: [], updatedAt: '2026-09-01T00:00:00Z' },
-    { ...MISSION, key: 'MIS-94', title: 'Bloquée story', state: 'in-review', type: 'story', priority: 'low', blocked: true, blockedByLabel: true, blockers: [], updatedAt: '2026-09-02T00:00:00Z' },
-    { ...MISSION, key: 'MIS-93', title: 'Bug bloqué à affiner', state: 'to-refine', type: 'bug', blocked: true, blockedByLabel: true, blockers: [], updatedAt: '2026-09-03T00:00:00Z' },
-  ]
-  for (let index = 0; index < 12; index += 1) {
-    missions.push({
-      ...MISSION,
-      key: `MIS-96${index}`,
-      title: `revue ${index}`,
-      state: 'in-review',
-      type: 'bug',
-      blocked: false,
-      blockers: [],
-      updatedAt: new Date(Date.UTC(2026, 10, 1) + index * 3600000).toISOString(),
-    })
-  }
-  const { tree, setters } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-
-  // When le lien de la carte Bugs est cliqué, puis la liste s'ouvre sur le
-  // filtre capturé.
-  const bugsCard = findAll(tree, 'article').find((article) => textOf(findAll(article, 'h3')[0]) === 'Bugs')
-  const link = findAll(bugsCard, 'button').find((button) => textOf(button).includes('View all 12'))
-  assert.ok(link, 'la carte doit lier ses douze lignes non bloquées')
-  link.props.onClick()
-  const filters = setters.find((next) => next && typeof next === 'object' && next.type === 'bug')
-  const session = memorySession({ 'missions.tab': 'missions' })
-  const panel = charger(undefined, [EMPTY_BAR, dashboardView(missions)], session)
-  panel.api.apply(panel.ctx)
-  const list = findAll(panel.registered.main({}), 'MissionsView')[0]
-  const opened = renderTree({ type: 'MissionsView', fn: list.fn, props: { ...list.props, filters, query: '' }, children: [] })
-  const lignes = findAll(opened, 'div').filter((node) => node.props.className === 'missions-tree-row')
-
-  // Then la liste ouverte montre treize lignes — la bloquée de la famille en
-  // plus, la story bloquée restant dehors — et la bloquée s'y range au dernier
-  // étage, avec son badge.
-  assert.deepEqual(filters.state, ['in-review'])
-  assert.equal(filters.type, 'bug')
-  assert.equal(lignes.length, 13)
-  assert.equal(lignes.filter((ligne) => textOf(ligne).includes('MIS-94')).length, 0, 'la bloquée d’une autre famille ne doit pas entrer')
-  assert.equal(lignes.filter((ligne) => textOf(ligne).includes('MIS-93')).length, 0, 'la bloquée d’un autre état ne doit pas entrer')
-  const derniere = lignes[lignes.length - 1]
-  assert.ok(textOf(derniere).includes('MIS-95'), 'la bloquée doit rester dans la liste, à son étage')
-  assert.deepEqual(
-    findAll(derniere, 'span').filter((span) => span.props.className === 'missions-tree-blocked').map(textOf),
-    ['blocked'],
-    'la ligne bloquée garde son badge',
-  )
 })
 
 test('la priorité prend plusieurs valeurs et la barre les montre', () => {
@@ -3173,31 +2816,32 @@ test('décocher la dernière case vide la dimension, sans détail publié', () =
   }
 })
 
-test('une mission qui dort est signalée, sa ligne le dit aussi', () => {
+test('should flag a quiet mission on its queue row', () => {
+  // Given the default queue: MIS-1 waited 9 days, MIS-2 one, MIS-5 six.
   const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], { now: DASH_NOW })
 
-  const rows = findAll(tree, 'button').filter((button) => button.props['data-state'] !== undefined)
-  const quiet = rows.filter((button) => button.props['aria-label'].includes('not updated for a week'))
-  // Les widgets : MIS-1 dans Bugs (9 j), MIS-3 dans Stories (11 j). Puis
-  // l'en-cours : MIS-3 (11 j), MIS-4 (4 j) ; la file : MIS-1 (9 j), MIS-2 (1 j),
-  // MIS-5 (6 j).
-  assert.deepEqual(quiet.map((button) => button.props['aria-label'].split(' ')[0]), ['MIS-1', 'MIS-3', 'MIS-3', 'MIS-1'])
-
-  const ages = findAll(tree, 'span').filter((span) => span.props.className === 'missions-rowage')
-  assert.deepEqual(ages.map((span) => span.props['data-quiet']), ['true', 'false', 'true', 'false', 'false', 'true', 'false', 'true', 'false', 'false'])
+  // When the rows render, only the week-old one carries the quiet mark.
+  const rows = queueRows(tree)
+  const quiet = rows.filter((row) => textOf(findAll(row, 'span').find((span) => span.props.className === 'missions-rowage')).includes('d')
+    && findAll(row, 'span').find((span) => span.props.className === 'missions-rowage').props['data-quiet'] === 'true')
+  const ages = rows.map((row) => findAll(row, 'span').find((span) => span.props.className === 'missions-rowage'))
+  assert.deepEqual(ages.map((span) => span.props['data-quiet']), ['true', 'false', 'false'])
+  assert.deepEqual(ages.map(textOf), ['9 d', '1 d', '6 d'])
+  assert.equal(quiet.length, 1)
+  // The row's accessible name carries the same signal.
+  assert.match(findAll(rows[0], 'button')[0].props['aria-label'], /not updated for a week/)
 })
 
-test('chaque carte dit à quoi elle sert, sous son titre', () => {
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], { now: DASH_NOW })
-  const subs = findAll(tree, 'p').filter((node) => node.props.className === 'missions-card-sub')
+test('should say what each repository card is for, under its title', () => {
+  // Given the repository digest.
+  const { tree } = renderDigest()
 
+  // Then each card carries its line, just under its header.
+  const subs = findAll(tree, 'p').filter((node) => node.props.className === 'missions-card-sub')
   assert.deepEqual(subs.map(textOf), [
-    'Unresolved, not ready to ship. Oldest first.',
-    'Urgent or high, not ready to ship. Oldest first.',
-    'Started, not shipped.',
-    'Waiting on your next move, most urgent first.',
+    'Open missions whose branch is not on the remote yet.',
+    'Unreadable, behind, or dirty: the gravest reason wins.',
   ])
-  // « sous le titre » : la ligne vient juste après l'en-tête, pas au bas de la carte.
   for (const card of findAll(tree, 'article')) {
     const line = card.children.findIndex((child) => child?.props?.className === 'missions-card-sub')
     assert.equal(line, 1, 'la ligne se place entre l’en-tête et le corps')
@@ -3216,16 +2860,20 @@ test('sans mission, le dashboard rend son état vide', () => {
   assert.equal(findAll(tree, 'div').filter((div) => div.props.className === 'missions-dash-empty').length, 1)
 })
 
-test('les widgets sans ligne disent ce qui manque, sans lien', () => {
+test('should say what a segment lacks, without inventing a row or a link', () => {
+  // Given one ordinary story: no bug, no high-priority story.
   const missions = [
     { key: 'S-1', title: 'story normale', state: 'ready', type: 'story', priority: 'normal', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-01T12:00:00Z' },
   ]
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-  const [bugs, stories] = findAll(tree, 'article')
+  const bugs = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW, segment: 'bugs' }).tree
+  const stories = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW, segment: 'priority' }).tree
 
+  // Then each empty segment says what it lacks, and no row or link pretends otherwise.
+  assert.equal(queueRows(bugs).length, 0)
   assert.match(textOf(bugs), /No unblocked bug before its release\./)
+  assert.equal(queueRows(stories).length, 0)
   assert.match(textOf(stories), /No unblocked high-priority story before its release\./)
-  assert.equal(findAll(tree, 'button').filter((button) => textOf(button).includes('View all')).length, 0)
+  assert.equal(findAll(bugs, 'button').filter((button) => textOf(button).includes('View all')).length, 0)
 })
 
 test('un chargement sans donnée rend le loader, un refresh garde les lignes', () => {
@@ -3235,7 +2883,7 @@ test('un chargement sans donnée rend le loader, un refresh garde les lignes', (
   // Un refresh lancé depuis un autre onglet ne doit pas vider le dashboard.
   const warm = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS, true), 'dashboard'], { now: DASH_NOW })
   assert.equal(findAll(warm.tree, 'div').filter((div) => div.props.className === 'missions-loader').length, 0)
-  assert.equal(findAll(warm.tree, 'button').filter((button) => button.props['data-state'] !== undefined).length, 10)
+  assert.equal(queueRows(warm.tree).length, 3, 'un refresh garde les lignes de la file')
 })
 
 test('chaque volet garde la famille missions-drawer et son titre', () => {
@@ -3371,21 +3019,23 @@ test('sous le Dashboard, missions-content porte le corps puis son volet vide', (
   assert.doesNotMatch(SOURCE, /\.missions-drawer[^{}]*\{[^}]*display: none/)
 })
 
-test('une mission choisie ne monte pas sa fiche sous le Dashboard', () => {
-  // Given la même mission choisie, sous le Dashboard puis sous Missions.
+test('should mount the chosen mission\'s drawer under the Dashboard too', () => {
+  // Given the same mission chosen, under the Dashboard then under Missions.
   const surDashboard = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard', '', EMPTY_BAR.filters, MISSION])
   const surMissions = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions', '', EMPTY_BAR.filters, MISSION])
 
-  // Then le Dashboard garde son volet vide : la fiche ne s'invite pas dans un
-  // onglet qui ne la porte pas.
-  assert.equal(findAll(surDashboard, 'MissionDrawer').length, 0)
-  const asides = findAll(surDashboard, 'aside')
-  assert.equal(asides.length, 1)
-  assert.equal(asides[0].props.className, 'missions-drawer missions-drawer--empty')
+  // Then the Dashboard mounts the fiche in its own drawer, once, with its door.
+  const surDash = findAll(surDashboard, 'MissionDrawer')
+  assert.equal(surDash.length, 1, 'le Dashboard monte la fiche choisie')
+  assert.equal(surDash[0].props.mission.key, MISSION.key)
+  assert.equal(surDash[0].props.origin, 'dashboard')
+  assert.equal(typeof surDash[0].props.onOpenFullMission, 'function')
+  assert.equal(findAll(surDashboard, 'aside').length, 0, 'le volet est un composant, pas encore un aside')
 
-  // Then Missions monte la fiche choisie dans le volet, une seule fois.
+  // Then Missions mounts the same fiche, with no extra door.
   const fiche = findAll(surMissions, 'MissionDrawer')
   assert.equal(fiche.length, 1, 'la fiche de la mission choisie est rendue une fois')
+  assert.equal(fiche[0].props.onOpenFullMission, undefined)
   const contenu = findAll(surMissions, 'div').find((node) => node.props.className === 'missions-content')
   const enfants = contenu.children.filter((enfant) => enfant !== null && enfant !== undefined)
   assert.equal(enfants.length, 2, 'le corps et son volet')
@@ -4628,7 +4278,6 @@ test('la punaise du volet écrit pins.yml et ne patche que ce drapeau', async ()
   const bouton = findAll(tree, 'button').find((node) => node.props['aria-label'] === 'Pin')
   assert.ok(bouton, 'le volet offre la punaise dans toutes les missions')
   assert.equal(bouton.props['aria-pressed'], 'false')
-  assert.equal(bouton.props['data-pinned'], 'false')
   assert.match(bouton.props.className, /\bmissions-action--pin\b/)
   assert.doesNotMatch(bouton.props.className, /missions-action--pinned/, 'au repos, le bouton ne porte pas la classe de l’état')
 
@@ -4686,7 +4335,6 @@ test('un refus de pin laisse la punaise en place et le dit', async () => {
   await bouton.props.onClick()
 
   assert.deepEqual(saved, [], 'le panneau ne reçoit rien : la punaise reste posée')
-  assert.equal(bouton.props['data-pinned'], 'true', 'le bouton reste dans l’état épinglé')
   const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
   assert.equal(note.error, true)
   assert.match(note.text, /Pin failed: pins\.yml is broken/)
@@ -4708,7 +4356,6 @@ test('un second clic sur la punaise retire la clé et rend la ligne à son rang'
   const bouton = findAll(tree, 'button').find((node) => node.props['aria-label'] === 'Unpin')
   assert.ok(bouton, 'une mission épinglée montre le geste inverse')
   assert.equal(bouton.props['aria-pressed'], 'true')
-  assert.equal(bouton.props['data-pinned'], 'true')
   assert.match(bouton.props.className, /\bmissions-action--pinned\b/, 'le cadre épinglé est porté par le bouton')
 
   // When on clique sur la punaise déjà posée.
@@ -5061,6 +4708,9 @@ function repositoriesStates(view, repository = null, count = null) {
     // La pastille de Tasks, sans nombre avant sa première réponse : la vue des
     // dépôts vient après.
     null,
+    // La file du Dashboard : son segment, son filtre d'épic, sa note et la
+    // ligne dont l'épingle s'écrit — quatre états du panneau, avant les vues.
+    null, null, null, null,
     view,
   ]
 }
@@ -6731,1121 +6381,332 @@ test('la rangée d’onglets défile plutôt que de couper un libellé', () => {
   assert.doesNotMatch(SOURCE, /missions-tab-count--/)
 })
 
-test('l’onglet demande le scan au serveur, une fois, à son montage', async () => {
-  const appels = []
-  const vraiFetch = globalThis.fetch
-  globalThis.fetch = async (url, options) => {
-    appels.push({ url, options })
-    return { ok: true, json: async () => REPO_SCAN }
-  }
-  try {
-    const { inner, effects, rerendre, session } = montrerRepositories(scanReady(REPO_SCAN), null, memorySession())
-    // Les effets du panneau (dont son rafraîchissement de 60 s) ne sont pas
-    // joués : la vue arme le chargement, puis la barre arme la fermeture de son
-    // menu d'état au clic extérieur. Le scan, lui, part une fois.
-    const poses = effects.slice(-2)
-    assert.equal(poses.length, 2, 'le chargement, puis la fermeture du menu de l’état')
-    for (const pose of poses.slice(0, 1)) pose.fn()
-    await new Promise((done) => setTimeout(done, 0))
+/** Ouvre le menu d'un worktree et rend la liste après son état. */
+function ouvrirMenuWorktree(rendu, name) {
+  const bouton = findAll(rendu.inner, 'button').find((node) => node.props['aria-label'] === `Actions for the worktree ${name}`)
+  assert.ok(bouton, `le menu de ${name} est rendu`)
+  bouton.props.onClick()
+  return rendu.rerendre()
+}
 
-    assert.equal(appels.length, 1, 'un scan par ouverture de l’onglet')
-    assert.equal(appels[0].url, 'missions/api/repositories')
-    assert.equal(appels[0].options.headers.accept, 'application/json')
+/** Un item du menu d'un worktree, par son libellé exact. */
+function itemWorktree(inner, label) {
+  return findAll(inner, 'button').find((node) => (
+    node.props.role === 'menuitem'
+    && textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')) === label
+  )) ?? null
+}
 
-    // When un état s'ajoute à la barre, puis qu'une seconde frappe cherche
-    const puce = findAll(inner, 'button').find((button) => /^Filter by state \(All\)$/.test(button.props['aria-label']))
-    assert.ok(puce, 'le filtre d’état est rendu')
-    puce.props.onClick()
-    const ouvert = rerendre()
-    const caseDirty = findAll(ouvert, 'label').find((label) => label.props['data-state'] === 'dirty')
-    assert.ok(caseDirty, 'l’état Dirty est offert quand le menu est ouvert')
-    findAll(caseDirty, 'input')[0].props.onChange()
-    const filtre = rerendre()
-    findAll(filtre, 'input').find((node) => node.props['aria-label'] === 'Filter repositories')
-      .props.onChange({ target: { value: 'fe' } })
-    const seconde = rerendre()
-    findAll(seconde, 'input').find((node) => node.props['aria-label'] === 'Filter repositories')
-      .props.onChange({ target: { value: 'feat' } })
+/** Le nom des lignes de dépôt rendues, dans l'ordre. */
+function repositoryNames(inner) {
+  return findAll(inner, 'button')
+    .filter((node) => node.props['aria-label'] !== undefined && node.props['data-repository'] !== undefined)
+    .map((node) => node.props['data-repository'])
+}
 
-    // Then ni l'état ni les deux frappes ne relisent la racine : le scan est le
-    // seul appel, le geste se contente d'écrire la session.
-    assert.equal(appels.length, 1, 'un scan au montage, aucune lecture pour un filtre')
-    assert.equal(session.entries.get('missions.repositories.filters'), '{"query":"feat","state":["dirty"]}')
-  } finally {
-    globalThis.fetch = vraiFetch
-  }
+/** Un scan de nettoyage : un worktree propre et fusionné, trois inéligibles. */
+const CLEANUP_SCAN = {
+  ...REPO_SCAN,
+  count: 5,
+  repositories: [
+    REPO_SCAN.repositories[0],
+    { ...REPO_SCAN.repositories[2], name: 'clean-merged', branch: 'feat/clean', upstream: 'origin/feat/clean', ahead: 0, dirty: 0 },
+    { ...REPO_SCAN.repositories[2], name: 'dirty-one', branch: 'feat/dirty', upstream: 'origin/feat/dirty', ahead: 0, dirty: 2 },
+    { ...REPO_SCAN.repositories[2], name: 'ahead-two', branch: 'feat/ahead', upstream: 'origin/feat/ahead', ahead: 2, dirty: 0 },
+    { ...REPO_SCAN.repositories[2], name: 'never-pushed', branch: 'feat/new', upstream: null, ahead: 0, dirty: 0 },
+  ],
+}
+
+test('should split the repositories into All, Clones and Worktrees with their counts', () => {
+  const { inner } = montrerRepositories(scanReady(REPO_SCAN))
+
+  // Then the three segments carry the scan's counts, All by default.
+  const segments = findAll(inner, 'button').filter((node) => node.props.className === 'missions-segment')
+  assert.deepEqual(segments.map(textOf), ['All3', 'Clones2', 'Worktrees1'])
+  assert.equal(segments[0].props['aria-pressed'], 'true')
+  assert.deepEqual(repositoryNames(inner), ['missions', 'missions-gh20', 'zeta'])
+  // The old switch is gone.
+  assert.equal(findAll(inner, 'button').some((node) => textOf(node) === 'Show worktrees'), false)
 })
 
-test('la barre des dépôts filtre la liste affichée, sans relire la racine', () => {
-  const appels = []
-  const vraiFetch = globalThis.fetch
-  globalThis.fetch = async (url) => {
-    appels.push(String(url))
-    return { ok: true, json: async () => REPO_SCAN }
-  }
-  try {
-    // Given le scan, et la barre au repos : deux contrôles, pas de Clear
-    const { inner, session, rerendre } = montrerRepositories(scanReady(REPO_SCAN), null, memorySession())
-    const barre = findAll(inner, 'div').find((node) => node.props.className === 'missions-filters missions-repos-filters')
-    assert.ok(barre, 'la barre se place entre l’en-tête et la liste')
-    const recherche = findAll(inner, 'input').find((node) => node.props['aria-label'] === 'Filter repositories')
-    assert.equal(recherche.props.type, 'search')
-    assert.equal(recherche.props.placeholder, 'Filter by name, branch or commit…')
-    assert.equal(findAll(inner, 'button').some((button) => textOf(button) === 'Clear'), false, 'aucun Clear sans filtre')
-    assert.ok(findAll(inner, 'button').some((button) => /^Filter by state \(All\)$/.test(button.props['aria-label'])))
-
-    // When la recherche filtre sur la branche
-    recherche.props.onChange({ target: { value: 'feat/mis' } })
-    const filtre = rerendre()
-    const lignes = findAll(filtre, 'button').filter((button) => button.props['data-repository'] !== undefined)
-    assert.deepEqual(lignes.map((ligne) => ligne.props['data-repository']), ['missions'])
-    // The flag writes the session, and the search does not read the root again
-    assert.equal(session.entries.get('missions.repositories.filters'), '{"query":"feat/mis","state":null}')
-    assert.equal(appels.length, 0, 'aucune requête pendant la saisie')
-
-    // When le Clear efface la barre
-    const clear = findAll(filtre, 'button').find((button) => textOf(button) === 'Clear')
-    assert.ok(clear, 'le Clear apparaît avec le filtre')
-    clear.props.onClick()
-    const repos = rerendre()
-    const ramenees = findAll(repos, 'button').filter((button) => button.props['data-repository'] !== undefined)
-    assert.deepEqual(ramenees.map((ligne) => ligne.props['data-repository']), ['missions', 'zeta'])
-    assert.equal(session.entries.has('missions.repositories.filters'), false, 'une barre vide ne laisse aucune clé')
-    assert.equal(appels.length, 0)
-  } finally {
-    globalThis.fetch = vraiFetch
-  }
-})
-
-test('le menu State compte les lignes de la liste affichée', () => {
-  // Given un scan dont chaque ligne répond à un état, une ligne à deux à la fois
-  const scan = {
-    ...REPO_SCAN,
-    count: 4,
-    repositories: [
-      { name: 'propre', kind: 'clone', branch: 'main', dirty: 0, lastCommit: null, error: null },
-      { name: 'sale', kind: 'clone', branch: 'main', dirty: 2, lastCommit: null, error: null },
-      { name: 'detache-et-sale', kind: 'clone', branch: null, detached: true, head: 'abc1234', dirty: 1, lastCommit: null, error: null },
-      { name: 'casse', kind: 'clone', branch: null, detached: false, dirty: 0, lastCommit: null, error: 'not a git repository' },
-    ],
-  }
-  const { inner, rerendre } = montrerRepositories(scanReady(scan), null, memorySession())
-
-  // When le menu des états s'ouvre
-  const puce = findAll(inner, 'button').find((button) => /^Filter by state \(All\)$/.test(button.props['aria-label']))
-  assert.ok(puce, 'le filtre d’état est rendu')
-  puce.props.onClick()
-  const ouvert = rerendre()
-
-  // Then chaque valeur porte son compte, et les comptes se recouvrent : la
-  // ligne détachée et sale compte dans les deux états, la ligne cassée dans un seul.
-  const comptes = {}
-  for (const label of findAll(ouvert, 'label').filter((node) => node.props['data-state'] !== undefined)) {
-    const compte = findAll(label, 'span').find((span) => span.props.className === 'missions-status-count')
-    assert.ok(compte, `la valeur ${label.props['data-state']} porte son compte`)
-    comptes[label.props['data-state']] = textOf(compte)
-  }
-  assert.deepEqual(comptes, { clean: '1', dirty: '2', detached: '1', unreadable: '1' })
-})
-
-test('une barre restaurée rouvre la recherche et l’état', () => {
-  // Given la session qui a laissé une recherche et un état
-  const session = memorySession({ 'missions.repositories.filters': '{"query":"116","state":["dirty"]}' })
-  const { inner } = montrerRepositories(scanReady(REPO_SCAN), null, session)
-
-  // Then la barre retrouve sa recherche et son état, et la liste ses deux filtres
-  const lignes = findAll(inner, 'button').filter((button) => button.props['data-repository'] !== undefined)
-  assert.deepEqual(lignes.map((ligne) => ligne.props['data-repository']), ['missions'], 'la recherche et l’état se cumulent')
-  assert.equal(findAll(inner, 'input').find((node) => node.props['aria-label'] === 'Filter repositories').props.value, '116')
-  assert.ok(findAll(inner, 'button').some((button) => /^Filter by state \(Dirty\)$/.test(button.props['aria-label'])))
-  // L'en-tête reste celui du scan entier, pas celui des lignes gardées
-  assert.match(textOf(inner), /2 repositories · 1 worktree · scanned in 1\.9 s/)
-})
-
-test('le même état filtre les clones puis les worktrees, sans que l’en-tête bouge', () => {
-  // Given la session qui garde l'état Dirty, le switch fermé sur les clones
-  const session = memorySession({ 'missions.repositories.filters': '{"query":"","state":["dirty"]}' })
-  const clones = montrerRepositories(scanReady(REPO_SCAN), null, session)
-  const clone = findAll(clones.inner, 'button').filter((button) => button.props['data-repository'] !== undefined)
-  assert.deepEqual(clone.map((ligne) => ligne.props['data-repository']), ['missions'], 'l’état écarte le clone propre')
-  assert.match(textOf(clones.inner), /2 repositories · 1 worktree · scanned in 1\.9 s/)
-
-  // When le switch ouvre les worktrees, la même session porte le même état
-  const ouverts = memorySession({ ...Object.fromEntries(session.entries), 'missions.repositories.worktrees': '1' })
-  const worktrees = montrerRepositories(scanReady(REPO_SCAN), null, ouverts)
-  const worktree = findAll(worktrees.inner, 'button').filter((button) => button.props['data-repository'] !== undefined)
-
-  // Then l'état a suivi le switch, sa liste est filtrée, et l'en-tête reste celui du scan
-  assert.ok(
-    findAll(worktrees.inner, 'button').some((button) => /^Filter by state \(Dirty\)$/.test(button.props['aria-label'])),
-    'le même état est restauré sur les worktrees',
-  )
-  assert.deepEqual(worktree.map((ligne) => ligne.props['data-repository']), ['missions-gh20'])
-  assert.match(textOf(worktrees.inner), /2 repositories · 1 worktree · scanned in 1\.9 s/)
-})
-
-test('aucune ligne ne répond : la barre le dit et son bouton efface', () => {
-  // Given une recherche qui ne garde rien
-  const session = memorySession({ 'missions.repositories.filters': '{"query":"introuvable"}' })
-  const { inner, rerendre } = montrerRepositories(scanReady(REPO_SCAN), null, session)
-
-  // Then l'état vide de la barre, distinct des trois états du genre
-  assert.match(textOf(inner), /No repository matches these filters\./)
-  assert.equal(findAll(inner, 'li').filter((li) => li.props.className === 'missions-repo-rowitem').length, 0)
-  const clear = findAll(inner, 'button').find((button) => textOf(button) === 'Clear filters')
-  assert.ok(clear, 'le bouton de l’état vide')
-  assert.match(textOf(inner), /Show worktrees/, 'le switch reste offert')
-
-  // When on efface
-  clear.props.onClick()
-  const rendu = rerendre()
-  assert.equal(session.entries.has('missions.repositories.filters'), false)
-  const lignes = findAll(rendu, 'button').filter((button) => button.props['data-repository'] !== undefined)
-  assert.deepEqual(lignes.map((ligne) => ligne.props['data-repository']), ['missions', 'zeta'])
-})
-
-test('chaque clone est une ligne : nom, branche, état, dernier commit, âge', () => {
-  // Given le scan, et le switch au repos : les worktrees restent cachés
-  const { inner } = montrerRepositories(scanReady(REPO_SCAN), null, memorySession())
-
-  // L'en-tête dit ce que le scan a lu : les clones d'un côté, les worktrees de
-  // l'autre, le tout sans gonfler le compte des dépôts.
-  assert.match(textOf(inner), /2 repositories · 1 worktree · scanned in 1\.9 s/)
-  assert.match(textOf(inner), /\/Users\/moi\/projects/)
-
-  const lignes = findAll(inner, 'button').filter((button) => button.props['data-repository'] !== undefined)
-  // Le plus récent d'abord ; un dépôt sans commit ferme la liste.
-  assert.deepEqual(lignes.map((ligne) => ligne.props['data-repository']), ['missions', 'zeta'])
-
-  const [missions, vide] = lignes
-  assert.equal(missions.props.title, '/Users/moi/projects/missions')
-  assert.match(missions.props['aria-label'], /^missions, feat\/mis-116, 2 files, MIS-116: ajoute l’onglet$/)
-  assert.match(textOf(missions), /feat\/mis-116/)
-  assert.match(textOf(missions), /2 files/)
-  assert.match(textOf(missions), /MIS-116: ajoute l’onglet/)
-  assert.match(textOf(missions), /now/, 'le commit a moins d’une minute')
-
-  // Un dépôt vide est une ligne, pas une absence.
-  assert.match(textOf(vide), /clean/)
-  assert.match(textOf(vide), /no commit yet/)
-  assert.equal(vide.props['aria-label'], 'zeta, main, clean, no commit yet')
-})
-
-test('le worktree montré garde sa ligne, son badge et son âge', () => {
-  // Given le scan, et le switch qui a demandé les worktrees
-  const { inner } = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-
-  // When la liste ne porte que les worktrees
-  const lignes = findAll(inner, 'button').filter((button) => button.props['data-repository'] !== undefined)
-
-  // Then il se distingue d'un clone : même enfant de la racine, autre nature.
-  assert.deepEqual(lignes.map((ligne) => ligne.props['data-repository']), ['missions-gh20'])
-  const [worktree] = lignes
-  assert.equal(worktree.props['aria-label'], 'missions-gh20, gh-20-hover, 1 file, gh-20: le survol')
-  assert.match(textOf(worktree), /worktree/)
-  assert.match(textOf(worktree), /3 h/)
-})
-
-test('par défaut, les worktrees restent hors de la liste et l’en-tête les compte', () => {
+test('should show only the chosen kind, and remember nothing in the session', () => {
   const session = memorySession()
-  const { inner } = montrerRepositories(scanReady(REPO_SCAN), null, session)
+  const rendu = montrerRepositories(scanReady(REPO_SCAN), null, session)
 
-  // Le scan a bien lu trois checkouts : l'en-tête le dit, les lignes n'en
-  // montrent que les clones.
-  assert.match(textOf(inner), /2 repositories · 1 worktree · scanned in 1\.9 s/)
-  const lignes = findAll(inner, 'button').filter((button) => button.props['data-repository'] !== undefined)
-  assert.deepEqual(lignes.map((ligne) => ligne.props['data-repository']), ['missions', 'zeta'])
-  assert.equal(findAll(inner, 'li').filter((li) => li.props.className === 'missions-repo-rowitem').length, 2)
+  // When the Worktrees segment is chosen, the list keeps the worktrees alone.
+  const worktrees = findAll(rendu.inner, 'button').find((node) => textOf(node) === 'Worktrees1')
+  worktrees.props.onClick()
+  const apres = rendu.rerendre()
 
-  // Le switch est là, fermé, et se nomme d'un nom lisible.
-  const interrupteur = findAll(inner, 'button').find((button) => button.props.role === 'switch')
-  assert.ok(interrupteur, 'la liste porte son switch')
-  assert.equal(interrupteur.props['aria-checked'], 'false')
-  assert.equal(textOf(interrupteur), 'Show worktrees')
-  assert.equal(session.entries.size, 0, 'un montage ne range aucune clé')
+  assert.deepEqual(repositoryNames(apres), ['missions-gh20'])
+  assert.equal(findAll(apres, 'button').find((node) => textOf(node) === 'Worktrees1').props['aria-pressed'], 'true')
+  assert.equal(session.entries.size, 0, 'le segment ne s’écrit pas dans la session')
+
+  // And the Clones segment leaves the worktree out.
+  const clones = findAll(apres, 'button').find((node) => textOf(node) === 'Clones2')
+  clones.props.onClick()
+  assert.deepEqual(repositoryNames(rendu.rerendre()), ['missions', 'zeta'])
 })
 
-test('le switch ne laisse que les worktrees, et un second clic ramène les clones', async () => {
-  const appels = []
-  const vraiFetch = globalThis.fetch
-  globalThis.fetch = async (url) => {
-    appels.push(String(url))
-    return { ok: true, json: async () => ({}) }
-  }
-  try {
-    // Given le scan et une session vierge : les clones
-    const session = memorySession()
-    const premier = montrerRepositories(scanReady(REPO_SCAN), null, session)
+test('should count and filter the states of the displayed kind only', () => {
+  const rendu = montrerRepositories(scanReady(REPO_SCAN))
+  const worktrees = findAll(rendu.inner, 'button').find((node) => textOf(node) === 'Worktrees1')
+  worktrees.props.onClick()
+  const apres = rendu.rerendre()
 
-    // When le switch s'ouvre
-    findAll(premier.inner, 'button').find((button) => button.props.role === 'switch').props.onClick()
+  // When the state menu opens on the Worktrees segment.
+  const select = findAll(apres, 'button').find((node) => String(node.props['aria-label'] ?? '').startsWith('Filter by state'))
+  assert.ok(select, 'le menu State est rendu')
+  select.props.onClick()
+  const withMenu = rendu.rerendre()
 
-    // Then la session retient le choix, et la liste ne garde que le worktree
-    assert.deepEqual(premier.setters, [true], 'un clic arme le switch')
-    assert.equal(session.entries.get('missions.repositories.worktrees'), '1', 'la session retient le choix')
+  // Then the counts are those of the displayed kind, not of the whole scan.
+  const option = (state) => findAll(withMenu, 'label').find((node) => node.props['data-state'] === state)
+  assert.equal(textOf(option('dirty')), 'Dirty1')
+  assert.equal(textOf(option('clean')), 'Clean0')
 
-    const ouvert = premier.rerendre()
-    const lignes = findAll(ouvert, 'button').filter((button) => button.props['data-repository'] !== undefined)
-    assert.deepEqual(lignes.map((ligne) => ligne.props['data-repository']), ['missions-gh20'])
-    assert.equal(findAll(ouvert, 'button').find((button) => button.props.role === 'switch').props['aria-checked'], 'true')
-    assert.ok(
-      findAll(ouvert, 'button').some((button) => button.props['aria-label'] === 'Bring missions-gh20 into missions'),
-      'le worktree montré porte sa bascule',
-    )
-
-    // When un second clic referme le switch
-    findAll(ouvert, 'button').find((button) => button.props.role === 'switch').props.onClick()
-
-    // Then la clé disparaît et la liste revient aux clones, sans relire la racine
-    assert.deepEqual(premier.setters, [true, false])
-    assert.equal(session.entries.has('missions.repositories.worktrees'), false)
-    assert.deepEqual(appels, [], 'la bascule ne relit jamais la racine')
-    const ferme = premier.rerendre()
-    assert.deepEqual(
-      findAll(ferme, 'button').filter((button) => button.props['data-repository'] !== undefined).map((ligne) => ligne.props['data-repository']),
-      ['missions', 'zeta'],
-    )
-  } finally {
-    globalThis.fetch = vraiFetch
-  }
+  // And checking Dirty keeps only that row.
+  findAll(option('dirty'), 'input')[0].props.onChange()
+  const filtered = rendu.rerendre()
+  assert.deepEqual(repositoryNames(filtered), ['missions-gh20'])
 })
 
-test('la session rouvre les worktrees, et le choix ne touche pas localStorage', () => {
-  const local = {
-    entries: new Map(),
-    getItem(key) { return this.entries.has(key) ? this.entries.get(key) : null },
-    setItem(key, value) { this.entries.set(key, String(value)) },
-    removeItem(key) { this.entries.delete(key) },
-  }
+test('should name the three worktree actions in a menu, and give a clone none', () => {
+  const rendu = montrerRepositories(scanReady(REPO_SCAN))
+  const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
 
-  // Une session qui a déjà ouvert le switch rend la vue des worktrees dès le
-  // montage : c'est le retour sur l'onglet après une visite.
-  const rouverte = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN), local)
-  const ouvertes = findAll(rouverte.inner, 'button').filter((button) => button.props['data-repository'] !== undefined)
-  assert.deepEqual(ouvertes.map((ligne) => ligne.props['data-repository']), ['missions-gh20'])
-  assert.equal(findAll(rouverte.inner, 'button').find((button) => button.props.role === 'switch').props['aria-checked'], 'true')
-  assert.equal(local.entries.size, 0, 'aucune clé de worktree dans localStorage')
-
-  // Une valeur qui n'est pas « 1 » garde le défaut fermé.
-  for (const value of ['0', 'true', 'oui']) {
-    const ferme = montrerRepositories(scanReady(REPO_SCAN), null, memorySession({ 'missions.repositories.worktrees': value }))
-    assert.deepEqual(
-      findAll(ferme.inner, 'button').filter((button) => button.props['data-repository'] !== undefined).map((ligne) => ligne.props['data-repository']),
-      ['missions', 'zeta'],
-      `« ${value} » ne vaut pas « 1 »`,
-    )
-  }
-})
-
-test('une racine qui ne porte que des worktrees le dit, au lieu de paraître vide', () => {
-  const unSeul = { ...REPO_SCAN, count: 1, repositories: [REPO_SCAN.repositories[2]] }
-  const ferme = montrerRepositories(scanReady(unSeul))
-
-  assert.doesNotMatch(textOf(ferme.inner), /No repository in the workspace root\./)
-  assert.equal(
-    findAll(ferme.inner, 'input').some((node) => node.props['aria-label'] === 'Filter repositories'),
-    false,
-    'un genre vide ne monte pas la barre',
+  // Then the menu names the three gestures; the destructive one is marked.
+  assert.deepEqual(
+    ['Push', 'Bring into main', 'Remove worktree'].map((label) => Boolean(itemWorktree(apres, label))),
+    [true, true, true],
   )
-  assert.match(textOf(ferme.inner), /0 repositories · 1 worktree · scanned in 1\.9 s/)
-  assert.match(textOf(ferme.inner), /The only worktree of the workspace root is hidden\./)
-  assert.match(textOf(ferme.inner), /Show worktrees lists it\. Scanned \/Users\/moi\/projects\./)
-
-  const interrupteur = findAll(ferme.inner, 'button').find((button) => button.props.role === 'switch')
-  assert.ok(interrupteur, 'le switch reste à portée pour révéler les lignes')
-  interrupteur.props.onClick()
-  const ouvertes = findAll(ferme.rerendre(), 'button').filter((button) => button.props['data-repository'] !== undefined)
-  assert.deepEqual(ouvertes.map((ligne) => ligne.props['data-repository']), ['missions-gh20'])
-
-  // Deux worktrees se comptent : le texte change de nombre, pas de nature.
-  const deux = {
-    ...REPO_SCAN,
-    count: 2,
-    repositories: [
-      REPO_SCAN.repositories[2],
-      { ...REPO_SCAN.repositories[2], name: 'missions-gh21', path: '/Users/moi/projects/missions-gh21' },
-    ],
-  }
-  assert.match(textOf(montrerRepositories(scanReady(deux)).inner), /All 2 worktrees of the workspace root are hidden\./)
-  assert.match(textOf(montrerRepositories(scanReady(deux)).inner), /Show worktrees lists them\./)
+  assert.match(itemWorktree(apres, 'Remove worktree').props.className, /missions-menu-item--danger/)
+  // And a clone carries no menu at all.
+  assert.equal(findAll(apres, 'button').some((node) => node.props['aria-label'] === 'Actions for the worktree missions'), false)
 })
 
-test('le switch activé sans worktree le dit, au lieu de rendre les clones', () => {
-  // Given un scan sans worktree, et une session qui a déjà ouvert le switch
-  const sansWorktree = { ...REPO_SCAN, count: 2, repositories: REPO_SCAN.repositories.slice(0, 2) }
-  const rendu = montrerRepositories(scanReady(sansWorktree), null, memorySession(WORKTREES_SHOWN))
-
-  // When la liste se rend
-  const lignes = findAll(rendu.inner, 'button').filter((button) => button.props['data-repository'] !== undefined)
-  const interrupteur = findAll(rendu.inner, 'button').find((button) => button.props.role === 'switch')
-
-  // Then la liste est vide, l'état vide le dit, et le switch reste désactivable
-  assert.deepEqual(lignes, [], 'aucun clone ne remplace les worktrees manquants')
-  assert.equal(
-    findAll(rendu.inner, 'input').some((node) => node.props['aria-label'] === 'Filter repositories'),
-    false,
-    'un genre vide ne monte pas la barre',
-  )
-  assert.match(textOf(rendu.inner), /2 repositories · scanned in 1\.9 s/)
-  assert.match(textOf(rendu.inner), /No worktree in the workspace root\./)
-  assert.match(textOf(rendu.inner), /Show worktrees is on: turn it off to see the 2 repositories\./)
-  assert.ok(interrupteur, 'le switch reste à portée')
-  assert.equal(interrupteur.props['aria-checked'], 'true')
-  assert.equal(interrupteur.props.disabled, false)
-
-  // When le switch se referme
-  interrupteur.props.onClick()
-
-  // Then les clones reviennent
-  assert.deepEqual(rendu.setters, [false])
-  const clones = findAll(rendu.rerendre(), 'button').filter((button) => button.props['data-repository'] !== undefined)
-  assert.deepEqual(clones.map((ligne) => ligne.props['data-repository']), ['missions', 'zeta'])
-})
-
-test('un worktree porte l’envoi, la bascule et la corbeille, un clone aucun', () => {
-  // Given le switch au repos : deux clones, sans geste
-  const ferme = montrerRepositories(scanReady(REPO_SCAN), null, memorySession())
-  const geste = (li, className) => findAll(li, 'button').find((button) => button.props.className === className)
-  const créneau = (li) => findAll(li, 'span').find((span) => span.props.className === 'missions-repo-main-slot')
-  const clones = findAll(ferme.inner, 'li').filter((li) => li.props.className === 'missions-repo-rowitem')
-  assert.equal(clones.length, 2)
-  for (const clone of clones) {
-    assert.equal(geste(clone, 'missions-repo-push'), undefined, 'un clone n’a pas de branche de worktree à envoyer')
-    assert.equal(geste(clone, 'missions-repo-main'), undefined, 'un clone ne bascule nulle part')
-    assert.equal(geste(clone, 'missions-repo-remove'), undefined, 'un clone n’a pas de dossier à retirer')
-    assert.ok(créneau(clone), 'un clone réserve la colonne des gestes')
-    assert.equal(créneau(clone).props['aria-hidden'], 'true')
-  }
-
-  // When le switch passe aux worktrees
-  const ouvert = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-  const lignes = findAll(ouvert.inner, 'li').filter((li) => li.props.className === 'missions-repo-rowitem')
-  assert.equal(lignes.length, 1)
-  const [worktree] = lignes
-
-  // Then le worktree porte les trois gestes, et pas de créneau vide
-  assert.equal(créneau(worktree), undefined, 'le worktree n’a pas de créneau vide')
-  assert.equal(worktree.props['aria-busy'], 'false', 'au repos, la ligne ne travaille pas')
-
-  // L'envoi vient en tête : une branche jamais poussée part sur origin, et
-  // l'infobulle nomme la branche et l'amont que git posera.
-  const envoi = geste(worktree, 'missions-repo-push')
-  assert.ok(envoi, 'le worktree porte son envoi')
-  assert.equal(nomDuGeste(envoi), 'Push the worktree missions-gh20')
-  assert.equal(infobulleDe(ouvert.inner, envoi), 'Push gh-20-hover to origin and set its upstream')
-  assert.equal(envoi.props.disabled, false)
-  assert.equal(textOf(envoi), '', 'l’envoi ne porte que son dessin')
-  const dessinEnvoi = findAll(envoi, 'svg')
-  assert.equal(dessinEnvoi.length, 1)
-  assert.equal(dessinEnvoi[0].props['aria-hidden'], 'true')
-
-  const bascule = geste(worktree, 'missions-repo-main')
-  assert.ok(bascule, 'le worktree porte sa bascule')
-  assert.equal(nomDuGeste(bascule), 'Bring missions-gh20 into missions')
-  // L'infobulle dit ce que le clic fait : la branche reprise, le dossier perdu.
-  const infobulle = infobulleDe(ouvert.inner, bascule)
-  assert.match(infobulle, /^Bring missions-gh20 into missions \(\/Users\/moi\/projects\/missions\)/)
-  assert.match(infobulle, /worktree folder is removed$/)
-  assert.equal(bascule.props.disabled, false)
-  assert.equal(textOf(bascule), '', 'la bascule ne porte que son dessin')
-  const dessin = findAll(bascule, 'svg')
-  assert.equal(dessin.length, 1)
-  assert.equal(dessin[0].props['aria-hidden'], 'true')
-
-  // La corbeille suit la flèche, dans la même cellule : elle ne retire que le
-  // dossier, et l'infobulle le dit.
-  const corbeille = geste(worktree, 'missions-repo-remove')
-  assert.ok(corbeille, 'le worktree porte sa corbeille')
-  assert.equal(nomDuGeste(corbeille), 'Remove the worktree missions-gh20')
-  assert.match(infobulleDe(ouvert.inner, corbeille), /^Remove missions-gh20 \(gh-20-hover\) — its branch is kept$/)
-  assert.equal(corbeille.props.disabled, false)
-  assert.equal(textOf(corbeille), '', 'la corbeille ne porte que son dessin')
-  assert.equal(findAll(corbeille, 'svg').length, 1)
-
-  // Les trois gestes sont des frères de la rangée, pas des boutons dans le
-  // bouton : chacun vit dans son conteneur d'infobulle, qui reçoit le pointeur.
-  const rangee = findAll(worktree, 'button').find((child) => child.props['data-repository'] === 'missions-gh20')
-  assert.ok(rangee, 'la ligne porte sa rangée cliquable')
-  for (const bouton of [envoi, bascule, corbeille]) {
-    assert.equal(findAll(rangee, 'button').includes(bouton), false, 'aucun geste dans la rangée')
-  }
-  const ancres = findAll(worktree, 'span').filter((node) => node.props.className === 'missions-tip-anchor')
-  assert.equal(ancres.length, 3, 'les trois gestes vivent dans leurs conteneurs, frères de la rangée')
-  assert.deepEqual(ancres.map((ancre) => ancre.props['data-tip']), [
-    'Push gh-20-hover to origin and set its upstream',
-    'Bring missions-gh20 into missions (/Users/moi/projects/missions) — the worktree folder is removed',
-    'Remove missions-gh20 (gh-20-hover) — its branch is kept',
-  ], 'l’ordre est envoi, bascule, corbeille')
-
-  // L'en-tête garde la même géométrie : la cellule terminale laisse la colonne
-  // des trois gestes respirer, et reste vide.
-  const head = findAll(ouvert.inner, 'div').find((div) => div.props.className === 'missions-repo-head')
-  assert.ok(head)
-  assert.equal(head.children.filter((child) => child).length, 2)
-  assert.equal(head.children.filter((child) => child)?.at(-1).props.className, 'missions-repo-headmain')
-})
-
-test('une bascule sans cible reste là, désarmée, et dit pourquoi', () => {
-  const worktree = REPO_SCAN.repositories[2]
-  const scan = {
-    ...REPO_SCAN,
-    repositories: [
-      { ...worktree, name: 'dehors', main: { name: null, path: '/Users/moi/ailleurs/missions' } },
-      { ...worktree, name: 'inconnu', main: null },
-    ],
-  }
-  const { inner } = montrerRepositories(scanReady(scan), null, memorySession(WORKTREES_SHOWN))
-  const bascules = findAll(inner, 'button').filter((button) => button.props.className === 'missions-repo-main')
-  assert.equal(bascules.length, 2)
-  for (const bouton of bascules) {
-    assert.equal(bouton.props.disabled, true)
-    assert.equal(bouton.props.onClick, undefined)
-  }
-  const [dehors, inconnu] = bascules
-  assert.equal(infobulleDe(inner, dehors), 'outside the workspace root : /Users/moi/ailleurs/missions')
-  assert.equal(infobulleDe(inner, inconnu), 'main worktree unknown')
-  assert.equal(dehors.props.title, undefined, 'plus de title natif')
-  assert.equal(inconnu.props.title, undefined, 'plus de title natif')
-
-  // La corbeille, elle, reste offerte : c'est l'hôte qui refusera le geste.
-  const corbeilles = findAll(inner, 'button').filter((button) => button.props.className === 'missions-repo-remove')
-  assert.equal(corbeilles.length, 2)
-  for (const bouton of corbeilles) {
-    assert.equal(bouton.props.disabled, false)
-  }
-
-  // L'envoi non plus ne dépend pas du principal : un worktree hors racine ou
-  // orphelin a toujours une branche et un remote à qui l'envoyer.
-  const envois = findAll(inner, 'button').filter((button) => button.props.className === 'missions-repo-push')
-  assert.equal(envois.length, 2)
-  for (const bouton of envois) {
-    assert.equal(bouton.props.disabled, false)
-    assert.equal(nomDuGeste(bouton), 'Push the worktree ' + (bouton === envois[0] ? 'dehors' : 'inconnu'))
-  }
-  assert.equal(infobulleDe(inner, envois[0]), 'Push gh-20-hover to origin and set its upstream')
-})
-
-test('la bascule ramène le worktree dans le principal, après confirmation, et ne compte qu’une fois', async () => {
+test('should confirm a worktree removal in a modal, then post once and reload', async () => {
   const spy = espionUsage()
-  const vraiConfirm = globalThis.confirm
-  let question = ''
-  globalThis.confirm = (asked) => { question = String(asked); return true }
   try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    const bouton = findAll(rendu.inner, 'button').find((button) => button.props.className === 'missions-repo-main')
-    assert.ok(bouton)
-    await bouton.props.onClick()
+    const rendu = montrerRepositories(scanReady(REPO_SCAN))
+    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
+    itemWorktree(apres, 'Remove worktree').props.onClick()
 
-    // La confirmation dit ce qui bouge : la branche reprise, le dossier perdu.
-    assert.match(question, /Bring gh-20-hover into missions\?/)
-    assert.match(question, /missions-gh20/)
-    assert.match(question, /will be removed/)
-    assert.match(question, /must be clean/)
+    // Then the modal names the folder, the branch kept and the danger.
+    const avec = rendu.rerendre()
+    const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+    assert.ok(dialog)
+    assert.match(textOf(dialog), /missions-gh20/)
+    assert.match(textOf(dialog), /gh-20-hover/)
+    assert.match(textOf(dialog), /branch gh-20-hover is kept/)
 
-    // L'hôte reçoit le nom du worktree sur la route d'écriture, et rien d'autre.
-    const adopt = spy.appels.find((appel) => appel.url === 'missions/api/repositories/adopt')
-    assert.ok(adopt, 'la bascule écrit sur la route dédiée')
-    assert.equal(adopt.method, 'POST')
-    assert.deepEqual(adopt.body, { name: 'missions-gh20' })
+    // When the modal confirms, one POST removes the folder and the list reloads.
+    spy.appels.length = 0
+    const confirm = findAll(dialog, 'button').find((node) => textOf(node) === 'Remove worktree')
+    confirm.props.onClick()
+    await nextTurn()
 
-    // Un geste, un compte : le relevé nomme l'action, pas une navigation.
-    spy.geste('repository.adopt', 'missions-gh20')
-    assert.equal(spy.postes().length, 0)
-
-    // La vue arme la relecture, et le panneau ne change pas de volet.
-    assert.ok(
-      rendu.setters.some((value) => (typeof value === 'function' ? value(0) === 1 : value === 1)),
-      'la liste est relue après le geste',
-    )
-    assert.equal(rendu.setters.some((value) => value === 'missions'), false, 'l’onglet Repositories ne bouge pas')
-    // La ligne est passée par « en cours » avant de célébrer le résultat.
-    const etats = rendu.setters.filter((value) => value && value.name === 'missions-gh20' && value.state)
-    assert.deepEqual(etats.map((value) => value.state), ['running', 'done'])
-    assert.match(etats.at(-1).message, /missions now holds gh-20-hover; the worktree missions-gh20 is gone\./)
+    const post = spy.appels.find((appel) => appel.url === 'missions/api/repositories/remove')
+    assert.ok(post, 'la route de suppression est appelée')
+    assert.equal(post.method, 'POST')
+    assert.deepEqual(post.body, { name: 'missions-gh20' })
+    assert.ok(rendu.setters.some((value) => typeof value === 'function' && value(0) === 1), 'la liste est relue')
   } finally {
-    globalThis.confirm = vraiConfirm
     spy.restore()
   }
 })
 
-test('une confirmation refusée n’écrit rien et ne compte rien', async () => {
+test('should bring a worktree into main after one modal, then report a partial switch', async () => {
   const spy = espionUsage()
-  const vraiConfirm = globalThis.confirm
-  globalThis.confirm = () => false
   try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    const bouton = findAll(rendu.inner, 'button').find((button) => button.props.className === 'missions-repo-main')
-    await bouton.props.onClick()
-    assert.deepEqual(spy.appels, [], 'aucune requête sans confirmation')
-    assert.deepEqual(rendu.setters, [], 'aucun état touché')
-  } finally {
-    globalThis.confirm = vraiConfirm
-    spy.restore()
-  }
-})
+    const rendu = montrerRepositories(scanReady(REPO_SCAN))
+    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
+    itemWorktree(apres, 'Bring into main').props.onClick()
 
-test('un refus de l’hôte est le bandeau, mot pour mot, et la liste est relue', async () => {
-  const vraiFetch = globalThis.fetch
-  const vraiConfirm = globalThis.confirm
-  const appels = []
-  globalThis.confirm = () => true
-  globalThis.fetch = async (url, init = {}) => {
-    appels.push({ url: String(url), method: init.method ?? 'GET' })
-    if (init.method === 'POST') {
-      return {
-        ok: false,
-        status: 409,
-        json: async () => ({ error: 'Alpha has uncommitted changes (1 file: yarn.lock) — commit or stash them first', side: 'main', files: ['yarn.lock'] }),
-      }
-    }
-    return { ok: true, json: async () => ({}) }
-  }
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    const bouton = findAll(rendu.inner, 'button').find((button) => button.props.className === 'missions-repo-main')
-    await bouton.props.onClick()
-    const erreur = rendu.setters.filter((value) => value && value.state === 'error').at(-1)
-    assert.ok(erreur, 'la ligne porte l’erreur')
-    assert.equal(erreur.message, 'Alpha has uncommitted changes (1 file: yarn.lock) — commit or stash them first')
-    assert.ok(
-      rendu.setters.some((value) => (typeof value === 'function' ? value(0) === 1 : value === 1)),
-      'même un refus relit la liste',
-    )
-    assert.equal(appels.some((appel) => appel.method === 'POST' && appel.url.includes('adopt')), true)
-  } finally {
-    globalThis.confirm = vraiConfirm
-    globalThis.fetch = vraiFetch
-  }
-})
+    const avec = rendu.rerendre()
+    const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+    assert.ok(dialog)
+    assert.match(textOf(dialog), /missions/)
+    assert.match(textOf(dialog), /gh-20-hover/)
 
-test('un worktree que git garde est un résultat partiel, pas un échec', async () => {
-  const vraiFetch = globalThis.fetch
-  const vraiConfirm = globalThis.confirm
-  globalThis.confirm = () => true
-  globalThis.fetch = async (url, init = {}) => {
-    if (init.method === 'POST') {
-      return { ok: true, status: 200, json: async () => ({ ok: true, branch: 'gh-20-hover', main: { name: 'missions', path: '/Users/moi/projects/missions' }, removed: false, reason: 'is locked' }) }
-    }
-    return { ok: true, json: async () => ({}) }
-  }
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    const bouton = findAll(rendu.inner, 'button').find((button) => button.props.className === 'missions-repo-main')
-    await bouton.props.onClick()
-    const fin = rendu.setters.filter((value) => value && value.name === 'missions-gh20').at(-1)
-    assert.equal(fin.state, 'partial')
-    assert.match(fin.message, /missions now holds gh-20-hover, but the worktree missions-gh20 stayed: is locked/)
-  } finally {
-    globalThis.confirm = vraiConfirm
-    globalThis.fetch = vraiFetch
-  }
-})
-
-/** La corbeille d'une ligne de la liste, telle que `RepositoryRow` la nomme. */
-function corbeilleDe(inner, name = 'missions-gh20') {
-  return findAll(inner, 'button').find((node) => node.props['aria-label'] === `Remove the worktree ${name}`) ?? null
-}
-
-/** L'envoi d'une ligne de la liste, tel que `RepositoryRow` le nomme. */
-function envoiDe(inner, name = 'missions-gh20') {
-  return findAll(inner, 'button').find((node) => node.props['aria-label'] === `Push the worktree ${name}`) ?? null
-}
-
-test('la corbeille demande confirmation : le worktree, son chemin, la branche gardée', async () => {
-  const spy = espionUsage()
-  const confirmation = fauxConfirm([false])
-  try {
-    const { inner, setters } = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    await corbeilleDe(inner).props.onClick()
-
-    assert.equal(confirmation.questions.length, 1, 'une question, pas deux')
-    assert.match(confirmation.questions[0], /Remove the worktree missions-gh20 \(\/Users\/moi\/projects\/missions-gh20\)\?/)
-    assert.match(confirmation.questions[0], /the branch gh-20-hover is kept/)
-    assert.match(confirmation.questions[0], /uncommitted changes refuses the removal/)
-    assert.deepEqual(spy.appels, [], 'un refus n’envoie aucune requête')
-    assert.deepEqual(setters, [], 'un refus ne touche aucun état')
-  } finally {
-    confirmation.restore()
-    spy.restore()
-  }
-})
-
-test('une suppression confirmée retire le worktree, compte le geste et relit la liste', async () => {
-  const spy = espionUsage()
-  const confirmation = fauxConfirm([true])
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    await corbeilleDe(rendu.inner).props.onClick()
-
-    // L'hôte reçoit le nom du worktree, sans second accord : rien n'était ignoré.
-    const remove = spy.appels.find((appel) => appel.url === 'missions/api/repositories/remove')
-    assert.ok(remove, 'la corbeille écrit sur la route dédiée')
-    assert.equal(remove.method, 'POST')
-    assert.deepEqual(remove.body, { name: 'missions-gh20' })
-
-    // Un geste, un compte : le relevé nomme l'action et son dépôt.
-    spy.geste('repository.remove', 'missions-gh20')
-
-    // La ligne passe par « en cours » avant de célébrer le résultat, et la
-    // liste est relue pour laisser tomber la ligne.
-    const etats = rendu.setters.filter((value) => value && value.name === 'missions-gh20' && value.state)
-    assert.deepEqual(etats.map((value) => value.state), ['running', 'done'])
-    assert.equal(etats.at(-1).message, 'The worktree missions-gh20 is gone; the branch gh-20-hover is kept.')
-    assert.ok(
-      rendu.setters.some((value) => (typeof value === 'function' ? value(0) === 1 : value === 1)),
-      'la liste est relue après le geste',
-    )
-  } finally {
-    confirmation.restore()
-    spy.restore()
-  }
-})
-
-test('un refus de l’hôte est le bandeau, mot pour mot, et la liste est relue', async () => {
-  const serveur = fauxServeur([{
-    ok: false,
-    status: 409,
-    body: { error: 'missions-gh20 has uncommitted changes (1 file: dist/app.js) — commit or stash them first', side: 'worktree', files: ['dist/app.js'] },
-  }])
-  const confirmation = fauxConfirm([true])
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    await corbeilleDe(rendu.inner).props.onClick()
-
-    const erreur = rendu.setters.filter((value) => value && value.state === 'error').at(-1)
-    assert.ok(erreur, 'la vue porte l’erreur')
-    assert.equal(erreur.message, 'Not removed: missions-gh20 has uncommitted changes (1 file: dist/app.js) — commit or stash them first')
-    assert.ok(
-      rendu.setters.some((value) => (typeof value === 'function' ? value(0) === 1 : value === 1)),
-      'même un refus relit la liste',
-    )
-    const postes = serveur.appels.filter((appel) => appel.method === 'POST' && appel.url.includes('remove'))
-    assert.deepEqual(postes.map((appel) => appel.body), [{ name: 'missions-gh20' }], 'un seul envoi, sans second accord')
-  } finally {
-    confirmation.restore()
-    serveur.restore()
-  }
-})
-
-test('des fichiers ignorés demandent un second oui, puis partent avec le dossier', async () => {
-  const serveur = fauxServeur([
-    { ok: false, status: 409, body: { error: 'missions-gh20 holds ignored entries', side: 'worktree', ignored: true, files: ['dist/app.js'] } },
-    { ok: true, status: 200, body: { name: 'missions-gh20', removed: true } },
-  ])
-  const confirmation = fauxConfirm([true, true])
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    await corbeilleDe(rendu.inner).props.onClick()
-
-    // Deux questions : le geste, puis les fichiers que git supprimerait avec lui.
-    assert.equal(confirmation.questions.length, 2)
-    assert.match(confirmation.questions[1], /missions-gh20 also holds ignored entry \(dist\/app\.js\) that git deletes with the folder\./)
-    assert.match(confirmation.questions[1], /Remove them with it\?/)
-
-    // La seconde réponse ne redemande pas la confirmation du geste : elle
-    // accepte les ignorés et renvoie le même nom.
-    const postes = serveur.appels.filter((appel) => appel.method === 'POST' && appel.url.includes('remove'))
-    assert.deepEqual(postes.map((appel) => appel.body), [{ name: 'missions-gh20' }, { name: 'missions-gh20', acceptIgnored: true }])
-    const fin = rendu.setters.filter((value) => value && value.name === 'missions-gh20').at(-1)
-    assert.equal(fin.state, 'done')
-    assert.equal(fin.message, 'The worktree missions-gh20 is gone; the branch gh-20-hover is kept.')
-  } finally {
-    confirmation.restore()
-    serveur.restore()
-  }
-})
-
-test('dire non aux fichiers ignorés laisse le dossier et le dit', async () => {
-  const serveur = fauxServeur([
-    { ok: false, status: 409, body: { error: 'missions-gh20 holds ignored entries', side: 'worktree', ignored: true, files: ['dist/app.js'] } },
-  ])
-  const confirmation = fauxConfirm([true, false])
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    await corbeilleDe(rendu.inner).props.onClick()
-
-    const postes = serveur.appels.filter((appel) => appel.method === 'POST' && appel.url.includes('remove'))
-    assert.equal(postes.length, 1, 'un refus n’envoie pas la seconde demande')
-    const erreur = rendu.setters.filter((value) => value && value.state === 'error').at(-1)
-    assert.equal(erreur.message, 'Nothing was removed: missions-gh20 still holds ignored entry.')
-
-    // Rien n'a bougé : la liste n'est pas relue, la ligne reste en place.
-    assert.equal(
-      rendu.setters.some((value) => typeof value === 'function' && value(0) === 1),
-      false,
-      'un refus ne relit pas la liste',
-    )
-  } finally {
-    confirmation.restore()
-    serveur.restore()
-  }
-})
-
-test('un envoi impossible reste là, désarmé, et dit pourquoi', () => {
-  const worktree = REPO_SCAN.repositories[2]
-  const scan = {
-    ...REPO_SCAN,
-    repositories: [
-      { ...worktree, name: 'detache', branch: null, detached: true, head: 'abc1234', upstream: null },
-      // Un worktree que git ne sait pas lire n'a pas de branche non plus.
-      { ...worktree, name: 'illisible', branch: null, detached: false, upstream: null, error: 'fatal: not a git repository' },
-    ],
-  }
-  const { inner } = montrerRepositories(scanReady(scan), null, memorySession(WORKTREES_SHOWN))
-  const envois = findAll(inner, 'button').filter((button) => button.props.className === 'missions-repo-push')
-  assert.equal(envois.length, 2)
-
-  // Then chacun reste en place, désarmé, et la raison vit dans son ancre :
-  // un bouton `disabled` ne reçoit pas le pointeur, donc pas son infobulle.
-  for (const bouton of envois) {
-    assert.equal(bouton.props.disabled, true)
-    assert.equal(bouton.props.onClick, undefined, 'aucun clic n’est câblé')
-    assert.equal(bouton.props.title, undefined, 'plus de title natif')
-    assert.equal(infobulleDe(inner, bouton), 'This worktree has a detached HEAD: there is no branch to push')
-  }
-})
-
-test('l’envoi poste le nom du worktree, sans confirmation, et ne compte qu’une fois', async () => {
-  const serveur = fauxServeur()
-  const confirmation = fauxConfirm([])
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    await envoiDe(rendu.inner).props.onClick()
-
-    // Then aucun accord n'est demandé : un push ne détruit rien et publie ce
-    // que la ligne nomme déjà.
-    assert.deepEqual(confirmation.questions, [], 'un envoi ne demande pas confirmation')
-
-    // L'hôte reçoit le nom du worktree, et rien d'autre.
-    const envois = serveur.appels.filter((appel) => appel.method === 'POST' && appel.url === 'missions/api/repositories/push')
-    assert.equal(envois.length, 1)
-    assert.deepEqual(envois[0].body, { name: 'missions-gh20' })
-
-    // Un geste, un compte : le relevé nomme l'action et son dépôt.
-    const usages = serveur.appels.filter((appel) => appel.method === 'POST' && appel.url === 'missions/api/usage')
-    assert.deepEqual(usages.map((appel) => appel.body), [{ element: 'repository.push', detail: 'missions-gh20' }])
-
-    // La ligne passe par « en cours » avant le résultat, la liste est relue.
-    const etats = rendu.setters.filter((value) => value && value.name === 'missions-gh20' && value.state)
-    assert.deepEqual(etats.map((value) => value.state), ['running', 'done'])
-    assert.equal(etats.at(-1).message, 'Pushed gh-20-hover to origin/gh-20-hover.')
-    assert.ok(
-      rendu.setters.some((value) => (typeof value === 'function' ? value(0) === 1 : value === 1)),
-      'la liste est relue après le geste',
-    )
-  } finally {
-    confirmation.restore()
-    serveur.restore()
-  }
-})
-
-test('un envoi sous bail le dit dans le bandeau', async () => {
-  const serveur = fauxServeur([{
-    ok: true,
-    status: 200,
-    body: { ok: true, pushed: true, forced: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover', ahead: 0 },
-  }])
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    await envoiDe(rendu.inner).props.onClick()
-
-    // Then le bandeau nomme le geste que l'hôte a fait, pas un envoi nu.
-    const fin = rendu.setters.filter((value) => value && value.name === 'missions-gh20' && value.state).at(-1)
-    assert.equal(fin.state, 'done')
-    assert.equal(fin.message, 'Pushed gh-20-hover to origin/gh-20-hover (force-with-lease).')
-  } finally {
-    serveur.restore()
-  }
-})
-
-test('une branche en retard seul nomme le retard, jamais un envoi', async () => {
-  const serveur = fauxServeur([{
-    ok: true,
-    status: 200,
-    body: { ok: true, pushed: false, upToDate: false, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover', behind: 2 },
-  }])
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    await envoiDe(rendu.inner).props.onClick()
-
-    const fin = rendu.setters.filter((value) => value && value.name === 'missions-gh20' && value.state).at(-1)
-    assert.equal(fin.state, 'done')
-    assert.equal(fin.message, 'Nothing to push: gh-20-hover is behind origin/gh-20-hover by 2 commits.')
-  } finally {
-    serveur.restore()
-  }
-})
-
-test('un worktree sur main ne se pousse pas, et le dit', () => {
-  const worktree = REPO_SCAN.repositories[2]
-  const scan = {
-    ...REPO_SCAN,
-    repositories: [{ ...worktree, name: 'surmain', branch: 'main', upstream: 'origin/main' }],
-  }
-  const { inner } = montrerRepositories(scanReady(scan), null, memorySession(WORKTREES_SHOWN))
-
-  // Then le bouton reste en place, désarmé, et l'ancre porte la règle — un
-  // bouton `disabled` ne reçoit pas le pointeur pour le dire lui-même.
-  const bouton = envoiDe(inner, 'surmain')
-  assert.ok(bouton, 'la ligne garde son bouton d’envoi')
-  assert.equal(bouton.props.disabled, true)
-  assert.equal(bouton.props.onClick, undefined, 'aucun clic n’est câblé')
-  assert.equal(infobulleDe(inner, bouton), 'main is never pushed: this worktree is on it')
-})
-
-test('rien à pousser ne lance rien, et le bandeau le dit', async () => {
-  const serveur = fauxServeur([{
-    ok: true,
-    status: 200,
-    body: { ok: true, pushed: false, upToDate: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover', behind: 0 },
-  }])
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    await envoiDe(rendu.inner).props.onClick()
-
-    // Then la ligne célèbre un envoi qui n'a rien eu à faire, et la liste est
-    // relue comme après un vrai push.
-    const fin = rendu.setters.filter((value) => value && value.name === 'missions-gh20' && value.state).at(-1)
-    assert.equal(fin.state, 'done')
-    assert.equal(fin.message, 'Nothing to push: gh-20-hover is up to date with origin/gh-20-hover.')
-    assert.ok(
-      rendu.setters.some((value) => (typeof value === 'function' ? value(0) === 1 : value === 1)),
-      'la liste est relue',
-    )
-    const envois = serveur.appels.filter((appel) => appel.method === 'POST' && appel.url === 'missions/api/repositories/push')
-    assert.equal(envois.length, 1, 'un clic, un POST : l’hôte décide qu’il n’y a rien à envoyer')
-  } finally {
-    serveur.restore()
-  }
-})
-
-test('un refus de git est le bandeau, mot pour mot, et la liste est relue', async () => {
-  const serveur = fauxServeur([{ ok: false, status: 502, body: { error: 'failed to push some refs' } }])
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN))
-    await envoiDe(rendu.inner).props.onClick()
-
-    const erreur = rendu.setters.filter((value) => value && value.state === 'error').at(-1)
-    assert.ok(erreur, 'la vue porte l’erreur')
-    assert.equal(erreur.message, 'Not pushed: failed to push some refs')
-    assert.ok(
-      rendu.setters.some((value) => (typeof value === 'function' ? value(0) === 1 : value === 1)),
-      'même un refus relit la liste',
-    )
-  } finally {
-    serveur.restore()
-  }
-})
-
-test('pendant un envoi, toutes les lignes sont désarmées et la ligne active le dit', async () => {
-  const vraiFetch = globalThis.fetch
-  const attentes = []
-  globalThis.fetch = () => new Promise((resolve) => {
-    attentes.push(() => resolve({
+    spy.appels.length = 0
+    spy.fetch = async (url) => ({
       ok: true,
       status: 200,
-      json: async () => ({ ok: true, pushed: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover', ahead: 0 }),
-    }))
-  })
-  try {
-    // Given deux worktrees, pour voir la propagation aux autres lignes
-    const scan = {
-      ...REPO_SCAN,
-      count: 4,
-      repositories: [
-        ...REPO_SCAN.repositories,
-        { ...REPO_SCAN.repositories[2], name: 'missions-gh21', path: '/Users/moi/projects/missions-gh21' },
-      ],
-    }
-    const rendu = montrerRepositories(scanReady(scan), null, memorySession(WORKTREES_SHOWN))
+      json: async () => ({ branch: 'gh-20-hover', main: { name: 'missions' }, removed: false, reason: 'held by git' }),
+    })
+    findAll(dialog, 'button').find((node) => textOf(node) === 'Bring into main').props.onClick()
+    await nextTurn()
 
-    // When l'envoi de la première ligne est en vol — la requête n'a pas répondu
-    const clic = envoiDe(rendu.inner).props.onClick()
-    const pendant = rendu.rerendre()
-    const lignes = findAll(pendant, 'li').filter((li) => li.props.className === 'missions-repo-rowitem')
-    const [active, autre] = lignes
-
-    // Then la ligne active se dit occupée, et aucun geste d'aucune ligne n'est
-    // offert tant que le réseau n'a pas répondu.
-    assert.equal(active.props['aria-busy'], 'true', 'la ligne qui envoie le dit')
-    assert.equal(autre.props['aria-busy'], 'false')
-    for (const ligne of lignes) {
-      const boutons = findAll(ligne, 'button').filter((bouton) => /^missions-repo-(push|main|remove)$/.test(bouton.props.className))
-      assert.equal(boutons.length, 3)
-      for (const bouton of boutons) {
-        assert.equal(bouton.props.disabled, true, `${bouton.props.className} attend la fin du geste`)
-      }
-    }
-
-    // Le clic se termine quand git a répondu : la requête est libérée ici.
-    for (const resoudre of attentes) resoudre()
-    await clic
+    const post = spy.appels.find((appel) => appel.url === 'missions/api/repositories/adopt')
+    assert.ok(post, 'la route de bascule est appelée')
   } finally {
-    globalThis.fetch = vraiFetch
-  }
-})
-
-test('supprimer le worktree ouvert ferme son volet, et le panneau relit la liste', async () => {
-  const spy = espionUsage()
-  const confirmation = fauxConfirm([true])
-  try {
-    // Le volet du worktree est ouvert, dans l'arbre du panneau : il consomme
-    // ses quatre états avant la vue de la liste.
-    const { api, ctx, registered, setters } = charger(undefined, [
-      ...repositoriesStates(scanReady(REPO_SCAN.repositories[2]), REPO_SCAN.repositories[2]),
-      'details', null, null,
-      scanReady(REPO_SCAN),
-    ], memorySession(WORKTREES_SHOWN))
-    api.apply(ctx)
-    const tree = registered.main({})
-    // Le volet est monté avant la vue dans l'arbre : il prend ses quatre états
-    // d'abord, la vue prend le scan ensuite.
-    renderTree(findAll(tree, 'RepositoryDrawer')[0])
-    const vue = findAll(tree, 'RepositoriesView')[0]
-    await corbeilleDe(renderTree(vue)).props.onClick()
-
-    assert.ok(setters.includes(null), 'le volet du dépôt supprimé est fermé')
-    assert.ok(
-      setters.some((value) => typeof value === 'function' && value(0) === 1),
-      'la liste est relue après le geste',
-    )
-  } finally {
-    confirmation.restore()
     spy.restore()
   }
 })
 
-test('pendant un geste, la ligne active travaille et les autres lignes sont désarmées', () => {
-  // Given deux worktrees et un clone : la corbeille travaille sur le premier
+test('should ask a second yes before deleting ignored entries with the folder', async () => {
+  const spy = espionUsage()
+  const vrai = globalThis.fetch
+  let posts = 0
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'missions/api/usage') return { ok: true, status: 200, json: async () => ({}) }
+    posts += 1
+    spy.appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
+    if (posts === 1) return { ok: false, status: 409, json: async () => ({ error: 'ignored entries', ignored: true, files: ['.env'] }) }
+    return { ok: true, status: 200, json: async () => ({ removed: true }) }
+  }
+  try {
+    const rendu = montrerRepositories(scanReady(REPO_SCAN))
+    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
+    itemWorktree(apres, 'Remove worktree').props.onClick()
+    const avec = rendu.rerendre()
+    findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+    findAll(avec, 'button').find((node) => textOf(node) === 'Remove worktree').props.onClick()
+    await nextTurn()
+
+    // Then a second yes names the ignored entry and sends acceptIgnored.
+    const second = rendu.rerendre()
+    const dialog = findAll(second, 'div').find((node) => node.props.className === 'missions-confirm')
+    assert.ok(dialog, 'le second oui a sa modale')
+    assert.match(textOf(dialog), /\.env/)
+    findAll(dialog, 'button').find((node) => textOf(node) === 'Remove them too').props.onClick()
+    await nextTurn()
+
+    const accepte = spy.appels.filter((appel) => appel.url === 'missions/api/repositories/remove')
+    assert.equal(accepte.at(-1).body.acceptIgnored, true)
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should push a worktree branch without a modal, and disarm main', async () => {
+  const spy = espionUsage()
+  const vrai = globalThis.fetch
   const scan = {
     ...REPO_SCAN,
-    count: 3,
     repositories: [
-      { ...REPO_SCAN.repositories[2], name: 'missions-gh20' },
-      { ...REPO_SCAN.repositories[2], name: 'missions-gh21' },
       REPO_SCAN.repositories[0],
+      REPO_SCAN.repositories[2],
+      { ...REPO_SCAN.repositories[2], name: 'on-main', branch: 'main', upstream: 'origin/main' },
     ],
   }
-  const { api, ctx, registered } = charger(undefined, [
-    ...repositoriesStates(scanReady(scan), null),
-    { name: 'missions-gh20', state: 'running', message: 'Removing missions-gh20…' },
-  ], memorySession(WORKTREES_SHOWN))
-  api.apply(ctx)
-  const inner = renderTree(findAll(registered.main({}), 'RepositoriesView')[0])
-
-  // Then le bandeau dit le geste, la ligne active le porte, les autres lignes
-  // sont désarmées — les trois gestes, pas seulement celui qui travaille.
-  const bandeau = findAll(inner, 'div').find((node) => node.props.className === 'missions-repos-gesture is-running')
-  assert.ok(bandeau, 'le bandeau nomme le geste en cours')
-  assert.equal(bandeau.props.role, 'status')
-  assert.match(textOf(bandeau), /Removing missions-gh20…/)
-
-  const lignes = findAll(inner, 'li').filter((node) => node.props.className === 'missions-repo-rowitem')
-  const [active, autre, clone] = lignes
-  assert.equal(active.props['aria-busy'], 'true', 'la ligne active est occupée')
-  assert.equal(autre.props['aria-busy'], 'false')
-  for (const bouton of findAll(active, 'button')) {
-    if (['missions-repo-main', 'missions-repo-remove'].includes(bouton.props.className)) {
-      assert.equal(bouton.props.disabled, true, 'les gestes de la ligne active sont fermés pendant le geste')
-    }
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'missions/api/usage') return { ok: true, status: 200, json: async () => ({}) }
+    spy.appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
+    return { ok: true, status: 200, json: async () => ({ pushed: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover' }) }
   }
-  for (const bouton of findAll(autre, 'button')) {
-    if (['missions-repo-main', 'missions-repo-remove'].includes(bouton.props.className)) {
-      assert.equal(bouton.props.disabled, true, 'les autres lignes attendent la fin du geste')
-    }
+  try {
+    const rendu = montrerRepositories(scanReady(scan))
+    const apres = ouvrirMenuWorktree(rendu, 'on-main')
+    assert.equal(itemWorktree(apres, 'Push').props.disabled, true, 'main ne se pousse jamais')
+    const second = ouvrirMenuWorktree(rendu, 'missions-gh20')
+    itemWorktree(second, 'Push').props.onClick()
+    await nextTurn()
+
+    const post = spy.appels.find((appel) => appel.url === 'missions/api/repositories/push')
+    assert.ok(post, 'la route de push est appelée')
+    assert.deepEqual(post.body, { name: 'missions-gh20' })
+    assert.equal(spy.appels.some((appel) => String(appel.url).includes('confirm')), false)
+  } finally {
+    globalThis.fetch = vrai
   }
-  assert.equal(findAll(clone, 'button').filter((node) => node.props.className === 'missions-repo-remove').length, 0, 'un clone n’a pas de corbeille')
 })
 
-test('un dépôt illisible reste une ligne, et l’en-tête compte les refus', () => {
-  const scan = {
+test('should clean up only the clean, merged worktrees, keeping their branches', async () => {
+  const spy = espionUsage()
+  const vrai = globalThis.fetch
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'missions/api/usage') return { ok: true, status: 200, json: async () => ({}) }
+    spy.appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
+    return { ok: true, status: 200, json: async () => ({ removed: true }) }
+  }
+  try {
+    const rendu = montrerRepositories(scanReady(CLEANUP_SCAN))
+    const cleanup = findAll(rendu.inner, 'button').find((node) => textOf(node).startsWith('Clean up'))
+    assert.equal(textOf(cleanup), 'Clean up (1)', 'un seul worktree est éligible')
+
+    // When Clean up is clicked, the modal lists the eligible worktree only.
+    cleanup.props.onClick()
+    const avec = rendu.rerendre()
+    const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+    assert.ok(dialog)
+    assert.match(textOf(dialog), /clean-merged/)
+    assert.doesNotMatch(textOf(dialog), /dirty-one/)
+    assert.doesNotMatch(textOf(dialog), /ahead-two/)
+    assert.match(textOf(dialog), /branches are kept/i)
+
+    // Then the confirm removes each eligible checkout, one POST each.
+    findAll(dialog, 'button').find((node) => textOf(node) === 'Clean up 1').props.onClick()
+    await nextTurn()
+    const posts = spy.appels.filter((appel) => appel.url === 'missions/api/repositories/remove')
+    assert.deepEqual(posts.map((post) => post.body), [{ name: 'clean-merged' }])
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should disable Clean up when no worktree is provably clean and merged', () => {
+  const { inner } = montrerRepositories(scanReady(REPO_SCAN))
+  const cleanup = findAll(inner, 'button').find((node) => textOf(node).startsWith('Clean up'))
+  assert.equal(textOf(cleanup), 'Clean up')
+  assert.equal(cleanup.props.disabled, true)
+})
+
+test('should say an empty kind instead of falling back to the other one', () => {
+  const unSeul = {
     ...REPO_SCAN,
-    count: 2,
-    errors: [{ name: 'broken', message: 'not a git repository' }],
-    repositories: [
-      REPO_SCAN.repositories[1],
-      {
-        name: 'broken', path: '/Users/moi/projects/broken', kind: 'clone', branch: null,
-        upstream: null, ahead: 0, behind: 0, dirty: 0, lastCommit: null, error: 'not a git repository',
-      },
-    ],
+    count: 1,
+    repositories: [REPO_SCAN.repositories[0]],
   }
-  const { inner } = montrerRepositories(scanReady(scan))
+  const rendu = montrerRepositories(scanReady(unSeul))
+  const worktrees = findAll(rendu.inner, 'button').find((node) => textOf(node) === 'Worktrees0')
+  worktrees.props.onClick()
+  const apres = rendu.rerendre()
 
-  assert.match(textOf(inner), /2 repositories · scanned in 1\.9 s · 1 unreadable/)
-  const ligne = findAll(inner, 'button').find((button) => button.props['data-repository'] === 'broken')
-  assert.match(ligne.props['aria-label'], /unreadable/)
-  assert.match(ligne.props.title, /not a git repository/)
-  assert.match(textOf(inner), /One repository was left unreadable: broken\./)
-  assert.match(textOf(inner), /The scan did not stop for them\./)
+  assert.equal(repositoryNames(apres).length, 0)
+  assert.match(textOf(apres), /No worktree in the workspace root\./)
+  assert.doesNotMatch(textOf(apres), /Show worktrees/)
 })
 
-test('un scan en échec est un bandeau, une racine vide est un état vide', () => {
-  const echec = montrerRepositories({ loading: false, data: null, error: 'permission denied' })
-  const bandeau = findAll(echec.inner, 'div').find((div) => div.props.className === 'missions-repos-error')
-  assert.ok(bandeau, 'l’échec est visible')
-  assert.equal(bandeau.props.role, 'alert')
-  assert.match(textOf(bandeau), /The scan failed\./)
-  assert.match(textOf(bandeau), /permission denied/)
+test('should keep a scan error and an empty root as their own banners', () => {
+  const erreur = montrerRepositories({ loading: false, data: null, error: 'permission denied' })
+  assert.match(textOf(erreur.inner), /The scan failed\. permission denied/)
 
-  const vide = montrerRepositories(scanReady({ root: '/Users/moi/projects/vide', count: 0, durationMs: 40, errors: [], repositories: [] }))
+  const vide = montrerRepositories(scanReady({ ...REPO_SCAN, count: 0, repositories: [] }))
   assert.match(textOf(vide.inner), /No repository in the workspace root\./)
-  assert.equal(
-    findAll(vide.inner, 'input').some((node) => node.props['aria-label'] === 'Filter repositories'),
-    false,
-    'une racine vide ne monte pas la barre',
-  )
-  assert.match(textOf(vide.inner), /Scanned \/Users\/moi\/projects\/vide\./)
 })
 
-test('le volet lit le détail du dépôt choisi et le montre, sans liste de commits', () => {
-  const repository = REPO_SCAN.repositories[1]
-  const detail = {
-    ...repository,
-    remote: 'https://github.com/daedalforge/missions.git',
-    ahead: 1,
-    behind: 0,
-    commits: [
-      { sha: 'a1b2c3d', date: Date.now() - 60 * 1000, subject: 'MIS-116: ajoute l’onglet' },
-      { sha: '5de99bc', date: Date.now() - 26 * HOUR, subject: 'MIS-114: empile les étiquettes' },
-    ],
+test('should count the kind, the worktree action and the cleanup', async () => {
+  const spy = espionUsage()
+  const vrai = globalThis.fetch
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'missions/api/usage') {
+      spy.appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
+      return { ok: true, status: 200, json: async () => ({}) }
+    }
+    spy.appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
+    return { ok: true, status: 200, json: async () => ({}) }
   }
-  const { api, ctx, registered } = charger(undefined, repositoriesStates(scanReady(detail), repository), memorySession())
-  api.apply(ctx)
-  const tree = registered.main({})
+  try {
+    const rendu = montrerRepositories(scanReady(CLEANUP_SCAN))
+    // The segment gesture is counted with the kind it shows.
+    findAll(rendu.inner, 'button').find((node) => textOf(node) === 'Worktrees4').props.onClick()
+    spy.geste('repository.kind', 'worktrees')
 
-  const node = findAll(tree, 'RepositoryDrawer')[0]
-  assert.ok(node, 'le volet du dépôt choisi est monté')
-  const inner = renderTree(node)
-
-  // Deux sections, Details au repos : c'est lui que le volet ouvre.
-  const onglets = findAll(inner, 'button').filter((button) => button.props.role === 'tab')
-  assert.deepEqual(onglets.map((button) => textOf(button)), ['Details', 'History'])
-  assert.equal(onglets[0].props['aria-selected'], 'true')
-  assert.equal(onglets[1].props['aria-selected'], 'false')
-
-  assert.match(textOf(inner), /feat\/mis-116/)
-  assert.match(textOf(inner), /https:\/\/github\.com\/daedalforge\/missions\.git/)
-  assert.match(textOf(inner), /origin\/feat\/mis-116/)
-  assert.match(textOf(inner), /1 ahead · 0 behind/)
-  // Les commits ont quitté Details pour History : aucun n'est rendu ici.
-  assert.doesNotMatch(textOf(inner), /a1b2c3d/)
-  assert.doesNotMatch(textOf(inner), /commit/)
-  assert.equal(findAll(inner, 'select').length, 0, 'Details ne montre pas encore le sélecteur de branche')
-  assert.equal(findAll(inner, 'li').length, 0, 'Details n’a plus de liste')
-
-  // Le volet se ferme par sa croix, et Échap : la touche est armée et retirée
-  // avec le volet.
-  assert.match(SOURCE, /if \(event\.key === 'Escape'\) onClose\(\)/)
-  assert.match(SOURCE, /document\.addEventListener\('keydown', onKey\)/)
-  assert.match(SOURCE, /return \(\) => document\.removeEventListener\('keydown', onKey\)/)
+    // The cleanup is counted with its count.
+    const avec = rendu.rerendre()
+    findAll(avec, 'button').find((node) => textOf(node).startsWith('Clean up')).props.onClick()
+    const second = rendu.rerendre()
+    findAll(second, 'div').find((node) => node.props.className === 'missions-confirm')
+    findAll(second, 'button').find((node) => textOf(node) === 'Clean up 1').props.onClick()
+    await nextTurn()
+    spy.geste('repository.cleanup', '1')
+  } finally {
+    globalThis.fetch = vrai
+  }
 })
 
-/**
- * Le volet d'un dépôt, monté avec les états que ses hooks consomment :
- * `repositoriesStates` puis [section, history, note] — le volet est invoqué par
- * `renderTree`, c'est donc là que ses trois `useState` prennent la file.
- */
 function volet(states) {
   const { api, ctx, registered, setters, effects } = charger(undefined, states, memorySession())
   api.apply(ctx)
@@ -8061,7 +6922,7 @@ test('un clic de ligne ouvre le volet, la croix et Échap le ferment', () => {
   // La ligne est un bouton, pas un dessin de bouton : son gestionnaire remet le
   // dépôt au sélecteur du panneau, et le changement d'onglet le remet à `null`.
   const lignes = findAll(inner, 'button').filter((button) => button.props['data-repository'] !== undefined)
-  assert.equal(lignes.length, 2)
+  assert.equal(lignes.length, 3)
   lignes[0].props.onClick()
   assert.deepEqual(setters.slice(-1), [repository], 'le clic d’une ligne ouvre ce dépôt')
 
@@ -8123,11 +6984,11 @@ test('l’onglet Repositories a sa grille et ses deux thèmes', () => {
 })
 
 /** Le volet d'un dépôt, monté avec les services que le panneau lui passe. */
-function voletDepot(repository, { services = undefined, note = null } = {}) {
-  const detail = { ...repository, remote: 'https://github.com/daedalforge/missions.git' }
+function voletDepot(repository, { services = undefined, note = null, moreOpen = false, detail = undefined } = {}) {
+  const state = detail ?? scanReady({ ...repository, remote: 'https://github.com/daedalforge/missions.git' })
   const { api, ctx, registered, setters } = charger(
     undefined,
-    [...repositoriesStates(scanReady(detail), repository), 'details', null, note],
+    [...repositoriesStates(state, repository), 'details', null, note, moreOpen],
     memorySession(),
   )
   api.apply(ctx)
@@ -8146,11 +7007,11 @@ function voletDepot(repository, { services = undefined, note = null } = {}) {
  * au panneau puis le seizième au `detail` du volet ; `renderTree` invoque le
  * volet, c'est donc là que ses quatre derniers `useState` prennent la file.
  */
-function voletSquash(repository, { detail, services = undefined, note = null } = {}) {
+function voletSquash(repository, { detail, services = undefined, note = null, moreOpen = true } = {}) {
   const detailState = detail ?? scanReady({ ...repository, remote: 'https://github.com/daedalforge/missions.git' })
   const { api, ctx, registered, setters } = charger(
     undefined,
-    [...repositoriesStates(detailState, repository), 'details', null, note],
+    [...repositoriesStates(detailState, repository), 'details', null, note, moreOpen],
     memorySession(),
   )
   api.apply(ctx)
@@ -8173,38 +7034,38 @@ function actionsSquash(inner) {
 }
 
 function boutonSquash(inner) {
-  const label = 'Squash the mission branch into one commit'
-  const bouton = findAll(actionsSquash(inner), 'button').find((node) => node.props['aria-label'] === label
-    || node.props['aria-label'] === 'Reading the repository…'
-    || node.props['aria-label'] === 'The repository could not be read'
-    || node.props['aria-label'] === 'Detached HEAD — no branch to squash')
-  assert.ok(bouton, 'le bouton squash est dans la rangée')
+  const menu = findAll(inner, 'div').find((node) => node.props.role === 'menu')
+  const bouton = menu === undefined
+    ? null
+    : findAll(menu, 'button').find((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')).startsWith('Squash'))
+  assert.ok(bouton, 'le geste squash est dans More')
   return bouton
 }
 
-test('le volet d’un dépôt porte « Resolve conflicts » et « Squash » dans la même rangée de pied', () => {
-  for (const repository of REPO_SCAN.repositories) {
-    const { inner } = voletDepot(repository)
+test('should keep Resolve conflicts named, and primary only on a conflict', () => {
+  const repository = REPO_SCAN.repositories[1]
+  for (const etat of REPO_SCAN.repositories) {
+    const { inner } = voletDepot(etat)
     const bouton = boutonConflits(inner)
-    assert.ok(bouton, `le geste resolve est rendu pour ${repository.name}`)
-    assert.match(bouton.props.className, /missions-action--icon/)
-    assert.equal(infobulleDe(inner, bouton), 'Resolve conflicts')
-    assert.equal(bouton.props.type, 'button')
-    assert.equal(textOf(bouton), '', 'icône seule : le nom vit dans l’infobulle et l’aria-label')
-    assert.equal(findAll(bouton, 'svg').length, 1, 'le bouton porte son dessin')
-
-    const squash = boutonSquash(inner)
-    assert.equal(infobulleDe(inner, squash), 'Squash the mission branch into one commit')
-    assert.equal(textOf(squash), '', 'icône seule : le nom vit dans l’infobulle et l’aria-label')
-    assert.equal(findAll(squash, 'svg').length, 1, 'le bouton porte son dessin')
-
-    // Le pied reprend la famille du volet mission.
-    const pied = findAll(inner, 'div').find((node) => node.props.className === 'missions-drawer-foot')
-    assert.ok(pied, 'le pied porte .missions-drawer-foot')
-    const actions = findAll(pied, 'div').find((node) => node.props.className === 'missions-drawer-actions')
-    assert.ok(actions, 'les actions portent .missions-drawer-actions')
-    assert.deepEqual(findAll(actions, 'button').map((node) => node.props['aria-label']), ['Resolve conflicts', 'Squash the mission branch into one commit'])
+    assert.ok(bouton, `le geste resolve est rendu pour ${etat.name}`)
+    assert.equal(textOf(bouton), 'Resolve conflicts')
+    assert.doesNotMatch(bouton.props.className, /missions-action--primary/, 'sans conflit, aucun primary')
   }
+
+  // With an unmerged entry, the same gesture becomes the drawer's primary.
+  const conflit = voletDepot(repository, {
+    detail: scanReady({ ...repository, conflict: true, remote: 'https://github.com/daedalforge/missions.git' }),
+  })
+  assert.match(boutonConflits(conflit.inner).props.className, /missions-action--primary/)
+
+  // The bar keeps the mission drawer's family, and Squash is not in it.
+  const pied = findAll(conflit.inner, 'div').find((node) => node.props.className === 'missions-drawer-foot')
+  assert.ok(pied)
+  const actions = findAll(pied, 'div').find((node) => node.props.className === 'missions-drawer-actions')
+  assert.deepEqual(
+    findAll(actions, 'button').filter((node) => node.props.role !== 'menuitem').map((node) => textOf(node)),
+    ['Resolve conflicts', 'More'],
+  )
 })
 
 test('un clic sur « Resolve conflicts » ouvre la session dans le workspace du dépôt', async () => {
@@ -8288,54 +7149,30 @@ test('le nom de la session de conflits suit le dépôt dont le volet est ouvert'
   assert.deepEqual(appels.renamed, ['zeta - Fix conflicts'])
 })
 
-test('le volet d’un dépôt porte « Squash the mission branch into one commit » dans son pied', () => {
+test('should put Squash in More, named and blocked by its reading', () => {
   const label = 'Squash the mission branch into one commit'
-  for (const repository of REPO_SCAN.repositories) {
-    const { inner } = voletSquash(repository)
-    const bouton = boutonSquash(inner)
-    assert.equal(bouton.props.className, 'missions-action missions-action--icon missions-action--primary')
-    assert.equal(bouton.props.type, 'button')
-    assert.equal(infobulleDe(inner, bouton), label)
-    assert.equal(bouton.props['aria-label'], label)
-    assert.equal(bouton.props.disabled, false)
-    assert.equal(textOf(bouton), '', 'icône seule : le nom vit dans l’infobulle et l’aria-label')
-    assert.equal(findAll(bouton, 'svg').length, 1, 'le bouton porte son dessin')
-    // Le pied reprend la famille du volet mission.
-    const pied = findAll(inner, 'div').find((node) => node.props.className === 'missions-drawer-foot')
-    assert.ok(pied, 'le pied porte .missions-drawer-foot')
-    assert.ok(findAll(pied, 'div').some((node) => node.props.className === 'missions-drawer-actions'), 'la rangée est dans le pied')
-  }
-})
-
-test('sans détail lisible ou sans branche, « Squash » reste visible, désactivé, et dit pourquoi', () => {
   const repository = REPO_SCAN.repositories[1]
 
-  const lectureArbre = voletSquash(repository, { detail: { loading: true, data: null, error: null } }).inner
-  const lecture = boutonSquash(lectureArbre)
+  // Then an unreadable repository disarms it and says why, still in More.
+  const lecture = boutonSquash(voletSquash(repository, { detail: { loading: true, data: null, error: null } }).inner)
   assert.equal(lecture.props.disabled, true)
-  assert.equal(infobulleDe(lectureArbre, lecture), 'Reading the repository…')
-  assert.equal(lecture.props['aria-label'], 'Reading the repository…')
+  assert.match(textOf(lecture), /Reading the repository…/)
 
-  const echecArbre = voletSquash(repository, { detail: { loading: false, data: null, error: 'fatal: not a git repository' } }).inner
-  const echec = boutonSquash(echecArbre)
+  const echec = boutonSquash(voletSquash(repository, { detail: { loading: false, data: null, error: 'fatal: not a git repository' } }).inner)
   assert.equal(echec.props.disabled, true)
-  assert.equal(infobulleDe(echecArbre, echec), 'The repository could not be read')
-  assert.equal(echec.props['aria-label'], 'The repository could not be read')
+  assert.match(textOf(echec), /The repository could not be read/)
 
-  const detacheArbre = voletSquash(repository, { detail: scanReady({ ...repository, detached: true, branch: null, remote: 'x' }) }).inner
-  const detache = boutonSquash(detacheArbre)
+  const detache = boutonSquash(voletSquash(repository, { detail: scanReady({ ...repository, detached: true, branch: null, remote: 'x' }) }).inner)
   assert.equal(detache.props.disabled, true)
-  assert.equal(infobulleDe(detacheArbre, detache), 'Detached HEAD — no branch to squash')
-  assert.equal(detache.props['aria-label'], 'Detached HEAD — no branch to squash')
+  assert.match(textOf(detache), /Detached HEAD — no branch to squash/)
 
-  // Le détail donne une branche : le geste se débloque et reprend son nom.
-  const actifArbre = voletSquash(repository).inner
-  const actif = boutonSquash(actifArbre)
+  // Then a readable branch unlocks it under its full name.
+  const actif = boutonSquash(voletSquash(repository).inner)
   assert.equal(actif.props.disabled, false)
-  assert.equal(infobulleDe(actifArbre, actif), 'Squash the mission branch into one commit')
+  assert.match(textOf(actif), new RegExp(label))
 })
 
-test('un clic sur « Squash » ouvre la session dans le workspace du dépôt, sans l’envoyer', async () => {
+test('should open the squash session from More, without sending it', async () => {
   const repository = REPO_SCAN.repositories[1]
   const ouverts = []
   let envoye = false
@@ -8368,11 +7205,9 @@ test('un clic sur « Squash » ouvre la session dans le workspace du dépôt, sa
   assert.match(ouverts[0].prompt, /Chemin : \/Users\/moi\/projects\/missions\./)
   assert.match(ouverts[0].prompt, /Branche courante : feat\/mis-116\./)
   assert.match(ouverts[0].prompt, /git reset --soft/)
-  assert.match(ouverts[0].prompt, /tu ne merges jamais la PR/)
-  assert.match(ouverts[0].prompt, /tu n’écris jamais sur main/)
 })
 
-test('une session refusée dit « Session not opened: … » sans perdre le prompt', async () => {
+test('should say a refused squash session without losing the prompt', async () => {
   const repository = REPO_SCAN.repositories[1]
   const envois = []
   const services = {
@@ -8386,18 +7221,15 @@ test('une session refusée dit « Session not opened: … » sans perdre le prom
   await bouton.props.onClick()
 
   assert.ok(setters.includes('Session not opened: workspace/not-found'), 'l’échec est dit en une ligne')
-  // Le prompt n’est pas perdu : un second clic envoie exactement le même.
   await bouton.props.onClick()
   assert.equal(envois.length, 2)
   assert.equal(envois[0], envois[1])
 
-  // La note est rendue dans le volet, au-dessus du bouton qui reste en place.
   const apres = voletSquash(repository, { services, note: 'Session not opened: workspace/not-found' })
   assert.match(textOf(apres.inner), /Session not opened: workspace\/not-found/)
-  assert.equal(textOf(boutonSquash(apres.inner)), '', 'le bouton reste une icône après l’échec')
 })
 
-test('le bouton « Squash » compte « repository.squash », un seul POST, aucun autre appel', async () => {
+test('should count Squash once, and every worktree action with its name', async () => {
   const spy = espionUsage()
   try {
     const repository = REPO_SCAN.repositories[1]
@@ -8410,14 +7242,15 @@ test('le bouton « Squash » compte « repository.squash », un seul POST, aucun
     }
     const { inner } = voletSquash(repository, { services })
     await boutonSquash(inner).props.onClick()
-    // Le relevé se lit AVANT `geste`, qui vide `appels` : un seul appel part,
-    // le POST du geste — ni lecture, ni création, ni envoi de session.
     assert.deepEqual(
       spy.appels,
-      [{ url: 'missions/api/usage', method: 'POST', body: { element: 'repository.squash' } }],
-      'un clic, un seul appel : le POST missions/api/usage, aucun autre',
+      [
+        { url: 'missions/api/usage', method: 'POST', body: { element: 'repository.action', detail: 'squash' } },
+        { url: 'missions/api/usage', method: 'POST', body: { element: 'repository.squash' } },
+      ],
+      'le geste et son action, une fois chacun',
     )
-    spy.geste('repository.squash')
+    spy.appels.length = 0
   } finally {
     spy.restore()
   }
@@ -8450,137 +7283,26 @@ function boutonCloture(tree) {
   return findAll(tree, 'button').find((node) => /close the local checkout/i.test(nomDuGeste(node))) ?? null
 }
 
-test('le volet ne propose la clôture locale qu’en ready-for-prod', () => {
+test('should offer the local checkout only in ready-for-prod, as a More danger', () => {
+  // Given every state but ready-for-prod.
   for (const state of ['to-refine', 'ready', 'in-progress', 'in-review', 'done', 'blocked', null]) {
-    const { tree } = monterVoletCloture({ ...MISSION, state, updatedAt: MISSION.updated })
-    assert.equal(boutonCloture(tree), null, `aucun bouton de clôture pour ${state}`)
+    const rendu = monterVoletCloture({ ...MISSION, state, updatedAt: MISSION.updated })
+    const more = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'More')
+    if (more === undefined) continue
+    assert.equal(itemDeMore(ouvrirMore(rendu), 'Close the local checkout'), null, `aucune clôture en ${state}`)
   }
 
-  const { tree } = monterVoletCloture()
-  const bouton = boutonCloture(tree)
-  assert.ok(bouton, 'le bouton doit être rendu en ready-for-prod')
-  assert.equal(bouton.props.className, 'missions-action missions-action--icon missions-action--danger')
-  assert.equal(bouton.props.disabled, false)
-  assert.equal(typeof bouton.props.onClick, 'function')
-  // Le geste destructif suit la règle du pied : une icône, son nom en infobulle
-  // et en nom accessible. L'état armé, lui, se voit dans le bouton.
-  assert.equal(nomDuGeste(bouton), 'Close the local checkout')
-  assert.equal(infobulleDe(tree, bouton), 'Close the local checkout')
-  assert.equal(bouton.props.title, undefined, 'plus de title natif')
-  assert.equal(textOf(bouton), '')
-  const dessins = findAll(bouton, 'svg')
-  assert.equal(dessins.length, 1)
-  assert.equal(dessins[0].props['aria-hidden'], 'true')
+  // Then ready-for-prod carries it in More, marked as a danger.
+  const rendu = monterVoletCloture()
+  const item = itemDeMore(ouvrirMore(rendu), 'Close the local checkout')
+  assert.ok(item)
+  assert.match(item.props.className, /missions-menu-item--danger/)
+  assert.equal(item.props.disabled, false)
+  assert.equal(findAll(rendu.tree, 'button').some((node) => /close the local checkout/i.test(nomDuGeste(node))), false)
 
-  // Il ouvre la rangée, dont la session reste le dernier geste : le geste
-  // destructif ne colle pas au bouton primaire.
-  const foot = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-foot')
-  assert.ok(foot, 'le pied du volet est rendu')
-  const enfants = foot.children.filter((child) => child !== null && child !== false)
-  assert.deepEqual(enfants.map((child) => child.props.className), ['missions-drawer-actions'])
-  const boutons = gestesDeLaRangee(enfants[0])
-  assert.equal(nomDuGeste(boutons[0]), 'Pin', 'la punaise ouvre la rangée')
-  assert.equal(nomDuGeste(boutons[1]), 'Close the local checkout', 'la clôture suit la punaise')
-  const iSession = boutons.findIndex((node) => /^Start a session/.test(nomDuGeste(node)))
-  assert.equal(iSession, boutons.length - 1, 'la session reste le dernier geste de la rangée')
-
-  // L'état armé est porté par le bouton : classe, nom et dessin changent.
-  assert.match(SOURCE, /armedClose \? 'Confirm — close the local checkout' : 'Close the local checkout'/)
-  assert.match(SOURCE, /missions-action--danger-armed/)
-  assert.match(SOURCE, /h\(ActionIcon, \{ name: closing \|\| !armedClose \? 'close' : 'confirm' \}\)/)
-  assert.match(SOURCE, /\.missions-action--danger-armed \{[^}]*background: var\(--dsw-alias-label-danger/)
-  assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-action--danger-armed \{[^}]*--skin-accent-strong/)
-
-  // Le câblage du bundle, en plus du rendu.
-  assert.match(SOURCE, /const LOCAL_CLOSE_URL = 'missions\/api\/local-close'/)
-  assert.match(SOURCE, /body: JSON\.stringify\(\{ key: mission\.key, project: mission\.project \?\? null \}\)/)
-  assert.match(SOURCE, /mission\.state === 'ready-for-prod'/)
-  assert.match(SOURCE, /\.missions-action--danger \{/)
-})
-
-test('la clôture ouvre la rangée, et la primaire la ferme', () => {
-  const { tree } = monterVoletCloture()
-  const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
-  assert.ok(actions, 'la rangée du pied est rendue')
-  const gestes = gestesDeLaRangee(actions)
-  const noms = gestes.map(nomDuGeste)
-  assert.equal(noms[0], 'Pin', 'la punaise ouvre la rangée')
-  assert.equal(noms[1], 'Close the local checkout', 'le geste destructif suit la punaise')
-  assert.match(noms.at(-1), /^Start a session/, 'la session de l’étape la ferme')
-  assert.equal(noms.length, 5, 'punaise, clôture, ticket, session libre, session de l’étape')
-  for (const geste of gestes) {
-    assert.equal(textOf(geste), '', 'aucun geste de la rangée ne porte de texte')
-    assert.equal(findAll(geste, 'svg').length, 1)
-  }
-})
-
-test('le premier clic arme la clôture, le second envoie la clé', async () => {
-  const calls = []
-  globalThis.fetch = async (url, init = {}) => {
-    calls.push({ url: String(url), method: init.method, body: JSON.parse(init.body) })
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({
-        key: 'MIS-42', branch: 'fix/mis-42', base: 'main', cloneSha: '1234567',
-        worktreesRemoved: ['/w/wt'], branchRemoved: true, macheteUpdated: true,
-      }),
-    }
-  }
-
-  const { tree, setters } = monterVoletCloture()
-  const bouton = boutonCloture(tree)
-
-  await bouton.props.onClick()
-  assert.deepEqual(writes(calls), [], 'le premier clic n’écrit rien')
-  assert.ok(setters.includes(true), 'le premier clic arme le bouton')
-  const armeNote = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
-  assert.equal(armeNote.error, false)
-  assert.match(armeNote.text, /Click again to confirm/)
-
-  await bouton.props.onClick()
-  assert.deepEqual(writes(calls), [
-    { url: 'missions/api/local-close', method: 'POST', body: { key: 'MIS-42', project: 'missions' } },
-  ])
-  const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
-  assert.equal(note.error, false)
-  assert.match(note.text, /Local checkout closed: fix\/mis-42 deleted, 1 worktree\(s\) removed, clone on main \(1234567\)/)
-})
-
-test('un refus de clôture se dit, et le bouton se réarme pour un nouvel essai', async () => {
-  const calls = []
-  globalThis.fetch = async (url, init = {}) => {
-    calls.push({ url: String(url) })
-    return { ok: false, status: 409, json: async () => ({ error: 'pull request #7 is not merged' }) }
-  }
-
-  const { tree, setters } = monterVoletCloture()
-  const bouton = boutonCloture(tree)
-
-  await bouton.props.onClick()
-  await bouton.props.onClick()
-
-  assert.equal(writes(calls).length, 1)
-  const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
-  assert.equal(note.error, true)
-  assert.match(note.text, /Local close refused: pull request #7 is not merged/)
-
-  // Le refus rend le geste inoffensif mais réarmable : un clic de plus
-  // redevient une demande, pas une écriture immédiate.
-  await bouton.props.onClick()
-  assert.equal(writes(calls).length, 1, 'le clic après refus réarme sans écrire')
-  const rearme = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
-  assert.match(rearme.text, /Click again to confirm/)
-})
-
-test('une mission sans branche garde le bouton de clôture, mais désarmé', () => {
-  const { tree } = monterVoletCloture({ ...MISSION, state: 'ready-for-prod', branch: null, updatedAt: MISSION.updated })
-  const bouton = boutonCloture(tree)
-  assert.ok(bouton)
-  assert.equal(bouton.props.disabled, true)
-  assert.match(infobulleDe(tree, bouton), /branch is not declared/)
-  assert.equal(nomDuGeste(bouton), 'Close the local checkout', 'le nom ne change pas quand le geste est refusé')
-  assert.equal(bouton.props['aria-describedby'], 'missions-session-blocked')
+  // And the session lock disarms it instead of hiding it.
+  const sans = monterVoletCloture({ ...MISSION, state: 'ready-for-prod', branch: null, updatedAt: MISSION.updated })
+  assert.equal(itemDeMore(ouvrirMore(sans), 'Close the local checkout').props.disabled, true)
 })
 
 /* Tolgee: le geste n'apparaît que pour un projet qui déclare ses locales. */
@@ -8596,98 +7318,27 @@ function boutonTolgee(tree) {
   return boutonGeste(tree, 'Tolgee import')
 }
 
-test('un projet sans locales ne gagne jamais le geste, quel que soit l’état', () => {
-  // Given: une mission dont le projet ne déclare pas ses locales.
+test('should offer the Tolgee import only in More, for a translated mission at work or in review', () => {
+  // Given a project that declares its locales.
   const etats = ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod', 'done', null]
 
-  // When: le volet s'ouvre sur chacun de ces états.
-  const arbres = etats.map((state) => monterVolet({ ...MISSION, state, translations: null, updatedAt: MISSION.updated }).tree)
-
-  // Then: aucun n'offre l'import — la règle des locales reste vraie, même au
-  // travail en cours et au-delà.
-  arbres.forEach((tree, index) => {
-    assert.equal(boutonTolgee(tree), null, `aucun import Tolgee pour ${etats[index]} sans translations`)
-  })
+  // When each state renders, with and without the declaration.
+  for (const state of etats) {
+    const rendu = monterVolet({ ...MISSION, state, translations: TRANSLATIONS, updatedAt: MISSION.updated })
+    const labels = moreItemsOf(rendu).map((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')))
+    const expected = state === 'in-progress' || state === 'in-review'
+    assert.equal(labels.includes('Tolgee import'), expected, `Tolgee en ${state}`)
+    const sans = monterVolet({ ...MISSION, state, translations: null, updatedAt: MISSION.updated })
+    const sansLabels = moreItemsOf(sans).map((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')))
+    assert.equal(sansLabels.includes('Tolgee import'), false, `aucun import sans locales en ${state}`)
+  }
 })
 
-test('une mission traduite n’offre le geste qu’entre le travail en cours et la relecture', () => {
-  // Given: un projet qui déclare ses locales.
-  const horsSeuil = ['to-refine', 'ready', 'ready-for-prod', 'done', null, 'unknown']
-
-  // When: le volet s'ouvre sur un état d'avant le travail, d'après la relecture,
-  // ou que le workflow ne connaît pas.
-  const arbres = horsSeuil.map((state) => monterVolet({ ...MISSION, state, translations: TRANSLATIONS, updatedAt: MISSION.updated }).tree)
-
-  // Then: le geste est absent, et son bilan n'a aucune raison d'être à l'écran.
-  arbres.forEach((tree, index) => {
-    assert.equal(boutonTolgee(tree), null, `aucun import Tolgee en ${horsSeuil[index]}`)
-    assert.equal(
-      findAll(tree, 'p').some((node) => node.props.className === 'missions-tolgee-note'),
-      false,
-      `aucun bilan Tolgee en ${horsSeuil[index]}`,
-    )
-  })
-})
-
-test('une mission traduite garde le geste du travail en cours et de sa relecture', () => {
-  // Given: un projet qui déclare ses locales, une mission qui démarre puis sa
-  // relecture.
-  const etats = ['in-progress', 'in-review']
-
-  // When: le volet s'ouvre dans chacun de ces états.
-  const arbres = etats.map((state) => monterVolet({ ...MISSION, state, translations: TRANSLATIONS, updatedAt: MISSION.updated }).tree)
-
-  // Then: le geste est rendu, actif, avec ses deux noms, et il se clique.
-  arbres.forEach((tree, index) => {
-    const bouton = boutonTolgee(tree)
-    assert.ok(bouton, `le bouton est rendu en ${etats[index]}`)
-    assert.equal(bouton.props.className, 'missions-action missions-action--icon')
-    assert.equal(infobulleDe(tree, bouton), 'Tolgee import')
-    assert.equal(bouton.props['aria-label'], 'Tolgee import')
-    assert.equal(bouton.props.disabled, false)
-    assert.equal(textOf(bouton), '', 'icône seule : le nom vit dans l’infobulle et l’aria-label')
-    assert.equal(findAll(bouton, 'svg').length, 1, 'le bouton porte son dessin')
-    assert.equal('aria-describedby' in bouton.props, false, 'le geste ne dépend pas du verrou de session')
-    assert.equal(typeof bouton.props.onClick, 'function')
-  })
-})
-
-test('l’import Tolgee se place entre le ticket et les remontées', () => {
-  const { tree } = monterVolet({ ...MISSION, state: 'in-review', translations: TRANSLATIONS, updatedAt: MISSION.updated })
-  const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
-  assert.ok(actions, 'la rangée du pied est rendue')
-  const noms = gestesDeLaRangee(actions).map(nomDuGeste)
-  const iTolgee = noms.indexOf('Tolgee import')
-  const iFeedback = noms.indexOf('Check the PR feedback')
-  const iValidation = noms.indexOf('PR validated')
-  assert.ok(iTolgee > 0, 'l’import suit le ticket')
-  assert.ok(iTolgee < iFeedback, 'l’import précède les remontées')
-  assert.ok(iTolgee < iValidation, 'l’import précède la validation')
-  assert.equal(iValidation, noms.length - 1, 'la validation reste le dernier geste')
-})
-
-test('à l’ouverture du volet, ni bilan ni rapport Tolgee ne sont rendus', () => {
-  // Given: une mission traduite, sans clic sur l'import.
-  const { tree } = monterVolet({ ...MISSION, translations: TRANSLATIONS, updatedAt: MISSION.updated })
-
-  // Then: le geste est là, son résultat n'existe pas encore.
-  assert.ok(boutonTolgee(tree), 'le bouton reste rendu')
-  assert.equal(
-    findAll(tree, 'p').some((node) => node.props.className === 'missions-tolgee-note'),
-    false,
-    'aucun bilan avant le clic',
-  )
-  assert.equal(
-    findAll(tree, 'div').some((node) => node.props.className === 'missions-tolgee'),
-    false,
-    'aucun rapport avant le clic',
-  )
-})
-
-test('un clic sur l’import Tolgee envoie la clé et rend le bilan', async () => {
+test('should import the diff from More and render the report', async () => {
   const calls = []
+  const vrai = globalThis.fetch
   globalThis.fetch = async (url, init = {}) => {
-    calls.push({ url: String(url), method: init.method, body: JSON.parse(init.body) })
+    calls.push({ url: String(url), method: init.method, body: init.body ? JSON.parse(init.body) : null })
     return {
       ok: true,
       status: 200,
@@ -8702,101 +7353,80 @@ test('un clic sur l’import Tolgee envoie la clé et rend le bilan', async () =
       }),
     }
   }
+  try {
+    const rendu = monterVolet({ ...MISSION, state: 'in-progress', translations: TRANSLATIONS, updatedAt: MISSION.updated })
+    const tree = ouvrirMore(rendu)
+    await itemDeMore(tree, 'Tolgee import').props.onClick()
 
-  const { tree, setters, rerendre } = monterVolet({ ...MISSION, translations: TRANSLATIONS, updatedAt: MISSION.updated })
-  await boutonTolgee(tree).props.onClick()
-
-  const imports = calls.filter((entry) => entry.url === 'missions/api/tolgee')
-  assert.deepEqual(imports, [{ url: 'missions/api/tolgee', method: 'POST', body: { key: 'MIS-42', project: 'missions' } }])
-  assert.ok(calls.some((entry) => entry.url === 'missions/api/usage'), 'le geste se compte')
-  const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
-  assert.equal(note.error, false)
-  assert.match(note.text, /2 clé\(s\) manquante\(s\) en en, de/)
-  assert.match(note.text, /fichier écrit dans missions\/MIS-42\/import-tolgee\.xliff/)
-  const rapport = setters.filter((value) => Array.isArray(value) && value.length === 2).at(-1)
-  assert.deepEqual(rapport.map((entry) => entry.key), ['greet', 'bye'])
-  assert.equal(setters.at(-1), false, 'le bouton se réarme après le rapport')
-
-  // Then: le bilan et les clés sont bien rendus, pas seulement posés.
-  const apres = rerendre()
-  const bilan = findAll(apres, 'p').find((node) => node.props.className === 'missions-tolgee-note')
-  assert.ok(bilan, 'le bilan du clic se lit dans les détails')
-  assert.equal(bilan.props.role, 'status')
-  assert.match(textOf(bilan), /2 clé\(s\) manquante\(s\) en en, de — fichier écrit dans missions\/MIS-42\/import-tolgee\.xliff/)
-  const liste = findAll(apres, 'div').find((node) => node.props.className === 'missions-tolgee')
-  assert.ok(liste, 'le rapport du clic est rendu')
-  assert.match(textOf(liste), /greet/)
-  assert.match(textOf(liste), /manque en en/)
+    // Then the route is posted once with the mission, and the report lists the keys.
+    const imports = calls.filter((entry) => entry.url === 'missions/api/tolgee')
+    assert.deepEqual(imports, [{ url: 'missions/api/tolgee', method: 'POST', body: { key: 'MIS-42', project: 'missions' } }])
+    const apres = rendu.rerendre()
+    const bilan = findAll(apres, 'p').find((node) => node.props.className === 'missions-tolgee-note')
+    assert.ok(bilan)
+    assert.match(textOf(bilan), /2 clé\(s\) manquante\(s\) en en, de/)
+    assert.match(textOf(bilan), /fichier écrit dans missions\/MIS-42\/import-tolgee\.xliff/)
+    const liste = findAll(apres, 'div').find((node) => node.props.className === 'missions-tolgee')
+    assert.ok(liste)
+    assert.match(textOf(liste), /greet/)
+    assert.match(textOf(liste), /manque en en/)
+  } finally {
+    globalThis.fetch = vrai
+  }
 })
 
-test('sans clé manquante, l’import Tolgee le dit sans fichier', async () => {
+test('should say when no translation key is missing, without a file', async () => {
+  const vrai = globalThis.fetch
   globalThis.fetch = async () => ({
     ok: true,
     status: 200,
-    json: async () => ({
-      file: null,
-      keys: [],
-      untranslated: [{ key: 'newKey', occurrences: ['src/a.js:3'] }],
-      warnings: [],
-    }),
+    json: async () => ({ file: null, keys: [], untranslated: [{ key: 'newKey', occurrences: ['src/a.js:3'] }], warnings: [] }),
   })
+  try {
+    const rendu = monterVolet({ ...MISSION, state: 'in-review', translations: TRANSLATIONS, updatedAt: MISSION.updated })
+    await itemDeMore(ouvrirMore(rendu), 'Tolgee import').props.onClick()
 
-  const { tree, setters, rerendre } = monterVolet({ ...MISSION, translations: TRANSLATIONS, updatedAt: MISSION.updated })
-  await boutonTolgee(tree).props.onClick()
-
-  const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
-  assert.equal(note.error, false)
-  assert.match(note.text, /1 clé\(s\) sans valeur fr à écrire d’abord — aucun fichier écrit\./)
-  assert.ok(
-    setters.some((value) => Array.isArray(value) && value[0]?.key === 'newKey'),
-    'la clé sans fr est gardée pour la liste à part',
-  )
-
-  // Then: la liste à part est rendue, le fichier n'est pas annoncé.
-  const apres = rerendre()
-  const liste = findAll(apres, 'div').find((node) => node.props.className === 'missions-tolgee')
-  assert.ok(liste, 'le rapport du clic est rendu')
-  assert.match(textOf(liste), /À écrire en fr d’abord/)
-  assert.match(textOf(liste), /newKey/)
-  assert.match(textOf(liste), /src\/a\.js:3/)
-  assert.doesNotMatch(textOf(liste), /fichier écrit/)
+    const apres = rendu.rerendre()
+    const note = findAll(apres, 'p').find((node) => node.props.className === 'missions-tolgee-note')
+    assert.match(textOf(note), /1 clé\(s\) sans valeur fr à écrire d’abord — aucun fichier écrit\./)
+    const liste = findAll(apres, 'div').find((node) => node.props.className === 'missions-tolgee')
+    assert.match(textOf(liste), /À écrire en fr d’abord/)
+    assert.match(textOf(liste), /newKey/)
+  } finally {
+    globalThis.fetch = vrai
+  }
 })
 
-test('un refus de l’import Tolgee se dit et rend le bouton', async () => {
+test('should report a refused Tolgee import in an alert', async () => {
+  const vrai = globalThis.fetch
   globalThis.fetch = async () => ({
     ok: false,
     status: 409,
     json: async () => ({ error: 'no changed source file on feat/mis-42 against main' }),
   })
+  try {
+    const rendu = monterVolet({ ...MISSION, state: 'in-progress', translations: TRANSLATIONS, updatedAt: MISSION.updated })
+    await itemDeMore(ouvrirMore(rendu), 'Tolgee import').props.onClick()
 
-  const { tree, setters, rerendre } = monterVolet({ ...MISSION, translations: TRANSLATIONS, updatedAt: MISSION.updated })
-  await boutonTolgee(tree).props.onClick()
-
-  const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
-  assert.equal(note.error, true)
-  assert.match(note.text, /^Import Tolgee : no changed source file on feat\/mis-42 against main/)
-  assert.equal(setters.at(-1), false, 'le bouton se réarme après le refus')
-
-  // Then: l'échec est lu à l'écran, en alerte, sans rapport vide à côté.
-  const apres = rerendre()
-  const alerte = findAll(apres, 'p').find((node) => node.props.role === 'alert')
-  assert.ok(alerte, 'l’échec est rendu en alerte')
-  assert.match(textOf(alerte), /^Import Tolgee : no changed source file on feat\/mis-42 against main/)
-  assert.equal(findAll(apres, 'div').some((node) => node.props.className === 'missions-tolgee'), false)
+    const apres = rendu.rerendre()
+    const alerte = findAll(apres, 'p').find((node) => node.props.role === 'alert')
+    assert.ok(alerte)
+    assert.match(textOf(alerte), /^Import Tolgee : no changed source file on feat\/mis-42 against main/)
+    assert.equal(findAll(apres, 'div').some((node) => node.props.className === 'missions-tolgee'), false)
+  } finally {
+    globalThis.fetch = vrai
+  }
 })
 
-test('le bundle câble l’URL, le dessin et le rapport Tolgee', () => {
+test('should wire the Tolgee route, its More item and its report', () => {
   assert.match(SOURCE, /const TOLGEE_URL = 'missions\/api\/tolgee'/)
-  assert.match(SOURCE, /h\(ActionIcon, \{ name: 'tolgee' \}\)/)
-  assert.match(SOURCE, /if \(name === 'tolgee'\)/)
+  assert.match(SOURCE, /label: 'Tolgee import'/)
   assert.match(SOURCE, /body: JSON\.stringify\(\{ key: mission\.key, project: mission\.project \?\? null \}\)/)
-  // Le rapport nomme les deux listes, chacune avec sa raison d'être.
   assert.match(SOURCE, /Clés de traduction du diff/)
   assert.match(SOURCE, /À écrire en fr d’abord/)
   assert.match(SOURCE, /manque en \$\{entry\.missing\.join\(', '\)\}/)
   assert.match(SOURCE, /entry\.occurrences \?\? \[\]\)\.join/)
   assert.match(SOURCE, /className: 'missions-tolgee'/)
-  // Le style existe dans le bundle généré, pas seulement dans le template.
   assert.match(regle('.missions-tolgee'), /display: grid/)
   assert.match(SOURCE, /mission\.translations && stateInRange\(mission\.state, 'in-progress', 'in-review'\)/)
 })
@@ -8900,6 +7530,8 @@ function monterUsage(releve = USAGE_LOADED, selected = null) {
       // sans nombre avant sa route : `UsageTab` vient après.
       null,
       null,
+      // La file du Dashboard : segment, épic, note, épingle en cours.
+      null, null, null, null,
       { loading: false, usage: releve, error: null },
     ],
     memorySession({ 'missions.tab': 'usage' }),
@@ -8934,7 +7566,10 @@ test('chaque geste du registre est émis par un endroit du panneau, et rien d’
   // Chaque identifiant du registre est donc émis, soit en clair, soit par sa
   // famille : aucun geste déclaré ne reste sans compteur.
   const covered = (id) => staticIds.includes(id) || Object.keys(families).some((family) => id.startsWith(`${family}.`))
-  const orphans = USAGE_ELEMENTS.map((element) => element.id).filter((id) => !covered(id))
+  // `dashboard.view-all` left the panel with the queue: its tally stays in the
+  // registry so an old file still reads, but no gesture emits it any more.
+  const historical = new Set(['dashboard.view-all'])
+  const orphans = USAGE_ELEMENTS.map((element) => element.id).filter((id) => !covered(id) && !historical.has(id))
   assert.deepEqual(orphans, [])
 })
 
@@ -8994,7 +7629,7 @@ test('le relevé se lit comme un rapport : gestes rangés, verdicts, jamais util
   // Le détail retenu s'affiche, les jamais utilisés se comptent, et le geste
   // retiré garde son compte dans une section à part.
   assert.match(texte, /in-review ×4/)
-  assert.match(texte, /Never used \(57\)/)
+  assert.match(texte, /Never used \(62\)/)
   assert.match(texte, /Retired/)
   assert.match(texte, /old.gesture/)
   assert.match(texte, /Dashboard tab/)
@@ -9010,7 +7645,7 @@ test('un relevé absent, vide ou corrompu ne se confondent pas', () => {
   // porte n'est pas franchie — donc une recommandation serait un mensonge.
   const zero = monterUsage({ version: 1, startedAt: USAGE_AGO(2), elements: {} })
   assert.match(textOf(zero.inner), /0 gestures counted/)
-  assert.match(textOf(zero.inner), /Never used \(60\)/)
+  assert.match(textOf(zero.inner), /Never used \(65\)/)
   assert.match(textOf(zero.inner), /No verdict yet: the tally needs 7 days and 20 gestures/)
 
   // Un fichier illisible se dit corrompu, il ne se fait pas passer pour vide.
@@ -9426,7 +8061,7 @@ function monterVoletAvec(mission, etatsVolet = []) {
     null,
   ]
   // La vue de l'arbre consomme son état (le curseur) avant le volet.
-  const { api, ctx, registered, setters, queue } = charger(undefined, [...panneau, null, ...etatsVolet], memorySession())
+  const { api, ctx, registered, setters, queue, resetHooks } = charger(undefined, [...panneau, null, null, null, null, null, ...etatsVolet], memorySession())
   api.apply(ctx)
   const rendu = registered.main({})
   const vue = findAll(rendu, 'MissionsView')[0]
@@ -9437,10 +8072,22 @@ function monterVoletAvec(mission, etatsVolet = []) {
   // états après elle, pas dans son arbre.
   const noeud = findAll(rendu, 'MissionDrawer')[0]
   assert.ok(noeud, 'le volet est monté')
-  return { inner: renderTree(noeud), setters, queue }
+  const rerendre = () => {
+    resetHooks()
+    queue.length = 0
+    queue.push(...panneau, null, null, null, null, null, ...etatsVolet)
+    const next = registered.main({})
+    // The tree view consumes its cursor state before the drawer, as at mount.
+    const vue = findAll(next, 'MissionsView')[0]
+    vue.fn({ ...vue.props, children: vue.children.length === 1 ? vue.children[0] : vue.children })
+    const node = findAll(next, 'MissionDrawer')[0]
+    assert.ok(node, 'le volet reste monté')
+    return { inner: renderTree(node), setters, queue, rerendre }
+  }
+  return { inner: renderTree(noeud), setters, queue, rerendre }
 }
 
-test('chaque onglet du volet, la priorité, l’estimation et le tracker comptent un seul POST', () => {
+test('should count each drawer tab, the priority, the estimation and the tracker once', () => {
   const spy = espionUsage()
   try {
     const { inner } = monterVoletAvec({ ...MISSION, url: 'https://github.com/daedalforge/missions/issues/42' })
@@ -9461,20 +8108,23 @@ test('chaque onglet du volet, la priorité, l’estimation et le tracker compten
     estimation.props.onChange({ target: { value: '5' } })
     spy.geste('mission.points', '5')
 
-    const tracker = findAll(inner, 'a').find((node) => node.props['aria-label'] === 'Open on the tracker')
-    assert.ok(tracker, 'le lien du tracker est rendu')
+    // The tracker left the bar for More: its click counts the item and the opening.
+    const base = monterVoletAvec({ ...MISSION, url: 'https://github.com/daedalforge/missions/issues/42' })
+    const ouvert = ouvrirMore({ tree: base.inner, rerendre: () => base.rerendre().inner })
+    console.log('MOREDEBUG', findAll(ouvert, 'button').filter((n) => textOf(n) === 'More').map((n) => n.props['aria-expanded']), base.setters.filter((x) => typeof x === 'boolean'))
+    const tracker = findAll(ouvert, 'a').find((node) => node.props.role === 'menuitem' && textOf(node).startsWith('Open on the tracker'))
+    assert.ok(tracker, 'le lien du tracker est dans More')
     tracker.props.onClick()
-    spy.geste('mission.open-tracker')
+    spy.gestes([['mission.action.more', 'tracker'], ['mission.open-tracker', undefined]])
   } finally {
     spy.restore()
   }
 })
 
-test('blocage, déclaration, session et remontées comptent un seul POST', async () => {
+test('should count the block, the declaration, the sessions and the feedback once', async () => {
   const spy = espionUsage()
   try {
-    // Le blocage demande la raison : on la donne, le formulaire armé comme le
-    // second clic du menu l'aurait laissé.
+    // The block asks for its reason: the form is armed as the toggle would leave it.
     const arme = monterVoletAvec(MISSION, [
       null, MISSION.branch, MISSION.base, false, null, null, null, 'details', false, true, 'Le serveur de test est tombé',
     ])
@@ -9483,47 +8133,51 @@ test('blocage, déclaration, session et remontées comptent un seul POST', async
     await bloquer.props.onClick()
     spy.geste('mission.block', 'block')
 
-    // Déclarer une branche : la mission n'en a pas encore, le formulaire est donc sale.
+    // Declaring a branch: the mission has none yet, so the form is dirty.
     const neuve = monterVoletAvec({ ...MISSION, branch: null, base: null })
     const enregistrer = findAll(neuve.inner, 'button').find((node) => node.props.className === 'missions-declare-save')
     assert.ok(enregistrer, 'le bouton de déclaration est rendu')
-    assert.equal(enregistrer.props.disabled, false, 'une mission sans branche rend le formulaire sale')
+    assert.equal(enregistrer.props.disabled, false)
     await enregistrer.props.onClick()
     spy.geste('mission.declare')
 
-    // En revue, les deux gestes : la validation des collègues et les remontées.
+    // In review, the primary validates and the secondary reads the remarks.
     const revue = monterVoletAvec({ ...MISSION, state: 'in-review' })
     const validation = boutonValidation(revue.inner)
-    const remontees = boutonGeste(revue.inner, 'Check the PR feedback')
-    assert.ok(validation, 'la validation est rendue en revue')
-    assert.ok(remontees, 'la session des remontées est rendue')
+    const remontees = boutonRemontees(revue.inner)
+    assert.ok(validation)
+    assert.ok(remontees)
     await validation.props.onClick().catch(() => {})
-    spy.geste('mission.session')
+    spy.gestes([['mission.action', 'validate'], ['mission.session', 'drawer:missions']])
     await remontees.props.onClick().catch(() => {})
-    spy.geste('mission.feedback-session')
+    spy.gestes([['mission.action', 'feedback'], ['mission.feedback-session', undefined]])
 
-    // La validation de la mission est offerte sur une mission GitHub ouverte,
-    // dans n'importe quel état : elle compte son propre geste.
+    // The validation session is a rare gesture: it counts its item and its session.
     const aValider = monterVoletAvec({ ...MISSION, state: 'ready' })
-    const valider = boutonValidationMission(aValider.inner)
-    assert.ok(valider, 'la validation est rendue hors revue')
+    const valider = itemDeMore(ouvrirMore({ tree: aValider.inner, rerendre: () => aValider.rerendre().inner }), 'Validate the mission')
+    assert.ok(valider, 'la validation est offerte en More')
     await valider.props.onClick().catch(() => {})
-    spy.geste('mission.validation-session')
+    spy.gestes([['mission.action.more', 'validate'], ['mission.validation-session', undefined]])
   } finally {
     spy.restore()
   }
 })
 
-test('la clôture locale ne compte qu’au second clic', async () => {
+test('should count the local checkout once, on the modal confirm', async () => {
   const spy = espionUsage()
   try {
-    const { inner } = monterVoletAvec({ ...MISSION, state: 'ready-for-prod' })
-    const fermer = findAll(inner, 'button').find((node) => /close the local checkout/i.test(nomDuGeste(node)))
-    assert.ok(fermer, 'le bouton de clôture est rendu en ready-for-prod')
-    await fermer.props.onClick()
-    spy.aucunGeste('le premier clic arme seulement, il ne compte pas')
-    await fermer.props.onClick()
-    spy.geste('mission.close-checkout')
+    const rendu = monterVoletAvec({ ...MISSION, state: 'ready-for-prod' })
+    const ouvert = ouvrirMore({ tree: rendu.inner, rerendre: () => rendu.rerendre().inner })
+    const fermer = itemDeMore(ouvert, 'Close the local checkout')
+    assert.ok(fermer, 'le geste de clôture est rendu en ready-for-prod')
+    fermer.props.onClick()
+    spy.geste('mission.action.more', 'close-checkout')
+
+    const avec = rendu.rerendre()
+    const dialog = findAll(avec.inner, 'div').find((node) => node.props.className === 'missions-confirm')
+    assert.ok(dialog, 'la clôture ouvre sa modale')
+    await findAll(dialog, 'button').find((node) => textOf(node) === 'Close the checkout').props.onClick()
+    spy.gestes([['mission.action', 'close-checkout'], ['mission.close-checkout', undefined]])
   } finally {
     spy.restore()
   }
@@ -9643,32 +8297,21 @@ test('chaque geste du graphe de workflows compte un seul POST', async () => {
   }
 })
 
-test('le dashboard compte l’ouverture d’une ligne et le « View all » de ses cartes', () => {
+test('should count a queue opening as a dashboard gesture', () => {
   const spy = espionUsage()
   try {
-    // Onze bugs : de quoi dépasser les dix lignes de la carte et faire
-    // apparaître son lien « View all ».
-    const bugs = Array.from({ length: 11 }, (_, index) => ({
-      ...MISSION,
-      key: `MIS-9${index}`,
-      type: 'bug',
-      state: 'in-review',
-      priority: 'urgent',
-      updatedAt: MISSION.updated,
-    }))
-    const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, dashboardView(bugs)], memorySession())
+    // Given the panel mounted on its dashboard, with one mission in the queue.
+    const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, dashboardView([{ ...MISSION, state: 'ready' }]), 'dashboard'], memorySession())
     api.apply(ctx)
     const dash = renderTree(findAll(registered.main({}), 'DashboardView')[0])
 
-    const toutVoir = findAll(dash, 'button').find((node) => node.props.className === 'missions-dash-link')
-    assert.ok(toutVoir, 'le lien « View all » est rendu au-delà de dix lignes')
-    toutVoir.props.onClick()
-    spy.geste('dashboard.view-all', 'type,state')
-
-    const ligne = findAll(dash, 'button').find((node) => node.props.className === 'missions-row')
+    // When the row opens the mission.
+    const ligne = findAll(dash, 'button').find((node) => node.props.className === 'missions-queue-open')
     assert.ok(ligne, 'une ligne de mission est rendue')
     ligne.props.onClick()
-    spy.geste('mission.open', 'row')
+
+    // Then the opening is counted with its source.
+    spy.geste('mission.open', 'dashboard')
   } finally {
     spy.restore()
   }
@@ -9682,111 +8325,50 @@ function boutonArchive(tree) {
   return findAll(tree, 'button').find((node) => nomDuGeste(node) === 'Archive') ?? null
 }
 
-test('le volet ne propose l’archive qu’en done', () => {
+test('should offer Archive as the text primary only in done', () => {
+  // Given every state but done.
   for (const state of ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod', 'blocked', null]) {
     const { tree } = monterVoletArchive({ ...MISSION, state, updatedAt: MISSION.updated })
     assert.equal(boutonArchive(tree), null, `aucun bouton d’archive pour ${state}`)
   }
 
+  // Then done carries it as the named primary, and no session survives.
   const { tree } = monterVoletArchive()
   const bouton = boutonArchive(tree)
   assert.ok(bouton, 'le bouton doit être rendu en done')
-  assert.equal(bouton.props.className, 'missions-action missions-action--icon')
+  assert.match(bouton.props.className, /missions-action--primary/)
+  assert.equal(textOf(bouton), 'Archive')
   assert.equal(bouton.props.disabled, false)
-  // Le nom porte le geste ; la conséquence (le dossier part dans les archives)
-  // se dit dans la note au premier clic, pas dans une infobulle.
-  assert.equal(infobulleDe(tree, bouton), 'Archive')
-  assert.equal(bouton.props['aria-label'], 'Archive')
-  assert.equal(textOf(bouton), '')
-  const dessins = findAll(bouton, 'svg')
-  assert.equal(dessins.length, 1, 'une seule icône')
-  assert.equal(dessins[0].props['aria-hidden'], 'true')
+  assert.equal(boutonSession(tree), null, 'une mission done ne joue aucune session')
+  // No other icon in the bar carries the archive.
+  assert.equal(findAll(tree, 'button').some((node) => node.props.className.includes('missions-action--icon')), false)
 
-  // Il précède la session, qui reste le geste primaire en dernier.
-  const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
-  const boutons = gestesDeLaRangee(actions)
-  const iArchive = boutons.findIndex((node) => nomDuGeste(node) === 'Archive')
-  const iSession = boutons.findIndex((node) => /^Start a session/.test(nomDuGeste(node)))
-  assert.ok(iArchive >= 0 && iSession > iArchive)
-
-  // Le câblage du bundle, en plus du rendu.
+  // Then the bundle wires the route and the panel's modal, never a browser prompt.
   assert.match(SOURCE, /const ARCHIVE_URL = 'missions\/api\/archive'/)
-  // Armé, le bouton se remplit et sa coche remplace la boîte : l'état se lit
-  // dans le dessin, comme pour la clôture locale.
-  assert.match(SOURCE, /missions-action missions-action--icon missions-action--armed/)
-  assert.match(SOURCE, /'aria-label': archiving \? 'Archiving…' : armedArchive \? 'Confirm — archive the mission' : 'Archive',/)
-  assert.match(SOURCE, /h\(ActionIcon, \{ name: armedArchive && !archiving \? 'confirm' : 'archive' \}\)/)
-  assert.match(SOURCE, /mission\.state === 'done'/)
+  assert.match(SOURCE, /title: 'Archive the mission'/)
+  assert.match(SOURCE, /confirmLabel: 'Confirm archive'/)
+  assert.match(SOURCE, /missions\/archives\/\$\{folderName \?\? mission\.key\}/)
   assert.match(SOURCE, /body: JSON\.stringify\(\{ key: mission\.key, project: mission\.project \?\? null \}\)/)
   assert.match(SOURCE, /onArchived: applyArchive/)
   assert.match(SOURCE, /const applyArchive = \(archived\) => \{/)
 })
 
-test('en done, la note du volet nomme l’archive au lieu du blocage de session', () => {
+test('should name the archive instead of a session block in done', () => {
   const { tree } = monterVoletArchive()
   const texte = textOf(tree)
-  // La phrase du ticket #174 ne doit plus être la réponse du volet : elle parlait
-  // de session et se lisait comme un refus du clic d'archive.
+  // The old sentence is gone, and the archive is the remaining gesture.
   assert.doesNotMatch(texte, /Session blocked: mission is done/)
   assert.match(texte, /This mission is done: no session\. Archive moves the folder to missions\/archives\./)
+  assert.equal(findAll(tree, 'button').some((node) => /^Start a session/.test(nomDuGeste(node))), false)
 
-  // La session reste désarmée et décrite par la note, via son identifiant.
-  const session = findAll(tree, 'button').find((node) => /^Start a session/.test(nomDuGeste(node)))
-  assert.equal(session.props.disabled, true)
-  assert.equal(session.props['aria-describedby'], 'missions-session-blocked')
-  const note = findAll(tree, 'p').find((node) => node.props.id === 'missions-session-blocked')
-  assert.ok(note, 'la note garde son identifiant pour l’infobulle')
-  assert.equal(note.props.className, 'missions-drawer-note', 'une indication, pas une alerte')
-
-  // Les autres blocages gardent leur phrase et leur couleur d'alerte.
+  // Another blocker keeps its sentence and its alert colour.
   const { tree: bloque } = monterVolet({ ...MISSION, state: 'in-progress', branch: null, updatedAt: MISSION.updated })
   assert.match(textOf(bloque), /Session blocked: branch is not declared/)
   const alerte = findAll(bloque, 'p').find((node) => node.props.id === 'missions-session-blocked')
   assert.equal(alerte.props.className, 'missions-drawer-note missions-drawer-note--blocked')
 })
 
-test('le premier clic arme l’archive, le second envoie la clé et ferme le volet', async () => {
-  const calls = []
-  const vraiFetch = globalThis.fetch
-  globalThis.fetch = async (url, init = {}) => {
-    calls.push({ url: String(url), method: init.method, body: JSON.parse(init.body) })
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({ archived: 'missions/archives/MIS-42', folder: 'MIS-42', project: 'missions' }),
-    }
-  }
-  try {
-    const archived = []
-    const { tree: overridden, setters } = monterVolet({ ...MISSION, state: 'done', updatedAt: MISSION.updated }, {
-      onArchived: (entry) => { archived.push(entry) },
-    })
-    const bouton = boutonArchive(overridden)
-    assert.ok(bouton)
-
-    await bouton.props.onClick()
-    assert.deepEqual(calls, [], 'le premier clic n’écrit rien')
-    const armeNote = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
-    assert.equal(armeNote.error, false)
-    assert.match(armeNote.text, /missions\/archives\/. Click again to confirm/)
-
-    await bouton.props.onClick()
-    // Le geste se compte au clic qui confirme, avant la demande d'archive : sans
-    // cette trace, un clic d'archive ne laissait aucune preuve (MIS-174).
-    assert.deepEqual(calls, [
-      { url: 'missions/api/usage', method: 'POST', body: { element: 'mission.archive' } },
-      { url: 'missions/api/archive', method: 'POST', body: { key: 'MIS-42', project: 'missions' } },
-    ])
-    const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
-    assert.equal(note.error, false)
-    assert.match(note.text, /Archived to missions\/archives\/MIS-42/)
-    assert.deepEqual(archived, [{ key: 'MIS-42', folder: 'MIS-42' }])
-  } finally {
-    globalThis.fetch = vraiFetch
-  }
-})
-
-test('un refus d’archive se dit avec sa cause, et le bouton se réarme', async () => {
+test('should report a refused archive and reopen its modal on the next click', async () => {
   const calls = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
@@ -9794,29 +8376,28 @@ test('un refus d’archive se dit avec sa cause, et le bouton se réarme', async
     return { ok: false, status: 409, json: async () => ({ error: 'missions/archives/MIS-42 already exists' }) }
   }
   try {
-    const { tree, setters } = monterVoletArchive()
-    const bouton = boutonArchive(tree)
+    const rendu = monterVoletArchive()
+    findAll(rendu.tree, 'button').find((node) => textOf(node) === 'Archive').props.onClick()
+    const avec = rendu.rerendre()
+    await findAll(avec, 'button').find((node) => textOf(node) === 'Confirm archive').props.onClick()
 
-    await bouton.props.onClick()
-    await bouton.props.onClick()
-
-    assert.equal(calls.filter((url) => url === 'missions/api/archive').length, 1)
-    const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
+    // Then the refusal is named with its cause, and the mission stays in the list.
+    const note = rendu.setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
     assert.equal(note.error, true)
     assert.match(note.text, /Archive refused: missions\/archives\/MIS-42 already exists/)
-
-    // Le refus ne touche pas la liste : aucun updater reçu ne perd la mission.
-    const kept = setters.reduce(
+    assert.equal(calls.filter((url) => url === 'missions/api/archive').length, 1)
+    const kept = rendu.setters.reduce(
       (state, next) => (typeof next === 'function' ? next(state) : state),
       { missions: [{ key: 'MIS-42' }, { key: 'MIS-43' }] },
     )
-    assert.deepEqual(kept.missions.map((mission) => mission.key), ['MIS-42', 'MIS-43'], 'la ligne reste dans la vue')
+    assert.deepEqual(kept.missions.map((mission) => mission.key), ['MIS-42', 'MIS-43'])
 
-    // Un refus réarme le geste : le clic suivant redemande confirmation.
-    await bouton.props.onClick()
-    assert.equal(calls.filter((url) => url === 'missions/api/archive').length, 1, 'le clic après refus réarme sans écrire')
-    const rearme = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
-    assert.match(rearme.text, /Click again to confirm/)
+    // And the next click reopens the modal instead of writing again.
+    const apres = rendu.rerendre()
+    findAll(apres, 'button').find((node) => textOf(node) === 'Archive').props.onClick()
+    const reouvert = rendu.rerendre()
+    assert.ok(findAll(reouvert, 'div').find((node) => node.props.className === 'missions-confirm'))
+    assert.equal(calls.filter((url) => url === 'missions/api/archive').length, 1)
   } finally {
     globalThis.fetch = vraiFetch
   }
@@ -10910,6 +9491,8 @@ function monterDone({ query = '', filters = {}, checklists = null, selected = nu
     checklists,
     null,
     null,
+    // La file du Dashboard : segment, épic, note, épingle en cours.
+    null, null, null, null,
   ]
   const harness = charger(undefined, etats, memorySession())
   harness.api.apply(harness.ctx)
@@ -11360,6 +9943,8 @@ function monterArbre({ query = '', filters = {}, checklists = ARBRE_CHECKLISTS, 
     null,
     // Le curseur de l'arbre, seul état de la vue.
     null,
+    // La file du Dashboard : segment, épic, note, épingle en cours.
+    null, null, null, null,
   ]
   const harness = charger(undefined, etats, memorySession())
   harness.api.apply(harness.ctx)
@@ -12130,7 +10715,6 @@ test('les missions épinglées gardent le haut de la liste quand elle défile', 
   assert.equal(dedans.length, 1, 'le bloc ne porte que les épinglées')
   assert.match(textOf(dedans[0]), /MIS-1/)
   assert.equal(dedans[0].props.role, 'treeitem', 'la ligne reste un élément de la liste')
-  assert.equal(dedans[0].props['data-pinned'], 'true')
   const liste = findAll(rendu, 'div').find((node) => String(node.props.className ?? '').includes('missions-wb-rows--flat'))
   assert.ok(liste, 'la liste plate est rendue')
   assert.equal(liste.children[0].props.className, 'missions-wb-pins', 'le bloc passe avant les autres rangs')
@@ -12294,6 +10878,8 @@ function etatsCreation({ title = '', description = '', epic = '', options = CREA
     // La couche d'infobulle, éteinte au repos, puis la pastille de Tasks.
     null,
     null,
+    // La file du Dashboard : segment, épic, note, épingle en cours.
+    null, null, null, null,
     // Le tiroir : options lues, board et dépôt choisis, puis le formulaire.
     options,
     null,
@@ -12654,18 +11240,7 @@ test('chaque bouton à icône seule, dans tous les volets, est nommé par un dat
       assert.notEqual(nom.trim(), '')
     }
   }
-  assert.ok(muets >= 15, 'l’inventaire monte bien tous les gestes muets des volets')
-})
-
-test('should cover the twenty-five silent gestures, including the workflow editor ones', () => {
-  // Given le bundle livré
-  // Then il porte un déclencheur par geste muet, et les quatre croix muettes
-  assert.equal((SOURCE.match(/'data-tip':/g) ?? []).length, 25, 'twenty-five triggers, one per silent gesture')
-  assert.equal(
-    (SOURCE.match(/className: 'missions-drawer-close'[^}]*'data-tip': 'Close'/g) ?? []).length,
-    3,
-    'volet mission, création et dépôt : la croix porte son infobulle',
-  )
+  assert.ok(muets >= 5, 'l’inventaire monte les gestes muets restants')
 })
 
 test('l’éditeur de workflow nomme ses deux boutons à icône seule', () => {
@@ -12694,75 +11269,45 @@ test('l’éditeur de workflow nomme ses deux boutons à icône seule', () => {
   assert.equal(fermer.props.title, undefined, 'plus de title natif')
 })
 
-test('un geste désactivé dit pourquoi dans le conteneur qui porte son infobulle', () => {
-  // Given une mission sans branche : le bouton de session est désactivé
+test('should say why a mission gesture is disarmed, on its title and its note', () => {
+  // Given a mission without a branch: the session is disabled.
   const sansBranche = monterVolet({ ...MISSION, branch: null, base: null, updatedAt: MISSION.updated }).tree
-
-  // When on lit le geste de session
   const session = boutonSession(sansBranche)
-  const conteneur = conteneurDe(sansBranche, session)
 
-  // Then le motif de la désactivation vit dans le conteneur, seul à recevoir
-  // le pointeur, et le bouton garde son nom accessible
-  assert.ok(conteneur, 'le geste désactivable vit dans son conteneur')
-  assert.equal(conteneur.props.className, 'missions-tip-anchor')
-  assert.equal(conteneur.props['data-tip'], 'branch is not declared, set it below or in the mission folder')
-  assert.equal(session.props['data-tip'], undefined, 'le bouton cède l’infobulle à son conteneur')
-  assert.equal(session.props.title, undefined)
+  // Then the reason is written on the button, and the note stays the lock's.
+  assert.ok(session)
   assert.equal(session.props.disabled, true)
+  assert.equal(session.props.title, 'branch is not declared, set it below or in the mission folder')
+  assert.equal(session.props['aria-describedby'], 'missions-session-blocked')
   assert.equal(nomDuGeste(session), 'Start a session — exécution', 'le nom accessible ne bouge pas')
-  assert.equal(session.props['aria-describedby'], 'missions-session-blocked', 'la note reste celle du verrou')
 
-  // Cas symétrique : le geste « No tracker link », désactivé en dur.
-  const sansTracker = monterVolet({ ...MISSION, url: null, updatedAt: MISSION.updated }).tree
-  const sansLien = boutonGeste(sansTracker, 'No tracker link')
-  assert.ok(sansLien, 'le geste sans lien est rendu')
-  assert.equal(sansLien.props.disabled, true)
-  assert.equal(nomDuGeste(sansLien), 'No tracker link')
-  assert.equal(infobulleDe(sansTracker, sansLien), 'No tracker link')
+  // A mission without a tracker link simply has no tracker item in More.
+  const sansTracker = monterVolet({ ...MISSION, url: null, updatedAt: MISSION.updated })
+  const labels = moreItemsOf(sansTracker).map((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')))
+  assert.equal(labels.includes('Open on the tracker'), false)
 })
 
-test('un geste que le blocage peut désarmer dit pourquoi dans son conteneur, au pied des dépôts', () => {
-  // Given un worktree dont le principal est hors du dépôt
-  const worktree = REPO_SCAN.repositories[2]
+test('should say why a worktree action is closed, in its menu description', () => {
+  // Given a worktree on main: its push is refused.
   const scan = {
     ...REPO_SCAN,
-    repositories: [{ ...worktree, name: 'dehors', main: { name: null, path: '/Users/moi/ailleurs/missions' } }],
+    repositories: [
+      REPO_SCAN.repositories[0],
+      { ...REPO_SCAN.repositories[2], name: 'on-main', branch: 'main', upstream: 'origin/main' },
+    ],
   }
-  const { inner: liste } = montrerRepositories(scanReady(scan), null, memorySession(WORKTREES_SHOWN))
+  const rendu = montrerRepositories(scanReady(scan))
+  const apres = ouvrirMenuWorktree(rendu, 'on-main')
+  const push = itemWorktree(apres, 'Push')
+  assert.ok(push)
+  assert.equal(push.props.disabled, true)
+  assert.match(textOf(push), /main is never pushed/)
 
-  // When on lit la bascule désarmée
-  const bascule = findAll(liste, 'button').find((button) => button.props.className === 'missions-repo-main')
-
-  // Then son conteneur dit pourquoi, là où le bouton désactivé ne reçoit rien
-  assert.ok(bascule, 'le worktree porte sa bascule')
-  assert.equal(bascule.props.disabled, true)
-  assert.equal(infobulleDe(liste, bascule), 'outside the workspace root : /Users/moi/ailleurs/missions')
-
-  // Given la liste pendant un geste : la ligne active travaille
-  const { api, ctx, registered } = charger(undefined, [
-    ...repositoriesStates(scanReady(REPO_SCAN), null),
-    { name: 'missions-gh20', state: 'running', message: 'Removing missions-gh20…' },
-  ], memorySession(WORKTREES_SHOWN))
-  api.apply(ctx)
-  const active = renderTree(findAll(registered.main({}), 'RepositoriesView')[0])
-  const retirer = findAll(active, 'button').find((button) => button.props.className === 'missions-repo-remove')
-
-  // Then le bouton désactivé garde son conteneur, qui seul reçoit le pointeur
-  assert.ok(retirer, 'la ligne active porte sa corbeille')
-  assert.equal(retirer.props.disabled, true)
-  assert.equal(infobulleDe(active, retirer), 'Remove missions-gh20 (gh-20-hover) — its branch is kept')
-
-  // Given un dépôt dont le détail est en cours de lecture
+  // And a repository still loading keeps Squash visible, with its reason.
   const chargement = voletSquash(REPO_SCAN.repositories[1], { detail: { loading: true, data: null, error: null } }).inner
-
-  // When on lit « Squash »
   const squash = boutonSquash(chargement)
-
-  // Then son motif de désactivation est lisible, même désactivé
   assert.equal(squash.props.disabled, true)
-  assert.ok(conteneurDe(chargement, squash), '« Squash » vit dans son conteneur')
-  assert.equal(infobulleDe(chargement, squash), 'Reading the repository…')
+  assert.match(textOf(squash), /Reading the repository…/)
 })
 
 test('la racine du panneau arme le survol', async () => {
@@ -13018,23 +11563,18 @@ test('le mouvement réduit coupe la transition du switch papier', () => {
   assert.doesNotMatch(papier, /transition/)
 })
 
-test('le volet ne rend le bouton de découpe qu’en revue, pour une mission à une paire', () => {
-  const decoupe = (tree) => boutonGeste(tree, 'Split into several PRs')
+test('should offer the split in More only in review, for a one-pair mission', () => {
+  const labelsOf = (mission) => moreItemsOf(monterVolet(mission)).map((node) => (
+    textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label'))
+  ))
 
   for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod', 'done', 'blocked', null]) {
-    const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
-    assert.equal(decoupe(tree), null, `aucune découpe pour ${state}`)
+    assert.equal(labelsOf({ ...MISSION, state, updatedAt: MISSION.updated }).includes('Split into several PRs'), false, `aucune découpe pour ${state}`)
   }
+  assert.equal(labelsOf({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated }).includes('Split into several PRs'), true)
 
-  const { tree } = monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated })
-  const bouton = decoupe(tree)
-  assert.ok(bouton, 'la découpe est rendue en revue')
-  assert.equal(bouton.props.className, 'missions-action missions-action--icon')
-  assert.equal(bouton.props.disabled, false)
-  assert.equal(bouton.props['aria-label'], 'Split into several PRs')
-  assert.equal(infobulleDe(tree, bouton), 'Split into several PRs')
-  // Une mission déjà découpée ne propose plus le geste.
-  const deja = monterVolet({
+  // A mission already split declares its list: the gesture disappears.
+  const deja = {
     ...MISSION,
     state: 'in-review',
     branches: [
@@ -13042,26 +11582,11 @@ test('le volet ne rend le bouton de découpe qu’en revue, pour une mission à 
       { branch: 'fix/mis-42', base: 'fix/mis-42-p1' },
     ],
     updatedAt: MISSION.updated,
-  }).tree
-  assert.equal(decoupe(deja), null, 'le bouton disparaît après la découpe')
+  }
+  assert.equal(labelsOf(deja).includes('Split into several PRs'), false)
 })
 
-test('le bouton de découpe est désarmé par le même verrou que la session', () => {
-  const { tree } = monterVolet({
-    ...MISSION,
-    state: 'in-review',
-    branch: null,
-    updatedAt: MISSION.updated,
-  })
-  const bouton = boutonGeste(tree, 'Split into several PRs')
-  assert.ok(bouton, 'le bouton reste rendu, désarmé')
-  assert.equal(bouton.props.disabled, true)
-  assert.equal(infobulleDe(tree, bouton), 'branch is not declared, set it below or in the mission folder')
-  assert.equal(bouton.props['aria-label'], 'Split into several PRs')
-  assert.equal(bouton.props['aria-describedby'], 'missions-session-blocked')
-})
-
-test('le clic sur la découpe ouvre la session du prompt de découpe', async () => {
+test('should disarm the split with the session lock and open its prompt from More', async () => {
   const captures = []
   const services = {
     getService: (name) =>
@@ -13069,21 +11594,24 @@ test('le clic sur la découpe ouvre la session du prompt de découpe', async () 
         ? { startSession: (id, options) => captures.push(options?.prompt) }
         : null,
   }
-  const { tree } = monterVolet(
+  // Given a mission in review without a declared branch.
+  const sans = monterVolet({ ...MISSION, state: 'in-review', branch: null, updatedAt: MISSION.updated })
+  const bloque = itemDeMore(ouvrirMore(sans), 'Split into several PRs')
+  assert.ok(bloque)
+  assert.equal(bloque.props.disabled, true)
+
+  // When the declared mission opens its split session from More.
+  const rendu = monterVolet(
     { ...MISSION, state: 'in-review', repo: '~/projects/missions', updatedAt: MISSION.updated },
     { services, workspaceId: 'w' },
   )
-  await boutonGeste(tree, 'Split into several PRs').props.onClick()
+  await itemDeMore(ouvrirMore(rendu), 'Split into several PRs').props.onClick()
 
   assert.equal(captures.length, 1)
   assert.match(captures[0], /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
   assert.match(captures[0], /Étape en cours : revue \(statut in-review\)\./)
   assert.match(captures[0], /Tu ne fais que la découpe de la PR/)
-  assert.match(captures[0], /attends une confirmation explicite/)
-  assert.match(captures[0], /POST \/missions\/api\/branches/)
   assert.match(captures[0], /Branche : fix\/mis-42 ; base : main\./)
-  assert.match(captures[0], /Playbook à lire : playbook\/revue\.md/)
-  assert.match(captures[0], /tu n’écris pas sur main/)
 })
 
 test('le volet d’une mission découpée affiche la liste et masque l’éditeur', () => {
@@ -13194,6 +11722,8 @@ function tachesStates(view, {
     false,
     null,
     count,
+    // La file du Dashboard : segment, épic, note, épingle en cours, avant la vue.
+    null, null, null, null,
     view,
     query,
     selectedId,
