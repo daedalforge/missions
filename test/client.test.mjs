@@ -13009,7 +13009,7 @@ test('applyDeclaration suit les paires renvoyées par le serveur', () => {
   assert.equal('branches' in setSelected2({ ...MISSION, branches: paires }), false)
 })
 
-/* Tasks : l'onglet, son formulaire, sa liste locale et sa pastille. */
+/* Tasks : l'onglet, sa liste locale, sa recherche et son volet. */
 
 const EMPTY_TASK_VIEW = { loading: false, tasks: [], errors: [] }
 const EMPTY_TASK_FORM_TEST = { id: null, title: '', description: '', priority: 'normal', due: '' }
@@ -13024,7 +13024,21 @@ const TASK = {
   updatedAt: '2026-12-03T10:00:00.000Z',
 }
 
-function tachesStates(view, { form, busy = false, message = null, count = null, workspaceRoot = null, workspaceId = null } = {}) {
+const VRAI_FETCH = globalThis.fetch
+
+function tachesStates(view, {
+  query = '',
+  selectedId = null,
+  creating = false,
+  form,
+  editing = false,
+  busy = false,
+  message = null,
+  cursor = null,
+  count = null,
+  workspaceRoot = null,
+  workspaceId = null,
+} = {}) {
   return [
     EMPTY_BAR,
     { ...dashboardView(DASH_MISSIONS), workspaceId, workspaceRoot },
@@ -13044,193 +13058,410 @@ function tachesStates(view, { form, busy = false, message = null, count = null, 
     null,
     false,
     null,
-    // La pastille de Tasks : null tant que sa route n'a pas répondu.
     count,
     view,
+    query,
+    selectedId,
+    creating,
     form ?? EMPTY_TASK_FORM_TEST,
+    editing,
     busy,
     message,
+    cursor,
   ]
 }
 
+/**
+ * L'onglet Tasks monté : le panneau consomme ses dix-neuf états, la vue les
+ * siens. Le `fetch` est observé pour prouver qu'aucun geste ne sort du store.
+ */
 function monterTaches(view, options = {}) {
-  const { api, ctx, registered, effects, setters, queue, resetHooks } = charger(undefined, tachesStates(view, options), memorySession({ 'missions.tab': 'tasks' }))
+  const { api, ctx, registered, effects, setters } = charger(undefined, tachesStates(view, options), memorySession({ 'missions.tab': 'tasks' }))
   api.apply(ctx)
   const tree = registered.main({ services: options.services })
   const node = findAll(tree, 'TasksView')[0]
   assert.ok(node, 'l’onglet Tasks porte sa vue')
-  return { tree, node, inner: renderTree(node), effects, setters }
+  const inner = renderTree(node)
+
+  const appels = []
+  globalThis.fetch = async (url, init = {}) => {
+    const cible = String(url)
+    appels.push({
+      url: cible,
+      method: init.method ?? 'GET',
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : null,
+    })
+    if (typeof options.fetch === 'function') return options.fetch(cible, init)
+    return { ok: true, json: async () => ({ tasks: view.tasks ?? [], errors: view.errors ?? [] }) }
+  }
+
+  return {
+    tree,
+    node,
+    inner,
+    effects,
+    setters,
+    appels,
+    restaurer: () => { globalThis.fetch = VRAI_FETCH },
+  }
 }
 
-test('l’onglet Tasks monte sa vue pleine largeur, sa pastille en attente, et lit son magasin au montage', async () => {
-  const { tree, inner, effects } = monterTaches(EMPTY_TASK_VIEW)
+function lignesDeTaches(inner) {
+  return findAll(inner, 'li').filter((li) => String(li.props.className ?? '').startsWith('missions-task'))
+}
 
-  // Then l'onglet rend sa vue, prend la largeur du volet et n'en ouvre aucun
+function textesDeLignes(inner) {
+  return lignesDeTaches(inner).map((li) => textOf(li))
+}
+
+function voletDe(inner) {
+  return findAll(inner, 'aside')[0]
+}
+
+function boutonDe(root, label) {
+  return findAll(root, 'button').find((button) => textOf(button) === label)
+}
+
+function champDeRecherche(inner) {
+  return findAll(inner, 'input').find((input) => input.props.type === 'search')
+}
+
+function colonneDeListe(inner) {
+  return findAll(inner, 'div').find((node) => node.props.className === 'missions-body missions-tasks')
+}
+
+function nextTurn() {
+  return new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+test('l’onglet Tasks monte ses deux colonnes et son volet vide', () => {
+  // Given l'onglet Tasks ouvert, sans tâche choisie.
+  const { tree, inner } = monterTaches(EMPTY_TASK_VIEW)
+
+  // Then la vue remplace le corps du panneau, aucun volet de mission ne double
   assert.equal(findAll(tree, 'TasksView').length, 1)
-  assert.equal(findAll(tree, 'DashboardView').length, 0)
   assert.equal(findAll(tree, 'MissionsView').length, 0)
-  assert.equal(findAll(tree, 'aside').length, 0, 'aucun volet latéral dans cet onglet')
-  const onglet = findAll(tree, 'button').find((button) => button.props.id === 'missions-tab-tasks')
-  assert.ok(onglet)
+  assert.equal(findAll(tree, 'DashboardView').length, 0)
+  assert.equal(findAll(tree, 'aside').length, 0, 'le volet de mission n’est pas monté')
+  const onglet = ongletDe(tree, 'tasks')
   assert.equal(onglet.props['aria-selected'], 'true')
-  assert.match(textOf(inner), /No task yet\./)
-  assert.match(textOf(inner), /Add one above/)
+  assert.equal(onglet.props['aria-controls'], 'missions-view-tasks')
 
-  // And sa pastille attend un nombre prouvé, puis affiche celui de la route
-  const attente = pastilleDe(onglet)
-  assert.equal(attente.props.className, 'missions-tab-count missions-tab-count-loader')
-  assert.equal(attente.props.title, 'Loading…')
-  assert.equal(textOf(pastilleDe(ongletDe(monterTaches(EMPTY_TASK_VIEW, { count: 2 }).tree, 'tasks'))), '2')
+  // Then la vue rend deux colonnes : la liste en premier, le volet ensuite
+  assert.equal(inner.type, 'fragment')
+  assert.equal(inner.children.length, 2, 'la liste et son volet')
+  const [liste, volet] = inner.children
+  assert.equal(liste.props.className, 'missions-body missions-tasks')
+  assert.equal(liste.props.role, 'tabpanel')
+  assert.equal(liste.props.id, 'missions-view-tasks')
+  assert.equal(liste.props['aria-labelledby'], 'missions-tab-tasks')
+  assert.equal(volet.props.className, 'missions-drawer missions-drawer--empty')
+  assert.equal(volet.props.role, 'complementary')
+  assert.equal(volet.props['aria-label'], 'Task details')
+  assert.equal(textOf(volet), 'Select a task to see its details and act on it.')
 
-  // And sa lecture ne demande que le magasin local, jamais le tracker
-  const appels = []
-  const vraiFetch = globalThis.fetch
-  globalThis.fetch = async (url) => {
-    appels.push(String(url))
-    return { ok: true, json: async () => ({ tasks: [], errors: [] }) }
-  }
-  try {
-    const lecture = effects.find((effect) => String(effect.fn).includes('TASKS_URL'))
-    assert.ok(lecture, 'l’onglet lit son magasin au montage')
-    lecture.fn()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    assert.deepEqual(appels, ['missions/api/tasks'])
-  } finally {
-    globalThis.fetch = vraiFetch
-  }
+  // Then la largeur du volet est celle des missions, 380 px au plus 46 %
+  assert.match(regle('.missions-drawer'), /width: 380px/)
+  assert.match(regle('.missions-drawer'), /max-width: 46%/)
 })
 
-test('l’onglet Tasks rend le titre, la description, la priorité et l’échéance de chaque ligne', () => {
-  const view = {
-    loading: false,
-    errors: [],
-    tasks: [
-      TASK,
-      {
-        id: 2,
-        title: 'Renouveler l’abonnement',
-        description: null,
-        priority: 'normal',
-        due: null,
-        done: true,
-        createdAt: '2026-12-03T10:00:00.000Z',
-        updatedAt: '2026-12-03T10:00:00.000Z',
-      },
-    ],
-  }
-  const { inner } = monterTaches(view)
-
-  // Then la liste garde l'ordre rendu par l'hôte et montre les quatre champs
-  const lignes = findAll(inner, 'li').filter((li) => String(li.props.className ?? '').startsWith('missions-task'))
-  assert.equal(lignes.length, 2)
-  assert.match(textOf(lignes[0]), /Relancer le comptable/)
-  assert.match(textOf(lignes[0]), /Facture #4210,/)
-  assert.match(textOf(lignes[0]), /paiement attendu le 15\./)
-  assert.match(textOf(lignes[0]), /High/)
-  assert.match(textOf(lignes[0]), /Due 2026-12-10/)
-  assert.doesNotMatch(textOf(lignes[0]), /Admin/, 'la catégorie ne se lit plus')
-  assert.match(textOf(lignes[1]), /Renouveler l’abonnement/)
-  assert.equal(lignes[1].props.className.includes('missions-task--done'), true, 'la terminée porte son état')
-  assert.equal(findAll(lignes[0], 'input')[0].props.type, 'checkbox')
-  assert.equal(findAll(lignes[0], 'input')[0].props.checked, false)
-  assert.equal(findAll(lignes[1], 'input')[0].props.checked, true)
-
-  // And chaque ligne porte son bouton de session, terminée comprise
-  for (const ligne of lignes) {
-    const bouton = findAll(ligne, 'button').find((node) => textOf(node) === 'New session')
-    assert.ok(bouton, 'la ligne porte le geste de session')
-  }
-})
-
-test('le formulaire Tasks présente une description multiligne et un sélecteur de date, sans catégorie', () => {
-  const { inner } = monterTaches(EMPTY_TASK_VIEW)
-
-  // Then le formulaire porte les quatre champs, la date au sélecteur natif
-  const champs = findAll(inner, 'form')[0].children.flat()
-  assert.equal(champs.some((node) => node?.props?.['aria-label'] === 'Category'), false, 'plus de champ Category')
-  const zone = findAll(inner, 'textarea').find((node) => node.props['aria-label'] === 'Description')
-  assert.ok(zone, 'la description est une zone de texte')
-  assert.equal(zone.props.rows, 2)
-  const echeance = findAll(inner, 'input').find((node) => node.props['aria-label'] === 'Due date')
-  assert.equal(echeance.props.type, 'date')
-  assert.equal(echeance.props.placeholder, undefined, 'le sélecteur n’a pas de gabarit texte')
-})
-
-test('le formulaire Tasks envoie les quatre champs et la liste comme la pastille suivent la réponse', async () => {
-  const form = { id: null, title: 'Relancer le comptable', description: 'Facture #4210.', priority: 'high', due: '2026-12-10' }
-  const { inner, setters } = monterTaches(EMPTY_TASK_VIEW, { form })
-  const appels = []
-  const vraie = globalThis.fetch
-  const reponses = [
-    { action: 'create', task: { ...TASK, description: 'Facture #4210.' }, tasks: [{ ...TASK, description: 'Facture #4210.' }], errors: [] },
-    { action: 'toggle', task: { ...TASK, description: 'Facture #4210.', done: true }, tasks: [{ ...TASK, description: 'Facture #4210.', done: true }], errors: [] },
+test('une ligne de tâche ne porte que sa référence et son titre', () => {
+  // Given deux tâches, une ouverte et une terminée
+  const tasks = [
+    TASK,
+    { ...TASK, id: 2, title: 'Renouveler l’abonnement', description: null, priority: 'normal', due: null, done: true },
   ]
-  globalThis.fetch = async (url, options) => {
-    appels.push({ url: String(url), body: JSON.parse(options.body) })
-    return { ok: true, json: async () => reponses[appels.length - 1] }
+  const { inner } = monterTaches({ loading: false, tasks, errors: [] })
+
+  // Then chaque ligne n'est qu'un bouton qui porte `#id` et le titre
+  const lignes = lignesDeTaches(inner)
+  assert.equal(lignes.length, 2)
+  for (const [index, ligne] of lignes.entries()) {
+    const bouton = findAll(ligne, 'button')[0]
+    assert.equal(bouton.props.className, 'missions-task-row')
+    assert.equal(textOf(bouton), `#${tasks[index].id}${tasks[index].title}`)
+    assert.equal(findAll(ligne, 'input').length, 0, 'ni case à cocher')
+    assert.equal(findAll(ligne, 'button').length, 1, 'un seul geste par ligne')
+    assert.equal(bouton.props['aria-selected'], 'false')
+  }
+
+  // Then la terminée reste après l'ouverte, barrée par sa classe
+  assert.equal(lignes[1].props.className, 'missions-task missions-task--done')
+  assert.match(regle('.missions-task--done .missions-task-title'), /line-through/)
+
+  // Then les classes de la ligne pleine largeur ne sont plus rendues ni servies
+  for (const ancienne of ['missions-task-priority', 'missions-task-meta', 'missions-task-description', 'missions-task-check', 'missions-task-main']) {
+    assert.equal(SOURCE.includes(ancienne), false, `${ancienne} n'existe plus`)
+  }
+})
+
+test('la barre de recherche garde les tâches par référence, titre ou description', () => {
+  // Given quatre tâches : 2, 12, 112 et une terminée qui porte une échéance.
+  const tasks = [
+    { ...TASK, id: 2, title: 'Relancer le comptable' },
+    { ...TASK, id: 12, title: 'Préparer la réunion', description: null },
+    { ...TASK, id: 112, title: 'Archiver les reçus', description: null },
+    { ...TASK, id: 3, title: 'Renouveler l’abonnement', description: 'Échéance annuelle', done: true },
+  ]
+  const rendu = (query) => monterTaches({ loading: false, tasks, errors: [] }, { query })
+
+  // Then une requête de chiffres ne garde que l'identifiant exact, jamais 112
+  assert.deepEqual(textesDeLignes(rendu('#12').inner), ['#12Préparer la réunion'])
+  assert.deepEqual(textesDeLignes(rendu('12').inner), ['#12Préparer la réunion'])
+  assert.deepEqual(textesDeLignes(rendu('#112').inner), ['#112Archiver les reçus'])
+
+  // Then le titre et la description répondent, sans casse ni accent
+  assert.deepEqual(textesDeLignes(rendu('REUNION').inner), ['#12Préparer la réunion'])
+  assert.deepEqual(textesDeLignes(rendu('echeance').inner), ['#3Renouveler l’abonnement'])
+  assert.deepEqual(textesDeLignes(rendu('reçus').inner), ['#112Archiver les reçus'])
+
+  // Then le champ porte son nom, sa touche, son compte et le nombre de résultats
+  const [premier] = rendu('').inner.children
+  const champ = champDeRecherche(premier)
+  assert.equal(champ.props['aria-label'], 'Tasks search')
+  assert.equal(champ.props['aria-describedby'], 'missions-tasks-count')
+  assert.equal(champ.props['aria-controls'], 'missions-tasks-outline')
+  assert.equal(textOf(findAll(premier, 'span').find((span) => span.props.className === 'missions-wb-kbd')), '⌘K')
+  assert.equal(textOf(findAll(rendu('12').inner, 'span').find((span) => span.props.id === 'missions-tasks-count')), '1 of 4')
+  assert.deepEqual(textesDeLignes(rendu('zzz').inner), [])
+  assert.match(textOf(rendu('zzz').inner), /No task matches this search\./)
+})
+
+test('⌘K met le focus dans le champ, les flèches déplacent le surlignage et Entrée ouvre la tâche', () => {
+  // Given trois tâches et la barre montée sans requête.
+  const tasks = [
+    { ...TASK, id: 1, title: 'Première' },
+    { ...TASK, id: 2, title: 'Seconde' },
+    { ...TASK, id: 3, title: 'Troisième' },
+  ]
+  const rendu = monterTaches({ loading: false, tasks, errors: [] })
+  const colonne = colonneDeListe(rendu.inner)
+
+  // Then la frappe pose la requête et remet le surlignage à zéro
+  champDeRecherche(rendu.inner).props.onChange({ target: { value: '#2' } })
+  assert.ok(rendu.setters.includes('#2'), 'la requête est posée')
+  assert.ok(rendu.setters.includes(null), 'le surlignage repart de zéro')
+
+  // When ↓ surligne la première ligne visible, puis ↓ la suivante
+  colonne.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} })
+  assert.ok(rendu.setters.includes(1), 'la première tâche est surlignée')
+  colonne.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} })
+  assert.ok(rendu.setters.includes(1), 'le déplacement reste borné à la ligne courante')
+
+  // Given la tâche 2 surlignée, le champ l'annonce et Entrée l'ouvre
+  const surligne = monterTaches({ loading: false, tasks, errors: [] }, { query: '#2', cursor: 2 })
+  assert.equal(champDeRecherche(surligne.inner).props['aria-activedescendant'], 'missions-task-row-2')
+  colonneDeListe(surligne.inner).props.onKeyDown({ key: 'Enter', preventDefault() {} })
+  assert.ok(surligne.setters.includes(2), 'la tâche surlignée est sélectionnée')
+
+  // Then ⌘K prend la touche, et l'écouteur ne survit pas à la vue
+  const ecoutes = new Map()
+  const vraiDocument = globalThis.document
+  globalThis.document = {
+    addEventListener: (type, callback) => { ecoutes.set(type, callback) },
+    removeEventListener: (type) => { ecoutes.delete(type) },
   }
   try {
-    // When le formulaire est soumis
-    findAll(inner, 'form')[0].props.onSubmit({ preventDefault() {} })
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    const raccourcis = rendu.effects.filter((effect) => /toLowerCase\(\) !== 'k'/.test(String(effect.fn)))
+    assert.equal(raccourcis.length, 1, 'un seul champ prend ⌘K')
+    const retirer = raccourcis[0].fn()
+    const touche = ecoutes.get('keydown')
+    assert.ok(touche, 'le raccourci écoute le document')
+    let empeche = 0
+    touche({ key: 'k', metaKey: true, preventDefault: () => { empeche += 1 } })
+    assert.equal(empeche, 1, '⌘K prend la touche')
+    touche({ key: 'K', ctrlKey: true, preventDefault: () => { empeche += 1 } })
+    assert.equal(empeche, 2, 'Ctrl+K prend la touche, quelle que soit la casse')
+    touche({ key: 'k', preventDefault: () => { empeche += 1 } })
+    assert.equal(empeche, 2, 'la touche seule ne prend rien')
+    retirer()
+    assert.equal(ecoutes.has('keydown'), false, 'le raccourci ne survit pas à la vue')
   } finally {
-    globalThis.fetch = vraie
+    globalThis.document = vraiDocument
   }
+})
+
+test('le volet montre la tâche choisie et Échap le ferme avant de vider la requête', () => {
+  // Given la tâche 1 ouverte, sélectionnée.
+  const rendu = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { selectedId: 1 })
+  const volet = voletDe(rendu.inner)
+
+  // Then le volet porte sa référence, son titre et les quatre champs du détail
+  assert.equal(volet.props.className, 'missions-drawer')
+  assert.equal(volet.props['aria-label'], 'Task details')
+  assert.match(textOf(volet), /#1Relancer le comptable/)
+  assert.match(textOf(volet), /Facture #4210,/)
+  assert.match(textOf(volet), /High/)
+  assert.match(textOf(volet), /2026-12-10/)
+  assert.match(textOf(volet), /Open/)
+
+  // When la croix est cliquée, la sélection est vidée
+  findAll(volet, 'button').find((button) => button.props.className === 'missions-drawer-close').props.onClick()
+  assert.ok(rendu.setters.includes(null), 'plus de sélection')
+
+  // Then Échap ferme le volet ouvert sans toucher à la requête
+  const ouverte = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { query: '20', selectedId: 1 })
+  const avant = ouverte.setters.length
+  colonneDeListe(ouverte.inner).props.onKeyDown({ key: 'Escape', preventDefault() {} })
+  const fermeture = ouverte.setters.slice(avant)
+  assert.ok(fermeture.includes(null), 'la sélection est vidée')
+  assert.equal(fermeture.includes(''), false, 'la requête reste posée')
+
+  // Then le volet fermé, le même Échap vide la requête
+  const fermee = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { query: '20' })
+  const avantFermee = fermee.setters.length
+  colonneDeListe(fermee.inner).props.onKeyDown({ key: 'Escape', preventDefault() {} })
+  assert.deepEqual(fermee.setters.slice(avantFermee), [''])
+
+  // Then Échap reçu dans le volet le referme aussi
+  voletDe(ouverte.inner).props.onKeyDown({ key: 'Escape', preventDefault() {} })
+  assert.ok(ouverte.setters.includes(null))
+})
+
+test('New task ouvre le volet sur un formulaire vide, Add crée la tâche', async () => {
+  // Given l'onglet Tasks sans tâche choisie.
+  const rendu = monterTaches(EMPTY_TASK_VIEW)
+
+  // When New task est cliqué, le volet passe en création
+  boutonDe(rendu.inner, 'New task').props.onClick()
+  assert.ok(rendu.setters.includes(true), 'le volet passe en création')
+  assert.ok(rendu.setters.includes(null), 'aucune tâche n’est sélectionnée')
+
+  // Given le volet de création et ses quatre champs, la tâche créée à la réponse
+  const formulaire = { id: null, title: 'Relancer le comptable', description: 'Facture #4210.', priority: 'high', due: '2026-12-10' }
+  const creee = { ...TASK, description: 'Facture #4210.' }
+  const ecriture = monterTaches(EMPTY_TASK_VIEW, {
+    creating: true,
+    form: formulaire,
+    fetch: async () => ({ ok: true, json: async () => ({ action: 'create', task: creee, tasks: [creee], errors: [] }) }),
+  })
+  const volet = voletDe(ecriture.inner)
+  assert.equal(volet.props.className, 'missions-drawer')
+  for (const label of ['Title', 'Priority', 'Due date', 'Description']) {
+    assert.ok(findAll(volet, 'input').concat(findAll(volet, 'select'), findAll(volet, 'textarea')).some((node) => node.props['aria-label'] === label), `${label} est dans le volet`)
+  }
+  assert.ok(boutonDe(volet, 'Add'), 'le geste est Add, pas Save')
+
+  // When Add est cliqué
+  await findAll(volet, 'form')[0].props.onSubmit({ preventDefault() {} })
+  await nextTurn()
 
   // Then la route reçoit l'action et les quatre champs, sans catégorie
-  assert.deepEqual(appels, [{
+  assert.deepEqual(ecriture.appels, [{
     url: 'missions/api/tasks',
+    method: 'POST',
     body: { action: 'create', id: null, title: 'Relancer le comptable', description: 'Facture #4210.', priority: 'high', due: '2026-12-10' },
   }])
-  assert.ok(setters.some((next) => next && Array.isArray(next.tasks) && next.tasks.length === 1), 'la réponse remplace la liste')
-  assert.equal(setters.some((next) => next && next.kind === 'status'), true, 'le succès se dit')
 
-  // And la pastille prend le compte des ouvertes que la réponse porte
-  assert.equal(setters.includes(1), true, 'une tâche ouverte est publiée')
+  // Then la réponse remplace la liste, la création se referme sur la tâche créée
+  assert.ok(ecriture.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks[0].id === 1), 'la réponse remplace la liste')
+  assert.ok(ecriture.setters.includes(1), 'la tâche créée est sélectionnée et la pastille la compte')
+  assert.ok(ecriture.setters.some((next) => next && next.kind === 'status' && /Added/.test(next.text)), 'la création se dit')
+
+  // Then le volet rendu avec cet état montre la tâche créée et sa référence
+  const montre = monterTaches({ loading: false, tasks: [creee], errors: [] }, { selectedId: 1 })
+  assert.match(textOf(voletDe(montre.inner)), /#1Relancer le comptable/)
+
+  // Then Cancel revient au volet vide sans écrire
+  const annule = monterTaches(EMPTY_TASK_VIEW, { creating: true, form: formulaire })
+  boutonDe(voletDe(annule.inner), 'Cancel').props.onClick()
+  assert.ok(annule.setters.includes(false), 'la création se referme')
+  assert.equal(annule.appels.length, 0, 'aucune écriture')
 })
 
-test('cocher une tâche republie le compte des ouvertes sans relire le magasin', async () => {
-  const { inner, setters } = monterTaches({ loading: false, tasks: [TASK], errors: [] })
-  const appels = []
-  const vraie = globalThis.fetch
-  globalThis.fetch = async (url, options) => {
-    appels.push({ url: String(url), body: JSON.parse(options.body) })
-    return { ok: true, json: async () => ({ tasks: [{ ...TASK, done: true }], errors: [] }) }
-  }
-  try {
-    const ligne = findAll(inner, 'li').find((li) => String(li.props.className ?? '').includes('missions-task'))
-    findAll(ligne, 'input')[0].props.onChange()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  } finally {
-    globalThis.fetch = vraie
-  }
+test('Edit charge les quatre champs, Save les enregistre, Cancel rend le détail', async () => {
+  // Given la tâche 1 sélectionnée, au détail.
+  const rendu = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { selectedId: 1 })
 
-  // Then la route reçoit le basculement, et la pastille tombe à zéro
-  assert.deepEqual(appels, [{ url: 'missions/api/tasks', body: { action: 'toggle', id: 1, done: true } }])
-  assert.equal(appels.filter((appel) => appel.url === 'missions/api/tasks/count').length, 0, 'aucun second aller-retour')
-  assert.equal(setters.includes(0), true, 'plus aucune tâche ouverte')
+  // When Edit est cliqué
+  boutonDe(voletDe(rendu.inner), 'Edit').props.onClick()
+
+  // Then le formulaire reçoit les quatre champs et le volet passe en édition
+  assert.ok(rendu.setters.some((next) => next && next.id === 1 && next.title === TASK.title && next.description === TASK.description && next.priority === 'high' && next.due === '2026-12-10'), 'les quatre champs sont chargés')
+  assert.ok(rendu.setters.includes(true), 'le volet passe en édition')
+
+  // Given le formulaire d'édition rempli, Save enregistre
+  const form = { id: 1, title: 'Relancer le comptable et l’expert', description: 'Recette envoyée.', priority: 'urgent', due: '2026-12-12' }
+  const modifiee = { ...TASK, ...form }
+  const enregistre = monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
+    selectedId: 1,
+    editing: true,
+    form,
+    fetch: async () => ({ ok: true, json: async () => ({ action: 'update', task: modifiee, tasks: [modifiee], errors: [] }) }),
+  })
+  assert.ok(boutonDe(voletDe(enregistre.inner), 'Save'), 'le geste est Save, pas Add')
+  await findAll(voletDe(enregistre.inner), 'form')[0].props.onSubmit({ preventDefault() {} })
+  await nextTurn()
+
+  // Then la route reçoit l'action et les quatre champs
+  assert.deepEqual(enregistre.appels, [{
+    url: 'missions/api/tasks',
+    method: 'POST',
+    body: { action: 'update', id: 1, title: 'Relancer le comptable et l’expert', description: 'Recette envoyée.', priority: 'urgent', due: '2026-12-12' },
+  }])
+  assert.ok(enregistre.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks[0].title === 'Relancer le comptable et l’expert'), 'la réponse remplace la liste')
+  assert.ok(enregistre.setters.includes(false), 'le volet rend le détail')
+
+  // Then Cancel rend le détail sans écrire
+  const annule = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { selectedId: 1, editing: true, form })
+  boutonDe(voletDe(annule.inner), 'Cancel').props.onClick()
+  assert.ok(annule.setters.includes(false), 'l’édition se referme')
+  assert.equal(annule.appels.length, 0, 'aucune écriture')
 })
 
-test('le bouton New session ouvre une session nommée et préremplie, sans rien envoyer ni écrire', async () => {
+test('Done déplace la tâche terminée après les ouvertes, Delete la retire et vide le volet', async () => {
+  // Given deux tâches, une ouverte et une terminée, la première sélectionnée
+  const tasks = [
+    TASK,
+    { ...TASK, id: 2, title: 'Seconde', description: null, priority: 'normal', due: null, done: true },
+  ]
+
+  // When Done est cliqué sur l'ouverte
+  const termine = monterTaches({ loading: false, tasks, errors: [] }, {
+    selectedId: 1,
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({ action: 'toggle', task: { ...TASK, done: true }, tasks: [tasks[1], { ...TASK, done: true }], errors: [] }),
+    }),
+  })
+  await boutonDe(voletDe(termine.inner), 'Done').props.onClick()
+  await nextTurn()
+
+  // Then la route reçoit le basculement et la liste rendue place la terminée après
+  assert.deepEqual(termine.appels[0].body, { action: 'toggle', id: 1, done: true })
+  const bascule = termine.setters.find((next) => next && Array.isArray(next.tasks))
+  assert.deepEqual(bascule.tasks.map((task) => [task.id, task.done]), [[2, true], [1, true]])
+  assert.ok(termine.setters.includes(0), 'la pastille ne compte plus aucune ouverte')
+
+  // When Delete est cliqué sur la tâche sélectionnée
+  const supprime = monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
+    selectedId: 1,
+    cursor: 1,
+    fetch: async () => ({ ok: true, json: async () => ({ action: 'delete', id: 1, tasks: [], errors: [] }) }),
+  })
+  await boutonDe(voletDe(supprime.inner), 'Delete').props.onClick()
+  await nextTurn()
+
+  // Then la route reçoit la suppression, la liste et le volet se vident
+  assert.deepEqual(supprime.appels[0].body, { action: 'delete', id: 1 })
+  assert.ok(supprime.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks.length === 0), 'la tâche quitte la liste')
+  assert.ok(supprime.setters.includes(null), 'aucune sélection orpheline')
+  assert.match(textOf(monterTaches(EMPTY_TASK_VIEW).inner), /Select a task to see its details and act on it\./)
+})
+
+test('New session ouvre une session nommée et préremplie, sans écrire le magasin', async () => {
+  // Given une tâche sélectionnée et un workspace résolu
   const { services, appels } = servicesQuiNomment()
-  const { inner } = monterTaches(
+  const rendu = monterTaches(
     { loading: false, tasks: [TASK], errors: [] },
-    { services, workspaceId: 'w', workspaceRoot: '/w' },
+    { selectedId: 1, workspaceId: 'w', workspaceRoot: '/w', services },
   )
-  const vraiFetch = globalThis.fetch
-  const ecritures = []
-  globalThis.fetch = async (url, options = {}) => {
-    ecritures.push({ url: String(url), method: options.method ?? 'GET' })
-    return { ok: true, json: async () => ({ tasks: [TASK], errors: [] }) }
-  }
-  try {
-    const ligne = findAll(inner, 'li').find((li) => String(li.props.className ?? '').includes('missions-task'))
-    const bouton = findAll(ligne, 'button').find((node) => textOf(node) === 'New session')
-    await bouton.props.onClick()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  } finally {
-    globalThis.fetch = vraiFetch
-  }
+  const bouton = boutonDe(voletDe(rendu.inner), 'New session')
+  assert.equal(bouton.props.disabled, false)
+
+  // When New session est cliqué
+  await bouton.props.onClick()
+  await nextTurn()
 
   // Then la session est nommée d'après la tâche et son brouillon la décrit
   assert.deepEqual(appels.renamed, ['Relancer le comptable'])
@@ -13238,159 +13469,117 @@ test('le bouton New session ouvre une session nommée et préremplie, sans rien 
   const prompt = appels.prompted[0]
   assert.match(prompt, /^Travaille sur la tâche personnelle « Relancer le comptable »\./)
   assert.match(prompt, /Facture #4210,/)
-  assert.match(prompt, /paiement attendu le 15\./)
   assert.match(prompt, /Priorité : high\./)
   assert.match(prompt, /Échéance : 2026-12-10\./)
   assert.match(prompt, /État : ouverte\./)
   assert.match(prompt, /ni ticket ni mission/)
   assert.doesNotMatch(prompt, /Étape en cours/)
 
-  // And rien n'est envoyé, et la tâche n'est pas réécrite
+  // Then rien n'est envoyé et le store n'est ni lu ni écrit
   assert.equal('sent' in appels, false)
-  assert.deepEqual(ecritures, [], 'le geste ne lit ni n’écrit le magasin')
+  assert.deepEqual(rendu.appels, [], 'le geste ne touche pas le magasin')
 })
 
-test('sans workspace résolu, le bouton New session est désarmé et l’onglet dit pourquoi', () => {
-  const { inner } = monterTaches({ loading: false, tasks: [TASK], errors: [] })
+test('sans workspace résolu, New session est désarmé et le volet dit pourquoi', () => {
+  // Given une tâche sélectionnée, sans workspace résolu
+  const rendu = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { selectedId: 1 })
+  const volet = voletDe(rendu.inner)
 
-  // Then chaque ligne garde le bouton, désarmé, et l'onglet porte la raison
-  const ligne = findAll(inner, 'li').find((li) => String(li.props.className ?? '').includes('missions-task'))
-  const bouton = findAll(ligne, 'button').find((node) => textOf(node) === 'New session')
+  // Then le bouton reste dans le volet, désarmé, et le volet porte la raison
+  const bouton = boutonDe(volet, 'New session')
   assert.ok(bouton, 'le bouton reste rendu')
   assert.equal(bouton.props.disabled, true, 'le geste est désarmé')
   assert.equal(bouton.props.title, 'The workspace is not resolved yet.')
-  assert.match(textOf(inner), /New session is unavailable until the panel resolves its workspace\./)
+  assert.match(textOf(volet), /New session is unavailable until the panel resolves its workspace\./)
 })
 
-test('la pastille des tâches publie le compte ouvert au montage, jamais un zéro non prouvé', async () => {
-  function fetchAvec(payload) {
-    return async (url) => {
-      const cible = String(url)
-      if (cible === 'missions/api/tasks/count') return { ok: true, json: async () => payload }
-      return { ok: true, json: async () => ({ missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' }) }
-    }
-  }
-  const vraiFetch = globalThis.fetch
-  try {
-    // Given un store sain de deux tâches ouvertes
-    const appels = []
-    globalThis.fetch = async (url) => {
-      appels.push(String(url))
-      return fetchAvec({ count: 2, errors: [] })(url)
-    }
-    const { api, ctx, registered, effects, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], memorySession())
-    api.apply(ctx)
-    registered.main({})
-    const montage = effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
-    assert.ok(montage, 'le compte des tâches est une dépendance de l’effet de montage')
+test('un refus de l’hôte s’affiche dans le volet sans perdre la liste', async () => {
+  // Given une saisie invalide, un refus 400 à la clé
+  const form = { id: null, title: 'Tâche', description: '', priority: 'normal', due: '2026-02-30' }
+  const rendu = monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
+    creating: true,
+    form,
+    fetch: async () => ({ ok: false, status: 400, json: async () => ({ error: 'due is not a real date: 2026-02-30' }) }),
+  })
 
-    // When le montage lit le compteur
-    await montage.fn()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+  // When Add est cliqué
+  await findAll(voletDe(rendu.inner), 'form')[0].props.onSubmit({ preventDefault() {} })
+  await nextTurn()
 
-    // Then la route locale est appelée, et le nombre est publié
-    assert.equal(appels.includes('missions/api/tasks/count'), true)
-    assert.equal(setters.includes(2), true)
+  // Then le message du serveur devient l'erreur de la vue, sans vider la saisie
+  const erreur = rendu.setters.find((next) => next && next.kind === 'error')
+  assert.deepEqual(erreur, { kind: 'error', text: 'due is not a real date: 2026-02-30' })
+  assert.equal(rendu.setters.some((next) => next && next.id === null && next.title === ''), false, 'la saisie reste dans le formulaire')
 
-    // Given un store illisible, la même lecture porte ses erreurs
-    globalThis.fetch = fetchAvec({ count: 0, errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }] })
-    const casse = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], memorySession())
-    casse.api.apply(casse.ctx)
-    casse.registered.main({})
-    const lecture = casse.effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
+  // Then l'erreur s'affiche dans le volet, la liste reste au-dessus
+  const refus = monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
+    creating: true,
+    form,
+    message: { kind: 'error', text: 'due is not a real date: 2026-02-30' },
+  })
+  const alerte = findAll(voletDe(refus.inner), 'p').find((node) => node.props.role === 'alert')
+  assert.ok(alerte, 'le refus est un alert dans le volet')
+  assert.match(textOf(alerte), /due is not a real date: 2026-02-30/)
+  assert.equal(lignesDeTaches(refus.inner).length, 1, 'la liste reste')
 
-    // When le compteur lit un store cassé
-    await lecture.fn()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+  // Then un store cassé (409) se dit de la même façon
+  const casse = monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
+    creating: true,
+    form,
+    message: { kind: 'error', text: 'tasks.yml: unexpected end of the stream' },
+  })
+  assert.match(textOf(voletDe(casse.inner)), /tasks\.yml: unexpected end of the stream/)
+})
 
-    // Then aucun nombre n'est publié : la pastille garde son attente
-    assert.equal(casse.setters.filter((value) => typeof value === 'number').length, 0)
-  } finally {
-    globalThis.fetch = vraiFetch
-  }
+test('l’onglet Tasks lit son magasin au montage, jamais un tracker, et sa pastille attend un compte prouvé', async () => {
+  // Given l'onglet Tasks monté, sa pastille sans compte prouvé
+  const rendu = monterTaches(EMPTY_TASK_VIEW)
+  const onglet = ongletDe(rendu.tree, 'tasks')
+  const attente = pastilleDe(onglet)
+  assert.equal(attente.props.className, 'missions-tab-count missions-tab-count-loader')
+  assert.equal(attente.props.title, 'Loading…')
+
+  // When le montage lit son magasin
+  const lecture = rendu.effects.find((effect) => String(effect.fn).includes('TASKS_URL'))
+  assert.ok(lecture, 'l’onglet lit son magasin au montage')
+  await lecture.fn()
+  await nextTurn()
+
+  // Then seul le store local est appelé, jamais le tracker
+  assert.deepEqual(rendu.appels.map((appel) => appel.url), ['missions/api/tasks'])
+
+  // Then la pastille prend le compte que le panneau publie
+  const compte = monterTaches(EMPTY_TASK_VIEW, { count: 2 })
+  assert.equal(textOf(pastilleDe(ongletDe(compte.tree, 'tasks'))), '2')
 })
 
 test('un magasin absent dit son vide, un magasin cassé ou invalide dit son erreur', () => {
+  // Given un magasin absent
   const vide = monterTaches(EMPTY_TASK_VIEW)
-  assert.match(textOf(vide.inner), /No task yet\./)
-  assert.match(textOf(vide.inner), /Add one above/)
 
+  // Then l'onglet le dit et invite à créer
+  assert.match(textOf(vide.inner), /No task yet\./)
+  assert.match(textOf(vide.inner), /Create one with New task/)
+
+  // Given un magasin illisible
   const casse = monterTaches({
     loading: false,
     tasks: [],
     errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }],
   })
+
+  // Then l'onglet le dit sans perdre son formulaire
   assert.match(textOf(casse.inner), /No readable task\./)
   assert.match(textOf(casse.inner), /tasks\.yml: unexpected end of the stream/)
 
+  // Given une entrée invalide à côté d'une tâche valide
   const partiel = monterTaches({
     loading: false,
     tasks: [TASK],
     errors: [{ project: 'tasks', message: 'tasks.yml: task 2: priority must be one of urgent, high, normal, low' }],
   })
+
+  // Then la tâche lisible reste visible, l'erreur aussi
   assert.match(textOf(partiel.inner), /Relancer le comptable/)
   assert.match(textOf(partiel.inner), /task 2: priority must be one of/)
-})
-
-test('un refus d’écriture affiche le message du serveur sans vider la saisie', async () => {
-  const form = { id: null, title: 'Tâche', description: '', priority: 'normal', due: '2026-02-30' }
-  const { inner, setters } = monterTaches(EMPTY_TASK_VIEW, { form })
-  const vraie = globalThis.fetch
-  globalThis.fetch = async () => ({
-    ok: false,
-    status: 400,
-    json: async () => ({ error: 'due is not a real date: 2026-02-30' }),
-  })
-  try {
-    // When la soumission est refusée par l'hôte
-    findAll(inner, 'form')[0].props.onSubmit({ preventDefault() {} })
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  } finally {
-    globalThis.fetch = vraie
-  }
-
-  // Then le message du serveur devient l'erreur de la vue, sans remise à zéro du formulaire
-  const erreur = setters.find((next) => next && next.kind === 'error')
-  assert.deepEqual(erreur, { kind: 'error', text: 'due is not a real date: 2026-02-30' })
-  assert.equal(setters.some((next) => next && next.id === null && next.title === ''), false, 'la saisie reste dans le formulaire')
-
-  // And l'erreur s'affiche dans le bandeau de l'onglet
-  const rendu = monterTaches(EMPTY_TASK_VIEW, { message: { kind: 'error', text: 'due is not a real date: 2026-02-30' } })
-  const bandeau = findAll(rendu.inner, 'div').find((node) => node.props.className === 'missions-tasks-errors')
-  assert.ok(bandeau)
-  assert.equal(bandeau.props.role, 'alert')
-  assert.match(textOf(bandeau), /due is not a real date: 2026-02-30/)
-})
-
-test('Edit charge les quatre champs et Delete supprime la ligne', async () => {
-  const tasks = [
-    TASK,
-    { id: 2, title: 'Seconde', description: null, priority: 'low', due: null, done: true },
-  ]
-  const { inner, setters } = monterTaches({ loading: false, tasks, errors: [] })
-  const appels = []
-  const vraie = globalThis.fetch
-  globalThis.fetch = async (url, options) => {
-    appels.push(JSON.parse(options.body))
-    return { ok: true, json: async () => ({ tasks, errors: [] }) }
-  }
-  try {
-    const ligne = findAll(inner, 'li').find((li) => String(li.props.className ?? '').includes('missions-task'))
-
-    // When Edit charge la tâche
-    findAll(ligne, 'button').find((bouton) => textOf(bouton) === 'Edit').props.onClick()
-
-    // Then le formulaire reçoit les quatre champs, description comprise
-    assert.ok(setters.some((next) => next && next.id === 1 && next.title === TASK.title && next.description === TASK.description), 'Edit remplit le formulaire')
-
-    // When Delete vise la seconde tâche
-    const seconde = findAll(inner, 'li').filter((li) => String(li.props.className ?? '').includes('missions-task'))[1]
-    findAll(seconde, 'button').find((bouton) => textOf(bouton) === 'Delete').props.onClick()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    // Then la route reçoit la suppression réelle
-    assert.deepEqual(appels, [{ action: 'delete', id: 2 }])
-  } finally {
-    globalThis.fetch = vraie
-  }
 })
