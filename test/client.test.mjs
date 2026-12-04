@@ -287,7 +287,6 @@ function boutonRemontees(tree) {
   return boutonGeste(tree, 'Check the PR feedback')
 }
 
-/** Le bouton de revue à l'aveugle du volet, ou null quand la mission n'en rend pas. */
 function blindReviewButton(tree) {
   return boutonGeste(tree, 'Blind review')
 }
@@ -478,6 +477,7 @@ test('should disarm the blind review with the session lock', () => {
 })
 
 test('should open the named session with the blind prompt on click, without sending', async () => {
+  // Given une mission au travail qui déclare son dépôt, sa branche et sa base
   const { services, appels } = servicesQuiNomment()
   const { tree } = monterVolet(
     {

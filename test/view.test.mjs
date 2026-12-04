@@ -2555,19 +2555,24 @@ test('should class and prove the verdict and accept “no finding”', () => {
   assert.match(prompt, /le périmètre et les tests relus sur la tête de PR/)
 })
 
-test('should stop without writing when no PR exists and read every PR of a split mission', () => {
-  // Given une mission à une paire
-  const mono = blindReviewPrompt(TEMOIN)
+test('should stop without writing when no PR exists', () => {
+  // Given la mission témoin, avec sa branche et son worktree
+  // When le prompt de revue à l'aveugle est composé
+  const prompt = blindReviewPrompt(TEMOIN)
 
-  // Then sans PR ou sans worktree, la session le dit et s'arrête sans écrire
+  // Then sans PR, la session le dit et s'arrête sans écrire
   assert.match(
-    mono,
+    prompt,
     /Si elle ne rend rien, dis qu’aucune PR n’existe, n’écris ni journal ni checklist, ne touche à rien et arrête-toi\./,
   )
-  assert.match(mono, /si le worktree manque ou n’est pas sur la branche, dis-le et arrête-toi sans écrire/)
+  // Then sans worktree ou hors branche, elle s'arrête aussi sans écrire
+  assert.match(prompt, /si le worktree manque ou n’est pas sur la branche, dis-le et arrête-toi sans écrire/)
+})
 
+test('should read every PR of a split mission', () => {
   // Given une mission découpée en trois PR empilées
-  const split = blindReviewPrompt({
+  // When le prompt de revue à l'aveugle est composé
+  const prompt = blindReviewPrompt({
     ...TEMOIN,
     branches: [
       { branch: 'fix/mis-42-p1', base: 'main' },
@@ -2575,14 +2580,15 @@ test('should stop without writing when no PR exists and read every PR of a split
       { branch: 'fix/mis-42', base: 'fix/mis-42-p2' },
     ],
   })
+
   // Then chaque paire est nommée, et le verdict couvre toutes les PR de la pile
-  assert.match(split, /Branches : fix\/mis-42-p1 sur main, fix\/mis-42-p2 sur fix\/mis-42-p1, fix\/mis-42 sur fix\/mis-42-p2\./)
-  assert.match(split, /une fois par branche de la liste `branches`/)
-  assert.match(split, /le verdict couvre toutes les PR de la pile, pas seulement la première/)
-  assert.match(split, /La mission est découpée en 3 PR empilées/)
-  assert.match(split, /git log --oneline <base>\.\.<branche>/)
+  assert.match(prompt, /Branches : fix\/mis-42-p1 sur main, fix\/mis-42-p2 sur fix\/mis-42-p1, fix\/mis-42 sur fix\/mis-42-p2\./)
+  assert.match(prompt, /une fois par branche de la liste `branches`/)
+  assert.match(prompt, /le verdict couvre toutes les PR de la pile, pas seulement la première/)
+  assert.match(prompt, /La mission est découpée en 3 PR empilées/)
+  assert.match(prompt, /git log --oneline <base>\.\.<branche>/)
   // Then une paire qui ne rend pas de PR arrête la session sans écriture
-  assert.match(split, /si l’une ne rend rien, dis-le, n’écris ni journal ni checklist, ne touche à rien et arrête-toi/)
+  assert.match(prompt, /si l’une ne rend rien, dis-le, n’écris ni journal ni checklist, ne touche à rien et arrête-toi/)
 })
 
 test('la validation lit le ticket seul : titre, métadonnées, description et commentaires', () => {
