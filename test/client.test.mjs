@@ -784,8 +784,6 @@ test('le prompt n’est plus construit en ligne dans le gabarit du volet', async
   assert.match(SOURCE, /const validationLabel = 'Validate the mission'/)
   assert.match(SOURCE, /h\(ActionIcon, \{ name: 'audit' \}\)/)
   assert.match(SOURCE, /stateInRange\(mission\.state, 'ready', 'in-review'\) && \(mission\.tracker === 'github' \|\| mission\.tracker === 'jira'\)/)
-  // Then la revue à l’aveugle suit le même chemin : prompt et brief dans
-  // lib/view.js, bouton et œil barré dans le gabarit.
   assert.match(template, /const blindPrompt = blindReviewPrompt\(mission\)/)
   assert.match(SOURCE, /function blindReviewPrompt\(mission = \{\}\)/)
   assert.match(SOURCE, /const BLIND_REVIEW_BRIEF =/)
@@ -9472,7 +9470,7 @@ test('chaque onglet du volet, la priorité, l’estimation et le tracker compten
   }
 })
 
-test('should post once for blocking, declaring, the session and the feedback', async () => {
+test('blocage, déclaration, session et remontées comptent un seul POST', async () => {
   const spy = espionUsage()
   try {
     // Le blocage demande la raison : on la donne, le formulaire armé comme le
@@ -9493,11 +9491,12 @@ test('should post once for blocking, declaring, the session and the feedback', a
     await enregistrer.props.onClick()
     spy.geste('mission.declare')
 
+    // En revue, les deux gestes : la validation des collègues et les remontées.
     const revue = monterVoletAvec({ ...MISSION, state: 'in-review' })
     const validation = boutonValidation(revue.inner)
     const remontees = boutonGeste(revue.inner, 'Check the PR feedback')
-    assert.ok(validation, 'the validation is rendered in review')
-    assert.ok(remontees, 'the feedback session is rendered')
+    assert.ok(validation, 'la validation est rendue en revue')
+    assert.ok(remontees, 'la session des remontées est rendue')
     await validation.props.onClick().catch(() => {})
     spy.geste('mission.session')
     await remontees.props.onClick().catch(() => {})
