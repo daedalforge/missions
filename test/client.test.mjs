@@ -1259,6 +1259,80 @@ test('should name a failed worktree scan in the close modal', async () => {
   }
 })
 
+test('should open the review session from PR validated, with its prompt and its name', async () => {
+  const { services, appels } = servicesQuiNomment()
+  const { tree } = monterVolet(
+    { ...MISSION, state: 'in-review', updatedAt: MISSION.updated },
+    { services, workspaceId: 'w' },
+  )
+
+  await boutonValidation(tree).props.onClick()
+
+  // Then the primary creates the review session, named for the step it plays.
+  assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
+  assert.deepEqual(appels.renamed, ['MIS-42 · revue'])
+  assert.match(appels.prompted[0], /Étape en cours : revue \(statut in-review\)\./)
+  assert.deepEqual(appels.opened, ['s-nouvelle'])
+  assert.deepEqual(appels.ordre, ['rename', 'open'])
+})
+
+test('should name each rare gesture session', async () => {
+  const cas = [
+    ['ready', 'Validate the mission', 'MIS-42 · validation'],
+    ['ready', 'Start a free session', 'MIS-42 · question'],
+    ['in-review', 'Split into several PRs', 'MIS-42 · découpage'],
+  ]
+  for (const [state, label, name] of cas) {
+    const { services, appels } = servicesQuiNomment()
+    const rendu = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated }, { services, workspaceId: 'w' })
+    await itemDeMore(ouvrirMore(rendu), label).props.onClick()
+    assert.deepEqual(appels.renamed, [name], `${label} nomme sa session`)
+    assert.deepEqual(appels.ordre, ['rename', 'open'])
+  }
+})
+
+test('should keep the feedback session name in the review', async () => {
+  const { services, appels } = servicesQuiNomment()
+  const { tree } = monterVolet(
+    { ...MISSION, state: 'in-review', updatedAt: MISSION.updated },
+    { services, workspaceId: 'w' },
+  )
+  await boutonRemontees(tree).props.onClick()
+  assert.deepEqual(appels.renamed, ['MIS-42 · remontées'])
+})
+
+test('should read the repositories once on mount, and name an unreadable one', () => {
+  const appels = []
+  const vrai = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    appels.push(String(url))
+    return { ok: true, status: 200, json: async () => REPO_SCAN }
+  }
+  try {
+    const rendu = montrerRepositories({ loading: true, data: null, error: null })
+    const effet = rendu.effects.find((entry) => String(entry.fn).includes('REPOSITORIES_URL'))
+    assert.ok(effet, 'la vue lit le scan à son montage')
+    effet.fn()
+    return Promise.resolve().then(() => {
+      assert.deepEqual(appels, ['missions/api/repositories'], 'un seul GET, aucun autre appel')
+
+      // And a scan that carries errors keeps the rows and names the refusal.
+      const scan = { ...REPO_SCAN, errors: [{ name: 'broken', message: 'not a git repository' }] }
+      const { inner } = montrerRepositories(scanReady(scan))
+      assert.match(textOf(inner), /One repository was left unreadable: broken\./)
+      assert.match(textOf(inner), /The scan did not stop for them\./)
+    })
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should carry data-view="dashboard" on the panel content', () => {
+  const tree = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'])
+  const content = findAll(tree, 'div').find((node) => node.props.className === 'missions-content')
+  assert.equal(content.props['data-view'], 'dashboard')
+})
+
 test('should offer the free session for every state but done, in More', () => {
   const labelsOf = (mission) => moreItemsOf(monterVolet(mission)).map((node) => (
     textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label'))
@@ -7411,43 +7485,6 @@ test('les onglets du volet basculent, et un autre dépôt ramène à Details', (
  * Un serveur de test : la suppression et l'envoi répondent par la file donnée,
  * le relevé d'usage par un succès vide. Les appels sont gardés avec leur corps.
  */
-function fauxServeur(reponses = []) {
-  const vraiFetch = globalThis.fetch
-  const appels = []
-  globalThis.fetch = async (url, init = {}) => {
-    appels.push({
-      url: String(url),
-      method: init.method ?? 'GET',
-      body: init.body === undefined ? undefined : JSON.parse(init.body),
-    })
-    if (String(url) === 'missions/api/repositories/remove') {
-      const reponse = reponses.shift() ?? { ok: true, status: 200, body: { name: 'missions-gh20', removed: true } }
-      return { ok: reponse.ok !== false, status: reponse.status ?? 200, json: async () => reponse.body ?? {} }
-    }
-    if (String(url) === 'missions/api/repositories/push') {
-      const reponse = reponses.shift() ?? {
-        ok: true,
-        status: 200,
-        body: { ok: true, pushed: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover', ahead: 0, behind: 0 },
-      }
-      return { ok: reponse.ok !== false, status: reponse.status ?? 200, json: async () => reponse.body ?? {} }
-    }
-    return { ok: true, status: 200, json: async () => ({}) }
-  }
-  return { appels, restore: () => { globalThis.fetch = vraiFetch } }
-}
-
-/** Un `confirm` qui répond la file donnée et garde les questions posées. */
-function fauxConfirm(reponses) {
-  const vraiConfirm = globalThis.confirm
-  const questions = []
-  globalThis.confirm = (question) => {
-    questions.push(question)
-    return reponses.length > 0 ? reponses.shift() : false
-  }
-  return { questions, restore: () => { globalThis.confirm = vraiConfirm } }
-}
-
 test('should open the row session with the real helper and write the pin from the queue', async () => {
   const prompts = []
   const appels = []
@@ -7488,7 +7525,7 @@ test('should open the row session with the real helper and write the pin from th
         .filter((appel) => appel.url === 'missions/api/usage')
         .filter((appel) => ['mission.action', 'mission.pin'].includes(appel.body?.element))
         .map((appel) => appel.body),
-      [{ element: 'mission.action', detail: 'pin' }, { element: 'mission.pin', detail: 'pin' }],
+      [{ element: 'mission.action', detail: 'pin:dashboard' }, { element: 'mission.pin', detail: 'pin' }],
       'la ligne compte son action et son épingle',
     )
   } finally {
@@ -7578,15 +7615,12 @@ test('l’onglet Repositories a sa grille et ses deux thèmes', () => {
   // La colonne du dernier commit cède la première quand le panneau rétrécit.
   assert.match(SOURCE, /@media \(max-width: 860px\) \{\s+\.missions-repo-grid \{ grid-template-columns: [^}]+\}\s+\.missions-col-commit \{ display: none; \}/)
 
-  // Trois gestes tiennent dans la cellule d'actions : 80 px à l'en-tête, au
-  // créneau des clones et dans la rangée, 74 px sous 860 px.
-  assert.ok(regle('.missions-repo-headmain').includes('width: 80px'))
-  assert.ok(regle('.missions-repo-main-slot').includes('width: 80px'))
-  assert.match(SOURCE, /@media \(max-width: 860px\) \{[^@]*\.missions-repo-headmain \{ width: 74px; \}[^@]*\.missions-repo-main-slot \{ width: 74px; \}/)
-  // L'envoi partage les règles des deux autres gestes, et la peau papier.
-  assert.match(regle('.missions-repo-main, .missions-repo-push, .missions-repo-remove'), /width: 24px/)
-  assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-repo-main, \.missions-panel\[data-skin="paper"\] \.missions-repo-push, \.missions-panel\[data-skin="paper"\] \.missions-repo-remove \{/)
-  assert.match(SOURCE, /@media \(max-width: 860px\) \{[^@]*\.missions-repo-main, \.missions-repo-push, \.missions-repo-remove \{ width: 22px; height: 22px; \}/)
+  // Un seul menu tient la cellule d'actions : l'en-tête et le créneau des
+  // clones réservent sa largeur, et la peau papier l'habille.
+  assert.ok(regle('.missions-repo-headmain').includes('width: 29px'))
+  assert.ok(regle('.missions-repo-main-slot').includes('width: 29px'))
+  assert.match(regle('.missions-repo-menu'), /width: 27px/)
+  assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-repo-menu \{/)
 })
 
 /** Le volet d'un dépôt, monté avec les services que le panneau lui passe. */
