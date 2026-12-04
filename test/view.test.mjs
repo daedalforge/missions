@@ -56,6 +56,8 @@ import {
   repositoryConflictPrompt,
   repositorySquashPrompt,
   taskSessionPrompt,
+  taskRef,
+  filterTasks,
   FEEDBACK_BRIEF,
   FREE_BRIEF,
   VALIDATION_BRIEF,
@@ -2718,6 +2720,36 @@ test('le prompt d’une tâche porte ses informations, son absence de ticket, et
   // And une description ou une échéance vide est dite « aucune », sans mentir
   assert.match(taskSessionPrompt({ ...task, description: '   ', due: null }), /Description : aucune\./)
   assert.match(taskSessionPrompt({ ...task, description: '   ', due: null }), /Échéance : aucune\./)
+})
+
+test('la recherche des tâches lit la référence, le titre et la description, sans casse ni accent', () => {
+  // Given trois tâches ouvertes, dont une cent-douze qui ne doit jamais
+  // répondre à la requête de la douze, et une terminée.
+  const tasks = [
+    { id: 2, title: 'Relancer le comptable', description: 'Facture #4210, paiement attendu le 15.', done: false },
+    { id: 12, title: 'Préparer la réunion', description: null, done: false },
+    { id: 112, title: 'Archiver les reçus', description: null, done: false },
+    { id: 3, title: 'Renouveler l’abonnement', description: 'Échéance annuelle', done: true },
+  ]
+
+  // Then la référence se lit `#<id>`, et une requête vide garde tout et son ordre
+  assert.equal(taskRef(tasks[0]), '#2')
+  assert.deepEqual(filterTasks(tasks, '  '), tasks)
+
+  // Then `#12` comme `12` trouvent la tâche 12, jamais la 112
+  assert.deepEqual(filterTasks(tasks, '#12').map((task) => task.id), [12])
+  assert.deepEqual(filterTasks(tasks, '12').map((task) => task.id), [12])
+
+  // Then le titre et la description répondent sans casse ni accent, dans les
+  // deux sens, et l'ordre du magasin est conservé
+  assert.deepEqual(filterTasks(tasks, 'relancer').map((task) => task.id), [2])
+  assert.deepEqual(filterTasks(tasks, 'REUNION').map((task) => task.id), [12])
+  assert.deepEqual(filterTasks(tasks, 'Reçus').map((task) => task.id), [112])
+  assert.deepEqual(filterTasks(tasks, 'recus').map((task) => task.id), [112])
+  assert.deepEqual(filterTasks(tasks, 'echeance').map((task) => task.id), [3])
+
+  // Then une requête de chiffres ne lit ni le titre ni la description
+  assert.deepEqual(filterTasks(tasks, '4210'), [])
 })
 
 test('sans branche, le prompt des conflits dit le HEAD détaché et ne ment pas', () => {
