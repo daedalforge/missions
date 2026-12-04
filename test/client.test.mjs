@@ -330,7 +330,7 @@ function infobulleDe(arbre, bouton) {
   return conteneur === null ? null : conteneur.props['data-tip'] ?? null
 }
 
-test('le volet rend « Check the PR feedback » et « PR validated » en revue, côte à côte', () => {
+test('le volet rend les remontées, la revue à l’aveugle et la validation en revue', () => {
   const { tree } = monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated })
   const remontees = boutonRemontees(tree)
   assert.ok(remontees, 'le bouton des remontées doit être rendu en revue')
@@ -9496,7 +9496,7 @@ test('chaque onglet du volet, la priorité, l’estimation et le tracker compten
   }
 })
 
-test('blocage, déclaration, session et remontées comptent un seul POST', async () => {
+test('blocage, déclaration, session, remontées et revue à l’aveugle comptent un seul POST', async () => {
   const spy = espionUsage()
   try {
     // Le blocage demande la raison : on la donne, le formulaire armé comme le
