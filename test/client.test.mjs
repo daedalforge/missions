@@ -1110,7 +1110,7 @@ test('le volet lit le journal de mission, sans dépendance de rendu', () => {
   assert.match(SOURCE, /className: 'missions-journal-meta' \}/)
   assert.match(SOURCE, /className: 'missions-journal-text', tabIndex: 0 \}, journal\.source/)
   assert.match(SOURCE, /No journal yet — it is written at cadrage\./)
-  assert.match(SOURCE, /mission\.folder \? `missions\/\$\{mission\.folder\}\/journal\.md`/)
+  assert.match(SOURCE, /mission\.folder \? `\$\{MISSIONS_REPO\}\/\$\{mission\.folder\}\/journal\.md`/)
   assert.match(SOURCE, /Journal de mission : \$\{journalPath\}/)
   // Le journal n'est pas dans la liste : le volet le demande à l'ouverture.
   assert.match(SOURCE, /fetch\(`\$\{JOURNAL_URL\}\?key=\$\{encodeURIComponent\(mission\.key\)\}&project=\$\{encodeURIComponent\(mission\.project \?\? ''\)\}`/)
