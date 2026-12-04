@@ -70,7 +70,7 @@ test('créer une tâche l’écrit dans tasks.yml avec sa description et ses tro
   assert.match(text, /^# Tâches du poste — jamais versionné\.\n/)
   assert.match(text, /\n    description: \|-\n      Facture #4210,\n      paiement attendu le 15\.\n/)
   assert.match(text, /\n    due: '2026-12-10'\n/)
-  assert.match(text, /\n    createdAt: '2026-12-03T/)
+  assert.match(text, /\n    createdAt: '\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z'\n/)
   assert.equal(/category/.test(text), false)
 
   // And la lecture rend la description sur ses deux lignes, sans clé category
