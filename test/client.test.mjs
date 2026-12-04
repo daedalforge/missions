@@ -1127,6 +1127,138 @@ test('should keep the draft and the session when the rename is refused', async (
   assert.deepEqual(appels.opened, ['s-nouvelle'])
 })
 
+test('should draw the repository row with its name, branch, state, commit and age', () => {
+  const { inner } = montrerRepositories(scanReady(REPO_SCAN))
+
+  const worktree = findAll(inner, 'button').find((node) => node.props['data-repository'] === 'missions-gh20')
+  assert.ok(worktree)
+  assert.match(textOf(worktree), /missions-gh20/)
+  assert.match(textOf(worktree), /gh-20-hover/)
+  assert.match(textOf(worktree), /1 file/)
+  assert.match(textOf(worktree), /gh-20: le survol/)
+  assert.match(textOf(worktree), /3 h/)
+  assert.match(textOf(worktree), /worktree/, 'le badge de genre reste')
+  assert.match(worktree.props['aria-label'], /missions-gh20, gh-20-hover, 1 file/)
+
+  const clone = findAll(inner, 'button').find((node) => node.props['data-repository'] === 'zeta')
+  assert.ok(clone)
+  assert.match(textOf(clone), /main/)
+  assert.match(textOf(clone), /clean/)
+  assert.doesNotMatch(textOf(clone), /worktree/)
+})
+
+test('should say a refused session in the drawer, in one short line', async () => {
+  const services = {
+    getService: (name) => (name === 'uiWorkspace'
+      ? { startSession: () => { throw new Error('workspace/not-found') } }
+      : null),
+  }
+  const rendu = monterVolet(MISSION, { services })
+  await boutonSession(rendu.tree).props.onClick()
+
+  const apres = rendu.rerendre()
+  const note = findAll(apres, 'p').find((node) => String(node.props.className ?? '').includes('missions-drawer-note'))
+  assert.ok(note)
+  assert.match(textOf(note), /Session not opened: workspace\/not-found/)
+})
+
+test('should leave the folder when the second yes on ignored entries is refused', async () => {
+  const vrai = globalThis.fetch
+  const removes = []
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('usage')) return { ok: true, status: 200, json: async () => ({}) }
+    removes.push(String(url))
+    return { ok: false, status: 409, json: async () => ({ error: 'ignored entries', ignored: true, files: ['.env'] }) }
+  }
+  try {
+    const rendu = montrerRepositories(scanReady(REPO_SCAN))
+    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
+    itemWorktree(apres, 'Remove worktree').props.onClick()
+    const avec = rendu.rerendre()
+    findAll(avec, 'button').find((node) => textOf(node) === 'Remove worktree').props.onClick()
+    await nextTurn()
+
+    // When the second modal's Cancel is clicked, nothing is removed.
+    const second = rendu.rerendre()
+    const dialog = findAll(second, 'div').find((node) => node.props.className === 'missions-confirm')
+    findAll(dialog, 'button').find((node) => textOf(node) === 'Cancel').props.onClick()
+    await nextTurn()
+
+    const final = rendu.rerendre()
+    const banner = findAll(final, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture'))
+    assert.match(textOf(banner), /Nothing was removed: missions-gh20 still holds ignored entry/)
+    assert.equal(removes.filter((url) => url === 'missions/api/repositories/remove').length, 1, 'un seul POST de retrait, sans le second accord')
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should wire a segment click and an epic change from the dashboard', () => {
+  const missions = [
+    { ...MISSION, key: 'MIS-1', state: 'ready', epic: 'Dashboard v1', updatedAt: MISSION.updated },
+    { ...MISSION, key: 'MIS-2', state: 'in-progress', epic: 'Missions v1', updatedAt: MISSION.updated },
+  ]
+  const { api, ctx, registered, setters } = charger(
+    undefined,
+    [EMPTY_BAR, dashboardView(missions), 'dashboard'],
+    memorySession(),
+  )
+  api.apply(ctx)
+  const tree = renderTree(findAll(registered.main({}), 'DashboardView')[0])
+
+  // Then the segment button sends its id to the panel.
+  findAll(tree, 'button').find((node) => textOf(node) === 'Bugs0').props.onClick()
+  assert.ok(setters.includes('bugs'))
+
+  // And the epic select sends the chosen name.
+  const epic = findAll(tree, 'select').find((node) => node.props['aria-label'] === 'Filter by epic')
+  epic.props.onChange({ target: { value: 'Dashboard v1' } })
+  assert.ok(setters.includes('Dashboard v1'))
+})
+
+test('should keep the close confirm disabled until the worktrees are read', async () => {
+  const vrai = globalThis.fetch
+  let liberer = null
+  globalThis.fetch = () => new Promise((resolve) => {
+    liberer = () => resolve({ ok: true, status: 200, json: async () => ({ repositories: [] }) })
+  })
+  try {
+    const rendu = monterVolet({ ...MISSION, state: 'ready-for-prod', repo: '~/projects/missions', updatedAt: MISSION.updated })
+    itemDeMore(ouvrirMore(rendu), 'Close the local checkout').props.onClick()
+    const pendant = rendu.rerendre()
+    const dialog = findAll(pendant, 'div').find((node) => node.props.className === 'missions-confirm')
+    const confirm = findAll(dialog, 'button').find((node) => textOf(node) === 'Close the checkout')
+    assert.equal(confirm.props.disabled, true, 'on ne confirme pas avant de connaître les checkouts')
+
+    liberer()
+    await nextTurn()
+    const apres = rendu.rerendre()
+    const ouvert = findAll(apres, 'div').find((node) => node.props.className === 'missions-confirm')
+    assert.equal(findAll(ouvert, 'button').find((node) => textOf(node) === 'Close the checkout').props.disabled, false)
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should name a failed worktree scan in the close modal', async () => {
+  const vrai = globalThis.fetch
+  globalThis.fetch = async () => ({ ok: false, status: 502, json: async () => ({ error: 'permission denied' }) })
+  try {
+    const rendu = monterVolet({ ...MISSION, state: 'ready-for-prod', repo: '~/projects/missions', updatedAt: MISSION.updated })
+    itemDeMore(ouvrirMore(rendu), 'Close the local checkout').props.onClick()
+    await nextTurn()
+    const apres = rendu.rerendre()
+    const dialog = findAll(apres, 'div').find((node) => node.props.className === 'missions-confirm')
+
+    const alert = findAll(dialog, 'p').find((node) => node.props.role === 'alert')
+    assert.ok(alert)
+    assert.match(textOf(alert), /The worktree scan failed: permission denied/)
+    assert.doesNotMatch(textOf(dialog), /No linked checkout is listed/)
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
 test('should offer the free session for every state but done, in More', () => {
   const labelsOf = (mission) => moreItemsOf(monterVolet(mission)).map((node) => (
     textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label'))
@@ -2568,6 +2700,8 @@ test('should keep the dashboard drawer under the queue below 960 px', () => {
   assert.match(SOURCE, /@container \(max-width: 960px\) \{\n  \.missions-content\[data-view="dashboard"\] \{ flex-direction: column; \}/)
   assert.match(SOURCE, /\.missions-content\[data-view="dashboard"\] \.missions-drawer \{ width: 100%; max-width: none; max-height: 55%;/)
   assert.match(regle('.missions-panel'), /container-type: inline-size/)
+  assert.match(regle('.missions-panel'), /contain: layout/)
+  assert.match(SOURCE, /@container \(max-width: 860px\) \{\n  \.missions-queue-open \{ grid-template-columns: 6px 54px minmax\(0, 1fr\) 42px; \}/)
   // The confirmation is fixed: it must cover the drawer even when the fiche scrolls.
   assert.match(regle('.missions-confirm'), /position: fixed/)
 })
@@ -6620,7 +6754,7 @@ const CLEANUP_SCAN = {
   count: 5,
   repositories: [
     REPO_SCAN.repositories[0],
-    { ...REPO_SCAN.repositories[2], name: 'clean-merged', branch: 'feat/clean', upstream: 'origin/feat/clean', ahead: 0, dirty: 0 },
+    { ...REPO_SCAN.repositories[2], name: 'clean-merged', branch: 'feat/clean', upstream: 'origin/feat/clean', tracking: true, ahead: 0, dirty: 0 },
     { ...REPO_SCAN.repositories[2], name: 'dirty-one', branch: 'feat/dirty', upstream: 'origin/feat/dirty', ahead: 0, dirty: 2 },
     { ...REPO_SCAN.repositories[2], name: 'ahead-two', branch: 'feat/ahead', upstream: 'origin/feat/ahead', ahead: 2, dirty: 0 },
     { ...REPO_SCAN.repositories[2], name: 'never-pushed', branch: 'feat/new', upstream: null, ahead: 0, dirty: 0 },

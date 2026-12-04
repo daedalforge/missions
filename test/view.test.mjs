@@ -3796,10 +3796,11 @@ test('should only offer clean worktrees with nothing left ahead of them', () => 
   // Given a clean merged worktree, a dirty one, one ahead of its upstream, one
   // with no upstream, a detached one and a clone.
   const repositories = [
-    { name: 'clean', kind: 'worktree', branch: 'feat/clean', upstream: 'origin/feat/clean', ahead: 0, dirty: 0, detached: false },
-    { name: 'dirty', kind: 'worktree', branch: 'feat/dirty', upstream: 'origin/feat/dirty', ahead: 0, dirty: 1 },
-    { name: 'ahead', kind: 'worktree', branch: 'feat/ahead', upstream: 'origin/feat/ahead', ahead: 2, dirty: 0 },
+    { name: 'clean', kind: 'worktree', branch: 'feat/clean', upstream: 'origin/feat/clean', tracking: true, ahead: 0, dirty: 0, detached: false },
+    { name: 'dirty', kind: 'worktree', branch: 'feat/dirty', upstream: 'origin/feat/dirty', tracking: true, ahead: 0, dirty: 1 },
+    { name: 'ahead', kind: 'worktree', branch: 'feat/ahead', upstream: 'origin/feat/ahead', tracking: true, ahead: 2, dirty: 0 },
     { name: 'never-pushed', kind: 'worktree', branch: 'feat/new', upstream: null, ahead: 0, dirty: 0 },
+    { name: 'unmeasured', kind: 'worktree', branch: 'feat/unmeasured', upstream: 'origin/feat/unmeasured', tracking: false, ahead: 0, dirty: 0 },
     { name: 'detached', kind: 'worktree', branch: null, detached: true, upstream: null, ahead: 0, dirty: 0 },
     { name: 'clone', kind: 'clone', branch: 'main', upstream: 'origin/main', ahead: 0, dirty: 0 },
     { name: 'unreadable', kind: 'worktree', branch: 'feat/broken', error: 'not a git repository' },

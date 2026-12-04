@@ -248,7 +248,7 @@ test('la ligne porte exactement les champs nommés par la fiche', async (t) => {
   const [row] = (await listRepositories(dir, { run })).repositories
 
   assert.deepEqual(Object.keys(row).sort(), [
-    'ahead', 'behind', 'branch', 'conflict', 'detached', 'dirty', 'error', 'head', 'kind', 'lastCommit', 'main', 'name', 'path', 'upstream',
+    'ahead', 'behind', 'branch', 'conflict', 'detached', 'dirty', 'error', 'head', 'kind', 'lastCommit', 'main', 'name', 'path', 'tracking', 'upstream',
   ])
   assert.equal(row.main, null, 'un clone est son propre principal')
   assert.deepEqual(Object.keys(row.lastCommit).sort(), ['date', 'sha', 'subject'])
