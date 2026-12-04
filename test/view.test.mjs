@@ -2508,9 +2508,10 @@ test('should read the ticket, the PR and the diff, then write the verdict to the
   // Then les pages du playbook se lisent depuis le clone, pas depuis le worktree
   assert.match(prompt, /`~\/projects\/missions\/playbook\/workspace\.md`/)
   assert.match(prompt, /`~\/projects\/missions\/playbook\/execution\.md`/)
-  // Then le worktree est le lieu des lectures, le clone celui des écritures
+  // Then le worktree est le lieu des lectures, le clone `missions` celui des
+  // écritures et des pages du playbook
   assert.match(prompt, /Place-toi dans le worktree de la mission \(`cd ~\/projects\/missions-MIS-42`\)/)
-  assert.match(prompt, /reviens dans le clone du projet \(`cd ~\/projects\/missions`\)/)
+  assert.match(prompt, /place-toi dans le clone `missions` \(`cd ~\/projects\/missions`\)/)
   // Then chaque constat cite sa règle : un constat sans règle n'en est pas un
   assert.match(prompt, /Chaque constat cite la règle violée avec sa page et sa section/)
   assert.match(prompt, /un constat sans règle citée n’est pas un constat/)
@@ -2524,8 +2525,8 @@ test('should read the ticket, the PR and the diff, then write the verdict to the
   // Then la seule écriture est la section datée du journal et le bloc de la
   // checklist, avec leurs preuves
   assert.match(prompt, /Revue à l’aveugle — <date>/)
-  assert.match(prompt, /journal `missions\/MIS-42\/journal\.md`/)
-  assert.match(prompt, /checklist `missions\/MIS-42\/checklist\.md`/)
+  assert.match(prompt, /journal `~\/projects\/missions\/missions\/MIS-42\/journal\.md`/)
+  assert.match(prompt, /checklist `~\/projects\/missions\/missions\/MIS-42\/checklist\.md`/)
   assert.match(prompt, /verdict, PR et tête lue, pages lues, constats, contrôles exécutés/)
   // Then aucune ligne d'enveloppe n'invite à ouvrir ou tenir les deux fichiers
   assert.doesNotMatch(prompt, /Journal de mission : /)
@@ -2549,6 +2550,26 @@ test('should read the ticket, the PR and the diff, then write the verdict to the
   // Then les critères d'acceptation, le périmètre et les tests sont relus
   assert.match(prompt, /les critères d’acceptation du ticket un à un contre le scénario qui les couvre/)
   assert.match(prompt, /le périmètre et les tests relus sur la tête de PR/)
+})
+
+test('should write the journal and read the playbook in the missions clone for another project', () => {
+  // Given une mission d'un autre projet, dont le clone n'est pas celui du playbook
+  // When le prompt est composé avec la racine du workspace
+  const prompt = blindReviewPrompt(
+    { ...TEMOIN, project: 'manager', repo: '~/projects/manager' },
+    { workspaceRoot: '~/projects' },
+  )
+
+  // Then le journal et la checklist sont dans le clone `missions`, jamais dans
+  // le clone du produit
+  assert.match(prompt, /journal `~\/projects\/missions\/missions\/MIS-42\/journal\.md`/)
+  assert.match(prompt, /checklist `~\/projects\/missions\/missions\/MIS-42\/checklist\.md`/)
+  assert.doesNotMatch(prompt, /\/projects\/manager\/missions\/MIS-42/)
+  // Then les pages du playbook se lisent dans le clone `missions`
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/workspace\.md`/)
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/execution\.md`/)
+  // Then la session revient dans le clone `missions`, pas dans celui du produit
+  assert.match(prompt, /place-toi dans le clone `missions` \(`cd ~\/projects\/missions`\)/)
 })
 
 test('should stop without writing when no PR exists', () => {

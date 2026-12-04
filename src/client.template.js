@@ -3294,7 +3294,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // drawer only picks which one a button sends.
       const prompt = missionSessionPrompt(mission)
       const feedbackPrompt = feedbackSessionPrompt(mission)
-      const blindPrompt = blindReviewPrompt(mission)
+      const blindPrompt = blindReviewPrompt(mission, { workspaceRoot })
       const freePrompt = freeSessionPrompt(mission)
       const splitPrompt = splitSessionPrompt(mission)
       const validationPrompt = validationSessionPrompt(mission)
