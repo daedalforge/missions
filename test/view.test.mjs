@@ -3696,6 +3696,7 @@ test('une mission découpée nomme chaque paire, la PR de chaque remontée et ga
     prompt,
     /Branches : fix\/mis-90-p1 sur main, fix\/mis-90-p2 sur fix\/mis-90-p1, fix\/mis-90 sur fix\/mis-90-p2\./,
   )
+  assert.match(prompt, /La mission est découpée en 3 PR empilées/)
   assert.match(prompt, /la revue ne pose ready-for-prod que si chacune est validée, en nommant celle qui manque/)
   const feedback = feedbackSessionPrompt(DECOUPEE)
   assert.match(feedback, /découpée en 3 PR empilées/)
