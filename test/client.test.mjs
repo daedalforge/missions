@@ -13026,6 +13026,10 @@ const TASK = {
 
 const VRAI_FETCH = globalThis.fetch
 
+test.after(() => {
+  globalThis.fetch = VRAI_FETCH
+})
+
 function tachesStates(view, {
   query = '',
   selectedId = null,
@@ -13102,7 +13106,6 @@ function monterTaches(view, options = {}) {
     effects,
     setters,
     appels,
-    restaurer: () => { globalThis.fetch = VRAI_FETCH },
   }
 }
 
@@ -13228,25 +13231,39 @@ test('la barre de recherche garde les tâches par référence, titre ou descript
 })
 
 test('⌘K met le focus dans le champ, les flèches déplacent le surlignage et Entrée ouvre la tâche', () => {
-  // Given trois tâches et la barre montée sans requête.
+  // Given trois tâches, et un rendu par état de surlignage : le harnais fige
+  // les hooks au montage, donc chaque frappe repart de l'état qu'elle atteint.
   const tasks = [
     { ...TASK, id: 1, title: 'Première' },
     { ...TASK, id: 2, title: 'Seconde' },
     { ...TASK, id: 3, title: 'Troisième' },
   ]
-  const rendu = monterTaches({ loading: false, tasks, errors: [] })
-  const colonne = colonneDeListe(rendu.inner)
+  const avance = (cursor, key) => {
+    const rendu = monterTaches({ loading: false, tasks, errors: [] }, { cursor })
+    const avant = rendu.setters.length
+    colonneDeListe(rendu.inner).props.onKeyDown({ key, preventDefault() {} })
+    return rendu.setters.slice(avant)
+  }
+
+  // Then ↓ depuis rien prend la première, puis avance ligne par ligne
+  assert.deepEqual(avance(null, 'ArrowDown'), [1])
+  assert.deepEqual(avance(1, 'ArrowDown'), [2])
+  assert.deepEqual(avance(2, 'ArrowDown'), [3])
+
+  // Then la dernière ligne ne déborde pas, et ↑ recule puis bute sur la première
+  assert.deepEqual(avance(3, 'ArrowDown'), [3])
+  assert.deepEqual(avance(3, 'ArrowUp'), [2])
+  assert.deepEqual(avance(2, 'ArrowUp'), [1])
+  assert.deepEqual(avance(1, 'ArrowUp'), [1])
+
+  // Then ↑ depuis rien prend la dernière ligne
+  assert.deepEqual(avance(null, 'ArrowUp'), [3])
 
   // Then la frappe pose la requête et remet le surlignage à zéro
+  const rendu = monterTaches({ loading: false, tasks, errors: [] })
   champDeRecherche(rendu.inner).props.onChange({ target: { value: '#2' } })
   assert.ok(rendu.setters.includes('#2'), 'la requête est posée')
   assert.ok(rendu.setters.includes(null), 'le surlignage repart de zéro')
-
-  // When ↓ surligne la première ligne visible, puis ↓ la suivante
-  colonne.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} })
-  assert.ok(rendu.setters.includes(1), 'la première tâche est surlignée')
-  colonne.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} })
-  assert.ok(rendu.setters.includes(1), 'le déplacement reste borné à la ligne courante')
 
   // Given la tâche 2 surlignée, le champ l'annonce et Entrée l'ouvre
   const surligne = monterTaches({ loading: false, tasks, errors: [] }, { query: '#2', cursor: 2 })
@@ -13262,7 +13279,7 @@ test('⌘K met le focus dans le champ, les flèches déplacent le surlignage et 
     removeEventListener: (type) => { ecoutes.delete(type) },
   }
   try {
-    const raccourcis = rendu.effects.filter((effect) => /toLowerCase\(\) !== 'k'/.test(String(effect.fn)))
+    const raccourcis = surligne.effects.filter((effect) => /toLowerCase\(\) !== 'k'/.test(String(effect.fn)))
     assert.equal(raccourcis.length, 1, 'un seul champ prend ⌘K')
     const retirer = raccourcis[0].fn()
     const touche = ecoutes.get('keydown')
@@ -13428,7 +13445,7 @@ test('Done déplace la tâche terminée après les ouvertes, Delete la retire et
   await nextTurn()
 
   // Then la route reçoit le basculement et la liste rendue place la terminée après
-  assert.deepEqual(termine.appels[0].body, { action: 'toggle', id: 1, done: true })
+  assert.deepEqual(termine.appels, [{ url: 'missions/api/tasks', method: 'POST', body: { action: 'toggle', id: 1, done: true } }])
   const bascule = termine.setters.find((next) => next && Array.isArray(next.tasks))
   assert.deepEqual(bascule.tasks.map((task) => [task.id, task.done]), [[2, true], [1, true]])
   assert.ok(termine.setters.includes(0), 'la pastille ne compte plus aucune ouverte')
@@ -13443,7 +13460,7 @@ test('Done déplace la tâche terminée après les ouvertes, Delete la retire et
   await nextTurn()
 
   // Then la route reçoit la suppression, la liste et le volet se vident
-  assert.deepEqual(supprime.appels[0].body, { action: 'delete', id: 1 })
+  assert.deepEqual(supprime.appels, [{ url: 'missions/api/tasks', method: 'POST', body: { action: 'delete', id: 1 } }])
   assert.ok(supprime.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks.length === 0), 'la tâche quitte la liste')
   assert.ok(supprime.setters.includes(null), 'aucune sélection orpheline')
   assert.match(textOf(monterTaches(EMPTY_TASK_VIEW).inner), /Select a task to see its details and act on it\./)
@@ -13551,6 +13568,54 @@ test('l’onglet Tasks lit son magasin au montage, jamais un tracker, et sa past
   // Then la pastille prend le compte que le panneau publie
   const compte = monterTaches(EMPTY_TASK_VIEW, { count: 2 })
   assert.equal(textOf(pastilleDe(ongletDe(compte.tree, 'tasks'))), '2')
+})
+
+test('la pastille des tâches publie le compte ouvert au montage, jamais un zéro non prouvé', async () => {
+  function fetchAvec(payload) {
+    return async (url) => {
+      const cible = String(url)
+      if (cible === 'missions/api/tasks/count') return { ok: true, json: async () => payload }
+      return { ok: true, json: async () => ({ missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' }) }
+    }
+  }
+  const vraiFetch = globalThis.fetch
+  try {
+    // Given un store sain de deux tâches ouvertes
+    const appels = []
+    globalThis.fetch = async (url) => {
+      appels.push(String(url))
+      return fetchAvec({ count: 2, errors: [] })(url)
+    }
+    const { api, ctx, registered, effects, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], memorySession())
+    api.apply(ctx)
+    registered.main({})
+    const montage = effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
+    assert.ok(montage, 'le compte des tâches est une dépendance de l’effet de montage')
+
+    // When le montage lit le compteur
+    await montage.fn()
+    await nextTurn()
+
+    // Then la route locale est appelée, et le nombre est publié
+    assert.equal(appels.includes('missions/api/tasks/count'), true)
+    assert.equal(setters.includes(2), true)
+
+    // Given un store illisible, la même lecture porte ses erreurs
+    globalThis.fetch = fetchAvec({ count: 0, errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }] })
+    const casse = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], memorySession())
+    casse.api.apply(casse.ctx)
+    casse.registered.main({})
+    const lecture = casse.effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
+
+    // When le compteur lit un store cassé
+    await lecture.fn()
+    await nextTurn()
+
+    // Then aucun nombre n'est publié : la pastille garde son attente
+    assert.equal(casse.setters.filter((value) => typeof value === 'number').length, 0)
+  } finally {
+    globalThis.fetch = vraiFetch
+  }
 })
 
 test('un magasin absent dit son vide, un magasin cassé ou invalide dit son erreur', () => {
