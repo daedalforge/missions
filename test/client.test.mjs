@@ -8157,18 +8157,32 @@ test('un clic sur « Resolve conflicts » ouvre la session dans le workspace du 
   assert.match(ouverts[0].prompt, /tu n’écris jamais sur main/)
 })
 
+/** Le contrôleur qui nomme, rattaché au workspace du dépôt : un autre vient d'abord. */
+function servicesQuiNommentLeDepot(repository) {
+  const { services, appels } = servicesQuiNomment()
+  const autre = { workspaceId: 'w-autre', path: `${REPO_SCAN.root}/autre` }
+  return {
+    appels,
+    services: {
+      getService: (name) => (name === 'workspaces'
+        ? { list: { getSnapshot: () => [autre, { workspaceId: 'w-depot', path: repository.path }] } }
+        : services.getService(name)),
+    },
+  }
+}
+
 test('un clic sur « Resolve conflicts » crée, nomme, préremplit et ouvre la session du dépôt', async () => {
   // Given le volet du dépôt `missions` et un contrôleur de sessions qui nomme
   const repository = REPO_SCAN.repositories[1]
-  const { services, appels } = servicesQuiNomment()
+  const { services, appels } = servicesQuiNommentLeDepot(repository)
   const { inner } = voletDepot(repository, { services })
 
   // When le geste « Resolve conflicts » part
   await boutonConflits(inner).props.onClick()
 
-  // Then la session naît dans le workspace du dépôt, sous le titre du dépôt,
-  // avant que son brouillon soit posé et qu'elle soit ouverte
-  assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
+  // Then la session naît dans le workspace dont le chemin est le dépôt, sous
+  // le titre du dépôt, avant que son brouillon soit posé et qu'elle soit ouverte
+  assert.deepEqual(appels.created, [{ workspaceId: 'w-depot' }], 'le workspace est choisi par son chemin')
   assert.deepEqual(appels.renamed, ['missions - Fix conflicts'])
   assert.deepEqual(appels.prompted, [repositoryConflictPrompt(repository)])
   assert.deepEqual(appels.opened, ['s-nouvelle'])
@@ -8179,13 +8193,15 @@ test('un clic sur « Resolve conflicts » crée, nomme, préremplit et ouvre la 
 test('le nom de la session de conflits suit le dépôt dont le volet est ouvert', async () => {
   // Given le volet du dépôt `zeta`, distinct de `missions`
   const repository = REPO_SCAN.repositories[0]
-  const { services, appels } = servicesQuiNomment()
+  const { services, appels } = servicesQuiNommentLeDepot(repository)
   const { inner } = voletDepot(repository, { services })
 
   // When le geste « Resolve conflicts » part
   await boutonConflits(inner).props.onClick()
 
-  // Then le titre suit le nom du dépôt, jamais une valeur figée
+  // Then le titre suit le nom du dépôt, jamais une valeur figée, et le
+  // workspace reste celui de ce dépôt
+  assert.deepEqual(appels.created, [{ workspaceId: 'w-depot' }])
   assert.deepEqual(appels.renamed, ['zeta - Fix conflicts'])
 })
 
