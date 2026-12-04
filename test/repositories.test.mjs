@@ -248,7 +248,7 @@ test('la ligne porte exactement les champs nommés par la fiche', async (t) => {
   const [row] = (await listRepositories(dir, { run })).repositories
 
   assert.deepEqual(Object.keys(row).sort(), [
-    'ahead', 'behind', 'branch', 'detached', 'dirty', 'error', 'head', 'kind', 'lastCommit', 'main', 'name', 'path', 'upstream',
+    'ahead', 'behind', 'branch', 'conflict', 'detached', 'dirty', 'error', 'head', 'kind', 'lastCommit', 'main', 'name', 'path', 'upstream',
   ])
   assert.equal(row.main, null, 'un clone est son propre principal')
   assert.deepEqual(Object.keys(row.lastCommit).sort(), ['date', 'sha', 'subject'])
@@ -429,13 +429,18 @@ test('un HEAD détaché se lit par son commit, et le statut parses ses en-têtes
 })
 
 test('le statut et le journal se relisent sans perdre une ligne', () => {
-  assert.deepEqual(parseStatus(''), { branch: null, detached: false, upstream: null, tracking: false, ahead: 0, behind: 0, dirty: 0 })
+  assert.deepEqual(parseStatus(''), { branch: null, detached: false, upstream: null, tracking: false, ahead: 0, behind: 0, dirty: 0, conflict: false })
   assert.deepEqual(parseStatus(STATUS_BUSY), {
-    branch: 'feat/mis-116', detached: false, upstream: 'origin/feat/mis-116', tracking: true, ahead: 2, behind: 1, dirty: 2,
+    branch: 'feat/mis-116', detached: false, upstream: 'origin/feat/mis-116', tracking: true, ahead: 2, behind: 1, dirty: 2, conflict: false,
   })
   assert.deepEqual(parseStatus('# branch.head (detached)\n# branch.ab +0 -0\n'), {
-    branch: null, detached: true, upstream: null, tracking: true, ahead: 0, behind: 0, dirty: 0,
+    branch: null, detached: true, upstream: null, tracking: true, ahead: 0, behind: 0, dirty: 0, conflict: false,
   })
+
+  // Une entrée non fusionnée (`u UU …`) est le conflit que le drawer nomme.
+  const conflicted = parseStatus('# branch.head feat/x\nu UU N... 100644 100644 100644 aaa bbb src/app.js\n? notes.txt\n')
+  assert.equal(conflicted.conflict, true)
+  assert.equal(conflicted.dirty, 2, 'le conflit reste un fichier sale')
 
   // Un sujet peut contenir le séparateur : seul le hash et la date sont fixes.
   const parsed = parseLog(log(commit('abc1234', 1794468058, 'sujet\u001favec un séparateur'), commit('def5678', 0, 'date illisible')))
