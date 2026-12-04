@@ -2471,7 +2471,7 @@ test('sans dossier, le prompt libre omet journal et checklist', () => {
   assert.doesNotMatch(prompt, /Checklist de mission/)
 })
 
-test('la revue à l’aveugle lit le ticket, la PR, le diff et les pages qui portent les règles', () => {
+test('should read the ticket, the PR, the diff and the pages that carry the rules', () => {
   // Given la mission témoin, avec son clone, sa branche, sa base et son dossier
   // When le prompt de revue à l'aveugle est composé
   const prompt = blindReviewPrompt(TEMOIN)
@@ -2509,7 +2509,7 @@ test('la revue à l’aveugle lit le ticket, la PR, le diff et les pages qui por
   assert.match(prompt, /un constat sans règle citée n’est pas un constat/)
 })
 
-test('la revue à l’aveugle ne lit journal ni checklist avant son verdict, et n’écrit qu’eux', () => {
+test('should read neither journal nor checklist before its verdict and write only them', () => {
   // Given le prompt de revue à l'aveugle de la mission témoin
   const prompt = blindReviewPrompt(TEMOIN)
 
@@ -2537,7 +2537,7 @@ test('la revue à l’aveugle ne lit journal ni checklist avant son verdict, et 
   assert.match(prompt, /Tu t’arrêtes\.$/)
 })
 
-test('le verdict de la revue à l’aveugle est classé, prouvé, et « aucun constat » est valable', () => {
+test('should class and prove the verdict and accept “no finding”', () => {
   // Given le prompt de revue à l'aveugle
   const prompt = blindReviewPrompt(TEMOIN)
 
@@ -2555,7 +2555,7 @@ test('le verdict de la revue à l’aveugle est classé, prouvé, et « aucun co
   assert.match(prompt, /le périmètre et les tests relus sur la tête de PR/)
 })
 
-test('sans PR, la revue à l’aveugle s’arrête sans écrire ; sur une mission découpée, elle lit chaque PR', () => {
+test('should stop without writing when no PR exists and read every PR of a split mission', () => {
   // Given une mission à une paire
   const mono = blindReviewPrompt(TEMOIN)
 

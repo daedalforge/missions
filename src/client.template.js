@@ -3271,8 +3271,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // The label says « remontées » without imitating the step session: the
       // review's own gesture stays the primary, and the last of the row.
       const feedbackLabel = 'Check the PR feedback'
-      // The blind review rereads the PR against the playbook and the
-      // standards: its label names the reading, not a step.
       const blindLabel = 'Blind review'
       // The review's own gesture: the colleagues validated the PR and the
       // session records it. It replaces the step session in `in-review`.
@@ -3331,9 +3329,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         track('mission.feedback-session')
         return openSession(feedbackPrompt, sessionName('remontées'))
       }
-      // Same gesture, with a read-only prompt: the blind review reads the PR
-      // and the playbook, renders its verdict and writes nothing but the
-      // journal and the checklist.
       const startBlindReviewSession = () => {
         track('mission.blind-review')
         return openSession(blindPrompt, sessionName('revue aveugle'))
@@ -4145,11 +4140,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     }, h(ActionIcon, { name: 'feedback' })),
                   )
                 : null,
-              // The blind review reads the ticket, the PR and its diff, and
-              // the playbook pages that carry the rules, then writes its
-              // verdict to the journal and the checklist alone: no code, no
-              // PR, no ticket, no state. It is offered wherever the mission
-              // has a PR to reread, at work and in review.
               mission.state === 'in-progress' || mission.state === 'in-review'
                 ? h('span', { className: 'missions-tip-anchor', 'data-tip': blocker ?? blindLabel },
                     h('button', {
@@ -4733,8 +4723,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         )
       }
       if (name === 'blind') {
-        // An eye crossed out: the review reads without the mission's own
-        // narrative, and writes nothing but its verdict.
         return h('svg', common,
           h('path', { d: 'M1.6 8s2.4-4 6.4-4 6.4 4 6.4 4-2.4 4-6.4 4S1.6 8 1.6 8Z' }),
           h('circle', { cx: 8, cy: 8, r: 2.2 }),
