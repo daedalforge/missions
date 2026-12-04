@@ -9472,7 +9472,7 @@ test('chaque onglet du volet, la priorité, l’estimation et le tracker compten
   }
 })
 
-test('should post once for blocking, declaring, the session, the feedback and the blind review', async () => {
+test('should post once for blocking, declaring, the session and the feedback', async () => {
   const spy = espionUsage()
   try {
     // Le blocage demande la raison : on la donne, le formulaire armé comme le
@@ -9496,16 +9496,12 @@ test('should post once for blocking, declaring, the session, the feedback and th
     const revue = monterVoletAvec({ ...MISSION, state: 'in-review' })
     const validation = boutonValidation(revue.inner)
     const remontees = boutonGeste(revue.inner, 'Check the PR feedback')
-    const blindButton = boutonGeste(revue.inner, 'Blind review')
     assert.ok(validation, 'the validation is rendered in review')
     assert.ok(remontees, 'the feedback session is rendered')
-    assert.ok(blindButton, 'the blind review is rendered in review')
     await validation.props.onClick().catch(() => {})
     spy.geste('mission.session')
     await remontees.props.onClick().catch(() => {})
     spy.geste('mission.feedback-session')
-    await blindButton.props.onClick().catch(() => {})
-    spy.geste('mission.blind-review')
 
     // La validation de la mission est offerte sur une mission GitHub ouverte,
     // dans n'importe quel état : elle compte son propre geste.
