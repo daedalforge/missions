@@ -13259,17 +13259,23 @@ test('⌘K met le focus dans le champ, les flèches déplacent le surlignage et 
   // Then ↑ depuis rien prend la dernière ligne
   assert.deepEqual(avance(null, 'ArrowUp'), [3])
 
-  // Then la frappe pose la requête et remet le surlignage à zéro
-  const rendu = monterTaches({ loading: false, tasks, errors: [] })
-  champDeRecherche(rendu.inner).props.onChange({ target: { value: '#2' } })
-  assert.ok(rendu.setters.includes('#2'), 'la requête est posée')
-  assert.ok(rendu.setters.includes(null), 'le surlignage repart de zéro')
+  // Then la frappe pose la requête et surligne son premier résultat
+  const frappe = monterTaches({ loading: false, tasks, errors: [] })
+  champDeRecherche(frappe.inner).props.onChange({ target: { value: '#2' } })
+  assert.ok(frappe.setters.includes('#2'), 'la requête est posée')
+  const curseur = frappe.setters[frappe.setters.length - 1]
+  assert.equal(curseur, 2, 'le premier résultat est surligné')
 
-  // Given la tâche 2 surlignée, le champ l'annonce et Entrée l'ouvre
-  const surligne = monterTaches({ loading: false, tasks, errors: [] }, { query: '#2', cursor: 2 })
+  // Then Entrée, sans toucher aux flèches, ouvre la tâche issue de la frappe
+  const surligne = monterTaches({ loading: false, tasks, errors: [] }, { query: '#2', cursor: curseur })
   assert.equal(champDeRecherche(surligne.inner).props['aria-activedescendant'], 'missions-task-row-2')
   colonneDeListe(surligne.inner).props.onKeyDown({ key: 'Enter', preventDefault() {} })
   assert.ok(surligne.setters.includes(2), 'la tâche surlignée est sélectionnée')
+
+  // Then une requête vidée ne surligne plus rien
+  const efface = monterTaches({ loading: false, tasks, errors: [] })
+  champDeRecherche(efface.inner).props.onChange({ target: { value: '   ' } })
+  assert.equal(efface.setters[efface.setters.length - 1], null, 'le surlignage tombe avec la requête')
 
   // Then ⌘K prend la touche, et l'écouteur ne survit pas à la vue
   const ecoutes = new Map()
