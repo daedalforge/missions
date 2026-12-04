@@ -384,8 +384,8 @@ window.__ModuleLoader__.load({
       { id: 'checklist', label: 'Checklist' },
     ]
 
-    // The repository drawer has its own sections: the repository as a whole
-    // and one branch's history.
+    // The repository drawer has its own sections: the repository as a whole,
+    // its linked checkouts, and one branch's history.
     const REPOSITORY_TABS = [
       { id: 'details', label: 'Details' },
       { id: 'worktrees', label: 'Worktrees' },
@@ -2022,7 +2022,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 )
               : null,
             rows.length === 0
-              ? h('p', { className: 'missions-card-empty' }, pinned.length > 0
+              ? h('p', { className: 'missions-card-empty' }, active.missions.length > 0 && pinned.length > 0
                   ? 'Every row of this segment is pinned above.'
                   : EMPTY_SEGMENT[active.id] ?? 'No mission in this segment.')
               : h('ul', { className: 'missions-rows' },
@@ -3264,6 +3264,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // Escape before the drawer itself. Last in the state order so the slots
       // above never move.
       const [moreOpen, setMoreOpen] = React.useState(false)
+      // A pin already on its way: the rendered `writingPin` lags one event
+      // behind, so the guard is a ref the key and the button both read.
+      const writingPinRef = React.useRef(false)
 
       React.useEffect(() => {
         let alive = true
@@ -3330,6 +3333,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setTolgeeUntranslated([])
       }, [mission.key])
 
+      // The session lock is read by the primary, the shortcut and the note.
+      const blocker = executionBlocker(mission)
+
       // Escape closes the menu, then the modals, then the drawer. The keyboard
       // carries the study's shortcuts: S the primary action, P the pin, A the
       // archive of a done mission, M More.
@@ -3372,9 +3378,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         }
         document.addEventListener('keydown', onKey)
         return () => document.removeEventListener('keydown', onKey)
-      }, [onClose, moreOpen, confirmArchive, confirmClose, mission.state])
+      }, [onClose, moreOpen, confirmArchive, confirmClose, mission.state, blocker, pinnedNow])
 
-      const blocker = executionBlocker(mission)
       // The free session plays no step: only `done` closes it, and its button
       // stays live in cadrage, before the branch exists.
       const freeBlocker = freeSessionBlocker(mission)
@@ -3414,7 +3419,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // one of them, and the worktree the mission convention derives.
       const closeBranches = missionPairs(mission).map((pair) => pair.branch)
       const closeBranchText = closeBranches.length > 0 ? closeBranches.join(', ') : (mission.branch ?? '—')
-      const closeWorktree = missionWorktree(mission)
+      const closeWorktree = mission.repo && mission.key ? `${mission.repo}-${mission.key}` : null
       const prompt = missionSessionPrompt(mission)
       const feedbackPrompt = feedbackSessionPrompt(mission)
       const blindPrompt = blindReviewPrompt(mission, { workspaceRoot })
@@ -3651,7 +3656,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // The pin is local: one POST writes `pins.yml`, and the panel's list
       // moves the mission to the top without a new tracker read.
       const writePin = async () => {
-        if (writingPin) return
+        if (writingPinRef.current) return
+        writingPinRef.current = true
         const next = !pinnedNow
         track('mission.action', 'pin')
         track('mission.pin', next ? 'pin' : 'unpin')
@@ -3672,6 +3678,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         } catch (error) {
           setPinNote({ error: true, text: `Pin failed: ${error?.message ?? error}` })
         } finally {
+          writingPinRef.current = false
           setWritingPin(false)
         }
       }
@@ -6949,7 +6956,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               ? h(PanelLoader, { theme })
               : section === 'worktrees'
                 ? h('section', { className: 'missions-repo-worktrees', 'aria-label': 'Linked worktrees' },
-                    worktreesView.loading && worktreesView.data === null
+                    worktreesView.data === null && worktreesView.error === null
                       ? h(PanelLoader, { theme })
                       : worktreesView.error
                         ? h('div', { className: 'missions-repos-error', role: 'alert' }, worktreesView.error)
@@ -8623,6 +8630,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const pinDashboardMission = async (mission) => {
         if (pinningKey !== null) return
         const next = mission.pinned !== true
+        track('mission.action', 'pin')
         track('mission.pin', next ? 'pin' : 'unpin')
         setPinningKey(mission.key)
         setDashboardNote(null)

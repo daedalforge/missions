@@ -336,8 +336,7 @@ close ou celle du dépôt choisi, et l'invitation quand rien n'est choisi. Un
 segment vide
 le dit dans son vocabulaire (« Nothing is waiting on you. », « Nothing is in
 progress. », « No unblocked bug before its release. », « No unblocked
-high-priority story before its release. », « No open mission is assigned to you
-yet. »). La portée de l'en-tête continue de compter toutes les missions
+high-priority story before its release. », « No open mission is assigned to you. »). La portée de l'en-tête continue de compter toutes les missions
 ouvertes, prêtes à partir et bloquées incluses.
 
 Un projet peut déclarer ses **traductions** dans sa copie locale de

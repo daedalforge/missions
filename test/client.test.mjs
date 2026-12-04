@@ -6535,6 +6535,10 @@ test('should confirm a worktree removal in a modal, then post once and reload', 
     assert.ok(post, 'la route de suppression est appelée')
     assert.equal(post.method, 'POST')
     assert.deepEqual(post.body, { name: 'missions-gh20' })
+    assert.deepEqual(
+      spy.appels.filter((appel) => appel.url === 'missions/api/usage').map((appel) => appel.body),
+      [{ element: 'repository.action', detail: 'remove' }, { element: 'repository.remove', detail: 'missions-gh20' }],
+    )
     assert.ok(rendu.setters.some((value) => typeof value === 'function' && value(0) === 1), 'la liste est relue')
   } finally {
     spy.restore()
@@ -6565,6 +6569,10 @@ test('should bring a worktree into main after one modal, then report a partial s
 
     const post = spy.appels.find((appel) => appel.url === 'missions/api/repositories/adopt')
     assert.ok(post, 'la route de bascule est appelée')
+    assert.deepEqual(
+      spy.appels.filter((appel) => appel.url === 'missions/api/usage').map((appel) => appel.body),
+      [{ element: 'repository.action', detail: 'adopt' }, { element: 'repository.adopt', detail: 'missions-gh20' }],
+    )
   } finally {
     spy.restore()
   }
@@ -6617,7 +6625,6 @@ test('should push a worktree branch without a modal, and disarm main', async () 
     ],
   }
   globalThis.fetch = async (url, init = {}) => {
-    if (String(url) === 'missions/api/usage') return { ok: true, status: 200, json: async () => ({}) }
     spy.appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
     return { ok: true, status: 200, json: async () => ({ pushed: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover' }) }
   }
@@ -6632,6 +6639,10 @@ test('should push a worktree branch without a modal, and disarm main', async () 
     const post = spy.appels.find((appel) => appel.url === 'missions/api/repositories/push')
     assert.ok(post, 'la route de push est appelée')
     assert.deepEqual(post.body, { name: 'missions-gh20' })
+    assert.deepEqual(
+      spy.appels.filter((appel) => appel.url === 'missions/api/usage').map((appel) => appel.body),
+      [{ element: 'repository.action', detail: 'push' }, { element: 'repository.push', detail: 'missions-gh20' }],
+    )
     assert.equal(spy.appels.some((appel) => String(appel.url).includes('confirm')), false)
   } finally {
     globalThis.fetch = vrai
@@ -6700,6 +6711,167 @@ test('should keep a scan error and an empty root as their own banners', () => {
 
   const vide = montrerRepositories(scanReady({ ...REPO_SCAN, count: 0, repositories: [] }))
   assert.match(textOf(vide.inner), /No repository in the workspace root\./)
+})
+
+test('should keep the host refusal as the worktree banner, word for word', async () => {
+  const vrai = globalThis.fetch
+  globalThis.fetch = async () => ({ ok: false, status: 409, json: async () => ({ error: 'the worktree is dirty' }) })
+  try {
+    const rendu = montrerRepositories(scanReady(REPO_SCAN), REPO_SCAN.repositories[2])
+    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
+    itemWorktree(apres, 'Remove worktree').props.onClick()
+    const avec = rendu.rerendre()
+    findAll(avec, 'button').find((node) => textOf(node) === 'Remove worktree').props.onClick()
+    await nextTurn()
+
+    // Then the banner carries the host's own sentence, and the drawer stays open.
+    const final = rendu.rerendre()
+    const banner = findAll(final, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture is-error'))
+    assert.ok(banner)
+    assert.match(textOf(banner), /Not removed: the worktree is dirty/)
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should name each ending of a push in its banner', async () => {
+  const vrai = globalThis.fetch
+  const cases = [
+    [{ pushed: false, upToDate: false, behind: 2 }, /Nothing to push: gh-20-hover is behind origin by 2 commits\./],
+    [{ pushed: false, upToDate: true }, /Nothing to push: gh-20-hover is up to date with origin\./],
+    [{ pushed: true, forced: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover' }, /Pushed gh-20-hover to origin\/gh-20-hover \(force-with-lease\)\./],
+  ]
+  try {
+    for (const [body, expected] of cases) {
+      globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => body })
+      const rendu = montrerRepositories(scanReady(REPO_SCAN), REPO_SCAN.repositories[2])
+      const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
+      itemWorktree(apres, 'Push').props.onClick()
+      await nextTurn()
+      const final = rendu.rerendre()
+      const banner = findAll(final, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture'))
+      assert.match(textOf(banner), expected)
+    }
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should cancel a worktree removal without writing or counting it', () => {
+  const spy = espionUsage()
+  try {
+    const rendu = montrerRepositories(scanReady(REPO_SCAN), REPO_SCAN.repositories[2])
+    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
+    itemWorktree(apres, 'Remove worktree').props.onClick()
+    const avec = rendu.rerendre()
+    findAll(avec, 'button').find((node) => textOf(node) === 'Cancel').props.onClick()
+
+    // Then the modal is gone, no POST left, and nothing was counted.
+    spy.aucunGeste('annuler ne compte rien')
+    assert.equal(spy.appels.filter((appel) => appel.url === 'missions/api/repositories/remove').length, 0)
+  } finally {
+    spy.restore()
+  }
+})
+
+test('should lock every row menu while a worktree gesture runs', () => {
+  const { api, ctx, registered } = charger(undefined, [
+    ...repositoriesStates(scanReady(REPO_SCAN), null),
+    { name: 'missions-gh20', state: 'running', message: 'Removing missions-gh20…' },
+  ], memorySession())
+  api.apply(ctx)
+  const inner = renderTree(findAll(registered.main({}), 'RepositoriesView')[0])
+
+  // Then both rows' menus are closed, and the active row is busy.
+  const menus = findAll(inner, 'button').filter((node) => String(node.props['aria-label'] ?? '').startsWith('Actions for the worktree'))
+  assert.ok(menus.length >= 1)
+  for (const menu of menus) assert.equal(menu.props.disabled, true)
+  const active = findAll(inner, 'li').find((node) => node.props.className === 'missions-repo-rowitem' && node.props['aria-busy'] === 'true')
+  assert.ok(active)
+})
+
+test('should close the open drawer when its worktree is removed', () => {
+  const repository = REPO_SCAN.repositories[2]
+  const rendu = montrerRepositories(scanReady(REPO_SCAN), repository)
+  const view = findAll(rendu.tree, 'RepositoriesView')[0]
+  assert.ok(view)
+
+  // The panel's callback closes the drawer of the removed checkout.
+  view.props.onRemoved(repository)
+  assert.ok(rendu.setters.includes(null))
+})
+
+test('should open the worktrees tab with one counted gesture and show the loader first', () => {
+  const spy = espionUsage()
+  try {
+    const repository = REPO_SCAN.repositories[1]
+    const { inner } = voletDepot(repository)
+    const tab = findAll(inner, 'button').find((node) => textOf(node) === 'Worktrees')
+    assert.ok(tab)
+    tab.props.onClick()
+    spy.geste('repository.tab.worktrees')
+
+    // The first frame of the section is the loader, never a false empty state.
+    const ouvert = voletDepot(repository, { section: 'worktrees' }).inner
+    assert.equal(findAll(ouvert, 'div').some((node) => node.props.className === 'missions-loader'), true)
+    assert.doesNotMatch(textOf(ouvert), /No worktree of this repository/)
+  } finally {
+    spy.restore()
+  }
+})
+
+test('should name every branch and the mission worktree when closing a split mission', () => {
+  const mission = {
+    ...MISSION,
+    repo: '~/projects/missions',
+    state: 'ready-for-prod',
+    branches: [
+      { branch: 'fix/mis-42-p1', base: 'main' },
+      { branch: 'fix/mis-42', base: 'fix/mis-42-p1' },
+    ],
+    updatedAt: MISSION.updated,
+  }
+  const rendu = monterVolet(mission)
+  const tree = ouvrirMore(rendu)
+  itemDeMore(tree, 'Close the local checkout').props.onClick()
+  const avec = rendu.rerendre()
+  const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+
+  // Then the modal names every pair's branch and the conventional worktree.
+  assert.match(textOf(dialog), /fix\/mis-42-p1, fix\/mis-42/)
+  assert.match(textOf(dialog), /missions-MIS-42/)
+  assert.doesNotMatch(textOf(dialog), /the worktree of this mission/)
+})
+
+test('should send one pin only when P is pressed twice while the write runs', async () => {
+  const appels = []
+  const vrai = globalThis.fetch
+  let liberer = null
+  globalThis.fetch = (url, init = {}) => new Promise((resolve) => {
+    appels.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null })
+    liberer = () => resolve({ ok: true, status: 200, json: async () => ({}) })
+  })
+  const keydown = []
+  const vraiDoc = globalThis.document.addEventListener
+  globalThis.document.addEventListener = (type, fn) => { if (type === 'keydown') keydown.push(fn) }
+  try {
+    const rendu = monterVolet(MISSION)
+    rendu.effects.find((entry) => String(entry.fn).includes('runPrimary')).fn()
+
+    keydown[0]({ key: 'p', target: { tagName: 'BODY' }, preventDefault() {} })
+    keydown[0]({ key: 'p', target: { tagName: 'BODY' }, preventDefault() {} })
+    await nextTurn()
+    liberer()
+    await nextTurn()
+
+    // Then one pin POST, and one action counted.
+    assert.equal(appels.filter((appel) => appel.url === 'missions/api/pin').length, 1)
+    assert.equal(appels.filter((appel) => appel.url === 'missions/api/usage' && appel.body?.element === 'mission.action' && appel.body?.detail === 'pin').length, 1)
+    assert.equal(appels.filter((appel) => appel.url === 'missions/api/usage' && appel.body?.element === 'mission.pin').length, 1)
+  } finally {
+    globalThis.document.addEventListener = vraiDoc
+    globalThis.fetch = vrai
+  }
 })
 
 test('should count the kind, the worktree action and the cleanup', async () => {
@@ -6975,6 +7147,14 @@ test('should open the row session with the real helper and write the pin from th
     await findAll(dash, 'button').find((node) => textOf(node) === 'Pin').props.onClick()
     const pin = appels.find((appel) => appel.url === 'missions/api/pin')
     assert.deepEqual(pin.body, { key: 'MIS-42', pinned: true })
+    assert.deepEqual(
+      appels
+        .filter((appel) => appel.url === 'missions/api/usage')
+        .filter((appel) => ['mission.action', 'mission.pin'].includes(appel.body?.element))
+        .map((appel) => appel.body),
+      [{ element: 'mission.action', detail: 'pin' }, { element: 'mission.pin', detail: 'pin' }],
+      'la ligne compte son action et son épingle',
+    )
   } finally {
     globalThis.fetch = vrai
   }
@@ -7655,6 +7835,15 @@ test('chaque geste du registre est émis par un endroit du panneau, et rien d’
 
   // Chaque identifiant du registre est donc émis, soit en clair, soit par sa
   // famille : aucun geste déclaré ne reste sans compteur.
+  // The tab families are enumerated: a new tab without its registry entry is
+  // an id the route refuses, so the list is checked rather than presumed.
+  for (const [name, pattern] of [['DRAWER_TABS', /DRAWER_TABS = \[([\s\S]*?)\n    \]/], ['REPOSITORY_TABS', /REPOSITORY_TABS = \[([\s\S]*?)\n    \]/]]) {
+    const block = SOURCE.match(pattern)?.[1] ?? ''
+    const ids = [...block.matchAll(/\{ id: '([^']+)'/g)].map((match) => match[1])
+    assert.ok(ids.length > 0, `${name} déclare ses onglets`)
+    for (const id of ids) assert.ok(known.has(`repository.tab.${id}`) || known.has(`mission.tab.${id}`), `${name} ${id} est déclaré`)
+  }
+
   const covered = (id) => staticIds.includes(id) || Object.keys(families).some((family) => id.startsWith(`${family}.`))
   // `dashboard.view-all` left the panel with the queue: its tally stays in the
   // registry so an old file still reads, but no gesture emits it any more.
