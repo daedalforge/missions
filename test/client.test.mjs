@@ -418,11 +418,11 @@ test('le bouton des remontées est désarmé par le même verrou que la session'
   }
 })
 
-test('should render “Blind review” at work and in review, never elsewhere', () => {
-  // Given une mission qui a une PR à relire, au travail puis en revue
+test('should render “Blind review” in review, never elsewhere', () => {
+  // Given une mission qui a une PR à relire, en revue
   // When le volet rend sa rangée d'actions
   // Then le geste est là, nommé comme ses voisins, et porte son œil barré
-  for (const state of ['in-progress', 'in-review']) {
+  for (const state of ['in-review']) {
     const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
     const bouton = blindReviewButton(tree)
     assert.ok(bouton, `le bouton doit être rendu en ${state}`)
@@ -438,15 +438,15 @@ test('should render “Blind review” at work and in review, never elsewhere', 
     assert.equal(typeof bouton.props.onClick, 'function')
   }
 
-  // Then hors de ces deux états, le geste est absent : pas de PR à relire
-  for (const state of ['to-refine', 'ready', 'ready-for-prod', 'done', null, 'unknown']) {
+  // Then hors de la revue, le geste est absent : la mission n'a pas de PR à relire
+  for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod', 'done', null, 'unknown']) {
     const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
     assert.equal(blindReviewButton(tree), null, `aucune revue à l'aveugle en ${state}`)
   }
 })
 
 test('should disarm the blind review with the session lock', () => {
-  // Given une mission au travail dont un champ déclaré manque, ou dont les
+  // Given une mission en revue dont un champ déclaré manque, ou dont les
   // états se contredisent
   const cas = [
     [{ project: null }, 'repository is not declared, choose it below or in the mission folder'],
@@ -460,7 +460,7 @@ test('should disarm the blind review with the session lock', () => {
 
   // When le volet s'ouvre sur chacun de ces cas
   for (const [patch, message] of cas) {
-    const { tree } = monterVolet({ ...MISSION, state: 'in-progress', updatedAt: MISSION.updated, ...patch })
+    const { tree } = monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated, ...patch })
     const bouton = blindReviewButton(tree)
     // Then le bouton reste rendu, désarmé, son infobulle dit le verrou
     assert.ok(bouton, `le bouton reste rendu, désarmé : ${message}`)
@@ -477,12 +477,12 @@ test('should disarm the blind review with the session lock', () => {
 })
 
 test('should open the named session with the blind prompt on click, without sending', async () => {
-  // Given une mission au travail qui déclare son dépôt, sa branche et sa base
+  // Given une mission en revue qui déclare son dépôt, sa branche et sa base
   const { services, appels } = servicesQuiNomment()
   const { tree } = monterVolet(
     {
       ...MISSION,
-      state: 'in-progress',
+      state: 'in-review',
       repo: '~/projects/missions',
       url: 'https://github.com/daedalforge/missions/issues/42',
       updatedAt: MISSION.updated,
@@ -744,7 +744,7 @@ test('chaque geste du volet nomme sa session', async () => {
     ['la revue validée', { state: 'in-review' }, boutonValidation, 'MIS-42 · revue'],
     ['les remontées', { state: 'in-review' }, boutonRemontees, 'MIS-42 · remontées'],
     ['la validation de la mission', { state: 'ready' }, boutonValidationMission, 'MIS-42 · validation'],
-    ['la revue à l’aveugle', { state: 'in-progress' }, blindReviewButton, 'MIS-42 · revue aveugle'],
+    ['la revue à l’aveugle', { state: 'in-review' }, blindReviewButton, 'MIS-42 · revue aveugle'],
     ['la session libre', { state: 'ready' }, boutonLibre, 'MIS-42 · question'],
     ['le découpage en PR', { state: 'in-review' }, (tree) => boutonGeste(tree, 'Split into several PRs'), 'MIS-42 · découpage'],
   ]

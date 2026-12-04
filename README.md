@@ -242,12 +242,11 @@ push, ni à une PR, ni à l'état, aux labels ou aux champs, ni au journal ou à
 checklist. Aucun constat ne porte sur la forme seule : un ticket écrit autrement
 mais complet n'est pas un constat.
 
-Le pied du volet porte aussi **Blind review** quand la mission est **au travail**
-ou **en revue** (`in-progress`, `in-review`), les deux états où elle a une PR à
-relire : le clic ouvre une session dédiée sur `blindReviewPrompt(mission)`, qui
-ne joue aucune étape et ne déplace pas le ticket. Le bouton est absent avant
-(`to-refine`, `ready`), après la revue (`ready-for-prod`, `done`) et sur un état
-inconnu ; il reste rendu mais désarmé quand le verrou de session refuse (dépôt,
+Le pied du volet porte aussi **Blind review** quand la mission est **en revue**
+(`in-review`), l'état où elle a une PR à relire : le clic ouvre une session
+dédiée sur `blindReviewPrompt(mission)`, qui ne joue aucune étape et ne déplace
+pas le ticket. Le bouton est absent avant (`to-refine`, `ready`, `in-progress`),
+après la revue (`ready-for-prod`, `done`) et sur un état inconnu ; il reste rendu mais désarmé quand le verrou de session refuse (dépôt,
 branche ou base manquante, conflit d'états), avec le même message dans
 l'infobulle, `aria-describedby="missions-session-blocked"` et la note
 `Session blocked:` sous le volet. La session lit **le ticket au CLI**, retrouve

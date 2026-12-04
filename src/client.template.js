@@ -4140,7 +4140,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     }, h(ActionIcon, { name: 'feedback' })),
                   )
                 : null,
-              mission.state === 'in-progress' || mission.state === 'in-review'
+              mission.state === 'in-review'
                 ? h('span', { className: 'missions-tip-anchor', 'data-tip': blocker ?? blindLabel },
                     h('button', {
                       type: 'button',
