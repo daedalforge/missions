@@ -13365,6 +13365,9 @@ test('New task ouvre le volet sur un formulaire vide, Add crée la tâche', asyn
   }
   assert.ok(boutonDe(volet, 'Add'), 'le geste est Add, pas Save')
 
+  // Then le formulaire du volet tient en une colonne, pas en grille de barre
+  assert.match(regle('.missions-tasks-form'), /grid-template-columns: minmax\(0, 1fr\)/)
+
   // When Add est cliqué
   await findAll(volet, 'form')[0].props.onSubmit({ preventDefault() {} })
   await nextTurn()
@@ -13517,17 +13520,22 @@ test('sans workspace résolu, New session est désarmé et le volet dit pourquoi
 })
 
 test('un refus de l’hôte s’affiche dans le volet sans perdre la liste', async () => {
-  // Given une saisie invalide, un refus 400 à la clé
   const form = { id: null, title: 'Tâche', description: '', priority: 'normal', due: '2026-02-30' }
-  const rendu = monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
+  const refuser = (status, message) => monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
     creating: true,
     form,
-    fetch: async () => ({ ok: false, status: 400, json: async () => ({ error: 'due is not a real date: 2026-02-30' }) }),
+    fetch: async () => ({ ok: false, status, json: async () => ({ error: message }) }),
   })
+  const envoyer = async (rendu) => {
+    await findAll(voletDe(rendu.inner), 'form')[0].props.onSubmit({ preventDefault() {} })
+    await nextTurn()
+  }
+
+  // Given une saisie invalide et un refus 400 à la clé
+  const rendu = refuser(400, 'due is not a real date: 2026-02-30')
 
   // When Add est cliqué
-  await findAll(voletDe(rendu.inner), 'form')[0].props.onSubmit({ preventDefault() {} })
-  await nextTurn()
+  await envoyer(rendu)
 
   // Then le message du serveur devient l'erreur de la vue, sans vider la saisie
   const erreur = rendu.setters.find((next) => next && next.kind === 'error')
@@ -13535,23 +13543,27 @@ test('un refus de l’hôte s’affiche dans le volet sans perdre la liste', asy
   assert.equal(rendu.setters.some((next) => next && next.id === null && next.title === ''), false, 'la saisie reste dans le formulaire')
 
   // Then l'erreur s'affiche dans le volet, la liste reste au-dessus
-  const refus = monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
-    creating: true,
-    form,
-    message: { kind: 'error', text: 'due is not a real date: 2026-02-30' },
-  })
+  const refus = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { creating: true, form, message: erreur })
   const alerte = findAll(voletDe(refus.inner), 'p').find((node) => node.props.role === 'alert')
   assert.ok(alerte, 'le refus est un alert dans le volet')
   assert.match(textOf(alerte), /due is not a real date: 2026-02-30/)
   assert.equal(lignesDeTaches(refus.inner).length, 1, 'la liste reste')
 
-  // Then un store cassé (409) se dit de la même façon
-  const casse = monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
-    creating: true,
-    form,
-    message: { kind: 'error', text: 'tasks.yml: unexpected end of the stream' },
-  })
-  assert.match(textOf(voletDe(casse.inner)), /tasks\.yml: unexpected end of the stream/)
+  // Given un store cassé et un refus 409 à la clé
+  const casse = refuser(409, 'tasks.yml: unexpected end of the stream')
+
+  // When Add est cliqué à son tour
+  await envoyer(casse)
+
+  // Then le 409 devient l'erreur, aucune liste n'est publiée, une seule requête
+  const erreurCasse = casse.setters.find((next) => next && next.kind === 'error')
+  assert.deepEqual(erreurCasse, { kind: 'error', text: 'tasks.yml: unexpected end of the stream' })
+  assert.equal(casse.setters.some((next) => next && Array.isArray(next.tasks)), false, 'aucune liste n’est publiée')
+  assert.deepEqual(casse.appels, [{ url: 'missions/api/tasks', method: 'POST', body: { action: 'create', id: null, title: 'Tâche', description: '', priority: 'normal', due: '2026-02-30' } }], 'une seule requête, refusée')
+
+  // Then le volet rendu depuis cette erreur le dit
+  const voletCasse = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { creating: true, form, message: erreurCasse })
+  assert.match(textOf(voletDe(voletCasse.inner)), /tasks\.yml: unexpected end of the stream/)
 })
 
 test('l’onglet Tasks lit son magasin au montage, jamais un tracker, et sa pastille attend un compte prouvé', async () => {
