@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-import { USAGE_ELEMENTS, actionFlowModelOf, modelOf } from '../lib/view.js'
+import { USAGE_ELEMENTS, actionFlowModelOf, modelOf, repositoryConflictPrompt } from '../lib/view.js'
 import { MODELS_DIR, readWorkflow } from '../lib/workflows.js'
 import { blockedReasonAfterWrite } from '../lib/view.js'
 import { forgetToken, setBlocked } from '../lib/trackers/jira.js'
@@ -574,7 +574,7 @@ test('une session que le shell refuse laisse une note courte et lisible', async 
  * refus du shell.
  */
 function servicesQuiNomment({ rename = (title) => ({ ok: true, value: { title, seq: 4 } }) } = {}) {
-  const appels = { startSession: [], created: [], renamed: [], prompted: [], opened: [] }
+  const appels = { startSession: [], created: [], renamed: [], prompted: [], opened: [], ordre: [] }
   return {
     appels,
     services: {
@@ -582,7 +582,10 @@ function servicesQuiNomment({ rename = (title) => ({ ok: true, value: { title, s
         if (name === 'uiWorkspace') {
           return {
             startSession: () => appels.startSession.push(true),
-            openSession: (sessionId) => appels.opened.push(sessionId),
+            openSession: (sessionId) => {
+              appels.opened.push(sessionId)
+              appels.ordre.push('open')
+            },
           }
         }
         if (name === 'sessions') {
@@ -596,6 +599,7 @@ function servicesQuiNomment({ rename = (title) => ({ ok: true, value: { title, s
                 session: {
                   rename: async (title) => {
                     appels.renamed.push(title)
+                    appels.ordre.push('rename')
                     return rename(title)
                   },
                 },
@@ -8151,6 +8155,38 @@ test('un clic sur « Resolve conflicts » ouvre la session dans le workspace du 
   assert.match(ouverts[0].prompt, /Branche courante : feat\/mis-116\./)
   assert.match(ouverts[0].prompt, /tu ne merges jamais la PR/)
   assert.match(ouverts[0].prompt, /tu n’écris jamais sur main/)
+})
+
+test('un clic sur « Resolve conflicts » crée, nomme, préremplit et ouvre la session du dépôt', async () => {
+  // Given le volet du dépôt `missions` et un contrôleur de sessions qui nomme
+  const repository = REPO_SCAN.repositories[1]
+  const { services, appels } = servicesQuiNomment()
+  const { inner } = voletDepot(repository, { services })
+
+  // When le geste « Resolve conflicts » part
+  await boutonConflits(inner).props.onClick()
+
+  // Then la session naît dans le workspace du dépôt, sous le titre du dépôt,
+  // avant que son brouillon soit posé et qu'elle soit ouverte
+  assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
+  assert.deepEqual(appels.renamed, ['missions - Fix conflicts'])
+  assert.deepEqual(appels.prompted, [repositoryConflictPrompt(repository)])
+  assert.deepEqual(appels.opened, ['s-nouvelle'])
+  assert.deepEqual(appels.ordre, ['rename', 'open'], 'le nom est posé avant l’ouverture')
+  assert.deepEqual(appels.startSession, [], 'le chemin nommant remplace startSession')
+})
+
+test('le nom de la session de conflits suit le dépôt dont le volet est ouvert', async () => {
+  // Given le volet du dépôt `zeta`, distinct de `missions`
+  const repository = REPO_SCAN.repositories[0]
+  const { services, appels } = servicesQuiNomment()
+  const { inner } = voletDepot(repository, { services })
+
+  // When le geste « Resolve conflicts » part
+  await boutonConflits(inner).props.onClick()
+
+  // Then le titre suit le nom du dépôt, jamais une valeur figée
+  assert.deepEqual(appels.renamed, ['zeta - Fix conflicts'])
 })
 
 test('le volet d’un dépôt porte « Squash the mission branch into one commit » dans son pied', () => {
