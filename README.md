@@ -222,7 +222,7 @@ déclaration la laisse telle quelle. La punaise est le premier bouton du pied du
 volet : elle ne dépend ni de l'état ni de la déclaration de la mission, et son
 propre refus (un `pins.yml` cassé) laisse l'affichage en place en le disant.
 
-Le pied du volet porte aussi **Validate the mission** sur une mission **cadrée**,
+Le menu **More** porte aussi **Validate the mission** sur une mission **cadrée**,
 de `ready` à `in-review` (`ready`, `in-progress` ou `in-review`), d'une board
 GitHub ou Jira : il ouvre une session qui relit **le ticket seul** — titre,
 métadonnées, description et commentaires —, au CLI sur GitHub, par la route de
@@ -285,8 +285,24 @@ frappe. Les gestes comptent `search.q` (palier de longueur), `search.family`,
 propre champ et ses propres filtres : un seul chemin de liste pour les deux
 onglets.
 
-Le **Dashboard** ajoute une section à son périmètre. **Repositories**
-croise les missions ouvertes avec le scan des dépôts — la route
+Le **Dashboard** est une **file de travail**, plus un digest : une seule liste,
+cinq segments numérotés — **Needs you** (le repos), **In flight**, **Bugs**,
+**High-priority**, **All open** — et les missions **épinglées** dans un groupe
+`Pinned` au-dessus de la file, hors de leur segment pour ne pas se doubler.
+Chaque ligne porte son point d'état, sa clé, son titre, son épic, sa priorité et
+son âge ; la ligne s'ouvre dans le **volet du Dashboard**, le bouton
+`Start session` ouvre la session de l'étape (prompt prérempli, rien n'est
+envoyé) sans ouvrir la fiche, et le bouton `Pin` / `Unpin` écrit `pins.yml` et
+remonte la ligne. La file n'a **plus de plafond de dix** et **plus de lien
+`View all N`** : elle défile. Un filtre d'épic à côté de l'en-tête restreint la
+file et ses comptes ; l'en-tête porte `Refresh`, `Open Missions`, et la portée
+`N need you · N open · N projects`. Le clic d'une ligne ne change pas d'onglet ;
+le volet du Dashboard offre `Open full mission` pour la fiche complète dans
+l'onglet Missions. Sous 960 px, le volet passe sous la file. Les missions
+bloquées restent hors de la file — elles attendent une autre mission, pas vous —
+mais comptent dans les ouvertes.
+
+**Repositories** croise les missions ouvertes avec le scan des dépôts — la route
 `missions/api/repositories/summary`, mémorisée cinq minutes
 (`SUMMARY_TTL_MS`) et partagée entre appels simultanés — en deux cartes :
 *Branches to push* (une branche de mission que le scan porte, jamais poussée
@@ -297,18 +313,8 @@ quand c'est l'onglet ouvert et la page visible, jamais avec `?refresh=1` : le
 bouton **Retry** est le seul à forcer. Un scan en échec garde les lignes et
 nomme l'échec, jamais un zéro.
 
-Le **Dashboard** garde son volet droit, vide : le digest, ses quatre cartes et
-ses sections occupent la largeur restante, et chaque ligne ouvre la mission dans
-l'onglet Missions, sa fiche complète. Le volet ne s'y remplit jamais — pas même
-quand une mission est choisie ailleurs. Done et Repositories gardent leur volet,
-comme avant : la fiche de la mission close ou celle du dépôt choisi, et
-l'invitation quand rien n'est choisi.
-
-Les cartes **Bugs** et **High-priority stories** s'arrêtent à la revue : une
-mission prête pour la production n'y apparaît plus, même la plus ancienne, et
-leur sous-titre nomme la borne. Une mission bloquée n'y apparaît pas non plus,
-et la file, l'en-cours, les bugs comme les stories l'écartent : elle attend une
-autre mission, pas vous, qu'elle le soit par le label `blocked` ou par un lien
+Done et Repositories gardent leur volet, comme avant : la fiche de la mission
+close ou celle du dépôt choisi, et l'invitation quand rien n'est choisi.
 `Blocks` entrant vers une mission qui n'a pas atteint la revue. Leur état vide
 le dit, chacun dans son vocabulaire (« No unblocked bug before its release. »,
 « No unblocked high-priority story before its release. », « Nothing in progress
@@ -426,15 +432,17 @@ que si la liste a répondu — un premier échec ou une première réponse parti
 laisse la pastille en attente, et une relecture ultérieure garde le chiffre déjà
 prouvé au lieu de ramener le loader ou de repasser par zéro.
 
-**Repositories** ne montre par défaut que les clones de la racine du workspace :
-un worktree est un second checkout d'un dépôt déjà listé, et l'en-tête continue
-de le compter même quand sa ligne est cachée. Un interrupteur **Show worktrees**
-dans l'en-tête de la liste les isole : activé, la liste ne garde que les
-worktrees non principaux, aucun clone. Le choix ne vit que la session —
-`missions.repositories.worktrees` dans `sessionStorage` — si bien que revenir
-sur l'onglet le retrouve et que fermer la fenêtre l'oublie. Une racine qui ne
-porte que des worktrees le dit, au lieu de paraître vide ; activé sans worktree,
-l'interrupteur le dit aussi et reste à portée pour rendre les clones.
+**Repositories** découpe la racine du workspace en trois segments numérotés —
+**All** (le repos), **Clones**, **Worktrees** — à la place de l'ancien
+interrupteur `Show worktrees`. Le segment ne vit que la vue : revenir sur
+l'onglet retrouve `All`, et rien n'est écrit dans la session. L'en-tête garde le
+compte du scan et la racine ; un segment vide le dit au lieu de retomber sur
+l'autre genre. Un bouton **Clean up** y propose les worktrees **propres** et
+**sans commit en avance** sur leur amont (la lecture locale de « fusionné ») :
+il ouvre une modale qui liste chaque dossier et sa branche, puis supprime les
+dossiers un par un ; un worktree qui a bougé entre-temps est refusé par l'hôte
+et rapporté, la branche n'est jamais supprimée (une worktree sans amont n'est
+pas proposée : rien ne prouve qu'elle est fusionnée).
 
 Entre l'en-tête et la liste, quand le genre affiché a des lignes, la barre de
 **Repositories** cherche dans le nom, la branche affichée et le sujet du dernier
@@ -447,10 +455,13 @@ scan. Quand aucune ligne ne répond, la liste le dit et un bouton efface la
 barre. Le choix ne vit que la session — `missions.repositories.filters` dans
 `sessionStorage` — et une barre vide n'y laisse aucune clé.
 
-Chaque ligne de worktree porte trois gestes dans la cellule d'actions, dans
-cet ordre : l'envoi pousse sa branche vers son amont (**push**), la flèche
-ramène sa branche dans le checkout principal (**adopt**), la corbeille
-supprime son dossier et garde sa branche (**remove**). L'envoi part en un
+Chaque ligne de worktree porte un menu **⋯** nommé (`Push`, `Bring into main`,
+`Remove worktree`) : l'envoi pousse sa branche vers son amont (**push**), la
+bascule ramène sa branche dans le checkout principal (**adopt**), la
+suppression retire son dossier et garde sa branche (**remove**, danger). Un
+clone ne porte aucun de ces gestes. Les deux gestes destructeurs ouvrent la
+modale du panneau, qui nomme le dossier, le chemin et la branche gardée ;
+`window.confirm` n'est plus employé. L'envoi part en un
 clic, sans confirmation. Une branche sans amont part sur `origin` avec
 `--set-upstream` ; une branche qui a un amont part sous **bail** :
 `git push --force-with-lease` sur le remote et sur la ref que l'amont nomme,
