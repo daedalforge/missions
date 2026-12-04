@@ -60,7 +60,6 @@ import {
   filterTasks,
   FEEDBACK_BRIEF,
   FREE_BRIEF,
-  BLIND_REVIEW_BRIEF,
   blindReviewPrompt,
   VALIDATION_BRIEF,
   ticketReadLine,
@@ -2471,7 +2470,7 @@ test('sans dossier, le prompt libre omet journal et checklist', () => {
   assert.doesNotMatch(prompt, /Checklist de mission/)
 })
 
-test('should read the ticket, the PR, the diff and the pages that carry the rules', () => {
+test('should read the ticket, the PR and the diff, then write the verdict to the journal and the checklist', () => {
   // Given la mission témoin, avec son clone, sa branche, sa base et son dossier
   // When le prompt de revue à l'aveugle est composé
   const prompt = blindReviewPrompt(TEMOIN)
@@ -2507,18 +2506,12 @@ test('should read the ticket, the PR, the diff and the pages that carry the rule
   // Then chaque constat cite sa règle : un constat sans règle n'en est pas un
   assert.match(prompt, /Chaque constat cite la règle violée avec sa page et sa section/)
   assert.match(prompt, /un constat sans règle citée n’est pas un constat/)
-})
-
-test('should read neither journal nor checklist before its verdict and write only them', () => {
-  // Given le prompt de revue à l'aveugle de la mission témoin
-  const prompt = blindReviewPrompt(TEMOIN)
-
   // Then l'aveugle est un contrat : ni journal, ni checklist, ni historique
   assert.match(prompt, /tu ne lis ni le journal, ni la checklist, ni l’historique de session avant ce verdict/)
   // Then leurs chemins n'apparaissent que dans la clause d'écriture finale
-  const avantVerdict = prompt.slice(0, prompt.indexOf('5. Après le verdict seulement'))
-  assert.ok(avantVerdict.length > 0, 'la clause d’écriture est présente')
-  assert.doesNotMatch(avantVerdict, /missions\/MIS-42\/(journal|checklist)\.md/)
+  const beforeVerdict = prompt.slice(0, prompt.indexOf('5. Après le verdict seulement'))
+  assert.ok(beforeVerdict.length > 0, 'the write clause is present')
+  assert.doesNotMatch(beforeVerdict, /missions\/MIS-42\/(journal|checklist)\.md/)
   // Then la seule écriture est la section datée du journal et le bloc de la
   // checklist, avec leurs preuves
   assert.match(prompt, /Revue à l’aveugle — <date>/)
@@ -2535,12 +2528,6 @@ test('should read neither journal nor checklist before its verdict and write onl
   assert.match(prompt, /ni corps ou commentaire de ticket, ni statut, label ou champ/)
   assert.match(prompt, /tu ne merges pas et tu n’écris pas sur main/)
   assert.match(prompt, /Tu t’arrêtes\.$/)
-})
-
-test('should class and prove the verdict and accept “no finding”', () => {
-  // Given le prompt de revue à l'aveugle
-  const prompt = blindReviewPrompt(TEMOIN)
-
   // Then le verdict est binaire, et « aucun constat » reste une réponse valable
   assert.match(prompt, /un verdict « validé » ou « refusé »/)
   assert.match(prompt, /« Aucun constat » est une réponse valable/)
