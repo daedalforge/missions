@@ -60,6 +60,7 @@ import {
   filterTasks,
   FEEDBACK_BRIEF,
   FREE_BRIEF,
+  blindReviewPrompt,
   VALIDATION_BRIEF,
   ticketReadLine,
   STEP_BRIEFS,
@@ -2469,6 +2470,143 @@ test('sans dossier, le prompt libre omet journal et checklist', () => {
   assert.doesNotMatch(prompt, /Checklist de mission/)
 })
 
+test('should read the ticket, the PR and the diff, then write the verdict to the journal and the checklist', () => {
+  // Given la mission témoin, avec son clone, sa branche, sa base et son dossier
+  // When le prompt de revue à l'aveugle est composé
+  const prompt = blindReviewPrompt(TEMOIN)
+
+  // Then l'identité est posée, sans étape : la session ne joue pas le workflow
+  assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
+  assert.doesNotMatch(prompt, /Étape en cours/)
+  // Then la lecture ne remplace ni la revue ni l'exécution, et ne pose aucun état
+  assert.match(prompt, /Cette lecture ne remplace ni la revue in-review ni l’exécution, et ne pose aucun état\./)
+  // Then le ticket se lit au CLI, jamais sa page HTML
+  assert.match(
+    prompt,
+    /gh issue view 42 -R daedalforge\/missions --json number,title,state,body,labels,milestone,assignees,comments/,
+  )
+  assert.doesNotMatch(prompt, /https:\/\/github\.com/)
+  // Then la PR se retrouve par la branche, et son contenu se lit avec son diff
+  assert.match(prompt, /gh pr list --head fix\/mis-42 --state all/)
+  assert.match(prompt, /gh pr view <n>/)
+  assert.match(prompt, /gh pr diff <n>/)
+  assert.match(prompt, /git log --oneline main\.\.fix\/mis-42/)
+  // Then les lieux sont nommés : clone, branche, base et worktree de mission
+  assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
+  assert.match(prompt, /Branche : fix\/mis-42 ; base : main\./)
+  assert.match(
+    prompt,
+    /Worktree de mission : ~\/projects\/missions-MIS-42 — le clone ~\/projects\/missions garde sa base, réservé aux tests manuels\./,
+  )
+  // Then les deux pages de règles et la fiche du dépôt sont imposées
+  assert.match(prompt, /playbook\/workspace\.md/)
+  assert.match(prompt, /les quatorze interdits/)
+  assert.match(prompt, /titres de PR et messages de commit en anglais/)
+  assert.match(prompt, /playbook\/execution\.md/)
+  assert.match(prompt, /règles de code, de test et de commit/)
+  assert.match(prompt, /playbook\/missions\.md/)
+  // Then les pages du playbook se lisent depuis le clone, pas depuis le worktree
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/workspace\.md`/)
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/execution\.md`/)
+  // Then le worktree est le lieu des lectures, le clone `missions` celui des
+  // écritures et des pages du playbook
+  assert.match(prompt, /Place-toi dans le worktree de la mission \(`cd ~\/projects\/missions-MIS-42`\)/)
+  assert.match(prompt, /place-toi dans le clone `missions` \(`cd ~\/projects\/missions`\)/)
+  // Then chaque constat cite sa règle : un constat sans règle n'en est pas un
+  assert.match(prompt, /Chaque constat cite la règle violée avec sa page et sa section/)
+  assert.match(prompt, /un constat sans règle citée n’est pas un constat/)
+  // Then l'aveugle est un contrat : ni journal, ni checklist, ni historique
+  assert.match(prompt, /tu ne lis ni le journal, ni la checklist, ni l’historique de session avant ce verdict/)
+  // Then leurs chemins n'apparaissent que dans la clause d'écriture finale
+  const writeClause = '5. Après le verdict seulement'
+  assert.ok(prompt.includes(writeClause), 'the write clause is present')
+  const beforeVerdict = prompt.slice(0, prompt.indexOf(writeClause))
+  assert.doesNotMatch(beforeVerdict, /missions\/MIS-42\/(journal|checklist)\.md/)
+  // Then la seule écriture est la section datée du journal et le bloc de la
+  // checklist, avec leurs preuves
+  assert.match(prompt, /Revue à l’aveugle — <date>/)
+  assert.match(prompt, /journal `~\/projects\/missions\/missions\/MIS-42\/journal\.md`/)
+  assert.match(prompt, /checklist `~\/projects\/missions\/missions\/MIS-42\/checklist\.md`/)
+  assert.match(prompt, /verdict, PR et tête lue, pages lues, constats, contrôles exécutés/)
+  // Then aucune ligne d'enveloppe n'invite à ouvrir ou tenir les deux fichiers
+  assert.doesNotMatch(prompt, /Journal de mission : /)
+  assert.doesNotMatch(prompt, /Checklist de mission : /)
+  assert.doesNotMatch(prompt, /tiens-le à jour/)
+  assert.doesNotMatch(prompt, /coche chaque point/)
+  // Then le reste est interdit : code, commit, push, PR, ticket, état, merge
+  assert.match(prompt, /Tu n’écris ni code, ni commit, ni push, ni review ou commentaire de PR/)
+  assert.match(prompt, /ni corps ou commentaire de ticket, ni statut, label ou champ/)
+  assert.match(prompt, /tu ne merges pas et tu n’écris pas sur main/)
+  assert.match(prompt, /Tu t’arrêtes\.$/)
+  // Then le verdict est binaire, et « aucun constat » reste une réponse valable
+  assert.match(prompt, /un verdict « validé » ou « refusé »/)
+  assert.match(prompt, /« Aucun constat » est une réponse valable/)
+  assert.match(prompt, /ses preuves de lecture : ticket lu, PR et tête lues, pages lues, contrôles exécutés/)
+  // Then un refus donne un constat par ligne, classé et corrigé
+  assert.match(
+    prompt,
+    /un constat par ligne — fichier:ligne, gravité \(bloquant \/ majeur \/ mineur\), règle citée avec sa page et sa section, preuve, correction proposée/,
+  )
+  // Then les critères d'acceptation, le périmètre et les tests sont relus
+  assert.match(prompt, /les critères d’acceptation du ticket un à un contre le scénario qui les couvre/)
+  assert.match(prompt, /le périmètre et les tests relus sur la tête de PR/)
+})
+
+test('should write the journal and read the playbook in the missions clone for another project', () => {
+  // Given une mission d'un autre projet, dont le clone n'est pas celui du playbook
+  // When le prompt est composé avec la racine du workspace
+  const prompt = blindReviewPrompt(
+    { ...TEMOIN, project: 'manager', repo: '~/projects/manager' },
+    { workspaceRoot: '~/projects' },
+  )
+
+  // Then le journal et la checklist sont dans le clone `missions`, jamais dans
+  // le clone du produit
+  assert.match(prompt, /journal `~\/projects\/missions\/missions\/MIS-42\/journal\.md`/)
+  assert.match(prompt, /checklist `~\/projects\/missions\/missions\/MIS-42\/checklist\.md`/)
+  assert.doesNotMatch(prompt, /\/projects\/manager\/missions\/MIS-42/)
+  // Then les pages du playbook se lisent dans le clone `missions`
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/workspace\.md`/)
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/execution\.md`/)
+  // Then la session revient dans le clone `missions`, pas dans celui du produit
+  assert.match(prompt, /place-toi dans le clone `missions` \(`cd ~\/projects\/missions`\)/)
+})
+
+test('should stop without writing when no PR exists', () => {
+  // Given la mission témoin, avec sa branche et son worktree
+  // When le prompt de revue à l'aveugle est composé
+  const prompt = blindReviewPrompt(TEMOIN)
+
+  // Then sans PR, la session le dit et s'arrête sans écrire
+  assert.match(
+    prompt,
+    /Si elle ne rend rien, dis qu’aucune PR n’existe, n’écris ni journal ni checklist, ne touche à rien et arrête-toi\./,
+  )
+  // Then sans worktree ou hors branche, elle s'arrête aussi sans écrire
+  assert.match(prompt, /si le worktree manque ou n’est pas sur la branche, dis-le et arrête-toi sans écrire/)
+})
+
+test('should read every PR of a split mission', () => {
+  // Given une mission découpée en trois PR empilées
+  // When le prompt de revue à l'aveugle est composé
+  const prompt = blindReviewPrompt({
+    ...TEMOIN,
+    branches: [
+      { branch: 'fix/mis-42-p1', base: 'main' },
+      { branch: 'fix/mis-42-p2', base: 'fix/mis-42-p1' },
+      { branch: 'fix/mis-42', base: 'fix/mis-42-p2' },
+    ],
+  })
+
+  // Then chaque paire est nommée, et le verdict couvre toutes les PR de la pile
+  assert.match(prompt, /Branches : fix\/mis-42-p1 sur main, fix\/mis-42-p2 sur fix\/mis-42-p1, fix\/mis-42 sur fix\/mis-42-p2\./)
+  assert.match(prompt, /une fois par branche de la liste `branches`/)
+  assert.match(prompt, /le verdict couvre toutes les PR de la pile, pas seulement la première/)
+  assert.match(prompt, /git log --oneline <base>\.\.<branche>/)
+  // Then une paire qui ne rend pas de PR arrête la session sans écriture
+  assert.match(prompt, /si l’une ne rend rien, dis-le, n’écris ni journal ni checklist, ne touche à rien et arrête-toi/)
+})
+
 test('la validation lit le ticket seul : titre, métadonnées, description et commentaires', () => {
   // Given la mission témoin, lue par une session de validation
   const prompt = validationSessionPrompt(TEMOIN)
@@ -2901,7 +3039,7 @@ test('le registre déclare chaque geste du ticket, une fois, avec son libellé e
     'dashboard.view-all', 'mission.archive.batch',
     'mission.tab.details', 'mission.tab.journal', 'mission.tab.checklist', 'mission.priority',
     'mission.points', 'mission.block', 'mission.pin', 'mission.declare', 'mission.open-tracker', 'mission.close-checkout', 'mission.archive', 'mission.tolgee',
-    'mission.session', 'mission.feedback-session', 'mission.split-session', 'mission.validation-session',
+    'mission.session', 'mission.blind-review', 'mission.feedback-session', 'mission.split-session', 'mission.validation-session',
     'repository.open', 'repository.push', 'repository.adopt', 'repository.remove', 'repository.tab.details', 'repository.tab.history',
     'repository.branch', 'repository.more', 'repository.resolve', 'repository.squash',
     'workflow.step', 'workflow.save', 'workflow.reload', 'workflow.gesture.add', 'workflow.gesture.remove',

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-import { USAGE_ELEMENTS, actionFlowModelOf, modelOf, repositoryConflictPrompt } from '../lib/view.js'
+import { USAGE_ELEMENTS, actionFlowModelOf, blindReviewPrompt, modelOf, repositoryConflictPrompt } from '../lib/view.js'
 import { MODELS_DIR, readWorkflow } from '../lib/workflows.js'
 import { blockedReasonAfterWrite } from '../lib/view.js'
 import { forgetToken, setBlocked } from '../lib/trackers/jira.js'
@@ -287,6 +287,10 @@ function boutonRemontees(tree) {
   return boutonGeste(tree, 'Check the PR feedback')
 }
 
+function blindReviewButton(tree) {
+  return boutonGeste(tree, 'Blind review')
+}
+
 /** Le bouton de validation des collègues, ou null quand la mission n'en rend pas. */
 function boutonValidation(tree) {
   return boutonGeste(tree, 'PR validated')
@@ -325,7 +329,7 @@ function infobulleDe(arbre, bouton) {
   return conteneur === null ? null : conteneur.props['data-tip'] ?? null
 }
 
-test('le volet rend « Check the PR feedback » et « PR validated » en revue, côte à côte', () => {
+test('should render the feedback, the blind review and the validation in review', () => {
   const { tree } = monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated })
   const remontees = boutonRemontees(tree)
   assert.ok(remontees, 'le bouton des remontées doit être rendu en revue')
@@ -358,8 +362,10 @@ test('le volet rend « Check the PR feedback » et « PR validated » en revue, 
   assert.ok(actions, 'le volet doit rendre la barre d’actions')
   const boutons = gestesDeLaRangee(actions)
   const iRemontees = boutons.findIndex((node) => nomDuGeste(node) === 'Check the PR feedback')
+  const blindIndex = boutons.findIndex((node) => nomDuGeste(node) === 'Blind review')
   const iValidation = boutons.findIndex((node) => nomDuGeste(node) === 'PR validated')
-  assert.equal(iValidation, iRemontees + 2, 'la découpe s’intercale entre les remontées et la validation')
+  assert.equal(blindIndex, iRemontees + 1, 'the blind review follows the feedback')
+  assert.equal(iValidation, blindIndex + 2, 'the split sits between the blind review and the validation')
   assert.equal(iValidation, boutons.length - 1, 'la validation est le dernier geste')
   // La session du pas n'a plus de sens : la revue est faite par les collègues.
   assert.equal(boutonSession(tree), null, 'aucune session d’étape en revue')
@@ -409,6 +415,76 @@ test('le bouton des remontées est désarmé par le même verrou que la session'
     assert.equal(validation.props['aria-describedby'], 'missions-session-blocked')
     // Le message est bien rendu sous le bouton, et la note le cite.
     assert.match(textOf(tree), new RegExp(`Session blocked: ${message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+  }
+})
+
+test('should not render “Blind review” outside review', () => {
+  // Given the states outside review, done included
+  // When the drawer renders its action row
+  // Then the blind review is absent
+  for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod', 'done', null, 'unknown']) {
+    const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
+    assert.equal(blindReviewButton(tree), null, `no blind review in ${state}`)
+  }
+})
+
+test('should disarm the blind review with the session lock', () => {
+  // Given une mission en revue dont un champ déclaré manque, ou dont les
+  // états se contredisent
+  const cases = [
+    [{ project: null }, 'repository is not declared, choose it below or in the mission folder'],
+    [{ branch: null }, 'branch is not declared, set it below or in the mission folder'],
+    [{ base: null }, 'base branch is not declared, set it below or in the mission folder'],
+    [
+      { stateConflict: ['in-progress', 'in-review'] },
+      'state labels conflict (in-progress, in-review), keep one',
+    ],
+  ]
+
+  // When le volet s'ouvre sur chacun de ces cas
+  for (const [patch, message] of cases) {
+    const { tree } = monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated, ...patch })
+    const button = blindReviewButton(tree)
+    // Then le bouton reste rendu, désarmé, son infobulle dit le verrou
+    assert.ok(button, `the button stays rendered and disabled: ${message}`)
+    assert.equal(button.props.disabled, true)
+    assert.equal(infobulleDe(tree, button), message)
+    assert.equal(button.props['aria-label'], 'Blind review')
+    assert.equal(button.props['aria-describedby'], 'missions-session-blocked')
+    assert.match(textOf(tree), new RegExp(`Session blocked: ${message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+  }
+})
+
+test('should open the named session with the blind prompt on click, without sending', async () => {
+  // Given une mission en revue qui déclare son dépôt, sa branche et sa base
+  const mission = {
+    ...MISSION,
+    state: 'in-review',
+    repo: '~/projects/missions',
+    url: 'https://github.com/daedalforge/missions/issues/42',
+    updatedAt: MISSION.updated,
+  }
+  const { services, appels } = servicesQuiNomment()
+  const spy = espionUsage()
+  try {
+    const { tree } = monterVolet(mission, { services, workspaceId: 'w' })
+
+    // When le demandeur clique sur la revue à l'aveugle
+    await blindReviewButton(tree).props.onClick()
+
+    // Then la session naît dans le workspace, se nomme, puis s'ouvre
+    assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
+    assert.deepEqual(appels.renamed, ['MIS-42 · revue aveugle'])
+    assert.deepEqual(appels.opened, ['s-nouvelle'])
+    assert.deepEqual(appels.ordre, ['rename', 'open'], 'the name lands before the session opens')
+    assert.deepEqual(appels.startSession, [], 'the named path is the only gesture')
+    // Then le prompt part en brouillon seul, rien n'est envoyé
+    assert.deepEqual(appels.prompted, [blindReviewPrompt(mission)])
+    assert.doesNotMatch(appels.prompted[0], /Étape en cours/)
+    // Then le clic est compté une fois
+    spy.geste('mission.blind-review')
+  } finally {
+    spy.restore()
   }
 })
 
@@ -644,6 +720,7 @@ test('chaque geste du volet nomme sa session', async () => {
     ['la revue validée', { state: 'in-review' }, boutonValidation, 'MIS-42 · revue'],
     ['les remontées', { state: 'in-review' }, boutonRemontees, 'MIS-42 · remontées'],
     ['la validation de la mission', { state: 'ready' }, boutonValidationMission, 'MIS-42 · validation'],
+    ['the blind review', { state: 'in-review' }, blindReviewButton, 'MIS-42 · revue aveugle'],
     ['la session libre', { state: 'ready' }, boutonLibre, 'MIS-42 · question'],
     ['le découpage en PR', { state: 'in-review' }, (tree) => boutonGeste(tree, 'Split into several PRs'), 'MIS-42 · découpage'],
   ]
@@ -707,6 +784,11 @@ test('le prompt n’est plus construit en ligne dans le gabarit du volet', async
   assert.match(SOURCE, /const validationLabel = 'Validate the mission'/)
   assert.match(SOURCE, /h\(ActionIcon, \{ name: 'audit' \}\)/)
   assert.match(SOURCE, /stateInRange\(mission\.state, 'ready', 'in-review'\) && \(mission\.tracker === 'github' \|\| mission\.tracker === 'jira'\)/)
+  assert.match(template, /const blindPrompt = blindReviewPrompt\(mission, \{ workspaceRoot \}\)/)
+  assert.match(SOURCE, /function blindReviewPrompt\(mission = \{\}, \{ workspaceRoot = null \} = \{\}\)/)
+  assert.match(SOURCE, /const BLIND_REVIEW_BRIEF =/)
+  assert.match(SOURCE, /const blindLabel = 'Blind review'/)
+  assert.match(SOURCE, /h\(ActionIcon, \{ name: 'blind' \}\)/)
 })
 
 /** Le bouton de session libre du volet, ou null quand la mission n'en rend pas. */
@@ -924,6 +1006,7 @@ test('chaque geste de la rangée ne porte que son icône, nommée', () => {
     'Validate the mission',
     'Start a free session',
     'Check the PR feedback',
+    'Blind review',
     'Split into several PRs',
     'PR validated',
   ])
@@ -1027,7 +1110,7 @@ test('le volet lit le journal de mission, sans dépendance de rendu', () => {
   assert.match(SOURCE, /className: 'missions-journal-meta' \}/)
   assert.match(SOURCE, /className: 'missions-journal-text', tabIndex: 0 \}, journal\.source/)
   assert.match(SOURCE, /No journal yet — it is written at cadrage\./)
-  assert.match(SOURCE, /mission\.folder \? `missions\/\$\{mission\.folder\}\/journal\.md`/)
+  assert.match(SOURCE, /mission\.folder \? `\$\{MISSIONS_REPO\}\/\$\{mission\.folder\}\/journal\.md`/)
   assert.match(SOURCE, /Journal de mission : \$\{journalPath\}/)
   // Le journal n'est pas dans la liste : le volet le demande à l'ouverture.
   assert.match(SOURCE, /fetch\(`\$\{JOURNAL_URL\}\?key=\$\{encodeURIComponent\(mission\.key\)\}&project=\$\{encodeURIComponent\(mission\.project \?\? ''\)\}`/)
@@ -8911,7 +8994,7 @@ test('le relevé se lit comme un rapport : gestes rangés, verdicts, jamais util
   // Le détail retenu s'affiche, les jamais utilisés se comptent, et le geste
   // retiré garde son compte dans une section à part.
   assert.match(texte, /in-review ×4/)
-  assert.match(texte, /Never used \(56\)/)
+  assert.match(texte, /Never used \(57\)/)
   assert.match(texte, /Retired/)
   assert.match(texte, /old.gesture/)
   assert.match(texte, /Dashboard tab/)
@@ -8927,7 +9010,7 @@ test('un relevé absent, vide ou corrompu ne se confondent pas', () => {
   // porte n'est pas franchie — donc une recommandation serait un mensonge.
   const zero = monterUsage({ version: 1, startedAt: USAGE_AGO(2), elements: {} })
   assert.match(textOf(zero.inner), /0 gestures counted/)
-  assert.match(textOf(zero.inner), /Never used \(59\)/)
+  assert.match(textOf(zero.inner), /Never used \(60\)/)
   assert.match(textOf(zero.inner), /No verdict yet: the tally needs 7 days and 20 gestures/)
 
   // Un fichier illisible se dit corrompu, il ne se fait pas passer pour vide.
@@ -12574,14 +12657,10 @@ test('chaque bouton à icône seule, dans tous les volets, est nommé par un dat
   assert.ok(muets >= 15, 'l’inventaire monte bien tous les gestes muets des volets')
 })
 
-test('l’inventaire couvre les vingt-quatre gestes muets, y compris ceux de l’éditeur de workflow', () => {
-  // La fiche en comptait dix-neuf : la bascule « Bring … into … » du worktree,
-  // icône seule elle aussi, manquait à l'appel, la validation des collègues est
-  // arrivée avec la revue, l'envoi du worktree avec MIS-119, et la validation
-  // de la mission avec MIS-125.
+test('should cover the twenty-five silent gestures, including the workflow editor ones', () => {
   // Given le bundle livré
   // Then il porte un déclencheur par geste muet, et les quatre croix muettes
-  assert.equal((SOURCE.match(/'data-tip':/g) ?? []).length, 24, 'vingt-quatre déclencheurs, un par geste muet')
+  assert.equal((SOURCE.match(/'data-tip':/g) ?? []).length, 25, 'twenty-five triggers, one per silent gesture')
   assert.equal(
     (SOURCE.match(/className: 'missions-drawer-close'[^}]*'data-tip': 'Close'/g) ?? []).length,
     3,

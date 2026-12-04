@@ -268,13 +268,50 @@ chez l'hôte, la session ne le voit jamais. Une correction exige l'`updated` lu
 juste avant (409 si le ticket a changé) et un passage exact trouvé une seule
 fois (422 sinon) — jamais une réécriture complète.
 
+### Relire à l'aveugle (en revue)
+
+Le volet porte un bouton **Blind review** sur une mission **en revue**
+(`in-review`), l'état où elle a une PR à relire : le clic ouvre une session
+dédiée sur `blindReviewPrompt(mission)`, qui ne joue aucune étape et ne déplace
+pas le ticket. Le bouton est absent avant (`to-refine`, `ready`, `in-progress`),
+après la revue (`ready-for-prod`, `done`) et sur un état inconnu ; il reste rendu mais désarmé quand le verrou de session refuse (dépôt,
+branche ou base manquante, conflit d'états), avec le même message dans
+l'infobulle, `aria-describedby="missions-session-blocked"` et la note
+`Session blocked:` sous le volet.
+
+La session lit **le ticket au CLI**, retrouve la PR de la branche
+(`gh pr list --head <branche> --state all`), lit la PR et son diff
+(`gh pr view`, `gh pr diff`), les commits depuis la base
+(`git log --oneline <base>..<branche>`) et le worktree de mission, puis les pages
+qui portent les règles et les standards : `playbook/workspace.md` (les quatorze
+interdits et le standard global — titres de PR et messages de commit en
+anglais), `playbook/execution.md` (règles de code, de test et de commit, fiche
+du dépôt) et `playbook/<projet>.md` quand elle existe. La lecture est **à
+l'aveugle** : ni journal, ni checklist, ni historique de session avant le
+verdict — un contrat de prompt, pas une isolation technique. Chaque constat cite
+la règle violée avec sa page et sa section, sa gravité (`bloquant` / `majeur` /
+`mineur`), sa preuve et la correction proposée ; un constat sans règle citée
+n'est pas un constat, et « aucun constat » reste une réponse valable, preuves de
+lecture à l'appui.
+
+Le verdict s'écrit **au journal et à la checklist seuls** — section
+`Revue à l'aveugle — <date>`, bloc de preuves (verdict, PR et tête lue, pages
+lues, constats, contrôles exécutés) — : la session n'écrit ni code, ni commit,
+ni push, ni review ou commentaire de PR, ni corps ou commentaire de ticket, ni
+label, statut ou champ, elle ne merge pas et n'écrit pas sur `main`. Sans PR,
+elle le dit et s'arrête sans écrire ; sur une mission découpée, elle lit chaque
+PR de la pile ; si le worktree de mission manque ou n'est pas sur la branche,
+elle le dit et s'arrête sans écrire. Le bouton rejoue une lecture : il ne
+remplace ni la revue `in-review`, qui constate la validation des collègues et
+pose `ready-for-prod`, ni l'exécution, et ne pose aucun état.
+
 **Depuis le panneau** : le volet de détail se lit en trois onglets —
 **Details** (propriétés et champs ci-dessous), **Journal** et **Checklist** —
 et les actions restent en pied de volet, sous les onglets. Elles tiennent en une
 seule rangée d'icônes — ouvrir le ticket, valider la mission, vérifier les
-remontées d'une PR, découper la PR en plusieurs, démarrer une session libre,
-fermer le checkout local, archiver une mission terminée, démarrer la session de
-l'étape — et
+remontées d'une PR, relire le diff à l'aveugle, découper la PR en plusieurs,
+démarrer une session libre, fermer le checkout local, archiver une mission
+terminée, démarrer la session de l'étape — et
 chaque bouton porte son nom dans
 une infobulle (`title`) comme dans
 son libellé accessible (`aria-label`) : l'icône se reconnaît au survol et au

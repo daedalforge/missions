@@ -3271,6 +3271,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // The label says « remontées » without imitating the step session: the
       // review's own gesture stays the primary, and the last of the row.
       const feedbackLabel = 'Check the PR feedback'
+      const blindLabel = 'Blind review'
       // The review's own gesture: the colleagues validated the PR and the
       // session records it. It replaces the step session in `in-review`.
       const validateLabel = 'PR validated'
@@ -3293,6 +3294,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // drawer only picks which one a button sends.
       const prompt = missionSessionPrompt(mission)
       const feedbackPrompt = feedbackSessionPrompt(mission)
+      const blindPrompt = blindReviewPrompt(mission, { workspaceRoot })
       const freePrompt = freeSessionPrompt(mission)
       const splitPrompt = splitSessionPrompt(mission)
       const validationPrompt = validationSessionPrompt(mission)
@@ -3326,6 +3328,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const startFeedbackSession = () => {
         track('mission.feedback-session')
         return openSession(feedbackPrompt, sessionName('remontées'))
+      }
+      const startBlindReviewSession = () => {
+        track('mission.blind-review')
+        return openSession(blindPrompt, sessionName('revue aveugle'))
       }
       // Same gesture again, with the prompt that plays no step and writes
       // nothing: a question, not work on the ticket.
@@ -4134,6 +4140,18 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     }, h(ActionIcon, { name: 'feedback' })),
                   )
                 : null,
+              mission.state === 'in-review'
+                ? h('span', { className: 'missions-tip-anchor', 'data-tip': blocker ?? blindLabel },
+                    h('button', {
+                      type: 'button',
+                      className: 'missions-action missions-action--icon',
+                      onClick: startBlindReviewSession,
+                      disabled: blocker !== null,
+                      'aria-label': blindLabel,
+                      'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
+                    }, h(ActionIcon, { name: 'blind' })),
+                  )
+                : null,
               // A mission in review, declared as one pair, can be cut into a
               // stack of PRs; once the list is written, the button disappears.
               mission.state === 'in-review' && missionPairs(mission).length <= 1
@@ -4702,6 +4720,13 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           h('path', { d: 'M2.5 3.6 7.4 7.6' }),
           h('path', { d: 'M2.5 12.4 7.4 8.4' }),
           h('path', { d: 'M7.4 8h6.1' }),
+        )
+      }
+      if (name === 'blind') {
+        return h('svg', common,
+          h('path', { d: 'M1.6 8s2.4-4 6.4-4 6.4 4 6.4 4-2.4 4-6.4 4S1.6 8 1.6 8Z' }),
+          h('circle', { cx: 8, cy: 8, r: 2.2 }),
+          h('path', { d: 'M2.4 13.6 13.6 2.4' }),
         )
       }
       // A play triangle: the step that moves the ticket.
