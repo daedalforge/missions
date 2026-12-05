@@ -4,8 +4,8 @@
  * It only shows what the host half gives it: a normalized list and one error
  * per project. No token, no direct call to a tracker.
  *
- * Two views: a Dashboard that has nothing to show yet, and the mission list as
- * one outline shared by the Missions and Done tabs, with a filter bar on top.
+ * The mission list is one outline shared by the Missions and Done tabs, with a
+ * filter bar on top; Settings gathers the views that read no tracker.
  */
 window.__ModuleLoader__.load({
   id: '@daedalforge/dsh-missions',
@@ -240,9 +240,6 @@ window.__ModuleLoader__.load({
     const PLAYBOOKS_URL = 'missions/api/playbooks'
     const PLAYBOOK_PAGE_URL = 'missions/api/playbooks/page'
     const REPOSITORIES_URL = 'missions/api/repositories'
-    // The dashboard's digest of the root: the same scan, answered from the
-    // host's five-minute memory. Its `refresh=1` query is the section's Retry.
-    const REPOSITORIES_SUMMARY_URL = 'missions/api/repositories/summary'
     // The tab badge reads this one at mount: the count costs no git process,
     // where the list above pays two calls per entry.
     const REPOSITORIES_COUNT_URL = 'missions/api/repositories/count'
@@ -346,7 +343,6 @@ window.__ModuleLoader__.load({
     // Settings reads neither the tracker nor the open list: its sections carry
     // their own source, so no perimeter is declared here.
     const TABS = [
-      { id: 'dashboard', label: 'Dashboard', source: 'tracker' },
       { id: 'missions', label: 'Missions', source: 'tracker', badge: 'missions' },
       { id: 'done', label: 'Done', source: 'tracker', badge: 'done' },
       // Personal tasks are no mission: the tab reads its own local store, and
@@ -827,79 +823,19 @@ window.__ModuleLoader__.load({
 @keyframes missions-run { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-7px) rotate(4deg); } }
 @keyframes missions-lines { from { transform: translateX(0); } to { transform: translateX(-9px); } }
 @media (prefers-reduced-motion: reduce) { .missions-spinner { animation: none; } .missions-sharingan-tomoe { animation: missions-sharingan-spin 4s linear infinite; } .missions-sharingan { animation: none; } }
-/* Dashboard: the work queue, then the repository digest. */
-.missions-dashboard { display: flex; flex-direction: column; gap: 14px; padding-top: 2px; container-type: inline-size; }
-.missions-sect { padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 4%, transparent); }
-.missions-sect-head { display: flex; align-items: baseline; gap: 10px; }
-.missions-sect-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
-.missions-sect-scope { color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.missions-sect-link { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--dsw-alias-label-tertiary, #7a7168); font: inherit; font-size: 11.5px; cursor: pointer; }
-.missions-sect-link:hover, .missions-sect-link:focus-visible { color: var(--dsw-alias-label-primary, #1f1f1f); }
-.missions-sect-arrow { transition: transform .15s ease; }
-.missions-sect-link:hover .missions-sect-arrow { transform: translateX(2px); }
-.missions-sectgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 11px; align-items: stretch; }
-.missions-card-head { display: flex; align-items: baseline; gap: 8px; padding: 10px 13px 4px; }
-.missions-card-head-title { margin: 0; font-size: 12px; font-weight: 600; }
-.missions-card-meta { margin-left: auto; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.missions-card-sub { margin: 3px 13px 0; max-width: 62ch; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 11px; line-height: 1.35; }
-.missions-card-body { flex: 1; padding: 5px 13px 11px; }
-.missions-card-empty { margin: 8px 0 6px; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 11.5px; }
-.missions-card--widget .missions-card-foot { display: flex; align-items: baseline; gap: 10px; margin: auto 0 0; padding: 10px 13px 11px; border-top: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.08)); color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.missions-dash-card-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.missions-dash-empty { padding: 16px 2px 4px; }
-.missions-dash-empty p { margin: 0; font-size: 12.5px; }
-.missions-dash-empty .missions-dash-empty-hint { margin-top: 4px; color: var(--dsw-alias-label-tertiary, #7a7168); }
 .missions-rows { margin: 0; padding: 0; list-style: none; }
 .missions-rowitem { border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.07)); }
 .missions-rowitem:last-child { border-bottom: 0; }
-.missions-row { display: grid; grid-template-columns: 6px 56px minmax(0, 1fr) 42px 66px; align-items: center; gap: 9px; width: 100%; height: 33px; padding: 0 1px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.missions-row:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 5%, transparent); }
-.missions-row:focus-visible { outline: 2px solid color-mix(in srgb, #0969da 78%, transparent); outline-offset: -2px; }
-.missions-rowdot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-label-tertiary, #7a7168); }
-.missions-rowkey { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 10.5px; color: var(--dsw-alias-label-tertiary, #7a7168); }
-.missions-rowtitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-.missions-rowage { justify-self: end; font-size: 10.5px; color: var(--dsw-alias-label-tertiary, #7a7168); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.missions-rowage[data-quiet="true"] { color: #a06a00; font-weight: 600; }
-.missions-row[data-state="in-review"] .missions-rowdot { background: #0969da; }
-.missions-row[data-state="ready-for-prod"] .missions-rowdot { background: #0e7c86; }
-.missions-row[data-state="in-progress"] .missions-rowdot { background: #bf8700; }
-.missions-row[data-state="ready"] .missions-rowdot { background: #1a7f37; }
-.missions-row[data-state="to-refine"] .missions-rowdot { background: #8250df; }
-/* A repository row: the repository, its branch, why it is there, its age. */
-.missions-dash-card--branches, .missions-dash-card--checkouts { grid-column: span 3; }
-.missions-row--repo { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) auto 42px; }
-.missions-rowwhy { justify-self: end; max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 7%, transparent); color: var(--dsw-alias-label-secondary, #4a4a4a); font-size: 10px; font-variant-numeric: tabular-nums; }
-.missions-rowwhy[data-reason="never-pushed"] { background: color-mix(in srgb, #bf8700 18%, transparent); color: #8a5a00; }
-.missions-rowwhy[data-reason="error"] { background: color-mix(in srgb, #cf222e 14%, transparent); color: #b31d28; }
-.missions-rowpoints { justify-self: end; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* A section whose read failed: the sentence and its Retry, never a zero. */
-.missions-sect-error { display: flex; align-items: baseline; gap: 10px; margin-top: 11px; padding: 8px 12px; border: 1px solid color-mix(in srgb, #cf222e 32%, transparent); border-radius: 8px; background: color-mix(in srgb, #cf222e 7%, transparent); font-size: 11.5px; }
-.missions-sect-error-text { min-width: 0; overflow-wrap: anywhere; color: #b31d28; }
-.missions-sect-error .missions-retry { flex: none; margin-left: auto; }
-@media (prefers-reduced-motion: reduce) { .missions-sect-arrow { transition: none; } }
-@container (max-width: 820px) { .missions-sectgrid { grid-template-columns: minmax(0, 1fr); } .missions-dash-card--branches, .missions-dash-card--checkouts { grid-column: auto; } }
-.missions-queue-headtools { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
-.missions-queue-epic { height: 28px; max-width: 190px; padding: 0 8px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 7px; background: var(--dsw-alias-bg-layer-1, #ffffff); color: inherit; font: inherit; font-size: 11.5px; }
-.missions-queue-note { margin: 9px 0 0; color: var(--dsw-alias-label-secondary, #4a4a4a); font-size: 11.5px; }
-.missions-queue-note--error { color: var(--dsw-alias-label-danger, #b42318); }
-/* The queue's five segments: a pressed pill carries the segment and its count. */
+.missions-empty { padding: 16px 2px 4px; }
+.missions-empty p { margin: 0; font-size: 12.5px; }
+.missions-empty .missions-empty-hint { margin-top: 4px; color: var(--dsw-alias-label-tertiary, #7a7168); }
+.missions-note { margin: 9px 0 0; color: var(--dsw-alias-label-secondary, #4a4a4a); font-size: 11.5px; }
+.missions-note--error { color: var(--dsw-alias-label-danger, #b42318); }
 .missions-segments { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 11px; }
 .missions-segment { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary, #4a4a4a); font: inherit; font-size: 12px; cursor: pointer; }
 .missions-segment:hover { border-color: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 22%, transparent); color: var(--dsw-alias-label-primary, #1f1f1f); }
 .missions-segment[aria-pressed="true"] { border-color: transparent; background: var(--dsw-alias-button-primary-fill, #1f1f1f); color: var(--dsw-alias-label-primary-foreground, #ffffff); font-weight: 600; }
 .missions-segment-count { min-width: 17px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); font-size: 10.5px; font-variant-numeric: tabular-nums; text-align: center; }
-.missions-queue-group { margin-top: 12px; }
-.missions-queue-grouptitle { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 10.5px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
-.missions-queue-groupcount { color: var(--dsw-alias-label-tertiary, #7a7168); font-weight: 500; }
-.missions-queue-item { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.07)); }
-.missions-queue-item:last-child { border-bottom: 0; }
-.missions-queue-open { display: grid; grid-template-columns: 6px 60px minmax(0, 1fr) minmax(0, .7fr) 14px 42px; align-items: center; gap: 9px; flex: 1; min-width: 0; height: 33px; padding: 0 1px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.missions-queue-open:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 5%, transparent); }
-.missions-queue-open:focus-visible { outline: 2px solid color-mix(in srgb, #0969da 78%, transparent); outline-offset: -2px; }
-.missions-rowepic { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 10.5px; }
-.missions-queue-actions { display: flex; align-items: center; gap: 4px; flex: none; }
-.missions-action--compact { height: 27px; padding: 0 9px; border-radius: 7px; font-size: 11px; }
-/* A named gesture's menu: the drawer's opens upwards, a row's downwards. */
 .missions-more { position: relative; display: inline-flex; }
 .missions-menu { position: absolute; z-index: 30; bottom: calc(100% + 6px); left: 0; min-width: 250px; max-width: 320px; padding: 4px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 9px; background: var(--dsw-alias-bg-layer-1, #ffffff); box-shadow: 0 14px 34px color-mix(in srgb, #000 18%, transparent); display: flex; flex-direction: column; }
 .missions-menu--row { top: calc(100% + 4px); right: 0; bottom: auto; left: auto; }
@@ -919,17 +855,6 @@ window.__ModuleLoader__.load({
 .missions-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .missions-confirm-primary { border-color: transparent; background: var(--dsw-alias-button-primary-fill, #1f1f1f); color: var(--dsw-alias-label-primary-foreground, #ffffff); font-weight: 600; }
 .missions-confirm-danger { border-color: transparent; background: var(--dsw-alias-label-danger, #b42318); color: #ffffff; font-weight: 600; }
-.missions-drawer-goto { margin-left: auto; height: 26px; padding: 0 9px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 7px; background: transparent; color: var(--dsw-alias-label-secondary, #4a4a4a); font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer; }
-.missions-drawer-goto:hover { color: var(--dsw-alias-label-primary, #1f1f1f); background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
-.missions-drawer-goto + .missions-drawer-close { margin-left: 4px; }
-@container (max-width: 860px) {
-  .missions-queue-open { grid-template-columns: 6px 54px minmax(0, 1fr) 42px; }
-  .missions-rowepic, .missions-queue-open .missions-prio { display: none; }
-}
-@container (max-width: 960px) {
-  .missions-content[data-view="dashboard"] { flex-direction: column; }
-  .missions-content[data-view="dashboard"] .missions-drawer { width: 100%; max-width: none; max-height: 55%; border-left: 0; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); }
-}
 .missions-drawer { position: relative; flex: none; width: 380px; max-width: 46%; display: flex; flex-direction: column; gap: 16px; padding: 16px 22px 24px; overflow: auto; border-left: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); animation: missions-slide .14s ease; }
 @keyframes missions-slide { from { opacity: 0 } to { opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .missions-drawer { animation: none; } }
@@ -1498,20 +1423,8 @@ body[data-ds-dark-theme] .missions-panel[data-skin="paper"] .missions-icon-btn {
 .missions-panel[data-skin="paper"] .missions-clear { height: 29px; padding: 0 9px; border: 1.5px dashed var(--skin-line-strong); border-radius: 7px; color: var(--skin-ink-3); text-decoration: none; font-size: 10px; }
 .missions-panel[data-skin="paper"] .missions-clear:hover { border-color: var(--skin-ink); color: var(--skin-ink); }
 
-.missions-panel[data-skin="paper"] .missions-sect { background: color-mix(in srgb, var(--skin-ink) 6%, transparent); }
 .missions-panel[data-skin="paper"] .missions-card-sub { color: var(--skin-ink-3); font-family: var(--skin-display); letter-spacing: .01em; }
-.missions-panel[data-skin="paper"] .missions-card--widget .missions-card-foot, .missions-panel[data-skin="paper"] .missions-rowitem { border-color: var(--skin-line); }
-.missions-panel[data-skin="paper"] .missions-rowage[data-quiet="true"] { color: var(--skin-attention); }
-.missions-panel[data-skin="paper"] .missions-row { font-family: var(--skin-display); }
-.missions-panel[data-skin="paper"] .missions-rowkey { font-family: var(--skin-mono); }
-.missions-panel[data-skin="paper"] .missions-row[data-state="in-review"] .missions-rowdot { background: var(--skin-info-strong); }
-.missions-panel[data-skin="paper"] .missions-row[data-state="ready-for-prod"] .missions-rowdot { background: var(--skin-alt-strong); }
-.missions-panel[data-skin="paper"] .missions-row[data-state="in-progress"] .missions-rowdot { background: var(--skin-warn-ink); }
-.missions-panel[data-skin="paper"] .missions-row[data-state="ready"] .missions-rowdot { background: var(--skin-good-strong); }
-.missions-panel[data-skin="paper"] .missions-row[data-state="to-refine"] .missions-rowdot { background: var(--skin-quiet-strong); }
-.missions-panel[data-skin="paper"] .missions-rowwhy { font-family: var(--skin-display); border: 1px solid var(--skin-line-strong); background: var(--skin-page); color: var(--skin-ink-2); }
-:root[data-ds-dark-theme] .missions-rowage[data-quiet="true"],
-body[data-ds-dark-theme] .missions-rowage[data-quiet="true"] { color: var(--skin-attention); }
+.missions-panel[data-skin="paper"] .missions-rowitem { border-color: var(--skin-line); }
 
 /* Cards: ink frame and offset print shadow. */
 /* The paper skin frames the two remaining variants; the pick keeps its geometry. */
@@ -1752,377 +1665,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         foot != null ? h('div', { className: 'missions-card-foot' }, ...slot(foot)) : null,
       )
     }
-
-    /**
-     * One card of a dashboard section: a title, an optional line saying what
-     * the card is for, a count, a body, and an optional footer that keeps the
-     * total when the card is taller than its rows.
-     */
-    function DashboardCard({ title, sub, meta, className, footer, children }) {
-      return h(Card, {
-        variant: 'widget',
-        className,
-        head: [
-          h('h3', { className: 'missions-card-head-title' }, title),
-          h('span', { className: 'missions-card-meta' }, meta),
-        ],
-        // What the card is for, under its title: the title alone assumes the
-        // rule is known, and the rule is exactly what a first read misses.
-        sub,
-        body: children,
-        foot: footer,
-      })
-    }
-
-    /**
-     * One row of the work queue: state dot, key, title, epic, priority and age,
-     * then — outside the row's own button — the two gestures the study measured
-     * the most: the session and the pin. The row opens the mission in the
-     * dashboard's drawer; it never changes tab.
-     */
-    function DashboardRow({ mission, now, onOpen, onSession, onPin, pinBusy = false }) {
-      const age = missionAge(mission.updatedAt, now)
-      const step = missionStep(mission)
-      const sessionName = step ? `Start a session — ${step}` : 'Start a session'
-      const blocked = executionBlocker(mission)
-      return h('li', {
-        className: 'missions-queue-item',
-        'data-state': mission.state,
-        'data-pinned': mission.pinned ? 'true' : 'false',
-      },
-        h('button', {
-          type: 'button',
-          className: 'missions-queue-open',
-          onClick: () => onOpen(mission),
-          title: `Open ${mission.key}`,
-          'aria-label': `Open ${mission.key} ${mission.title}${age.label ? `, ${age.label}` : ''}${
-            age.quiet ? ', not updated for a week' : ''
-          }`,
-        },
-          h('span', { className: 'missions-rowdot', 'aria-hidden': 'true' }),
-          h('span', { className: 'missions-rowkey' }, mission.key),
-          h('span', { className: 'missions-rowtitle' }, mission.title),
-          mission.epic ? h('span', { className: 'missions-rowepic' }, mission.epic) : null,
-          h(PriorityMark, { priority: mission.priority }),
-          h('span', { className: 'missions-rowage', 'data-quiet': age.quiet ? 'true' : 'false' }, age.label),
-        ),
-        h('div', { className: 'missions-queue-actions' },
-          h('button', {
-            type: 'button',
-            className: 'missions-action missions-action--compact',
-            onClick: () => onSession(mission),
-            disabled: blocked !== null,
-            title: blocked ?? sessionName,
-            'aria-label': sessionName,
-          }, 'Start session'),
-          h('button', {
-            type: 'button',
-            className: mission.pinned
-              ? 'missions-action missions-action--compact missions-action--pinned'
-              : 'missions-action missions-action--compact',
-            onClick: () => onPin(mission),
-            disabled: pinBusy === mission.key,
-            title: mission.pinned ? 'Unpin' : 'Pin',
-            'aria-pressed': mission.pinned ? 'true' : 'false',
-            'aria-label': mission.pinned ? 'Unpin' : 'Pin',
-          }, mission.pinned ? 'Unpin' : 'Pin'),
-        ),
-      )
-    }
-
-    /**
-     * The five segments of the queue, each with its count. A `button` with
-     * `aria-pressed` is the mode's native form: the keyboard, the focus ring and
-     * the pressed state come with it.
-     */
-    function DashboardSegments({ segments, active, onSegment }) {
-      return h('div', { className: 'missions-segments', role: 'group', 'aria-label': 'Work queue segments' },
-        segments.map((entry) => h('button', {
-          key: entry.id,
-          type: 'button',
-          className: 'missions-segment',
-          'data-segment': entry.id,
-          'aria-pressed': active === entry.id ? 'true' : 'false',
-          onClick: () => onSegment(entry.id),
-        },
-          h('span', { className: 'missions-segment-label' }, entry.label),
-          h('span', { className: 'missions-segment-count' }, String(entry.missions.length)),
-        )),
-      )
-    }
-
-    /** What a segment says instead of a row when its lens is empty. */
-    const EMPTY_SEGMENT = {
-      needs: 'Nothing is waiting on you.',
-      flight: 'Nothing is in progress.',
-      bugs: 'No unblocked bug before its release.',
-      priority: 'No unblocked high-priority story before its release.',
-      open: 'No open mission is assigned to you.',
-    }
-
-    /**
-     * The header of a dashboard section: its title, what it counts, and the tab
-     * it opens. The link is the digest's way out, and it is the only way the
-     * section acts on the panel.
-     */
-    function SectionHead({ id, title, scope, label, tab, onOpen }) {
-      return h('header', { className: 'missions-sect-head' },
-        h('h2', { className: 'missions-sect-title', id }, title),
-        h('span', { className: 'missions-sect-scope' }, scope),
-        h('button', { type: 'button', className: 'missions-sect-link', onClick: () => onOpen(tab) },
-          label,
-          h('span', { className: 'missions-sect-arrow', 'aria-hidden': 'true' }, '→'),
-        ),
-      )
-    }
-
-    /**
-     * One row of a repository card: what the row is about — a repository, or a
-     * mission whose branch lingers — the branch, the reason it is there, and
-     * the age of the checkout's last commit. The row opens the repository
-     * drawer, where the gesture lives.
-     */
-    function DigestRow({ row, now, onOpen }) {
-      const age = missionAge(row.repository?.lastCommit?.date, now)
-      const name = row.repository?.name ?? ''
-      const key = row.mission?.key ?? name
-      const title = row.branch ?? row.repository?.branch ?? ''
-      const reason = row.reason ?? 'other'
-      return h('li', { className: 'missions-rowitem' },
-        h('button', {
-          type: 'button',
-          className: 'missions-row missions-row--repo',
-          'data-reason': reason,
-          onClick: () => onOpen(row.repository),
-          title: `Open ${name}`,
-          'aria-label': `${key} ${title}, ${row.label}${age.label ? `, last commit ${age.label} ago` : ''}`,
-        },
-          h('span', { className: 'missions-rowkey' }, key),
-          h('span', { className: 'missions-rowtitle' }, title || row.label),
-          h('span', { className: 'missions-rowwhy', 'data-reason': reason }, row.label),
-          h('span', { className: 'missions-rowage', 'data-quiet': age.quiet ? 'true' : 'false' }, age.label),
-        ),
-      )
-    }
-
-    /**
-     * The dashboard: one work queue — five segments, the pinned rows first —
-     * then the repository digest. The queue is not a digest any more: it shows
-     * every row of its segment, and its rows act without leaving the tab. A
-     * section whose read failed keeps what it already showed and names the
-     * failure: the digest never turns a broken read into a zero.
-     */
-    function DashboardView({
-      missions = [],
-      loading,
-      theme,
-      failed,
-      now = Date.now(),
-      segment = 'needs',
-      onSegment = () => {},
-      epic = null,
-      onEpic = () => {},
-      onOpen,
-      onOpenAll,
-      onRefresh = () => {},
-      onSession = () => {},
-      onPin = () => {},
-      pinBusy = null,
-      note = null,
-      summary = null,
-      summaryError = null,
-      onOpenSection,
-      onOpenRepository,
-      onRetrySummary,
-    }) {
-      const scoped = epic ? missions.filter((mission) => mission.epic === epic) : missions
-      const segments = dashboardSegments(scoped)
-      const active = segments.find((entry) => entry.id === segment) ?? segments[0]
-      const epics = dashboardEpics(missions)
-      const scope = dashboardScope(scoped)
-
-      // Pinned rows sit above every segment: a pin is a reading order, and the
-      // study measured it as one of the two gestures the queue carries. A
-      // pinned row leaves its segment below so it is never listed twice.
-      const openMissions = scoped.filter((mission) => mission.state !== 'done')
-      const pinned = pinnedFirst(openMissions).filter((mission) => mission.pinned === true)
-      const rows = active.missions.filter((mission) => mission.pinned !== true)
-
-      const scopeLabel = [
-        `${scope.needYou} ${scope.needYou === 1 ? 'needs' : 'need'} you`,
-        `${scope.open} open`,
-        `${scope.projects} ${scope.projects === 1 ? 'project' : 'projects'}`,
-      ].join(' · ')
-
-      // A failed read is not an empty queue: the panel's banner says what broke,
-      // so the queue stays quiet instead of claiming there is no work. A warm
-      // refresh keeps what it already shows; only a cold mount has nothing.
-      const queueBody = missions.length === 0
-        ? failed
-          ? null
-          : loading
-            ? h(PanelLoader, { theme })
-            : h('div', { className: 'missions-dash-empty' },
-                h('p', null, 'No mission is assigned to you yet.'),
-                h('p', { className: 'missions-dash-empty-hint' }, 'This is where your queue will appear as soon as the tracker returns one.'),
-              )
-        : h(React.Fragment, null,
-            pinned.length > 0
-              ? h('div', { className: 'missions-queue-group', 'data-group': 'pinned' },
-                  h('h3', { className: 'missions-queue-grouptitle' }, 'Pinned',
-                    h('span', { className: 'missions-queue-groupcount' }, String(pinned.length)),
-                  ),
-                  h('ul', { className: 'missions-rows' },
-                    pinned.map((mission) => h(DashboardRow, {
-                      key: mission.key,
-                      mission,
-                      now,
-                      onOpen,
-                      onSession,
-                      onPin,
-                      pinBusy,
-                    })),
-                  ),
-                )
-              : null,
-            rows.length === 0
-              ? h('p', { className: 'missions-card-empty' }, active.missions.length > 0 && pinned.length > 0
-                  ? 'Every row of this segment is pinned above.'
-                  : EMPTY_SEGMENT[active.id] ?? 'No mission in this segment.')
-              : h('ul', { className: 'missions-rows' },
-                  rows.map((mission) => h(DashboardRow, {
-                    key: mission.key,
-                    mission,
-                    now,
-                    onOpen,
-                    onSession,
-                    onPin,
-                    pinBusy,
-                  })),
-                ),
-          )
-
-      const missionSection = h('section', { className: 'missions-sect missions-queue', 'aria-labelledby': 'missions-sect-missions' },
-        h('header', { className: 'missions-sect-head' },
-          h('h2', { className: 'missions-sect-title', id: 'missions-sect-missions' }, 'Missions'),
-          h('span', { className: 'missions-sect-scope' }, scopeLabel),
-          h('div', { className: 'missions-queue-headtools' },
-            epics.length > 0
-              ? h('select', {
-                  className: 'missions-queue-epic',
-                  'aria-label': 'Filter by epic',
-                  value: epic ?? '',
-                  onChange: (event) => onEpic(event.target.value === '' ? null : event.target.value),
-                },
-                  h('option', { value: '' }, 'All epics'),
-                  epics.map((name) => h('option', { key: name, value: name, selected: name === epic }, name)),
-                )
-              : null,
-            h('button', { type: 'button', className: 'missions-btn', onClick: () => onRefresh() }, 'Refresh'),
-            h('button', { type: 'button', className: 'missions-btn', onClick: onOpenAll }, 'Open Missions'),
-          ),
-        ),
-        note
-          ? h('p', {
-              className: note.error ? 'missions-queue-note missions-queue-note--error' : 'missions-queue-note',
-              role: note.error ? 'alert' : 'status',
-            }, note.text)
-          : null,
-        h(DashboardSegments, { segments, active: active.id, onSegment }),
-        queueBody,
-      )
-
-      // The repository digest. A cold failure has no rows to keep, so its cards
-      // stay empty and the section's line names the root's failure; a warm one
-      // keeps the rows it had. `summary` is null exactly when no read has ever
-      // come back, and that is the only case where a card says "—" rather than
-      // a number: the panel never invents a zero.
-      const repositories = Array.isArray(summary?.repositories) ? summary.repositories : []
-      const branches = branchesToPush(missions, repositories)
-      const checkouts = checkoutsToFix(repositories)
-      const neverPushed = branches.filter((row) => row.neverPushed).length
-      const commitsAhead = branches.reduce((total, row) => total + row.ahead, 0)
-      const cold = repositories.filter((repository) => {
-        const days = ageDays(repository?.lastCommit?.date, now)
-        return days !== null && days > COLD_CHECKOUT_DAYS
-      }).length
-      const scanAge = summary?.scannedAt ? missionAge(summary.scannedAt, now).label : ''
-      const scanNote = scanAge ? `scanned ${scanAge} ago` : ''
-      const branchFoot = [branches.length > 0
-        ? `${neverPushed} never pushed · ${commitsAhead} commit${commitsAhead === 1 ? '' : 's'} ahead`
-        : null, scanNote].filter(Boolean).join(' · ')
-
-      const repositoriesSection = summary || summaryError
-        ? h('section', { className: 'missions-sect', 'aria-labelledby': 'missions-sect-repositories' },
-            h(SectionHead, {
-              id: 'missions-sect-repositories',
-              title: 'Repositories',
-              scope: summary ? repositoryScope(summary).label : 'scan failed',
-              label: 'Open Repositories',
-              tab: 'repositories',
-              onOpen: onOpenSection,
-            }),
-            // The failure keeps its own line: the section still shows what it
-            // has, and the Retry is one gesture that pays a new scan.
-            summaryError
-              ? h('div', { className: 'missions-sect-error', role: 'alert' },
-                  h('span', { className: 'missions-sect-error-text' }, `The repository scan failed: ${summaryError}`),
-                  h('button', { type: 'button', className: 'missions-retry', onClick: onRetrySummary }, 'Retry'),
-                )
-              : null,
-            h('div', { className: 'missions-sectgrid' },
-              h(DashboardCard, {
-                title: 'Branches to push',
-                sub: 'Open missions whose branch is not on the remote yet.',
-                meta: summary ? branches.length : '—',
-                className: 'missions-dash-card--branches',
-                footer: summary ? branchFoot : null,
-              },
-                !summary
-                  ? null
-                  : branches.length === 0
-                    ? h('p', { className: 'missions-card-empty' }, 'Every open mission branch is pushed.')
-                    : h('ul', { className: 'missions-rows' },
-                        branches.map((row) => h(DigestRow, {
-                          key: `${row.repository.name} ${row.branch}`,
-                          row,
-                          now,
-                          onOpen: onOpenRepository,
-                        })),
-                      ),
-              ),
-              h(DashboardCard, {
-                title: 'Checkouts to fix',
-                sub: 'Unreadable, behind, or dirty: the gravest reason wins.',
-                meta: summary ? checkouts.length : '—',
-                className: 'missions-dash-card--checkouts',
-                footer: summary
-                  ? [`${cold} cold ${cold === 1 ? 'clone' : 'clones'}`, scanNote].filter(Boolean).join(' · ')
-                  : null,
-              },
-                !summary
-                  ? null
-                  : checkouts.length === 0
-                    ? h('p', { className: 'missions-card-empty' }, 'No checkout needs a gesture.')
-                    : h('ul', { className: 'missions-rows' },
-                        checkouts.map((row) => h(DigestRow, {
-                          key: row.repository.name,
-                          row,
-                          now,
-                          onOpen: onOpenRepository,
-                        })),
-                      ),
-              ),
-            ),
-          )
-        : null
-
-      return h('div', { className: 'missions-dashboard' },
-        missionSection,
-        repositoriesSection,
-      )
-    }
-
     /**
      * Le repère de priorité d'une carte : trois barres dont le nombre allumé
      * porte le niveau, un carré « ! » pour urgent, un carré pointillé quand la
@@ -2924,8 +2466,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       loading,
       failed,
       onRefresh,
-      // Only the Missions tab passes it: Done and the dashboard render no
-      // creation button, and no view creates a mission by accident.
+      // Only the Missions tab passes it: Done renders no creation button, and
+      // no view creates a mission by accident.
       onNew = null,
       emptyText = 'No open missions assigned to you.',
       archiveAll = null,
@@ -3155,7 +2697,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       )
     }
 
-    function MissionDrawer({ mission, services, workspaceId, workspaceRoot, origin = 'missions', onOpenFullMission, onClose, onSaved, onProjectSaved, onPrioritySaved, onPointsSaved, onPinSaved, onArchived, theme }) {
+    function MissionDrawer({ mission, services, workspaceId, workspaceRoot, origin = 'missions', onClose, onSaved, onProjectSaved, onPrioritySaved, onPointsSaved, onPinSaved, onArchived, theme }) {
       const [note, setNote] = React.useState(null)
       // A declared branch always wins; otherwise show the convention's name.
       // It stays a suggestion: only Save writes it to mission.yml.
@@ -4125,11 +3667,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               h('div', { className: 'missions-drawer-key' }, mission.key),
               h('h2', { className: 'missions-drawer-title' }, mission.title),
             ),
-            // On the dashboard the drawer is the mission's fiche, not its full
-            // page: the door to the Missions tab stays one named gesture away.
-            onOpenFullMission
-              ? h('button', { type: 'button', className: 'missions-drawer-goto', onClick: onOpenFullMission }, 'Open full mission')
-              : null,
             h('button', { type: 'button', className: 'missions-drawer-close', onClick: onClose, 'aria-label': 'Close', 'data-tip': 'Close' },
               h('svg', { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6 },
                 h('path', { d: 'M4 4l8 8M12 4l-8 8', 'stroke-linecap': 'round' }),
@@ -4180,7 +3717,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               },
                 h('p', null, `This deletes the local branch ${closeBranchText} and removes its linked checkouts in ${mission.projectName ?? mission.project ?? 'its repository'}. The clone returns to its base; the remote and the ticket are untouched.`),
                 closeScanError !== null
-                  ? h('p', { className: 'missions-queue-note missions-queue-note--error', role: 'alert' }, `The worktree scan failed: ${closeScanError}. The host still removes every checkout of these branches.`)
+                  ? h('p', { className: 'missions-note missions-note--error', role: 'alert' }, `The worktree scan failed: ${closeScanError}. The host still removes every checkout of these branches.`)
                   : closeWorktrees === null
                   ? h('p', null, 'Reading the worktrees…')
                   : closeWorktrees.length > 0
@@ -6685,9 +6222,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           )),
         ),
         repositories.length === 0
-          ? h('div', { className: 'missions-dash-empty' },
+          ? h('div', { className: 'missions-empty' },
               h('p', null, emptyLabel),
-              h('p', { className: 'missions-dash-empty-hint' }, emptyHint),
+              h('p', { className: 'missions-empty-hint' }, emptyHint),
             )
           : h(React.Fragment, null,
               h(RepositoriesFilters, { filters, counts, onChange: applyFilters, onClear: clearFilters }),
@@ -6702,9 +6239,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 h('span', { className: 'missions-repo-headmain' }),
               ),
               visible.length === 0
-                ? h('div', { className: 'missions-dash-empty' },
+                ? h('div', { className: 'missions-empty' },
                     h('p', null, 'No repository matches these filters.'),
-                    h('p', { className: 'missions-dash-empty-hint' },
+                    h('p', { className: 'missions-empty-hint' },
                       h('button', { type: 'button', className: 'missions-clear', onClick: clearFilters }, 'Clear filters'),
                     ),
                   )
@@ -7244,10 +6781,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
      */
     const TAB_ICONS = {
       default: {
-        dashboard: [
-          'M2.6 2.6h4.4v4.4H2.6z', 'M9 2.6h4.4v4.4H9z',
-          'M2.6 9h4.4v4.4H2.6z', 'M9 9h4.4v4.4H9z',
-        ],
         missions: [
           'M3 4.2h1.6', 'M6.2 4.2H13', 'M3 8h1.6', 'M6.2 8H13', 'M3 11.8h1.6', 'M6.2 11.8H13',
         ],
@@ -7281,10 +6814,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         ],
       },
       manga: {
-        dashboard: [
-          'M8 1.2 9.9 6.1 14.8 8 9.9 9.9 8 14.8 6.1 9.9 1.2 8 6.1 6.1Z',
-          'M8 6.7a1.3 1.3 0 1 0 0 2.6a1.3 1.3 0 1 0 0-2.6z',
-        ],
         missions: [
           'M4.6 2.6h6.8', 'M4.6 13.4h6.8', 'M3.2 4.6h9.6v6.8H3.2z',
           'M5.4 7.4h5.2', 'M5.4 9.2h3.2',
@@ -7960,11 +7489,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // Nothing outlives the app: session storage dies with the window.
       const [restored] = React.useState(() => filterBarState(readFilterSnapshot(filterStorage())))
       const [view, setView] = React.useState({ loading: true, count: null, missions: [], errors: [], workspaceId: null, workspaceRoot: null })
-      // The open view is remembered the same way, and opens on the dashboard:
-      // the panel lands on what waits, not on the list. `usage` and `workflows`
-      // were tabs of their own: a session stored on one of them reopens that
-      // Settings section instead of falling back to the dashboard. One read for
-      // both parts of the view: the tab, and the section under Settings.
+      // The open view is remembered the same way, and opens on Missions.
+      // `usage` and `workflows` were tabs of their own: a session stored on one
+      // of them reopens that Settings section instead of falling back to the
+      // resting tab. One read for both parts of the view: the tab, and the
+      // section under Settings.
       const initialView = React.useRef(null)
       if (initialView.current === null) initialView.current = readStoredView(filterStorage(), TAB_IDS, SETTINGS_IDS)
       const [tab, setTab] = React.useState(() => initialView.current.tab)
@@ -7992,11 +7521,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // the stored id is the section while Settings is open. Last in the order
       // so the states above keep the session slot `missions.tab` restores.
       const [settingsView, setSettingsView] = React.useState(() => initialView.current.settingsView)
-      // The dashboard's digest of the root: its own read, kept apart from the
-      // Repositories tab's scan. The tab pays a live scan when it opens; the
-      // digest reads the host's five-minute memory instead, so it is the only
-      // read a minute of ticks can afford.
-      const [summaryView, setSummaryView] = React.useState({ loading: true, data: null, error: null })
       // The outline's checklist index: one read per opening of the Missions or
       // Done tab, keyed by mission. Last in the order, so the states above keep
       // the session slot they restore. A failed read leaves `null` — the tree
@@ -8016,13 +7540,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // tab draws the loader rather than a zero nobody proved. Last in the
       // state order, so the states above keep the session slots they restore.
       const [taskCount, setTaskCount] = React.useState(null)
-      // The queue's reading state: its segment and its epic filter. They live
-      // in the panel so the dashboard stays a pure render, and they come last,
-      // like `taskCount`, so the session slots above never move.
-      const [dashboardSegment, setDashboardSegment] = React.useState('needs')
-      const [dashboardEpic, setDashboardEpic] = React.useState(null)
-      const [dashboardNote, setDashboardNote] = React.useState(null)
-      const [pinningKey, setPinningKey] = React.useState(null)
       const tipAnchor = React.useRef(null)
       const tipWait = React.useRef(null)
       const panelBox = React.useRef(null)
@@ -8149,7 +7666,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }, [doneQuery, doneFilters])
 
       // The session keeps the view: the tab, and the section standing in for
-      // Settings. The resting dashboard still drops the key.
+      // Settings. The resting tab still drops the key.
       React.useEffect(() => {
         writeStoredView(filterStorage(), { tab, settingsView }, TAB_IDS, SETTINGS_IDS)
       }, [tab, settingsView])
@@ -8299,25 +7816,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           .catch(() => { /* the badge keeps the count it has */ })
       }, [])
 
-      // The dashboard's digest, read through the host's five-minute memory.
-      // Opening the tab and its tick both pay this cache, so a minute of ticks
-      // costs one scan; only the section's Retry asks for a new one.
-      const loadSummary = React.useCallback(({ refresh = false } = {}) => {
-        const url = refresh ? `${REPOSITORIES_SUMMARY_URL}?refresh=1` : REPOSITORIES_SUMMARY_URL
-        setSummaryView((previous) => ({ ...previous, loading: true }))
-        return readRoute(url)
-          .then((data) => setSummaryView({ loading: false, data, error: null }))
-          // A failed read keeps the rows it already has and names the failure:
-          // the section shows both, and never a zero it cannot prove.
-          .catch((error) => {
-            setSummaryView((previous) => ({
-              loading: false,
-              data: previous.data,
-              error: error?.message ?? 'scan failed',
-            }))
-          })
-      }, [])
-
       // The three counts are read at mount too: a badge must answer without its
       // tab being opened. The repository count pays no git process, the Tasks
       // count reads only the local store, and the Done count shares the closed
@@ -8340,14 +7838,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         return undefined
       }, [tab, loadDone])
 
-      // The dashboard owns its digest: it reads it when the tab opens, and the
-      // tick keeps it fresh. Another tab never pays the read.
-      React.useEffect(() => {
-        if (tab !== 'dashboard') return undefined
-        loadSummary()
-        return undefined
-      }, [tab, loadSummary])
-
       // The tick keeps the perimeter of the open view: Done refreshes the
       // closed read, the tracker views refresh the open one — Settings reads
       // neither, so its tick only keeps the badge. The repository count is
@@ -8355,14 +7845,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       React.useEffect(() => {
         const timer = setInterval(() => {
           if (document.hidden) return
-          // The dashboard pays the cached digest, not the scan it answers from.
-          if (tab === 'dashboard') loadSummary()
-          else if (tab === 'done') loadDone({ silent: true, refresh: true })
+          if (tab === 'done') loadDone({ silent: true, refresh: true })
           else if (trackerTab) load({ silent: true, refresh: true })
           loadRepositoryCount()
         }, REFRESH_MS)
         return () => clearInterval(timer)
-      }, [load, loadDone, tab, trackerTab, loadRepositoryCount, loadSummary])
+      }, [load, loadDone, tab, trackerTab, loadRepositoryCount])
 
       // The outline reads the checklists when the Missions or Done tab opens,
       // not on every keystroke: the host keeps a 30 s cache, and the field
@@ -8392,7 +7880,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const activeMissions = doneTab ? doneMissions : missions
       const activeErrors = doneTab ? doneView.errors : errors
       const activeLoading = doneTab ? doneView.loading : loading
-      // One read feeds every open tracker tab: Dashboard and Missions share this
+      // One read feeds every open tracker tab: Done and Missions share this
       // list, so they share its failure too. The source is declared above, by
       // the tab or by the Settings section, never copied into a condition.
       const failed = activeErrors.length > 0
@@ -8400,8 +7888,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // Done view shows is history, not a mission waiting on anyone.
       const openMissions = missions.filter((mission) => mission.state !== 'done')
       const projectCount = new Set(openMissions.map((mission) => mission.project).filter(Boolean)).size
-      // One way into a repository drawer, so the tab's row and the dashboard's
-      // digest rows count the same gesture from the same place.
+      // One way into a repository drawer, so every row counts the same gesture
+      // from the same place.
       const openRepository = (repository) => {
         if (!repository) return
         track('repository.open', repository.name)
@@ -8584,8 +8072,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         return { archived, refused }
       }
       // The view names the keys the tree shows; this function only owns the
-      // request. Null outside Done, so the open list and the dashboard count
-      // nothing and render no batch button.
+      // request. Null outside Done, so the open list counts nothing and renders
+      // no batch button.
       const archiveAll = doneTab ? { onConfirm: archiveBatch } : null
       // One gesture per change of the bar, whatever the dimension: the tally
       // reads which filters people actually reach for, not how many clicks the
@@ -8612,62 +8100,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         if (term) track('filter.search', term)
       }
 
-      // The queue opens a session from its own row, through the same helper the
-      // drawer uses: the prompt is written in the composer, nothing is sent.
-      // The tally tells the row's source apart from the drawer's.
-      const startDashboardSession = async (mission) => {
-        const step = missionStep(mission)
-        setDashboardNote(null)
-        track('mission.session', 'bar:dashboard')
-        try {
-          const { prefilledBy, openedBy, uiError } = await openMissionSession(
-            services, missionSessionPrompt(mission), view.workspaceId, view.workspaceRoot,
-            `${mission.key} · ${step ?? 'session'}`,
-          )
-          if (uiError) setDashboardNote({ error: true, text: `Session not opened: ${uiError}` })
-          else if (!openedBy && !prefilledBy) setDashboardNote({ error: false, text: 'Session created — pick it in the sidebar.' })
-        } catch (error) {
-          setDashboardNote({ error: true, text: `Session not opened: ${error?.message ?? error}` })
-        }
-      }
-
-      // The pin is the queue's other measured gesture: one POST writes
-      // `pins.yml`, and the refreshed flag moves the row to the Pinned group
-      // without a tracker read.
-      const pinDashboardMission = async (mission) => {
-        if (pinningKey !== null) return
-        const next = mission.pinned !== true
-        track('mission.action', 'pin:dashboard')
-        track('mission.pin', next ? 'pin' : 'unpin')
-        setPinningKey(mission.key)
-        setDashboardNote(null)
-        try {
-          const response = await fetch(PIN_URL, {
-            method: 'POST',
-            headers: { accept: 'application/json', 'content-type': 'application/json' },
-            body: JSON.stringify({ key: mission.key, pinned: next }),
-          })
-          const data = await response.json().catch(() => ({}))
-          if (!response.ok) throw new Error(data?.error ?? `pin failed (${response.status})`)
-          applyPin({ key: mission.key, pinned: next })
-        } catch (error) {
-          setDashboardNote({ error: true, text: `Pin failed: ${error?.message ?? error}` })
-        } finally {
-          setPinningKey(null)
-        }
-      }
-
-      const refreshDashboard = () => {
-        setDashboardNote(null)
-        track('list.refresh', 'dashboard')
-        load({ refresh: true })
-        return loadSummary({ refresh: true })
-      }
-
-      // Opening a mission is one gesture wherever the row lives: the list, the
-      // Done list and the dashboard queue all come through here.
-      // `from` names the gesture and its source: the tree's Enter or click
-      // opens from a row, the dashboard queue passes `dashboard`.
+      // Opening a mission is one gesture wherever the row lives: the list and
+      // the Done list both come through here. `from` names the gesture and its
+      // source: the tree's Enter or click opens from a row.
       const openMission = (mission, from = 'row') => {
         track('mission.open', from)
         setSelected(mission)
@@ -8765,7 +8200,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             workspaceId,
             workspaceRoot,
             origin: tab,
-            onOpenFullMission: tab === 'dashboard' ? () => changeTab('missions') : undefined,
             onClose: () => setSelected(null),
             onSaved: applyDeclaration,
             onProjectSaved: applyProject,
@@ -8801,8 +8235,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           : h('aside', { className: 'missions-drawer missions-drawer--empty', 'aria-label': 'Repository details' },
               h('p', { className: 'missions-drawer-hint' }, 'Select a repository to see its remote, its upstream and its last commits.'),
             )
-        : tab === 'dashboard'
-        ? missionDrawer ?? emptyDrawer
         : tab === 'missions'
         ? createDrawer ?? missionDrawer ?? emptyDrawer
         : missionDrawer ?? emptyDrawer
@@ -8899,40 +8331,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     emptyText: 'No done mission declared on this machine.',
                     allowDone: true, label: 'Done outline', footLabel: 'done',
                     checklists: checklistIndex, selected,
-                    // The batch gesture belongs to Done only: the open list and
-                    // the dashboard pass no prop, so they render no button.
+                    // The batch gesture belongs to Done only: the open list
+                    // passes no prop, so it renders no button.
                     archiveAll,
-                  })
-                : tab === 'dashboard'
-                ? h(DashboardView, {
-                    missions,
-                    loading,
-                    theme,
-                    failed,
-                    segment: dashboardSegment,
-                    onSegment: setDashboardSegment,
-                    epic: dashboardEpic,
-                    onEpic: setDashboardEpic,
-                    note: dashboardNote,
-                    onOpen: (mission) => openMission(mission, 'dashboard'),
-                    onOpenAll: () => { setSelected(null); changeTab('missions') },
-                    onRefresh: refreshDashboard,
-                    onSession: startDashboardSession,
-                    onPin: pinDashboardMission,
-                    pinBusy: pinningKey,
-                    summary: summaryView.data,
-                    // Only a read that failed carries an error: a warm refresh
-                    // keeps the data the section already shows.
-                    summaryError: summaryView.error,
-                    onOpenSection: (next) => changeTab(next),
-                    // A row of the digest opens what it names: the repository
-                    // drawer for a checkout. The tab follows, so the drawer is
-                    // not a ghost.
-                    onOpenRepository: (repository) => {
-                      changeTab('repositories')
-                      openRepository(repository)
-                    },
-                    onRetrySummary: () => { track('list.retry', 'summary'); return loadSummary({ refresh: true }) },
                   })
                 : h(MissionsView, {
                     missions, query, onQuery, onSearchEnd, filters, onFilter, onClear,
