@@ -486,7 +486,7 @@ test('native statuses stay a GitHub matter', async () => {
   await assert.rejects(() => loadProjects(jira), /native issue statuses exist on GitHub only/)
 })
 
-test('ready-for-prod reste un label, jamais un statut natif', async () => {
+test('ready-for-prod stays a label, never a native status', async () => {
   const file = await writeWorkspace([
     '  - id: cfg',
     '    reference: CFG',

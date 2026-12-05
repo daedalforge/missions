@@ -14,7 +14,7 @@
  * file is never overwritten without `--force`; a folder never is.
  *
  * Exit codes: 0 everything in place, 1 a link is missing or drifts, 2 usage or
- * manifeste invalide.
+ * invalid manifest.
  */
 import { existsSync } from 'node:fs'
 import { lstat, mkdir, readFile, readlink, rm, symlink } from 'node:fs/promises'
@@ -48,7 +48,7 @@ const USAGE = `Usage : node tools/link-config.mjs [--check | --apply] [--platfor
   -h, --help         shows this help`
 
 function die(message, code = 2) {
-  console.error(`erreur  ${message}`)
+  console.error(`error  ${message}`)
   if (code === 2) console.error(`\n${USAGE}`)
   process.exit(code)
 }
@@ -191,7 +191,7 @@ for (const link of links) {
     // A sandbox refusal (EPERM), a read-only home, a broken parent path: the
     // line is reported like any other out-of-place link, never a raw crash.
     failures += 1
-    console.log(`  erreur    ${show(link.target)} — ${error.message}`)
+    console.log(`  error    ${show(link.target)} — ${error.message}`)
   }
 }
 

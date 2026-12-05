@@ -5,15 +5,15 @@
  * On a board with a native status (`statuses:` in `projects.yml`), the state
  * is written through the `setIssueStatus` mutation, except `ready-for-prod`, which stays a
  * label set on the issue. The priority and the estimate live in the organization
- * fields (`fields:`) when the board declares them. The `blocked` label,
- * lui, reste un label : `gh issue edit <n> --add-label blocked`.
+ * fields (`fields:`) when the board declares them. The `blocked` label, for
+ * its part, stays a label: `gh issue edit <n> --add-label blocked`.
  *
- *   node tools/field.mjs <state|priority|points> <KEY> <valeur> [--projects <fichier>]
+ *   node tools/field.mjs <state|priority|points> <KEY> <value> [--projects <file>]
  *
  * The value is the canonical word for the state and the priority (`in-review`,
  * `high`), the size for the estimate (`point` of the workspace scale). The
- * tracker `map` owns the label name and the field options, the
- * commande l'affiche.
+ * tracker `map` owns the label name and the field options, the command
+ * shows them.
  *
  * Exit codes: 0 written, 1 refusal (board, key or unknown value), 2 usage.
  */
@@ -24,7 +24,7 @@ import { POINTS_SCALE } from '../lib/mission.js'
 import { loadProjects, readerFor, trackerForKey } from '../lib/projects.js'
 import { setField, setState } from '../lib/trackers/github.js'
 
-const USAGE = `Usage : node tools/field.mjs <state|priority|points> <KEY> <valeur> [--projects <fichier>]
+const USAGE = `Usage: node tools/field.mjs <state|priority|points> <KEY> <value> [--projects <file>]
 
   state     <KEY> <to-refine|ready|in-progress|in-review|ready-for-prod|done>
   priority  <KEY> <urgent|high|normal|low>
@@ -48,7 +48,7 @@ for (let index = 0; index < argv.length; index += 1) {
   if (arg === '--projects') {
     projectsFile = argv[index + 1] ?? null
     index += 1
-    if (!projectsFile) usage('--projects attend un fichier')
+    if (!projectsFile) usage('--projects expects a file')
     continue
   }
   if (arg === '--help' || arg === '-h') {

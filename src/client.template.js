@@ -116,14 +116,14 @@ window.__ModuleLoader__.load({
       /** Write into the composer through whichever surface actually answers. */
       const prefill = (binding) => {
         const session = binding?.session
-        const candidats = ['conversation', 'uiConversation', 'conversation.input']
-          .map((nom) => service(services, nom))
-          .map((valeur) => valeur?.input ?? valeur)
-          .filter((valeur) => valeur && typeof valeur.requestDraftInitialization === 'function')
+        const candidates = ['conversation', 'uiConversation', 'conversation.input']
+          .map((name) => service(services, name))
+          .map((value) => value?.input ?? value)
+          .filter((value) => value && typeof value.requestDraftInitialization === 'function')
 
-        for (const candidat of candidats) {
+        for (const candidate of candidates) {
           try {
-            candidat.requestDraftInitialization(binding, { prompt, whenDraftExists: 'replace' })
+            candidate.requestDraftInitialization(binding, { prompt, whenDraftExists: 'replace' })
             return 'conversation.input'
           } catch {
             // try the next surface
@@ -617,7 +617,7 @@ window.__ModuleLoader__.load({
 .wf-node { fill: var(--dsw-alias-bg-base, #fbfaf8); stroke: var(--dsw-alias-border-l2, rgba(0,0,0,.18)); stroke-width: 1; }
 .wf-node--step { cursor: pointer; }
 .wf-node--step:hover { stroke: var(--dsw-alias-label-primary, #1f1f1f); }
-.wf-node--etat { fill: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
+.wf-node--state { fill: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
 .wf-node--decision { cursor: pointer; stroke-width: 1.2; }
 .wf-node--decision:hover { stroke: var(--dsw-alias-label-primary, #1f1f1f); }
 .wf-node--selected { stroke: var(--dsw-alias-label-primary, #1f1f1f); stroke-width: 2; }
@@ -694,7 +694,7 @@ window.__ModuleLoader__.load({
 .missions-drawer-close { flex: none; padding: 0 2px; border: 0; background: none; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 20px; line-height: 1; cursor: pointer; }
 .wf-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .wf-form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08)); }
-/* Playbook: a rail of the parcours on the left, the open page on the right.
+/* Playbook: a rail of the path on the left, the open page on the right.
    Reading shows the host's rendered markdown; Write swaps in the source. */
 .pb-view { padding-top: 8px; }
 .pb-path-layout { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 4px; }
@@ -5206,7 +5206,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                   }),
                 )),
                 graph.boxes.map((box) => {
-                  const state = box.kind === 'etat'
+                  const state = box.kind === 'state'
                   const role = entry && box.id === entry.entry ? 'initial' : entry && (entry.exit ?? []).includes(box.id) ? 'terminal' : null
                   return h('g', {
                     key: box.id,

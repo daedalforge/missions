@@ -19,8 +19,8 @@ import {
 } from '../lib/config-links.js'
 
 /**
- * The machine configuration links: a manifest, a pure computation, a
- * pose.
+ * The machine configuration links: a manifest, a pure computation, an
+ * application.
  *
  * These tests read a manifest and test config files; the setting itself plays in a temporary `$HOME`, never in the
  * personal folder of whoever runs the suite.

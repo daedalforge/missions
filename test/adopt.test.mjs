@@ -36,10 +36,10 @@ const gitTest = (name, fn) => test(name, async (t) => {
 })
 
 /** A fresh repository, a commit on `branch`, and its folder. */
-async function depot(t, root, nom, branche = 'main') {
-  const dir = join(root, nom)
+async function repository(t, root, name, branch = 'main') {
+  const dir = join(root, name)
   await mkdir(dir, { recursive: true })
-  await git(dir, 'init', '-q', '-b', branche)
+  await git(dir, 'init', '-q', '-b', branch)
   await git(dir, 'config', 'user.email', 'test@example.com')
   await git(dir, 'config', 'user.name', 'test')
   await writeFile(join(dir, 'README.md'), 'one\n')
@@ -52,7 +52,7 @@ async function depot(t, root, nom, branche = 'main') {
 async function duo(t, { sale = null } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'missions-adopt-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const principal = await depot(t, root, 'repo')
+  const principal = await repository(t, root, 'repo')
   const worktree = join(root, 'repo-feat')
   await git(principal, 'worktree', 'add', '-q', '-b', 'feat/x', worktree)
   if (sale) await writeFile(join(sale === 'main' ? principal : worktree, 'README.md'), 'dirty\n')
@@ -134,7 +134,7 @@ gitTest('a main outside the root is refused, without writing', async (t) => {
   const ailleurs = await mkdtemp(join(tmpdir(), 'missions-ailleurs-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   t.after(() => rm(ailleurs, { recursive: true, force: true }))
-  const principal = await depot(t, ailleurs, 'repo')
+  const principal = await repository(t, ailleurs, 'repo')
   const worktree = join(root, 'repo-feat')
   await git(principal, 'worktree', 'add', '-q', '-b', 'feat/x', worktree)
 

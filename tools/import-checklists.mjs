@@ -114,7 +114,7 @@ function toRoot(dir) {
   return dir instanceof URL ? fileURLToPath(dir) : String(dir)
 }
 
-/** CLI : `node tools/import-checklists.mjs <ancien-dossier>…`. */
+/** Usage: `node tools/import-checklists.mjs <old-folder>…`. */
 async function main(argv) {
   const args = argv.slice(2)
   const from = args.shift()
