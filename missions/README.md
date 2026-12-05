@@ -1,29 +1,29 @@
-# La mission
+# The mission
 
-Une mission est un travail suivi par **un ticket de tracker**. Sa fiche, son
-état et son historique vivent dans le tracker ; le workspace ne garde que ce que
-le tracker ne sait pas porter : la branche de la mission et sa base.
+A mission is work tracked by **a tracker ticket**. Its brief, its state and its
+history live in the tracker; the workspace keeps only what the tracker cannot
+carry: the mission branch and its base.
 
-## Identité
+## Identity
 
-| Tracker | Forme | Exemple |
+| Tracker | Form | Example |
 |---|---|---|
-| Jira | `<RÉFÉRENCE>-<numéro>` | `EX-1541`, `EX-1207` |
-| GitHub | `<RÉFÉRENCE>-<numéro>` | `MIS-52` |
+| Jira | `<REFERENCE>-<number>` | `EX-1541`, `EX-1207` |
+| GitHub | `<REFERENCE>-<number>` | `MIS-52` |
 
-La clé est l'identifiant de travail, partout et sans exception : nom de branche,
-préfixe de commit, message de PR, liens entre tickets. On ne réinvente pas de
-numérotation locale. La référence est déclarée par le **tracker** dans
-[`projects.example.yml`](projects.example.yml), recopié localement en
-`projects.yml` (ignoré par git) ; sur GitHub, elle préfixe le numéro de
-l'issue, dont l'URL reste `…/issues/52`. Deux projets qui travaillent la même
-board partagent donc la même référence : c'est elle qui range une clé.
+The key is the work identifier, everywhere and without exception: branch name,
+commit prefix, PR message, links between tickets. Local numbering is not
+reinvented. The reference is declared by the **tracker** in
+[`projects.example.yml`](projects.example.yml), copied locally as
+`projects.yml` (ignored by git); on GitHub, it prefixes the issue number, whose
+URL remains `…/issues/52`. Two projects working the same board therefore share
+the same reference: it is what sorts a key.
 
-## Deux déclarations : le tracker et le projet
+## Two declarations: the tracker and the project
 
-Un **tracker** est ce qui se lit : une board Jira ou un dépôt GitHub. Un
-**projet** est ce qui se travaille : un clone sur le poste. Le fichier local
-`projects.yml` porte les deux sections, dans cet ordre.
+A **tracker** is what is read: a Jira board or a GitHub repository. A
+**project** is what is worked on: a clone on the machine. The local
+`projects.yml` file carries both sections, in that order.
 
 ```yaml
 trackers:
@@ -41,91 +41,90 @@ projects:
     repo: ~/projects/backend
 ```
 
-- Le tracker porte la `reference`, le bloc `jira` ou `github`, et la `map` qui
-  traduit le vocabulaire canonique. Il est lu **une seule fois**, même si
-  plusieurs projets le partagent.
-- Le projet porte le `repo` (obligatoire) et, pour Tolgee, ses `translations`.
-  Il ne porte **pas** de board : la clé de la mission désigne la board, le
-  `project` de son `mission.yml` désigne le dépôt.
-- Une `reference` est unique **entre trackers**, jamais entre projets : deux
-  projets peuvent la partager. Le panneau refuse deux trackers qui la
-  revendiquent.
-- L'identité d'une mission est le couple **(dépôt, clé)**. `SOC-1493` déclarée
-  par `clienthub` et par `backend` sont deux missions distinctes, avec deux
-  dossiers, deux branches et deux worktrees. La même clé deux fois dans le même
-  dépôt est une erreur, qui nomme les deux dossiers.
-- Un dossier `mission.yml` sans `project` reste **sans dépôt** : aucun projet
-  n'est choisi à sa place, même quand la board n'en déclare qu'un. Le volet
-  affiche « No repository » et n'ouvre pas de session avant le choix.
+- The tracker carries the `reference`, the `jira` or `github` block, and the
+  `map` that translates the canonical vocabulary. It is read **only once**, even
+  if several projects share it.
+- The project carries the `repo` (mandatory) and, for Tolgee, its `translations`.
+  It does **not** carry a board: the mission key designates the board, the
+  `project` of its `mission.yml` designates the repository.
+- A `reference` is unique **across trackers**, never between projects: two
+  projects can share it. The panel refuses two trackers that claim it.
+- A mission's identity is the pair **(repository, key)**. `SOC-1493` declared by
+  `clienthub` and by `backend` are two distinct missions, with two folders, two
+  branches and two worktrees. The same key twice in the same repository is an
+  error, which names the two folders.
+- A `mission.yml` folder without `project` remains **without repository**: no
+  project is chosen in its place, even when the board declares only one. The
+  pane shows "No repository" and does not open a session before the choice.
 
-`blocked`, `priority` et `points` n'ont besoin que de la clé : la board suffit
-et le dépôt n'est pas lu. Les routes qui touchent au checkout (`tolgee`,
-`local-close`, `archive`) reçoivent le `project` avec la clé et refusent sans
-lui avec `400 project is required` — jamais en choisissant un dépôt.
+`blocked`, `priority` and `points` only need the key: the board suffices and the
+repository is not read. The routes that touch the checkout (`tolgee`,
+`local-close`, `archive`) receive the `project` with the key and refuse without
+it with `400 project is required` — never by choosing a repository.
 
-### Migrer un ancien `projects.yml`
+### Migrating an old `projects.yml`
 
-L'ancien schéma gardait `reference`, `tracker` (le type), `github`/`jira` et
-`map` sur chaque projet. Le nouveau les déplace dans `trackers:` :
+The old schema kept `reference`, `tracker` (the type), `github`/`jira` and
+`map` on each project. The new one moves them into `trackers:`:
 
-1. recopiez le fichier local (il est ignoré par git) ;
-2. créez un tracker par board, avec sa `reference`, son type, ses accès et sa
-   `map` ;
-3. ne gardez sur chaque projet que `id`, `name`, `repo` et, le cas échéant,
-   `translations` ;
-4. déclarez le dépôt de chaque mission dans son `mission.yml` (`project:`),
-   quand il n'y est pas déjà.
+1. copy the local file (it is ignored by git);
+2. create a tracker per board, with its `reference`, its type, its accesses and
+   its `map`;
+3. keep on each project only `id`, `name`, `repo` and, where applicable,
+   `translations`;
+4. declare each mission's repository in its `mission.yml` (`project:`), when it
+   is not already there.
 
-Un fichier resté à l'ancien schéma est refusé avec un message qui nomme la
-section `trackers:` manquante, jamais par un panneau vide. Un projet qui garde
-`reference`, `map` ou `tracker` est refusé de la même façon, avec le dépôt et le
-champ en cause : la board vient de la clé de mission, jamais du dépôt.
+A file left on the old schema is refused with a message that names the missing
+`trackers:` section, never by an empty panel. A project that keeps `reference`,
+`map` or `tracker` is refused in the same way, with the repository and the field
+at fault: the board comes from the mission key, never from the repository.
 
-## États
+## States
 
-Six états, dans cet ordre : **à cadrer**, **prête**, **en cours**, **en review**,
-**prête à partir**, **terminée**. Ils sont décrits dans
-[`../workflows/README.md`](../workflows/README.md), qui porte aussi leur
-correspondance Jira et GitHub.
+Six states, in this order: **To refine**, **Ready**, **In progress**, **In review**,
+**Ready for prod**, **Done**. They are described in
+[`../workflows/README.md`](../workflows/README.md), which also carries their
+Jira and GitHub mapping.
 
-Un ticket ne saute pas d'état : chaque transition a une condition de sortie
-écrite dans la page de l'étape correspondante.
+A ticket does not skip a state: each transition has an exit condition written in
+the corresponding step page.
 
-Dans le panneau, les groupes sont rangés par attention — **en cours**, **en
-review**, **prête**, **à cadrer**, **prête à partir** — et non dans l'ordre du
-workflow ; le filtre de statut, lui, garde l'ordre du workflow.
+In the panel, the groups are sorted by attention — **In progress**, **In
+review**, **Ready**, **To refine**, **Ready for prod** — and not in workflow
+order; the status filter, for its part, keeps workflow order.
 
-## Où vit quoi
+## What lives where
 
-| Élément | Emplacement | Versionné ici |
+| Item | Location | Versioned here |
 |---|---|---|
-| Fiche de mission (titre, description, critères) | Tracker | Non |
-| État, assignation, commentaires | Tracker | Non |
-| Branche et base (déclarées) | `missions/<dossier>/mission.yml` | Non — local, ignoré par git |
-| Journal de mission (récit de la session) | `missions/<dossier>/journal.md` | Non — local, ignoré par git |
-| Checklist de mission (gestes à vérifier) | `missions/<dossier>/checklist.md` | Non — local, ignoré par git |
-| Dossier archivé | `missions/archives/<dossier>/` | Non — local, ignoré par git |
-| Branche et commits | Dépôt du projet | Selon le projet |
-| Preuves de closure | Commentaire du ticket | Non |
-| Méthode (ce document, workflows) | Ce dépôt | Oui |
+| Mission brief (title, description, criteria) | Tracker | No |
+| State, assignment, comments | Tracker | No |
+| Branch and base (declared) | `missions/<folder>/mission.yml` | No — local, ignored by git |
+| Mission journal (session narrative) | `missions/<folder>/journal.md` | No — local, ignored by git |
+| Mission checklist (actions to verify) | `missions/<folder>/checklist.md` | No — local, ignored by git |
+| Archived folder | `missions/archives/<folder>/` | No — local, ignored by git |
+| Branch and commits | Project repository | Depending on the project |
+| Closure evidence | Ticket comment | No |
+| Method (this document, workflows) | This repository | Yes |
 
-Sur GitHub, pas de board GitHub Projects : la liste des issues suffit. Une
-mission n'a pas de sous-ticket ; ce qui aurait été une sous-tâche est un critère
-d'acceptation ou une mission à part entière.
+On GitHub, no GitHub Projects board: the list of issues suffices. A mission has
+no sub-ticket; what would have been a sub-task is an acceptance criterion or a
+mission in its own right.
 
-## Branche et base
+## Branch and base
 
-Deux propriétés d'une mission n'existent ni sur GitHub ni sur Jira : la **branche
-de travail** et sa **branche de base**, celle d'où elle part et où revient sa PR
-(c'est ce qui permet de suivre l'arbre gitmachete et de viser la bonne branche).
-Elles sont **déclarées**, jamais déduites : le panneau les lit dans le dépôt et
-n'interroge ni git ni gitmachete. Tant qu'aucune branche n'est déclarée, il
-préremplit le champ avec le nom conventionnel — `<type>/<clé>` en minuscules,
-`fix/` pour un bug, `epic/` pour un epic, `feat/` sinon — mais ne l'enregistre
-pas : seule la valeur déclarée après Save fait foi.
+Two properties of a mission exist neither on GitHub nor on Jira: the **work
+branch** and its **base branch**, the one it starts from and where its PR
+returns (this is what makes it possible to follow the gitmachete tree and target
+the right branch). They are **declared**, never inferred: the panel reads them
+in the repository and queries neither git nor gitmachete. As long as no branch is
+declared, it pre-fills the field with the conventional name — `<type>/<key>` in
+lowercase, `fix/` for a bug, `epic/` for an epic, `feat/` otherwise — but does
+not save it: only the value declared after Save is authoritative.
 
-Chaque mission exécutable a **un dossier** sous `missions/`, avec un
-`mission.yml` :
+Each executable mission has **a folder** under `missions/`, with a
+`mission.yml`:
 
 ```yaml
 key: MIS-41
@@ -134,9 +133,8 @@ branch: feat/mis-41
 base: main
 ```
 
-Une mission découpée à la review déclare une **liste ordonnée de paires**,
-`branches:`, à la place de `branch`/`base` — les deux formes ne se mélangent
-pas :
+A mission split at review declares an **ordered list of pairs**, `branches:`, in
+place of `branch`/`base` — the two forms do not mix:
 
 ```yaml
 key: MIS-90
@@ -150,504 +148,491 @@ branches:
     base: fix/mis-90-p2
 ```
 
-La première paire donne la **base de mission** (`main` ci-dessus) : c'est elle
-que la closure lit comme base de référence, et chaque partie s'empile sur la
-précédente. La branche d'origine reste la dernière partie ; `mission.branch`
-et `mission.base` valent la première paire pour le code qui n'a pas besoin de
-la liste.
+The first pair gives the **mission base** (`main` above): it is the one closure
+reads as reference base, and each part stacks on the previous one. The original
+branch remains the last part; `mission.branch` and `mission.base` are the first
+pair for code that does not need the list.
 
-- **`key` fait foi** : c'est lui qui relie le fichier à la mission du tracker
-  (`MIS-52` ou clé Jira). Le nom du dossier est libre ; quand il manque, le
-  panneau le crée à partir de la clé en remplaçant les caractères non
-  alphanumériques par des tirets (`MIS-41`, `daedalforge-missions-41`). La
-  correspondance est exacte : après le passage à `MIS-n`, une déclaration
-  restée sur l'ancienne clé `daedalforge/missions#n` ne correspond plus à la
-  mission ; renommer `key` dans le fichier (le dossier peut garder son nom).
-- **`project` nomme le dépôt** : c'est l'id d'un projet de `projects.yml`. Il
-  est facultatif, mais sans lui la mission reste « sans dépôt » : aucun projet
-  n'est retenu à sa place. Deux dossiers peuvent déclarer la même clé dans deux
-  dépôts ; la même clé deux fois dans le même dépôt est une erreur, qui nomme
-  les deux dossiers.
-- **Pas de session sans les deux** : un dossier absent, ou un champ manquant,
-  laisse `branch`/`base` vides ; le volet de détail laisse alors les champs
-  vides et désactive « Start a session » plutôt que de supposer une branche.
-- **Une seule forme à la fois** : mélanger `branch`/`base` et `branches`, vider
-  la liste, répéter une branche, omettre `branch` ou `base` dans une paire, ou
-  écrire un champ inconnu est refusé en nommant le champ. Sauver une seule
-  paire sur un fichier qui en déclare plusieurs est refusé sans écrire : la
-  liste s'écrit par la route `POST missions/api/branches`, jamais à la main.
-- **Le volet suit la liste** : à plusieurs paires, il affiche les branches et
-  leurs bases (la première marquée « base de mission ») et masque les deux
-  champs ; à une paire, l'éditeur reste exactement celui d'avant, et une
-  sauvegarde qui ne porte pas `branches` retire la liste.
-- **Une erreur se voit** : champ inconnu, clé dupliquée entre deux dossiers,
-  YAML invalide ou valeur vide sont signalés dans le panneau, pas avalés. Le
-  volet peut réparer une valeur vide ou mal typée en l'enregistrant ; un champ
-  inconnu, lui, reste signalé et refuse la réécriture.
-- **Une déclaration sans mission affichée n'est pas une erreur** : une mission
-  fermée ou assignée à quelqu'un d'autre garde son dossier sans apparaître dans
-  le panneau.
-- **Le dossier se crée au framing**, quand la fiche est validée ; la branche
-  elle-même ne s'ouvre qu'à l'execution, depuis `base`.
+- **`key` is authoritative**: it is what links the file to the tracker mission
+  (`MIS-52` or Jira key). The folder name is free; when it is missing, the panel
+  creates it from the key by replacing non-alphanumeric characters with dashes
+  (`MIS-41`, `daedalforge-missions-41`). The match is exact: after the switch to
+  `MIS-n`, a declaration left on the old key `daedalforge/missions#n` no longer
+  matches the mission; rename `key` in the file (the folder can keep its name).
+- **`project` names the repository**: it is the id of a project in
+  `projects.yml`. It is optional, but without it the mission remains "without
+  repository": no project is retained in its place. Two folders can declare the
+  same key in two repositories; the same key twice in the same repository is an
+  error, which names the two folders.
+- **No session without both**: a missing folder, or a missing field, leaves
+  `branch`/`base` empty; the detail pane then leaves the fields empty and
+  disables "Start a session" rather than assuming a branch.
+- **Only one form at a time**: mixing `branch`/`base` and `branches`, emptying
+  the list, repeating a branch, omitting `branch` or `base` in a pair, or
+  writing an unknown field is refused by naming the field. Saving a single pair
+  on a file that declares several is refused without writing: the list is
+  written through the `POST missions/api/branches` route, never by hand.
+- **The pane follows the list**: with several pairs, it shows the branches and
+  their bases (the first marked "mission base") and hides the two fields; with
+  one pair, the editor remains exactly the one from before, and a save that
+  does not carry `branches` removes the list.
+- **An error is visible**: unknown field, duplicated key between two folders,
+  invalid YAML or empty value are reported in the panel, not swallowed. The
+  pane can repair an empty or badly typed value by saving it; an unknown field,
+  for its part, remains reported and refuses the rewrite.
+- **A declaration without a displayed mission is not an error**: a closed mission
+  or one assigned to someone else keeps its folder without appearing in the
+  panel.
+- **The folder is created at framing**, when the brief is validated; the branch
+  itself only opens at execution, from `base`.
 
-**Le worktree de la mission** : la branche ne s'ouvre jamais dans le clone.
-Chaque execution travaille dans `~/projects/<clone>-<CLÉ>` — un enfant direct
-de `~/projects`, dérivé du clone et de la clé — et le clone reste sur sa base,
-réservé aux tests manuels avant validation. Le panneau nomme ce chemin dans le
-prompt d'execution, dans celui des remontées de PR, dans celui de la session
-libre, dans celui de la validation et dans celui de la découpe ; `missions/<dossier>/` et `playbook/`
-restent dans le clone, que le panneau lit. Une mission découpée garde le même
-worktree : il reste sur la branche d'origine, qui est la dernière partie de la
-pile.
+**The mission worktree**: the branch never opens in the clone. Each execution
+works in `~/projects/<clone>-<KEY>` — a direct child of `~/projects`, derived
+from the clone and the key — and the clone stays on its base, reserved for
+manual tests before validation. The panel names this path in the execution
+prompt, in the PR feedback prompt, in the free session prompt, in the validation
+prompt and in the splitting prompt; `missions/<folder>/` and `playbook/` remain
+in the clone, which the panel reads. A split mission keeps the same worktree:
+it stays on the original branch, which is the last part of the stack.
 
-### Split une PR en plusieurs (review)
+### Splitting a PR into several (review)
 
-Une PR trop grosse pour la review peut être découpée en plusieurs PR empilées,
-mais **seulement à l'étape review** : le bouton « Split into several PRs » du
-volet, désactivé par le même blocker que la session, ouvre une session dédiée
-sur `splitSessionPrompt(mission)`. Il n'apparaît que pour une mission à une
-paire et disparaît une fois la liste déclarée.
+A PR too big for review can be split into several stacked PRs, but **only at the
+review step**: the pane's "Split into several PRs" button, disabled by the same
+blocker as the session, opens a dedicated session on
+`splitSessionPrompt(mission)`. It only appears for a mission with one pair and
+disappears once the list is declared.
 
-La session retrouve la PR de la branche, lit les commits depuis la base,
-propose les bornes et **attend une confirmation explicite** avant d'agir. Elle
-crée chaque partie au commit de coupe (`git branch <partie> <commit>`), sans
-commit nouveau et sans force-push : la partie 1 part de la base de mission, la
-partie k de la partie k-1, et la branche d'origine devient la dernière partie.
-Elle pousse les branches, ouvre une PR pour chaque partie précédente (la 1
-vers la base de mission, la k vers la k-1), puis retargete la PR d'origine sur
-la partie précédente — elle reste la PR de la dernière partie ; elle écrit la
-liste `branches:` **par la route** (`POST missions/api/branches`) et
-consigne la découpe au journal. Elle ne merge pas, ne ferme rien, ne pose aucun
-label, n'approuve pas et n'écrit pas sur `main` : le merge et la fermeture
-restent les gestes du requester.
+The session finds the branch's PR, reads the commits since the base, proposes
+the boundaries and **waits for an explicit confirmation** before acting. It
+creates each part at the cut commit (`git branch <part> <commit>`), with no new
+commit and no force-push: part 1 starts from the mission base, part k from part
+k-1, and the original branch becomes the last part. It pushes the branches,
+opens a PR for each previous part (the 1st to the mission base, the kth to the
+k-1), then retargets the original PR onto the previous part — it remains the
+last part's PR; it writes the `branches:` list **through the route**
+(`POST missions/api/branches`) and records the split in the journal. It does not
+merge, does not close anything, sets no label, does not approve and does not
+write on `main`: merge and closure remain the requester's actions.
 
-La review lit alors **chaque PR** ; `ready-for-prod` n'est posé que si chacune
-est validée, et un refus nomme celle qui manque. Les remontées de review
-rassemblent les remarques, corrigent la branche concernée sans rien publier,
-soumettent leur liste au requester et n'écrivent — commit, push, réponses —
-qu'après sa validation ; elles ne mergent pas et ne résolvent aucun fil.
+Review then reads **each PR**; `ready-for-prod` is set only if each one is
+validated, and a refusal names the one missing. Review feedback gathers the
+remarks, corrects the branch concerned without publishing anything, submits its
+list to the requester and writes — commit, push, answers — only after their
+validation; it does not merge and does not resolve any thread.
 
-### Valider une mission (de ready à la review)
+### Validating a mission (from ready to review)
 
-Le volet porte un bouton **Validate the mission** sur une mission **cadrée**,
-de `ready` à `in-review` (`ready`, `in-progress` ou `in-review`), d'une board
-GitHub ou Jira : le clic ouvre une session dédiée sur
-`validationSessionPrompt(mission)`, qui ne joue aucune étape et ne déplace pas
-le ticket. Le bouton n'apparaît qu'à cette fenêtre : ni avant (`to-refine`), ni
-après la review (`ready-for-prod`, `done`).
+The pane carries a **Validate the mission** button on a **framed** mission, from
+`ready` to `in-review` (`ready`, `in-progress` or `in-review`), from a GitHub or
+Jira board: the click opens a dedicated session on
+`validationSessionPrompt(mission)`, which plays no step and does not move the
+ticket. The button only appears at that window: neither before (`to-refine`) nor
+after review (`ready-for-prod`, `done`).
 
-La session relit **le ticket seul** — titre, métadonnées, description et
-commentaires — au CLI sur GitHub, par la route de l'hôte sur Jira, le jeton
-restant chez l'hôte. Rien d'autre n'est lu : ni fichier local (`mission.yml`,
-journal, checklist), ni dépôt, ni branche, ni PR ; aucune vérification
-technique, aucun code. Elle éprouve le besoin (le problème est-il réel, observé,
-pour qui, borné, non déjà couvert ?), juge sa cohérence avec lui-même (critères
-vérifiables, décisions nommées, état, labels, jalon et commentaires d'accord
-avec le corps) et présente la liste. Un ticket écrit autrement mais complet
-n'est pas un constat, un ticket qui se contredit en est un ; aucun constat ne
-porte sur la forme seule.
+The session rereads **the ticket alone** — title, metadata, description and
+comments — through the CLI on GitHub, through the host route on Jira, the token
+staying with the host. Nothing else is read: no local file (`mission.yml`,
+journal, checklist), no repository, no branch, no PR; no technical verification,
+no code. It tests the need (is the problem real, observed, for whom, bounded,
+not already covered?), judges its coherence with itself (verifiable criteria,
+named decisions, state, labels, milestone and agreement comments consistent with
+the body) and presents the list. A ticket written otherwise but complete is not
+a finding, a ticket that contradicts itself is one; no finding concerns form
+alone.
 
-La session présente une liste numérotée — un constat par ligne, avec sa nature,
-sa gravité, sa preuve (citation du ticket, métadonnée, commentaire), la
-correction proposée et le geste attendu — ou « aucun constat », preuves de
-lecture à l'appui, et **s'arrête**. Aucune ligne ne s'applique avant la
-validation explicite du requester, ligne par ligne : une ligne refusée reste
-dehors, la liste se re-présente avec ce qui reste. Après l'accord seulement, et
-pour les lignes validées seules, elle corrige le corps du ticket par le geste du
-tracker (`gh issue edit --body-file` sur GitHub,
-`/missions/api/ticket/body` sur Jira), le reste préservé — sur Jira, une
-correction ciblée par ligne validée, dans l'ADF —, et poste un commentaire daté
-qui enregistre la validation. Elle ne touche ni au code, ni à un commit, ni à un
-push, ni à une PR ; elle ne déplace ni le statut, ni les labels, ni la priorité,
-les points, le jalon ou l'assigné ; elle n'écrit ni journal ni checklist. La
-fusion et la fermeture restent les gestes du requester.
+The session presents a numbered list — one finding per line, with its nature,
+its severity, its evidence (quote from the ticket, metadata, comment), the
+proposed correction and the expected action — or "no finding", with reading
+evidence in support, and **stops**. No line is applied before the requester's
+explicit validation, line by line: a refused line stays out, the list presents
+itself again with what remains. Only after the agreement, and for the validated
+lines alone, does it correct the ticket body through the tracker's action
+(`gh issue edit --body-file` on GitHub, `/missions/api/ticket/body` on Jira), the
+rest preserved — on Jira, one targeted correction per validated line, in the ADF
+—, and post a dated comment that records the validation. It touches neither the
+code, nor a commit, nor a push, nor a PR; it moves neither the status, nor the
+labels, nor the priority, points, milestone or assignee; it writes neither
+journal nor checklist. Merge and closure remain the requester's actions.
 
-Sur Jira, la session lit le ticket par `/missions/api/ticket` et écrit par
-`/missions/api/ticket/body` et `/missions/api/ticket/comment` : le jeton reste
-chez l'hôte, la session ne le voit jamais. Une correction exige l'`updated` lu
-juste avant (409 si le ticket a changé) et un passage exact trouvé une seule
-fois (422 sinon) — jamais une réécriture complète.
+On Jira, the session reads the ticket through `/missions/api/ticket` and writes
+through `/missions/api/ticket/body` and `/missions/api/ticket/comment`: the
+token stays with the host, the session never sees it. A correction requires the
+`updated` read just before (409 if the ticket has changed) and an exact passage
+found only once (422 otherwise) — never a full rewrite.
 
-### Relire à l'aveugle (en review)
+### Blind review (in review)
 
-Le volet porte un bouton **Blind review** sur une mission **en review**
-(`in-review`), l'état où elle a une PR à relire : le clic ouvre une session
-dédiée sur `blindReviewPrompt(mission)`, qui ne joue aucune étape et ne déplace
-pas le ticket. Le bouton est absent avant (`to-refine`, `ready`, `in-progress`),
-après la review (`ready-for-prod`, `done`) et sur un état inconnu ; il reste rendu mais désarmé quand le verrou de session refuse (dépôt,
-branche ou base manquante, conflit d'états), avec le même message dans
-l'infobulle, `aria-describedby="missions-session-blocked"` et la note
-`Session blocked:` sous le volet.
+The pane carries a **Blind review** button on a **mission in review**
+(`in-review`), the state where it has a PR to reread: the click opens a dedicated
+session on `blindReviewPrompt(mission)`, which plays no step and does not move
+the ticket. The button is absent before (`to-refine`, `ready`, `in-progress`),
+after review (`ready-for-prod`, `done`) and on an unknown state; it remains
+rendered but disarmed when the session lock refuses (repository, branch or base
+missing, state conflict), with the same message in the tooltip,
+`aria-describedby="missions-session-blocked"` and the note `Session blocked:`
+under the pane.
 
-La session lit **le ticket au CLI**, retrouve la PR de la branche
-(`gh pr list --head <branche> --state all`), lit la PR et son diff
-(`gh pr view`, `gh pr diff`), les commits depuis la base
-(`git log --oneline <base>..<branche>`) et le worktree de mission, puis les pages
-qui portent les règles et les standards : `playbook/workspace.md` (les quatorze
-interdits et le standard global — titres de PR et messages de commit en
-anglais), `playbook/execution.md` (règles de code, de test et de commit, fiche
-du dépôt) et `playbook/<projet>.md` quand elle existe. La lecture est **à
-l'aveugle** : ni journal, ni checklist, ni historique de session avant le
-verdict — un contrat de prompt, pas une isolation technique. Chaque constat cite
-la règle violée avec sa page et sa section, sa gravité (`bloquant` / `majeur` /
-`mineur`), sa preuve et la correction proposée ; un constat sans règle citée
-n'est pas un constat, et « aucun constat » reste une réponse valable, preuves de
-lecture à l'appui.
+The session reads **the ticket through the CLI**, finds the branch's PR
+(`gh pr list --head <branch> --state all`), reads the PR and its diff
+(`gh pr view`, `gh pr diff`), the commits since the base
+(`git log --oneline <base>..<branch>`) and the mission worktree, then the pages
+that carry the rules and standards: `playbook/workspace.md` (the fourteen
+prohibitions and the global standard — PR titles and commit messages in
+English), `playbook/execution.md` (code, test and commit rules, repository
+brief) and `playbook/<project>.md` when it exists. The reading is **blind**: no
+journal, no checklist, no session history before the verdict — a prompt
+contract, not a technical isolation. Each finding cites the violated rule with
+its page and section, its severity (`blocking` / `major` / `minor`), its
+evidence and the proposed correction; a finding without a cited rule is not a
+finding, and "no finding" remains a valid answer, with reading evidence in
+support.
 
-Le verdict s'écrit **au journal et à la checklist seuls** — section
-`Review à l'aveugle — <date>`, bloc de preuves (verdict, PR et tête lue, pages
-lues, constats, contrôles exécutés) — : la session n'écrit ni code, ni commit,
-ni push, ni review ou commentaire de PR, ni corps ou commentaire de ticket, ni
-label, statut ou champ, elle ne merge pas et n'écrit pas sur `main`. Sans PR,
-elle le dit et s'arrête sans écrire ; sur une mission découpée, elle lit chaque
-PR de la pile ; si le worktree de mission manque ou n'est pas sur la branche,
-elle le dit et s'arrête sans écrire. Le bouton rejoue une lecture : il ne
-remplace ni la review `in-review`, qui constate la validation des collègues et
-pose `ready-for-prod`, ni l'execution, et ne pose aucun état.
+The verdict is written **to the journal and checklist only** — section
+`Blind review — <date>`, evidence block (verdict, PR and head read, pages read,
+findings, checks run) —: the session writes neither code, nor commit, nor push,
+nor review or PR comment, nor ticket body or comment, nor label, status or
+field, it does not merge and does not write on `main`. Without a PR, it says so
+and stops without writing; on a split mission, it reads each PR in the stack; if
+the mission worktree is missing or not on the branch, it says so and stops
+without writing. The button replays a reading: it replaces neither the
+`in-review` review, which records the colleagues' validation and sets
+`ready-for-prod`, nor execution, and sets no state.
 
-**Depuis le panneau** : le volet de détail se lit en trois onglets —
-**Details** (propriétés et champs ci-dessous), **Journal** et **Checklist** —
-et les actions restent en pied de volet, sous les onglets. Elles tiennent en une
-seule rangée d'icônes — ouvrir le ticket, valider la mission, vérifier les
-remontées d'une PR, relire le diff à l'aveugle, split la PR en plusieurs,
-démarrer une session libre, fermer le checkout local, archiver une mission
-terminée, démarrer la session de l'étape — et
-chaque bouton porte son nom dans
-une infobulle (`title`) comme dans
-son libellé accessible (`aria-label`) : l'icône se reconnaît au survol et au
-lecteur d'écran, et la rangée tient sur une ligne. Aucun geste ne fait
-exception, destructifs compris : **« Close the local checkout »** est l'icône qui
-ouvre la rangée, loin de la session primaire, et son premier clic l'arme — le
-dessin devient une coche, le bouton se remplit de la couleur danger et son nom
-devient « Confirm — close the local checkout » ; le second clic ferme, et la note
-sous le volet dit ce que le geste supprime.
-Journal et Checklist prennent la hauteur restante,
-du trait des onglets à la note de session ou à l'avertissement de blocage
-quand ils sont là, aux actions sinon : c'est leur contenu qui défile, pas le
-volet. Details garde le défilement du volet. L'onglet Details porte deux
-champs, « Branch » et
-« Base », et un bouton « Save ». L'enregistrement réutilise le dossier qui
-déclare déjà la clé, ou le crée (`missions/<nom dérivé de la clé>/`), et
-n'écrit que ce `mission.yml`. Le panneau n'édite ni la clé ni le nom du dossier ;
-pour une migration de clé, on modifie `key` dans le fichier. Un champ vidé
-disparaît du fichier.
+**From the panel**: the detail pane reads in three tabs — **Details**
+(properties and fields below), **Journal** and **Checklist** — and the actions
+remain in the pane footer, under the tabs. They fit in a single row of icons —
+open the ticket, validate the mission, check a PR's feedback, reread the diff
+blind, split the PR into several, start a free session, close the local
+checkout, archive a done mission, start the step's session — and each button
+carries its name in a tooltip (`title`) as in its accessible label
+(`aria-label`): the icon is recognizable on hover and to the screen reader, and
+the row fits on one line. No action is an exception, destructive ones included:
+**"Close the local checkout"** is the icon that opens the row, far from the
+primary session, and its first click arms it — the drawing becomes a check, the
+button fills with the danger color and its name becomes "Confirm — close the
+local checkout"; the second click closes, and the note under the pane says what
+the action deletes. Journal and Checklist take the remaining height, from the
+tabs' rule to the session note or the blocking warning when they are there, to
+the actions otherwise: it is their content that scrolls, not the pane. Details
+keeps the pane's scrolling. The Details tab carries two fields, "Branch" and
+"Base", and a "Save" button. Saving reuses the folder that already declares the
+key, or creates it (`missions/<name derived from the key>/`), and writes only
+that `mission.yml`. The panel edits neither the key nor the folder name; for a
+key migration, edit `key` in the file. An emptied field disappears from the
+file.
 
-La ligne **Priority** s'édite sur place : c'est un `<select>` natif des quatre
-mots du workflow. Choisir une valeur
-l'envoie aussitôt à la route de l'hôte (`POST missions/api/priority`), qui
-traduit le mot canonique avec la table du projet ; le panneau n'a pas de jeton
-et ne connaît jamais la valeur du tracker. L'affichage ne bouge qu'une fois le
-tracker d'accord : un refus laisse l'ancienne priorité en place et affiche
-l'erreur sous la ligne. Une mission sans priorité montre une option vide non
-sélectionnable, jamais un faux niveau.
+The **Priority** row is edited in place: it is a native `<select>` of the
+workflow's four words. Choosing a value sends it immediately to the host route
+(`POST missions/api/priority`), which translates the canonical word with the
+project's table; the panel has no token and never knows the tracker's value. The
+display only moves once the tracker agrees: a refusal leaves the old priority in
+place and shows the error under the row. A mission without priority shows an
+empty, non-selectable option, never a false level.
 
-La ligne **Points** se choisit dans l'échelle du panneau — `0.5, 1, 2, 3, 5,
-8, 13` — comme la priorité : le volet envoie `POST missions/api/points` avec la
-clé et la taille, l'hôte traduit la taille avec la table du projet, et le
-panneau n'a ni jeton ni valeur de tracker. La ligne ne bouge qu'une fois le
-tracker d'accord ; un refus laisse l'ancienne taille et affiche l'erreur sous la
-ligne. Une mission sans estimation montre une option vide « No points », non
-sélectionnable ; une taille hors échelle (`4`, héritée du tracker) reste
-offerte en fin de liste, sélectionnée. Choisir la taille déjà affichée n'écrit
-rien. Une clé inconnue, une taille hors échelle ou un projet dont la `map` ne
-déclare pas de forme native sont refusés avant le tracker, avec leur message.
-Poser les points remplace : le champ `Story point` porte un nombre, l'écrire
-écrase l'ancienne valeur sans laisser de trace.
+The **Points** row is chosen from the panel's scale — `0.5, 1, 2, 3, 5, 8,
+13` — like the priority: the pane sends `POST missions/api/points` with the key
+and the size, the host translates the size with the project's table, and the
+panel has neither token nor tracker value. The row only moves once the tracker
+agrees; a refusal leaves the old size and shows the error under the row. A
+mission without an estimate shows an empty "No points" option, non-selectable; a
+size outside the scale (`4`, inherited from the tracker) remains offered at the
+end of the list, selected. Choosing the size already displayed writes nothing.
+An unknown key, a size outside the scale or a project whose `map` does not
+declare a native form are refused before the tracker, with their message.
+Setting the points replaces: the `Story point` field carries a number, writing it
+overwrites the old value without leaving a trace.
 
-**Jamais versionné** : `missions/*/` est ignoré par git. Une déclaration reste
-locale au poste — elle n'est ni commitée, ni poussée, ni partagée. Un clone neuf
-part donc sans déclaration : on les repose depuis le panneau au premier framing.
-Le panneau n'écrit que ce fichier, le versionnement n'est pas son affaire.
+**Never versioned**: `missions/*/` is ignored by git. A declaration remains
+local to the machine — it is neither committed, nor pushed, nor shared. A fresh
+clone therefore starts without declarations: they are set again from the panel
+at the first framing. The panel writes only that file, versioning is not its
+business.
 
-### Fermer le checkout local
+### Closing the local checkout
 
-Quand la mission est en `ready-for-prod` et que sa PR est mergée, le volet
-propose **« Close the local checkout »**. C'est le seul geste du panneau qui
-supprime une branche ; il ne remplace ni le merge ni la fermeture du ticket,
-qui restent ceux du requester.
+When the mission is `ready-for-prod` and its PR is merged, the pane offers
+**"Close the local checkout"**. It is the only panel action that deletes a
+branch; it replaces neither the merge nor the ticket closure, which remain the
+requester's.
 
-- **Il vérifie avant d'agir.** L'hôte relit l'issue (encore en
-  `ready-for-prod`, sans conflit d'état) et les PR de la branche : il faut
-  une PR mergée vers la base déclarée, et un merge commit (ou la tête) ancêtre
-  de `origin/<base>`. Le projet squash-merchant, la branche locale n'est jamais
-  ancêtre de la base : la preuve part de `head.sha` de la PR, et
-  `git rev-list --first-parent <head.sha>..<branche>` doit être vide ou ne
-  contenir que des merges de synchronisation (autres parents sur
-  `origin/<base>`). Un `git fetch` précède la seconde vérification. Sans
-  preuve, rien n'est supprimé.
+- **It checks before acting.** The host rereads the issue (still
+  `ready-for-prod`, without state conflict) and the branch's PRs: there must be
+  a PR merged to the declared base, and a merge commit (or the head) ancestor of
+  `origin/<base>`. When the project squash-merges, the local branch is never an
+  ancestor of the base: the evidence starts from the PR's `head.sha`, and
+  `git rev-list --first-parent <head.sha>..<branch>` must be empty or contain
+  only synchronization merges (other parents on `origin/<base>`). A `git fetch`
+  precedes the second verification. Without evidence, nothing is deleted.
 
-  Pour une mission découpée, la preuve se fait **paire par paire** : chaque PR
-  doit être mergée vers la base de sa paire, et son merge commit ancêtre de
-  `origin/<base de mission>` (la base de la première paire). Un refus nomme la
-  paire (`MIS-90 (fix/mis-90-p2 sur fix/mis-90-p1): …`) et ne supprime rien.
-- **Deux temps.** Un premier clic annonce ce qui va disparaître, un second
-  envoie la clé. Le panneau n'envoie que `{ key }` : chemins, noms et gestes
-  sont décidés par l'hôte.
-- **Ce qu'il fait.** `git worktree remove` (jamais `--force`, un worktree sale
-  refuse) ; le clone passe sur la base par `checkout` puis
-  `merge --ff-only origin/<base>` ; `git branch -D` sur chaque branche de la
-  liste ; les lignes sont retirées de `.git/machete` à la main, en une seule
-  réécriture (enfants remontés, annotations conservées, aucun processus
-  `git machete`) ; une section `## <date> — Closure` est ajoutée au journal,
-  avec une ligne `- PR :` et une ligne `- Branche :` par paire.
-- **Ce qu'il ne fait pas.** Aucun écrit tracker, aucune branche distante, aucun
-  `main` touché. Chaque refus (pas de clone, état, PR, base, commit, worktree
-  sale, commit local non livré) est un 409 et un message, sans suppression
-  partielle.
+  For a split mission, the evidence is done **pair by pair**: each PR must be
+  merged to its pair's base, and its merge commit an ancestor of
+  `origin/<mission base>` (the base of the first pair). A refusal names the pair
+  (`MIS-90 (fix/mis-90-p2 on fix/mis-90-p1): …`) and deletes nothing.
+- **Two steps.** A first click announces what will disappear, a second sends
+  the key. The panel sends only `{ key }`: paths, names and actions are decided
+  by the host.
+- **What it does.** `git worktree remove` (never `--force`, a dirty worktree
+  refuses); the clone switches to the base through `checkout` then
+  `merge --ff-only origin/<base>`; `git branch -D` on each branch in the list;
+  the lines are removed from `.git/machete` by hand, in a single rewrite
+  (children lifted, annotations kept, no `git machete` process); a section
+  `## <date> — Closure` is added to the journal, with a `- PR:` line and a
+  `- Branch:` line per pair.
+- **What it does not do.** No tracker write, no remote branch, no `main`
+  touched. Each refusal (no clone, state, PR, base, commit, dirty worktree,
+  undelivered local commit) is a 409 and a message, without partial deletion.
 
-### Archiver une mission
+### Archiving a mission
 
-Une mission `done` peut être rangée depuis le volet, onglet **Done** :
-l'icône **« Archive »**, en tête de la rangée du pied, déplace son dossier sous
-`missions/archives/<dossier>/`. Comme la closure locale, elle se confirme en
-deux clics : le premier l'arme — coche, fond plein, nom « Confirm — archive the
-mission » — le second envoie. Sous le pied, la note d'une mission `done` nomme
-ce geste (« This mission is done: no session. Archive moves the folder to
-missions/archives. ») au lieu de la phrase de blocage de session : sur une
-mission fermée, l'archive est la seule action possible, et la note doit dire
-laquelle. Le clic qui confirme se compte (`mission.archive` dans le relevé).
+A `done` mission can be filed from the pane, **Done** tab: the **"Archive"**
+icon, at the head of the footer row, moves its folder under
+`missions/archives/<folder>/`. Like the local closure, it is confirmed in two
+clicks: the first arms it — check, solid background, name "Confirm — archive the
+mission" — the second sends. Under the footer, the note of a `done` mission
+names this action ("This mission is done: no session. Archive moves the folder
+to missions/archives.") instead of the session blocking sentence: on a closed
+mission, archive is the only possible action, and the note must say which. The
+confirming click is counted (`mission.archive` in the usage report).
 
-**Archiver en lot.** La barre de la liste Done porte le même geste sur toutes
-les lignes affichées : « Archive N missions », N étant `filtered` — recherche
-et filtres compris, jamais une mission qu'un filtre écarte. Le premier clic
-arme et dit la destination (`missions/archives/`), le second envoie une seule
-requête `POST archive-batch` avec les clés rendues. L'armement porte la
-signature de ces clés : un filtre changé, une recherche vidée ou une relecture
-silencieuse entre les deux clics font du clic suivant un nouvel armement,
-jamais une confirmation à l'aveugle. L'hôte relit une fois la preuve `done` par
-projet, puis déplace les dossiers un à un ; un refus ne défait pas les autres
-et se dit (« Archived 2 of 3; 1 refused: MIS-… »), les lignes refusées restent
-en place, un échec de la route ne retire rien. Le lot se compte au clic
-confirmé (`mission.archive.batch`, détail = nombre de clés). Comme l'archive
-simple, il ne touche ni le tracker ni `main`.
+**Archive in batch.** The Done list bar carries the same action on all displayed
+rows: "Archive N missions", N being `filtered` — search and filters included,
+never a mission that a filter excludes. The first click arms and says the
+destination (`missions/archives/`), the second sends a single `POST archive-batch`
+request with the returned keys. The arming carries the signature of these keys: a
+changed filter, a cleared search or a silent reread between the two clicks turn
+the next click into a new arming, never a blind confirmation. The host rereads
+the `done` evidence once per project, then moves the folders one by one; a
+refusal does not undo the others and is reported ("Archived 2 of 3; 1 refused:
+MIS-…"), refused rows stay in place, a route failure removes nothing. The batch
+is counted on the confirmed click (`mission.archive.batch`, detail = number of
+keys). Like the simple archive, it touches neither the tracker nor `main`.
 
-- **Ce qu'il déplace.** Le dossier entier, avec son nom, son `mission.yml`, son
-  journal et sa checklist. Rien n'est supprimé, rien n'est réécrit.
-- **Ce qu'il vérifie.** L'hôte relit l'issue fermée dans le tracker et refuse
-  (409) tout dossier absent, dont la mission n'est plus `done`, ou dont
-  l'archive du même nom contient un fichier différent. Le panneau n'envoie que
-  `{ key }` ; le second clic confirme.
-- **Une clé re-déclarée.** Une clé archivée peut être redéclarée plus tard
-  (même ticket, nouveau dossier) : le dossier neuf se range dans l'archive
-  existante au lieu d'être refusé. Un fichier que l'archive tient déjà, octet
-  pour octet, est le même fichier — il n'est pas dupliqué — ; un fichier qui
-  diffère refuse le geste avec son nom (`missions/archives/<dossier> already
-  exists: journal.md differs`) et rien n'a bougé. Un dossier d'archive qui
-  n'est pas un dossier est refusé de même.
-- **Ce qu'il ne fait pas.** Aucun écrit tracker, aucune branche, aucun commit,
-  aucun `main` touché. Le geste ne remplace ni le merge ni la fermeture.
-- **Après.** Le dossier n'étant plus sous `missions/`, la mission quitte
-  l'onglet Done. Pour la ressortir, `mv missions/archives/<dossier> missions/`.
+- **What it moves.** The whole folder, with its name, its `mission.yml`, its
+  journal and its checklist. Nothing is deleted, nothing is rewritten.
+- **What it checks.** The host rereads the closed issue in the tracker and
+  refuses (409) any missing folder, any whose mission is no longer `done`, or
+  any whose same-named archive contains a different file. The panel sends only
+  `{ key }`; the second click confirms.
+- **A re-declared key.** An archived key can be re-declared later (same ticket,
+  new folder): the new folder is filed into the existing archive instead of
+  being refused. A file the archive already holds, byte for byte, is the same
+  file — it is not duplicated —; a file that differs refuses the action with its
+  name (`missions/archives/<folder> already exists: journal.md differs`) and
+  nothing has moved. An archive folder that is not a folder is refused in the
+  same way.
+- **What it does not do.** No tracker write, no branch, no commit, no `main`
+  touched. The action replaces neither the merge nor the closure.
+- **After.** The folder no longer being under `missions/`, the mission leaves
+  the Done tab. To bring it back out, `mv missions/archives/<folder> missions/`.
 
-## Journal de mission
+## Mission journal
 
-Chaque mission tient son récit dans `missions/<dossier>/journal.md`, à côté de
-`mission.yml` : ce que la session a lu, décidé et prouvé — pas ce qu'elle a
-l'intention de faire.
+Each mission keeps its narrative in `missions/<folder>/journal.md`, next to
+`mission.yml`: what the session read, decided and proved — not what it intends
+to do.
 
-- **Il ne remplace pas la fiche.** L'état, les décisions opposables et les
-  preuves de closure restent dans le ticket. Le journal est le carnet de bord
-  local ; un clone neuf ne le porte pas.
-- **Forme.** Un titre `# Journal — <clé>`, puis une section par étape :
-  `## <date> — Framing`, `— Execution`, `— Review`, `— Closure`. On ajoute, on ne
-  réécrit pas.
-- **Quand.** Ouvert au framing (demande verbatim, lectures, état relevé,
-  hypothèses, points ouverts, plan), puis complété à chaque étape : changements
-  et preuves à l'execution, décision et critères vérifiés à la review, merge et
-  suites à la closure.
-- **Qui.** L'agent de la session écrit ; le panneau lit. Le volet l'affiche
-  dans l'onglet **Journal**, en texte, avec sa date, sur la hauteur restante
-  du volet, et ne le modifie pas.
-- **Jamais versionné.** `missions/*/` reste ignoré par git, comme
-  `mission.yml` : le journal ne se commit pas et ne se partage pas.
+- **It does not replace the brief.** The state, the binding decisions and the
+  closure evidence remain in the ticket. The journal is the local logbook; a
+  fresh clone does not carry it.
+- **Form.** A title `# Journal — <key>`, then one section per step:
+  `## <date> — Framing`, `— Execution`, `— Review`, `— Closure`. One adds, one
+  does not rewrite.
+- **When.** Opened at framing (verbatim request, readings, observed state,
+  hypotheses, open points, plan), then completed at each step: changes and
+  evidence at execution, decision and verified criteria at review, merge and
+  follow-ups at closure.
+- **Who.** The session agent writes; the panel reads. The pane shows it in the
+  **Journal** tab, as text, with its date, on the pane's remaining height, and
+  does not modify it.
+- **Never versioned.** `missions/*/` remains ignored by git, like
+  `mission.yml`: the journal is not committed and not shared.
 
-## Checklist de mission
+## Mission checklist
 
-Chaque mission tient sa feuille de vérification dans
-`missions/<dossier>/checklist.md`, à côté de `mission.yml` : les gestes concrets
-à exécuter et leur preuve, cochés au fil de l'execution. Elle ne remplace pas
-les critères d'acceptation, qui restent dans le ticket ; elle dit comment on les
-vérifie.
+Each mission keeps its verification sheet in
+`missions/<folder>/checklist.md`, next to `mission.yml`: the concrete actions to
+run and their evidence, checked as execution proceeds. It does not replace the
+acceptance criteria, which remain in the ticket; it says how they are verified.
 
-- **Forme.** Du markdown : un titre `# Checklist — <clé>`, puis une section par
-  étape ou par thème (`## Framing`, `## Execution`…), et un geste par case :
-  `- [ ]` à faire, `- [x]` fait, la preuve sur la même ligne
-  (`— *test* : npm test`, `— *relevé* : …`). Le marqueur `- [~]` de l'ancien
-  système reste lu comme « non exercé ». Les checklists reprises de l'ancien
-  système gardent leur titre d'origine (`# Checklist manuelle — SLV-114`) : la
-  forme ci-dessus est celle des checklists écrites par l'agent au framing.
-- **Quand.** Ouverte au framing avec les gestes du plan, cochée à l'execution au
-  fur et à mesure, review avec les preuves de la PR, soldée à la closure : une
-  case restée ouverte est une suite nommée, pas un oubli.
-- **Qui.** L'agent écrit, le panneau lit : le volet l'affiche dans l'onglet
-  **Checklist** — compteur `cochées/total`, sections et cases, sur la hauteur
-  restante du volet — sans jamais modifier le fichier.
-- **Ce n'est pas une preuve.** Les preuves opposables vivent dans le ticket et
-  la PR ; la checklist est le carnet de vérification local de la session.
-- **Jamais versionné.** `missions/*/` reste ignoré par git, comme `mission.yml`
-  et le journal : la checklist ne se commit pas et ne se partage pas.
+- **Form.** Markdown: a title `# Checklist — <key>`, then one section per step
+  or per theme (`## Framing`, `## Execution`…), and one action per checkbox:
+  `- [ ]` to do, `- [x]` done, the evidence on the same line
+  (`— *test*: npm test`, `— *reading*: …`). The `- [~]` marker of the old system
+  remains read as "not exercised". Checklists taken over from the old system
+  keep their original title (`# Manual checklist — SLV-114`): the form above is
+  that of the checklists written by the agent at framing.
+- **When.** Opened at framing with the plan's actions, checked at execution as
+  you go, review with the PR's evidence, settled at closure: a checkbox left
+  open is a named follow-up, not an oversight.
+- **Who.** The agent writes, the panel reads: the pane shows it in the
+  **Checklist** tab — counter `checked/total`, sections and checkboxes, on the
+  pane's remaining height — without ever modifying the file.
+- **It is not evidence.** Binding evidence lives in the ticket and the PR; the
+  checklist is the session's local verification logbook.
+- **Never versioned.** `missions/*/` remains ignored by git, like `mission.yml`
+  and the journal: the checklist is not committed and not shared.
 
-## La board vient de la clé, le dépôt de la mission
+## The board comes from the key, the repository from the mission
 
-`projects.yml` déclare deux choses séparées : les **trackers** (les boards :
-référence, accès, `map`) et les **projets** (les dépôts du poste : `repo`,
-`translations`). Le template versionné est
+`projects.yml` declares two separate things: the **trackers** (the boards:
+reference, access, `map`) and the **projects** (the machine's repositories:
+`repo`, `translations`). The versioned template is
 [`projects.example.yml`](projects.example.yml).
 
-La board d'une mission vient de sa clé : c'est la référence du tracker qui la
-préfixe, la plus longue d'abord. Aucun dépôt ne porte de board, et un dépôt peut
-travailler des missions de plusieurs boards.
+A mission's board comes from its key: it is the tracker reference that prefixes
+it, the longest first. No repository carries a board, and a repository can work
+missions from several boards.
 
-Le dépôt d'une mission se déclare dans son `mission.yml` (`project:`, l'id d'un
-projet). C'est lui qui décide de tout ce qui touche au travail : le clone d'où
-part le worktree `~/projects/<clone>-<CLÉ>`, le prompt de session, la PR, la
-vérification Tolgee. Changer le `project` d'une mission change donc de dépôt,
-pas de board. À la création, le panneau demande les deux : la board (Project)
-qui reçoit l'issue, et le dépôt (Repository) qui la travaillera ; le
-`mission.yml` du dossier est écrit dans la foulée. Tant qu'aucun dépôt n'est
-déclaré, « No repository » s'affiche et « Start a session » reste fermé.
+A mission's repository is declared in its `mission.yml` (`project:`, the id of a
+project). It is what decides everything that touches the work: the clone the
+worktree `~/projects/<clone>-<KEY>` starts from, the session prompt, the PR, the
+Tolgee verification. Changing a mission's `project` therefore changes
+repository, not board. At creation, the panel asks for both: the board (Project)
+that receives the issue, and the repository (Repository) that will work it; the
+folder's `mission.yml` is written right after. As long as no repository is
+declared, "No repository" is shown and "Start a session" remains closed.
 
 ## Template
 
-La fiche d'une mission se crée dans le tracker à partir de
-[`mission-template.md`](mission-template.md). Les sections sont les mêmes pour
-Jira et GitHub ; seuls les champs natifs de l'tool (statut, assigné, sprint)
-diffèrent et ne sont pas dupliqués dans la description. La section
-`## Estimation` ne recopie pas le calcul : elle dit la taille retenue, celle que
-le tracker porte déjà.
+A mission's brief is created in the tracker from
+[`mission-template.md`](mission-template.md). The sections are the same for Jira
+and GitHub; only the tool's native fields (status, assignee, sprint) differ and
+are not duplicated in the description. The `## Estimation` section does not copy
+the calculation: it states the retained size, the one the tracker already
+carries.
 
 ## Epics
 
-Un epic groupe des missions autour d'un même objectif. Ce n'est pas une mission :
-il ne suit pas le parcours framing → review, il ne porte ni branche ni PR, et il
-n'occupe pas de ticket.
+An epic groups missions around the same objective. It is not a mission: it does
+not follow the framing → review path, it carries neither branch nor PR, and it
+does not occupy a ticket.
 
-| Tracker | Forme de l'epic |
+| Tracker | Epic form |
 |---|---|
-| GitHub | **milestone** ; la mission y est rattachée par le champ `milestone` |
-| Jira | epic natif ; la mission y est rattachée par le lien d'epic |
+| GitHub | **milestone**; the mission is attached to it by the `milestone` field |
+| Jira | native epic; the mission is attached to it by the epic link |
 
-Une mission appartient à **un seul** epic. Un epic se décrit par un titre et une
-courte description, se ferme quand toutes ses missions sont terminées, et naît
-avec au moins une mission. La date d'échéance du milestone reste vide tant qu'il
-n'y a pas d'engagement de date : un epic est thématique, pas calendaire.
+A mission belongs to **one single** epic. An epic is described by a title and a
+short description, closes when all its missions are done, and is born with at
+least one mission. The milestone's due date remains empty as long as there is no
+date commitment: an epic is thematic, not calendar-based.
 
-## Champs GitHub
+## GitHub fields
 
-Une issue porte **un type** natif, **un état** porté par son statut natif, et
-**un label** pour le sixième état. Le type dit la nature du travail — `Bug` ou
-`Feature` sur GitHub, `Bug`, `Story` ou `Task` sur Jira —, l'état dit où en est
-la mission. Les deux sont indépendants : une story peut être en review, un bug
-peut être prêt.
+An issue carries **one type** native, **one state** carried by its native
+status, and **one label** for the sixth state. The type says the nature of the
+work — `Bug` or `Feature` on GitHub, `Bug`, `Story` or `Task` on Jira —, the
+state says where the mission stands. The two are independent: a story can be in
+review, a bug can be ready.
 
-| Statut ou label | Rôle |
+| Status or label | Role |
 |---|---|
-| statut `Backlog` | framing non fait ou à refaire |
-| statut `Todo` | framing validé, prête à exécuter |
-| statut `In progress` | branche ouverte, execution en cours |
-| statut `In review` | PR ouverte, en attente de review |
-| label `ready-for-prod` | review faite, en attente de livraison |
-| statut `Done` (ou issue fermée) | terminée |
-| `Priority` = `Urgent` · `High` · `Medium` · `Low` | priorité, une seule par issue |
-| `Story point` = `0.5` · `1` · `2` · `3` · `5` · `8` · `13` | story points, une seule valeur par issue |
-| label `blocked` | mission bloquée : la raison est en commentaire de l'issue |
+| status `Backlog` | framing not done or to redo |
+| status `Todo` | framing validated, ready to execute |
+| status `In progress` | branch open, execution in progress |
+| status `In review` | PR open, awaiting review |
+| label `ready-for-prod` | review done, awaiting delivery |
+| status `Done` (or issue closed) | done |
+| `Priority` = `Urgent` · `High` · `Medium` · `Low` | priority, one per issue |
+| `Story point` = `0.5` · `1` · `2` · `3` · `5` · `8` · `13` | story points, one value per issue |
+| label `blocked` | blocked mission: the reason is in an issue comment |
 
-Le statut natif est celui de l'issue : GitHub le fait avancer lui-même —
-assignation → `Todo`, PR liée → `In review`, fermeture → `Done` —, et le panneau
-ne le combat pas. Les cinq états de parcours y sont déclarés par le bloc
-`statuses` du tracker dans `projects.yml`. GitHub n'a pas de statut « prête à
-partir » : ce sixième état reste le label `ready-for-prod`, qui prime sur le
-statut à la lecture et se retire à toute autre transition. La priorité et
-l'estimation sont des champs d'organisation propres à l'organisation, partagés
-par ses dépôts ; le bloc `fields` les nomme et la `map` nomme leurs options. Le
-panneau les écrit par ses routes ; une session les écrit par
-`node tools/field.mjs` (`state`, `priority`, `points`). Une issue porte **un
-seul** statut natif et **un seul** type : le choix unique rend deux états
-simultanés impossibles — l'ancien conflit de libellés n'existe plus. Fermer
-l'issue est l'état terminé, comme le statut `Done` ; `Not planned` et
-`Duplicate` ferment aussi la mission. Un blocage se dit par le label `blocked`
-**et** sa raison en commentaire : le label dit qu'on est bloqué, le commentaire
-dit pourquoi et par quoi. `blocked` n'est pas un état — il ne remplace jamais
-l'état en cours, et une mission bloquée garde son état — il n'empêche pas non
-plus de démarrer une session : il informe. Le retirer, c'est débloquer, et cela
-ne poste rien d'autre. L'epic n'est pas un label : c'est un milestone.
+The native status is the issue's: GitHub advances it itself — assignment →
+`Todo`, linked PR → `In review`, closure → `Done` —, and the panel does not
+fight it. The five path states are declared there by the tracker's `statuses`
+block in `projects.yml`. GitHub has no "ready for prod" status: this sixth state
+remains the `ready-for-prod` label, which takes precedence over the status when
+reading and is removed on any other transition. Priority and estimate are
+organization fields specific to the organization, shared by its repositories;
+the `fields` block names them and the `map` names their options. The panel writes
+them through its routes; a session writes them through `node tools/field.mjs`
+(`state`, `priority`, `points`). An issue carries **one single** native status
+and **one single** type: the single choice makes two simultaneous states
+impossible — the old label conflict no longer exists. Closing the issue is the
+done state, like the `Done` status; `Not planned` and `Duplicate` also close the
+mission. A blockage is stated by the `blocked` label **and** its reason in a
+comment: the label says one is blocked, the comment says why and by what.
+`blocked` is not a state — it never replaces the current state, and a blocked
+mission keeps its state — it does not prevent starting a session either: it
+informs. Removing it means unblocking, and posts nothing else. The epic is not a
+label: it is a milestone.
 
 
-## Lecture
+## Reading
 
-Le panneau lit **une board par tracker**, pas une board par projet. Deux
-projets qui pointent sur le même tracker partagent donc une seule lecture : la
-liste ne duplique aucune clé, et chaque ligne est ensuite attribuée au projet
-que son dossier déclare.
+The panel reads **one board per tracker**, not one board per project. Two
+projects that point to the same tracker therefore share a single read: the list
+does not duplicate any key, and each row is then assigned to the project its
+folder declares.
 
-- **Indépendance.** Un jeton absent, un quota épuisé, une panne réseau ou des
-  droits insuffisants d'un côté ne suspendent pas la lecture des autres
-  trackers ; l'erreur s'affiche pour le tracker concerné, les autres restent
-  lisibles.
-- **Aucune hypothèse partagée.** Deux trackers ne partagent ni vocabulaire, ni
-  pagination, ni cadence de lecture. Ce qui vaut pour l'un n'est pas supposé
-  pour l'autre.
-- **Identité complète.** Une mission affichée porte toujours son projet et sa
-  clé (`MIS-52`, `EX-1234`). Deux clés identiques dans deux projets restent deux
-  missions distinctes ; une clé que nul dossier ne déclare s'affiche **sans
-  projet** et garde ses gestes de lecture.
-- **Lecture seule.** Lire un tracker ne modifie rien : ni le tracker, ni le
-  dépôt, ni un fichier local.
-- **Mes missions seulement.** Chaque lecture est filtrée sur le compte qui
-  interroge : l'assigné courant sur GitHub, `assignee = currentUser()` en JQL
-  côté Jira. Le compte *à interroger* n'est jamais écrit dans `projects.yml` :
-  il vient du jeton qui parle au tracker. Seule l'adresse qui authentifie ce
-  jeton y figure (`jira.email`), quand le tracker l'exige — le jeton, lui, reste
-  hors du dépôt.
+- **Independence.** A missing token, an exhausted quota, a network failure or
+  insufficient rights on one side do not suspend the reading of the other
+  trackers; the error is shown for the tracker concerned, the others remain
+  readable.
+- **No shared assumption.** Two trackers share neither vocabulary, nor
+  pagination, nor reading cadence. What holds for one is not assumed for the
+  other.
+- **Complete identity.** A displayed mission always carries its project and its
+  key (`MIS-52`, `EX-1234`). Two identical keys in two projects remain two
+  distinct missions; a key that no folder declares is shown **without project**
+  and keeps its reading actions.
+- **Read-only.** Reading a tracker modifies nothing: neither the tracker, nor
+  the repository, nor a local file.
+- **My missions only.** Each read is filtered on the account that queries: the
+  current assignee on GitHub, `assignee = currentUser()` in JQL on the Jira side.
+  The account *to query* is never written in `projects.yml`: it comes from the
+  token that talks to the tracker. Only the address that authenticates this
+  token appears there (`jira.email`), when the tracker requires it — the token
+  itself stays outside the repository.
 
-## Correspondance avec le tracker
+## Mapping to the tracker
 
-Le workspace a un **vocabulaire canonique**, le même partout : états `to-refine`,
-`ready`, `in-progress`, `in-review`, `ready-for-prod`, `done`, types `bug`,
-`story`. Les documents,
-les branches et les commits l'emploient ; c'est seulement à la frontière du
-tracker qu'une traduction a lieu.
+The workspace has a **canonical vocabulary**, the same everywhere: states
+`to-refine`, `ready`, `in-progress`, `in-review`, `ready-for-prod`, `done`,
+types `bug`, `story`. Documents, branches and commits use it; a translation
+takes place only at the tracker boundary.
 
-Cette traduction est une donnée, pas une convention : chaque projet la déclare
-dans `projects.yml` (copie locale). Sur GitHub, les cinq états de parcours sont
-portés par les **statuses natifs** que déclare le bloc `statuses` (`Backlog`,
-`Todo`, `In progress`, `In review`, `Done`) ; le sixième, `ready-for-prod`,
-reste un **label** déclaré dans `map.states`, et `blocked` échappe à la table :
-il ne se traduit pas, se pose tel quel sur le ticket. La priorité et
-l'estimation suivent le bloc `fields` (`Priority`, `Story point`) : la `map`
-nomme alors l'option du champ, jamais un label. L'hôte écrit l'état, la priorité
-et l'estimation par ses routes, parce qu'il n'a pas de jeton ; la session les
-écrit par `node tools/field.mjs`. À la création, l'adaptateur réécrit `Backlog`
-après le POST assigné : GitHub a déjà fait passer l'issue à `Todo`, la mission
-naît « à cadrer ».
+This translation is data, not a convention: each project declares it in
+`projects.yml` (local copy). On GitHub, the five path states are carried by the
+**native statuses** declared by the `statuses` block (`Backlog`, `Todo`,
+`In progress`, `In review`, `Done`); the sixth, `ready-for-prod`, remains a
+**label** declared in `map.states`, and `blocked` escapes the table: it is not
+translated, it is set as is on the ticket. Priority and estimate follow the
+`fields` block (`Priority`, `Story point`): the `map` then names the field
+option, never a label. The host writes the state, the priority and the estimate
+through its routes, because it has no token; the session writes them through
+`node tools/field.mjs`. At creation, the adapter rewrites `Backlog` after the
+assigned POST: GitHub has already moved the issue to `Todo`, the mission is born
+"To refine".
 
-`points` suit la même règle que `priority`, à une différence près : la taille
-est un nombre, pas un mot du workflow. C'est l'hôte qui l'écrit — champ
-`Story point` sur GitHub, `story_points_field` du projet sur Jira — et il refuse
-d'écrire quand la déclaration ne donne pas de forme native. Le panneau ne
-l'édite jamais : elle se pose au framing.
+`points` follows the same rule as `priority`, with one difference: the size is a
+number, not a workflow word. It is the host that writes it — `Story point` field
+on GitHub, the project's `story_points_field` on Jira — and it refuses to write
+when the declaration does not give a native form. The panel never edits it: it
+is set at framing.
 
-| Canonique | GitHub (`missions`) | Jira (exemple à trois statuses) |
+| Canonical | GitHub (`missions`) | Jira (three-status example) |
 |---|---|---|
-| `to-refine` | statut natif `Backlog` | `To Do` |
-| `ready` | statut natif `Todo` | `To Do` + libellé `ready` |
-| `in-progress` | statut natif `In progress` | `In Progress` |
-| `in-review` | statut natif `In review` | `In Review` |
-| `ready-for-prod` | label `ready-for-prod` | `Ready for prod`, ou les statuses de déploiement du projet (`Local Testing`, `Staging Test`) |
-| `done` | statut natif `Done` ou fermeture de l'issue | `Released` ou `Done` (selon le projet) |
-| `bug` | type d'issue `Bug` | type `Bug` |
-| `story` | type d'issue `Feature` | type `Story`, `Task` |
-| `urgent` / `high` / `normal` / `low` | champ `Priority` = `Urgent` / `High` / `Medium` / `Low` | `Highest` / `High` / `Medium` / `Low` |
-| story points | champ `Story point` (nombre) | champ `story_points_field` (défaut `customfield_10016`) |
-| bloquée | label `blocked` (l'autre label de la board) | label `blocked` |
+| `to-refine` | native status `Backlog` | `To Do` |
+| `ready` | native status `Todo` | `To Do` + `ready` label |
+| `in-progress` | native status `In progress` | `In Progress` |
+| `in-review` | native status `In review` | `In Review` |
+| `ready-for-prod` | label `ready-for-prod` | `Ready for prod`, or the project's deployment statuses (`Local Testing`, `Staging Test`) |
+| `done` | native status `Done` or issue closure | `Released` or `Done` (depending on the project) |
+| `bug` | issue type `Bug` | type `Bug` |
+| `story` | issue type `Feature` | type `Story`, `Task` |
+| `urgent` / `high` / `normal` / `low` | `Priority` field = `Urgent` / `High` / `Medium` / `Low` | `Highest` / `High` / `Medium` / `Low` |
+| story points | `Story point` field (number) | `story_points_field` field (default `customfield_10016`) |
+| blocked | label `blocked` (the board's other label) | label `blocked` |
 
-Jira nomme `Story` et `Task` deux types distincts : le workspace n'en fait
-qu'un, la mission `story`. `Epic` et `Sub-task` restent sans traduction — un
-epic n'est pas une mission.
+Jira names `Story` and `Task` as two distinct types: the workspace makes only
+one of them, the `story` mission. `Epic` and `Sub-task` remain untranslated — an
+epic is not a mission.
 
-Deux conséquences :
+Two consequences:
 
-- Un projet dont le `map` est incomplet ne peut pas recevoir de mission : on ne
-  devine pas où poser un état.
-- Deux projets peuvent nommer le même état différemment — c'est le `map` qui
-  fait foi, jamais la mémoire de qui travaille.
+- A project whose `map` is incomplete cannot receive a mission: one does not
+  guess where to set a state.
+- Two projects can name the same state differently — the `map` is authoritative,
+  never the memory of whoever works.

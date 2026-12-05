@@ -1,47 +1,47 @@
-# Template de mission
+# Mission template
 
-À recopier dans le tracker lors de la création du ticket. Les sections sont
-identiques sur Jira et sur GitHub ; ne pas recopier dans la description les
-champs natifs de l'tool (type, statut, assigné, sprint, labels, milestone).
+Copy into the tracker when creating the ticket. The sections are identical on
+Jira and on GitHub; do not copy the tool's native fields into the description
+(type, status, assignee, sprint, labels, milestone).
 
 ---
 
-## Contexte
+## Context
 
-Ce qui se passe aujourd'hui, et pourquoi ça pose problème. Deux ou trois
-phrases, des faits vérifiables, pas d'historique de conversation.
+What happens today, and why it is a problem. Two or three sentences, verifiable
+facts, no conversation history.
 
-## Objectif
+## Objective
 
-Une phrase, à l'infinitif : ce qui sera vrai à la fin et qui ne l'est pas
-aujourd'hui.
+One sentence, in the infinitive: what will be true at the end and is not true
+today.
 
-## Périmètre
+## Scope
 
-**Dedans** — ce que la mission change.
-**Dehors** — ce qu'elle ne change pas, en particulier ce qui pourrait sembler
-en faire partie.
+**In scope** — what the mission changes.
+**Out of scope** — what it does not change, in particular what might seem to be
+part of it.
 
-## Critères d'acceptation
+## Acceptance criteria
 
-Chaque critère est vérifiable par une commande, un test ou une observation
-précise. Un critère qu'on ne peut pas vérifier n'est pas un critère.
+Each criterion is verifiable by a command, a test or a precise observation. A
+criterion that cannot be verified is not a criterion.
 
 - [ ] …
 - [ ] …
 
 ## Estimation
 
-La taille retenue, posée sur le ticket : `1`, `2`, `3`, `5`, `8` ou `13`. Elle se
-lit sur la fiche — un libellé `sp:N` sur GitHub, le champ de story points du
-projet sur Jira — et ne s'édite pas dans le panneau. Une ré-estimation reprend
-le framing : l'execution ne touche pas à la taille.
+The retained size, set on the ticket: `1`, `2`, `3`, `5`, `8` or `13`. It is read
+on the brief — a `sp:N` label on GitHub, the project's story points field on
+Jira — and is not edited in the panel. A re-estimation goes back to framing:
+execution does not touch the size.
 
-## Contraintes et risques
+## Constraints and risks
 
-Ce qui borne la solution (compatibilité, données existantes, délais) et ce qui
-peut faire échouer la mission.
+What bounds the solution (compatibility, existing data, deadlines) and what can
+make the mission fail.
 
-## Notes techniques
+## Technical notes
 
-Facultatif : pistes, fichiers concernés, décisions déjà prises.
+Optional: leads, affected files, decisions already made.
