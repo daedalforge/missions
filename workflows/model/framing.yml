@@ -1,0 +1,119 @@
+workflow: framing
+title: Framing
+document: workflows/framing.md
+entry: to-refine
+exit:
+  - ready
+nodes:
+  - id: read-ticket
+    label: Read the ticket and its context
+    section: What we do
+    writer: session
+    condition: the ticket is open and readable
+    artifact: the facts of the ticket
+  - id: survey-context
+    label: Survey the ground
+    section: What we do
+    writer: session
+    artifact: the state of the code, the data and the neighbouring tickets
+  - id: handle-stop-signals
+    label: Handle the stop signals
+    section: Stop signals
+    writer: session
+    condition: a stop signal appears
+    gate: single objective, tenable scope, verifiable criterion, available dependency
+  - id: write-brief
+    label: Write the brief
+    section: What we do
+    writer: session
+    artifact: the ticket brief, with 2 to 4 scenarios and the scenario of each criterion
+    gate: the brief names 2 to 4 scenarios, and each criterion cites its own
+  - id: split
+    label: Split if the work exceeds one mission
+    section: What we do
+    writer: session
+    condition: the work exceeds one mission
+    gate: one ticket per mission, each with its objective and its exit
+  - id: propose-plan
+    label: Propose a plan
+    section: What we do
+    writer: session
+    artifact: the execution plan, in order
+  - id: estimate-points
+    label: Estimate the points
+    section: What we do
+    writer: session
+    condition: the plan is set
+    artifact: the native size on the ticket, a single one
+  - id: declare-branch
+    label: Declare the branch and its base
+    section: What we do
+    writer: requester
+    artifact: missions/<folder>/mission.yml
+  - id: open-journal
+    label: Open the mission journal
+    section: What we do
+    writer: session
+    artifact: missions/<folder>/journal.md
+  - id: open-checklist
+    label: Open the mission checklist
+    section: What we do
+    writer: session
+    artifact: missions/<folder>/checklist.md
+  - id: check-exit
+    label: Check the exit condition
+    section: 'Exit condition — the mission is "ready"'
+    writer: session
+    gate: the ten boxes are ticked
+  - id: validate-framing
+    label: Have the framing validated
+    section: On the tracker
+    writer: requester
+    gate: the requester answered explicitly
+  - id: move-to-ready
+    label: Move the ticket to ready
+    section: On the tracker
+    writer: session
+    artifact: the native Todo status on the ticket
+edges:
+  - from: to-refine
+    to: read-ticket
+  - from: read-ticket
+    to: survey-context
+  - from: survey-context
+    to: handle-stop-signals
+    when: a stop signal appears
+  - from: handle-stop-signals
+    to: write-brief
+    when: the frame holds, or the ticket is reworded
+  - from: survey-context
+    to: write-brief
+  - from: write-brief
+    to: split
+    when: the work exceeds one mission
+  - from: split
+    to: write-brief
+    when: each new ticket starts over at framing
+  - from: write-brief
+    to: propose-plan
+  - from: propose-plan
+    to: estimate-points
+  - from: estimate-points
+    to: declare-branch
+  - from: declare-branch
+    to: open-journal
+  - from: open-journal
+    to: open-checklist
+  - from: open-checklist
+    to: check-exit
+  - from: check-exit
+    to: write-brief
+    when: a box is not ticked
+  - from: check-exit
+    to: validate-framing
+    when: the ten boxes are ticked
+  - from: validate-framing
+    to: move-to-ready
+    when: the requester validated
+  - from: move-to-ready
+    to: ready

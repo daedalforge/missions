@@ -1,137 +1,133 @@
-# Le workflow
+# The workflow
 
-Un seul parcours, le même pour toutes les missions : **cadrage → exécution →
-revue → clôture**. Ce qui change d'un projet à l'autre est le tracker, pas le
+A single path, the same for every mission: **framing → execution → review →
+closure**. What changes from one project to the next is the tracker, not the
 workflow.
 
-Une session joue une seule étape : elle s'arrête à sa sortie, et l'étape suivante
-se joue dans une nouvelle session. Le prompt du panneau nomme l'étape du statut
-courant, et le bouton qui l'ouvre la nomme aussi.
+A session plays a single step: it stops at its exit, and the next step is played
+in a new session. The panel's prompt names the step of the current status, and
+the button that opens it names it too.
 
 ```
-  à cadrer ──▶ prête ──▶ en cours ──▶ en revue ──▶ prête à partir ──▶ terminée
-      │           │          │            │              │
-      │           │          │            │              └─ livrée : merge, issue fermée
-      │           │          │            └─ PR approuvée
-      │           │          └─ branche poussée, PR ouverte, tests verts, revue interne validée
-      │           └─ cadrage validé : périmètre, critères, plan
-      └─ ticket créé, rien n'est encore décidé
+  to refine ──▶ ready ──▶ in progress ──▶ in review ──▶ ready for prod ──▶ done
+      │          │            │              │                │
+      │          │            │              │                └─ delivered: merge, issue closed
+      │          │            │              └─ PR approved
+      │          │            └─ branch pushed, PR opened, tests green, internal review passed
+      │          └─ framing validated: scope, criteria, plan
+      └─ ticket created, nothing decided yet
 ```
 
-## Les six états
+## The six states
 
-La projection exacte, projet par projet, est déclarée dans
-la copie locale de `missions/projects.yml` (gabarit
-[`../missions/projects.example.yml`](../missions/projects.example.yml)) : bloc `statuses` pour
-les statuts natifs GitHub, `map` pour le label `ready-for-prod` et pour Jira.
-Le tableau ci-dessous en donne la forme courante pour les deux trackers.
+The exact projection, project by project, is declared in the local copy of
+`missions/projects.yml` (template
+[`../missions/projects.example.yml`](../missions/projects.example.yml)): the
+`statuses` block for GitHub native statuses, `map` for the `ready-for-prod`
+label and for Jira. The table below gives the current shape for both trackers.
 
-| État | Jira | GitHub |
+| State | Jira | GitHub |
 |---|---|---|
-| **à cadrer** | Backlog ou To Do | statut natif `Backlog` |
-| **prête** | To Do | statut natif `Todo` |
-| **en cours** | In Progress | statut natif `In progress`, branche poussée |
-| **en revue** | In Review | statut natif `In review`, PR ouverte |
-| **prête à partir** | `Ready for prod` (Alpha : `Local Testing`, `Staging Test`) | label `ready-for-prod` |
-| **terminée** | `Released` (Alpha), `Done` (Beta) | statut natif `Done`, PR mergée, issue fermée |
+| **to refine** | Backlog or To Do | native status `Backlog` |
+| **ready** | To Do | native status `Todo` |
+| **in progress** | In Progress | native status `In progress`, branch pushed |
+| **in review** | In Review | native status `In review`, PR opened |
+| **ready for prod** | `Ready for prod` (Alpha: `Local Testing`, `Staging Test`) | label `ready-for-prod` |
+| **done** | `Released` (Alpha), `Done` (Beta) | native status `Done`, PR merged, issue closed |
 
-Sur GitHub, les cinq états de parcours sont portés par le **statut natif** de
-l'issue, déclaré par le bloc `statuses` du tracker ; GitHub le fait avancer
-lui-même, et le panneau le lit. Le sixième état, **prête à partir**, reste le
-label `ready-for-prod` — GitHub n'a pas de statut correspondant —, avec
-précédence sur le statut à la lecture et retrait à toute autre transition. La
-priorité et l'estimation sont des **champs d'organisation** (`Priority`,
-`Story point`) déclarés par le bloc `fields` ; `blocked` est l'autre label que
-la board garde.
+On GitHub, the five path states are carried by the issue's **native status**,
+declared by the tracker's `statuses` block; GitHub advances it itself, and the
+panel reads it. The sixth state, **ready for prod**, remains the
+`ready-for-prod` label — GitHub has no matching status —, with precedence over
+the status when read and removed on any other transition. Priority and estimate
+are **organisation fields** (`Priority`, `Story point`) declared by the `fields`
+block; `blocked` is the other label the board keeps.
 
-L'état **prête à partir** est posé par la revue, pas par l'exécution : la PR est
-approuvée, la mission n'est pas encore livrée. Sur Jira, plusieurs statuts
-peuvent y mener selon le projet — Alpha y range ses trois temps de
-déploiement, Beta son unique `Ready for prod` ; `Released` et `Done` restent
-« terminée ».
+The **ready for prod** state is set by review, not by execution: the PR is
+approved, the mission is not delivered yet. On Jira, several statuses can lead
+there depending on the project — Alpha files its three deployment stages there,
+Beta its single `Ready for prod`; `Released` and `Done` remain "done".
 
-Le tracker porte l'état. Rien dans le workspace ne le duplique : pas de fichier
-de statut, pas de tableau local, pas de journal d'avancement. Le journal de
-mission, lui, garde le récit de la session — ce qui a été lu, décidé et prouvé —
-jamais l'état, qui reste celui du ticket (voir
-[`../missions/README.md`](../missions/README.md#journal-de-mission)). La
-checklist de mission garde, elle, les gestes à exécuter et leurs preuves (voir
-[`../missions/README.md`](../missions/README.md#checklist-de-mission)).
+The tracker carries the state. Nothing in the workspace duplicates it: no status
+file, no local table, no progress log. The mission journal keeps the story of
+the session — what was read, decided and proven — never the state, which remains
+the ticket's (see
+[`../missions/README.md`](../missions/README.md#mission-journal)). The mission
+checklist keeps the steps to execute and their proofs (see
+[`../missions/README.md`](../missions/README.md#mission-checklist)).
 
-Sur GitHub, le tracker se limite à la liste des issues : **pas de board GitHub
-Projects**. Une mission est une issue, ses sous-étapes sont des critères
-d'acceptation, et rien d'autre ne porte l'avancement. Une mission peut être
-rattachée à un epic, qui est un milestone (voir
-[`../missions/README.md`](../missions/README.md)).
+On GitHub, the tracker is limited to the issue list: **no GitHub Projects
+board**. A mission is an issue, its sub-steps are acceptance criteria, and
+nothing else carries progress. A mission can be attached to an epic, which is a
+milestone (see [`../missions/README.md`](../missions/README.md)).
 
-## Les quatre étapes
+## The four steps
 
-| Étape | Entrée | Sortie | Page |
+| Step | Entry | Exit | Page |
 |---|---|---|---|
-| Cadrage | ticket à cadrer | ticket **prête** : périmètre, critères, plan | [cadrage.md](cadrage.md) |
-| Exécution | ticket prête | ticket **en revue** : branche, commits, PR, revue interne validée | [execution.md](execution.md) |
-| Revue | ticket en revue | validation des collègues constatée : ticket **prêt à partir**, ou retour en exécution / au cadrage | [review.md](review.md) |
-| Clôture | ticket prêt à partir | ticket **terminée** par le demandeur : merge, ticket fermé, branche supprimée ; journal et checklist soldés par la session | [cloture.md](cloture.md) |
+| Framing | ticket to refine | ticket **ready**: scope, criteria, plan | [framing.md](framing.md) |
+| Execution | ticket ready | ticket **in review**: branch, commits, PR, internal review passed | [execution.md](execution.md) |
+| Review | ticket in review | colleagues' validation recorded: ticket **ready for prod**, or back to execution / framing | [review.md](review.md) |
+| Closure | ticket ready for prod | ticket **done** by the requester: merge, ticket closed, branch deleted; journal and checklist settled by the session | [closure.md](closure.md) |
 
-Une étape peut renvoyer à la précédente — un cadrage faux se refait, un diff hors
-périmètre retourne en cadrage — mais jamais sauter une étape. La revue est la
-seule à pouvoir découper une PR trop grosse en plusieurs PR empilées : le geste
-« Split into several PRs » du volet ouvre la session qui écrit la liste des
-paires et ouvre une PR par partie.
+A step can send back to the previous one — a wrong framing is redone, an
+out-of-scope diff returns to framing — but a step is never skipped. Review is
+the only one that can split an oversized PR into several stacked PRs: the "Split
+into several PRs" step in the pane opens the session that writes the list of
+pairs and opens one PR per part.
 
-Le choix des modèles — qui exécute, qui relit, qui contredit — est un
-« comment » local : il vit dans `playbook/modeles.md` (page non versionnée),
-citée par chaque page d'étape. Le workflow ne le duplique pas.
+The choice of models — who executes, who reviews, who contradicts — is a local
+"how": it lives in `playbook/models.md` (an unversioned page), cited by each
+step page. The workflow does not duplicate it.
 
-## Règles invariantes
+## Invariant rules
 
-1. **Une mission = un ticket ; à l'exécution, une branche et une PR.** Pas de
-   branche fourre-tout, pas de PR qui règle deux missions. À la revue, la PR
-   peut être découpée en plusieurs PR empilées : chaque partie a sa branche et
-   sa PR, et la branche d'origine devient la dernière partie.
-2. **La clé du ticket nomme tout.** Branche : `<type>/<clé en minuscules>`
-   (`feat/mis-12`, `fix/ex-1541`). Commit : `<CLÉ>: <impératif>`. PR : la clé
-   dans le titre.
-3. **Un commit, un sujet.** Un commit qui mélange deux sujets se scinde avant la
-   revue.
-4. **Chaque critère d'acceptation désigne le scénario qui le prouve.** À la
-   sortie de l'exécution et à la clôture, chaque critère est coché avec le
-   scénario qui le couvre — son test, une capture ou une observation datée. Un
-   scénario donne un seul `it` ; la revue ne compte pas les tests.
-5. **Le périmètre ne s'élargit pas en cours de route.** Une idée hors périmètre
-   devient un ticket, pas un commit supplémentaire.
-6. **Le demandeur valide le cadrage.** Sans validation explicite, la mission
-   reste à l'état « prête » ou « à cadrer ».
-7. **Un seul état par mission.** Une issue porte exactement un statut natif —
-   `Backlog`, `Todo`, `In progress`, `In review` ou `Done` sur GitHub —, ou
-   le label `ready-for-prod` pour le sixième état ; un statut sur Jira. Le
-   choix unique du statut rend deux états simultanés impossibles ; sur Jira,
-   plusieurs libellés laissent l'état indéterminé et bloquent le passage à
-   l'étape suivante, on retire l'ancien en posant le nouveau.
+1. **One mission = one ticket; at execution, one branch and one PR.** No
+   catch-all branch, no PR that settles two missions. At review, the PR can be
+   split into several stacked PRs: each part has its branch and its PR, and the
+   original branch becomes the last part.
+2. **The ticket key names everything.** Branch: `<type>/<lowercase key>`
+   (`feat/mis-12`, `fix/ex-1541`). Commit: `<KEY>: <imperative>`. PR: the key in
+   the title.
+3. **One commit, one subject.** A commit that mixes two subjects is split before
+   review.
+4. **Each acceptance criterion names the scenario that proves it.** At
+   execution's exit and at closure, each criterion is ticked with the scenario
+   that covers it — its test, a screenshot or a dated observation. One scenario
+   gives a single `it`; review does not count tests.
+5. **Scope does not widen along the way.** An out-of-scope idea becomes a
+   ticket, not an extra commit.
+6. **The requester validates the framing.** Without explicit validation, the
+   mission stays in the "ready" or "to refine" state.
+7. **One state per mission.** An issue carries exactly one native status —
+   `Backlog`, `Todo`, `In progress`, `In review` or `Done` on GitHub —, or the
+   `ready-for-prod` label for the sixth state; one status on Jira. The single
+   choice of status makes two simultaneous states impossible; on Jira, several
+   labels leave the state undetermined and block the move to the next step, so
+   the old one is removed when setting the new one.
 
-## Le modèle éditable
+## The editable model
 
-Chaque étape a son modèle dans `workflows/model/<étape>.yml` : les gestes de ses
-sections, les arcs qui les enchaînent, l'état d'entrée et les états de sortie.
-Les workflows gardés hors du dépôt vivent dans `workflows/local/model/`, que git
-ignore ; le format et les règles de rangement sont les mêmes. Le
-parcours des statuts a le sien, `workflows/model/statuts.yml` : les six états
-canoniques et les huit événements qui les relient, avec leur libellé, leur
-description et leur projection de tracker. Le panneau liste tous les modèles du
-dossier, les dessine, les édite et en crée de nouveaux dans son onglet
-**Workflows** ; le format, les deux genres et leurs règles sont décrits dans
-`workflows/model/README.md`.
+Each step has its model in `workflows/model/<step>.yml`: the steps of its
+sections, the edges that chain them, the entry state and the exit states.
+Workflows kept outside the repository live in `workflows/local/model/`, which
+git ignores; the format and the filing rules are the same. The statuses path has
+its own, `workflows/model/statuses.yml`: the six canonical states and the eight
+events that connect them, with their label, their description and their tracker
+projection. The panel lists every model in the folder, draws them, edits them
+and creates new ones in its **Workflows** tab; the format, the two kinds and
+their rules are described in `workflows/model/README.md`.
 
-À côté des workflows, les **action flows** documentent la procédure d'un nœud :
-conditions d'entrée, étapes ordonnées, gate, interdits et preuve de sortie. Ils
-vivent dans `workflows/model/actions/` (versionnés) et
-`workflows/local/model/actions/` (ignorés), portent `kind: action-flow` et
-citent le nœud qu'ils décrivent. Le panneau les liste au même niveau que les
-workflows, avec le badge **Action flow** ; le type, le schéma
-(en treize clés), le rangement, le lien, l'édition et la validation sont décrits
-dans [`model/README.md`](model/README.md#les-action-flows).
+Beside the workflows, **action flows** document a node's procedure: entry
+conditions, ordered steps, gate, prohibitions and exit proof. They live in
+`workflows/model/actions/` (versioned) and `workflows/local/model/actions/`
+(ignored), carry `kind: action-flow` and cite the node they describe. The panel
+lists them at the same level as the workflows, with the **Action flow** badge;
+the type, the schema (thirteen keys), the filing, the link, the editing and the
+validation are described in
+[`model/README.md`](model/README.md#action-flows).
 
-Le document `.md` reste la référence : le modèle en est la vue éditable, et
-`node tools/check-workflows.mjs` signale, étape par étape, une section du
-document restée sans geste (ou un geste qui n'ancre aucune section). Une
-divergence n'est jamais réparée d'office — c'est au rédacteur de trancher.
+The `.md` document remains the reference: the model is its editable view, and
+`node tools/check-workflows.mjs` reports, step by step, a section of the document
+left without a step (or a step that anchors no section). A divergence is never
+fixed automatically — it is up to the writer to decide.

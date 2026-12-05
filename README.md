@@ -1,22 +1,22 @@
-# Workspace missions
+# Missions workspace
 
-L'épine dorsale du workspace tient en deux dossiers versionnés — ce qu'est une
-mission (`missions/`) et comment elle avance (`workflows/`) — plus un dossier
-local, `playbook/`, qui dit comment on la joue. Le code et les outils du plugin
-s'y accrochent ; la configuration et le playbook restent sur le poste.
+The backbone of the workspace fits in two versioned folders — what a mission is
+(`missions/`) and how it advances (`workflows/`) — plus a local folder,
+`playbook/`, that says how to play it. The plugin's code and tools hook into
+them; configuration and the playbook stay on the machine.
 
 ## Installation
 
-Le plugin n'est pas publié sur npm : il s'installe depuis ce dépôt dans un
-profil DSH.
+The plugin is not published on npm: it is installed from this repository into a
+DSH profile.
 
 ```sh
 dsh plugin --profile desktop add github:daedalforge/missions
 ```
 
-Remplacer `desktop` par le profil utilisé (`web`, `tui`, ...). Au premier
-démarrage, le panneau n'a encore aucun projet. La déclaration vit hors du
-paquet, dans `$DSH_HOME/missions/projects.yml` (`~/.dsh` par défaut) :
+Replace `desktop` with the profile in use (`web`, `tui`, ...). On first start,
+the panel has no project yet. The declaration lives outside the package, in
+`$DSH_HOME/missions/projects.yml` (`~/.dsh` by default):
 
 ```sh
 mkdir -p "${DSH_HOME:-$HOME/.dsh}/missions"
@@ -24,533 +24,507 @@ curl -fsSL https://raw.githubusercontent.com/daedalforge/missions/main/missions/
   -o "${DSH_HOME:-$HOME/.dsh}/missions/projects.yml"
 ```
 
-Puis adapter le fichier aux dépôts et trackers du poste. Le playbook local se
-place dans `$DSH_HOME/playbook/` ; aucun des deux n'est nécessaire pour lancer
-le panneau.
+Then adapt the file to the machine's repositories and trackers. The local
+playbook goes in `$DSH_HOME/playbook/`; neither is needed to start the panel.
 
-## Une mission vit dans son tracker
+## A mission lives in its tracker
 
-Une mission est un travail identifiable par un ticket, et ce ticket vit dans le
-tracker du projet : **GitHub** ou **Jira**, jamais dans un fichier local. Le
-workspace ne stocke pas l'état des missions ; le tracker en est la seule source
-de vérité. Ce dépôt porte la **méthode**, pas les fiches.
+A mission is work identifiable by a ticket, and that ticket lives in the
+project's tracker: **GitHub** or **Jira**, never in a local file. The workspace
+does not store mission state; the tracker is the only source of truth. This
+repository carries the **method**, not the briefs.
 
-Conséquence : pas de mission « locale » ni de mission de méthode. Un travail qui
-n'a pas de ticket n'est pas une mission ; il se range dans une mission existante
-ou il crée son ticket.
+Consequence: no "local" mission and no method mission. Work that has no ticket
+is not a mission; it goes into an existing mission or it creates its ticket.
 
-## Un seul type de mission, un seul workflow
+## One mission type, one workflow
 
-Il n'existe plus qu'un type de mission. Le parcours est le même pour toutes :
-**cadrage → exécution → revue → clôture**. Ce qui varie d'un projet à l'autre
-n'est pas le workflow mais le **tracker** : une mission d'un projet Jira s'ouvre
-sur Jira, une mission d'un projet GitHub s'ouvre sur GitHub. Le projet, son dépôt
-et son tracker sont déclarés sur chaque poste dans
-`$DSH_HOME/missions/projects.yml` (ou `missions/projects.yml` dans un clone),
-une copie locale et ignorée par git de
+Only one mission type remains. The path is the same for all of them:
+**framing → execution → review → closure**. What varies from one project to
+another is not the workflow but the **tracker**: a mission of a Jira project
+opens on Jira, a mission of a GitHub project opens on GitHub. The project, its
+repository and its tracker are declared on each machine in
+`$DSH_HOME/missions/projects.yml` (or `missions/projects.yml` in a clone), a
+local copy ignored by git of
 [`missions/projects.example.yml`](missions/projects.example.yml).
 
-## Les trois piliers
+## The three pillars
 
-- [`missions/`](missions/README.md) — la mission : son identité, ses états, où
-  elle vit, le gabarit qui la décrit, et le tableau des projets.
-- [`workflows/`](workflows/README.md) — le parcours : une page par étape, plus
-  la table de correspondance entre états du workflow et états du tracker.
-- `playbook/` (local au poste, ignoré par git) — le mode d'emploi par étape :
-  la recette, les règles (code, revue, interdits) et la fiche du dépôt. Son
-  contrat de lecture dit quelle page chaque étape lit ; le prompt de session
-  nomme cette page, et la session la suit au lieu de redériver la recette. Ses
-  pages sont propres à une équipe ou à une entreprise, donc elles ne sont pas
-  versionnées.
+- [`missions/`](missions/README.md) — the mission: its identity, its states,
+  where it lives, the template that describes it, and the project table.
+- [`workflows/`](workflows/README.md) — the path: one page per step, plus the
+  mapping table between workflow states and tracker statuses.
+- `playbook/` (local to the machine, ignored by git) — the how-to per step: the
+  recipe, the rules (code, review, prohibitions) and the repository brief. Its
+  reading contract says which page each step reads; the session prompt names
+  that page, and the session follows it instead of re-deriving the recipe. Its
+  pages are specific to a team or a company, so they are not versioned.
 
-`workflows/` dit **quoi** faire et garde les états ; `playbook/` dit **comment**,
-**sous quelles règles** et **dans quel dépôt**. Une page de playbook ne recopie
-pas `workflows/`, elle le cite.
+`workflows/` says **what** to do and keeps the states; `playbook/` says **how**,
+**under which rules** and **in which repository**. A playbook page does not copy
+`workflows/`, it cites it.
 
-## Ce qui reste sur le poste (hors dépôt)
+## What stays on the machine (outside the repository)
 
-Le dépôt ne versionne que le code et la méthode générique. Quatre choses vivent
-uniquement sur le poste, parce qu'elles nomment des projets, une équipe, une
-identité ou des tâches personnelles :
+The repository only versions code and the generic method. Four things live only
+on the machine, because they name projects, a team, an identity or personal
+tasks:
 
-- `$DSH_HOME/missions/projects.yml` — la déclaration des dépôts et trackers du
-  poste. Copier `missions/projects.example.yml` à cet emplacement, puis
-  l'adapter. Le fichier est ignoré par git ; le panneau le lit au démarrage.
-- `$DSH_HOME/missions/pins.yml` — les missions épinglées de ce poste, écrites
-  par la punaise du volet. Le fichier est ignoré par git : une épingle range la
-  liste pour soi, elle ne se partage pas. Le panneau le crée au premier geste ;
-  absent, le fichier vaut « rien d'épinglé ».
-- `$DSH_HOME/missions/tasks.yml` — les tâches personnelles de l'onglet
-  **Tasks** : du travail qui n'a pas de ticket, écrit par le formulaire de
-  l'onglet. Le fichier est ignoré par git, n'est jamais envoyé au tracker et
-  n'est pas partagé. Absent, il vaut une liste vide ; cassé, il est signalé et
-  n'est jamais réécrit.
-- `$DSH_HOME/playbook/` — les pages de méthode propres à une équipe ou à une
-  entreprise. Le panneau les lit sur le poste ; elles ne partent pas avec le
-  clone.
-- `config/` — les dotfiles Emacs, Ghostty et git, `config/links-home.yml` et
-  l'empreinte GPG utilisée pour chiffrer les fichiers `.gpg`. Rien de tout cela
-  n'est nécessaire au plugin.
+- `$DSH_HOME/missions/projects.yml` — the declaration of the machine's
+  repositories and trackers. Copy `missions/projects.example.yml` to this
+  location, then adapt it. The file is ignored by git; the panel reads it at
+  startup.
+- `$DSH_HOME/missions/pins.yml` — the pinned missions of this machine, written
+  by the pane's pin. The file is ignored by git: a pin sorts the list for
+  oneself, it is not shared. The panel creates it on the first action; when
+  absent, the file means "nothing pinned".
+- `$DSH_HOME/missions/tasks.yml` — the personal tasks of the **Tasks** tab:
+  work that has no ticket, written by the tab's form. The file is ignored by
+  git, is never sent to the tracker and is not shared. When absent, it means an
+  empty list; when broken, it is reported and is never rewritten.
+- `$DSH_HOME/playbook/` — the method pages specific to a team or a company. The
+  panel reads them on the machine; they do not travel with the clone.
+- `config/` — the Emacs, Ghostty and git dotfiles, `config/links-home.yml` and
+  the GPG fingerprint used to encrypt `.gpg` files. None of this is needed by
+  the plugin.
 
-Pour retrouver ces réglages sur un autre poste, copier ceux dont on a besoin
-depuis le poste d'origine (ou depuis un dépôt privé de dotfiles), puis :
+To get these settings back on another machine, copy the ones you need from the
+original machine (or from a private dotfiles repository), then:
 
 1. `cp missions/projects.example.yml "${DSH_HOME:-$HOME/.dsh}/missions/projects.yml"`
-   et adapter les projets ;
-2. copier `playbook/` dans `${DSH_HOME:-$HOME/.dsh}/playbook/` ;
-3. copier `config/`, puis `node tools/link-config.mjs --check` pour voir les
-   liens à poser et `--apply` pour les poser. Dans
-   `config/tools/emacs/init-crypto.el`, remplacer l'empreinte par la sienne :
-   `epa-file-encrypt-to` ne contient qu'une clé **publique**, jamais la clé
-   privée, qui reste dans `~/.gnupg`.
+   and adapt the projects;
+2. copy `playbook/` to `${DSH_HOME:-$HOME/.dsh}/playbook/`;
+3. copy `config/`, then `node tools/link-config.mjs --check` to see the links to
+   create and `--apply` to create them. In `config/tools/emacs/init-crypto.el`,
+   replace the fingerprint with your own: `epa-file-encrypt-to` contains only a
+   **public** key, never the private key, which stays in `~/.gnupg`.
 
-La configuration git du poste suit le même chemin : `config/tools/git/config`
-reprend la configuration globale actuelle et y ajoute `pull.rebase = true`, pour
-que `git pull` rejoue les commits locaux sans qu'il faille passer `--rebase`.
-Un lien le pose à la place de `~/.config/git/config` ; il porte donc aussi
-`gpg.format = ssh`, `commit.gpgsign = true` et `machete.traverse.push = false`,
-puisque le fichier du dépôt remplace le global. L'identité du poste reste hors
-du dépôt, dans `~/.config/git/local`, que le fichier inclut ;
-`~/.config/git/attributes` et `~/.config/git/ignore` restent eux aussi hors du
-lien. Si le clone disparaît ou change de branche, le lien casse et la
-configuration globale perd gpg, la signature et gitmachete — l'identité survit,
-elle est dans `local` ; il faut alors reposer le lien depuis
-`config/tools/git/config`. Le réglage ne vaut que pour ce poste : `--no-rebase`
-reste possible au cas par cas, et un dépôt sans divergence n'est pas rebasé.
+The machine's git configuration follows the same path:
+`config/tools/git/config` takes up the current global configuration and adds
+`pull.rebase = true`, so that `git pull` replays local commits without passing
+`--rebase`. A link puts it in place of `~/.config/git/config`; it therefore also
+carries `gpg.format = ssh`, `commit.gpgsign = true` and
+`machete.traverse.push = false`, since the repository file replaces the global
+one. The machine's identity stays outside the repository, in
+`~/.config/git/local`, which the file includes; `~/.config/git/attributes` and
+`~/.config/git/ignore` also stay outside the link. If the clone disappears or
+changes branch, the link breaks and the global configuration loses gpg, signing
+and gitmachete — the identity survives, it is in `local`; the link must then be
+put back from `config/tools/git/config`. The setting only applies to this
+machine: `--no-rebase` remains possible case by case, and a repository without
+divergence is not rebased.
 
-`node tools/link-config.mjs` lit `config/links-home.yml` par défaut ; l'option
-`--manifest <fichier>` permet d'en éprouver un autre.
+`node tools/link-config.mjs` reads `config/links-home.yml` by default; the
+`--manifest <file>` option lets you test another one.
 
-## Le plugin
+## The plugin
 
-Le panneau vit dans `lib/` : moitié hôte (`index.js`, `trackers/`) et bundle
-client. `lib/client.js` est **généré** — éditer `src/client.template.js` et
-`lib/view.js`, puis `node tools/build.mjs`. Les helpers de `lib/view.js`
-(filtre, groupes, âge relatif) sont purs et testés sans DOM.
+The panel lives in `lib/`: host half (`index.js`, `trackers/`) and client
+bundle. `lib/client.js` is **generated** — edit `src/client.template.js` and
+`lib/view.js`, then run `node tools/build.mjs`. The helpers in `lib/view.js`
+(filter, groups, relative age) are pure and tested without a DOM.
 
-Le panneau a deux périmètres de lecture. **Missions** ne lit que les missions
-**ouvertes** : une mission `done` — issue fermée sur
-GitHub, statut terminé sur Jira — n'y entre jamais, même si un ancien filtre
-Statut la nommait. L'onglet **Done**, entre Missions et Repositories, est la
-seule porte vers les missions closes : il lit les `done` dont le dossier est
-déclaré sur le poste (`missions/<clé>/mission.yml`), avec sa propre barre de
-filtres et son propre cache. Sans dossier déclaré, aucune mission close n'est
-même lue ; l'onglet affiche « No done mission declared on this machine. ».
-Sa **pastille** affiche le nombre de ces missions closes déclarées : ce compte
-se lit au montage, sur sa propre route, sans ouvrir l'onglet ni transporter les
-lignes — la lecture close qu'il paie est celle de Done, partagée quand l'onglet
-s'ouvre, et les lignes restent demandées à l'ouverture. Avant cette première
-réponse, la pastille porte l'icône de refresh animée du thème, pas un zéro.
+The panel has two reading scopes. **Missions** only reads **open** missions: a
+`done` mission — issue closed on GitHub, status done on Jira — never enters it,
+even if an old Status filter named it. The **Done** tab, between Missions and
+Repositories, is the only door to closed missions: it reads the `done` ones
+whose folder is declared on the machine (`missions/<key>/mission.yml`), with its
+own filter bar and its own cache. Without a declared folder, no closed mission
+is even read; the tab shows "No done mission declared on this machine." Its
+**badge** shows the number of these declared closed missions: that count is read
+at mount, on its own route, without opening the tab or carrying the rows — the
+closed read it pays for is Done's, shared when the tab opens, and the rows
+remain requested at open. Before this first response, the badge carries the
+theme's animated refresh icon, not a zero.
 
-Une déclaration qui ne résout pas d'issue — numéro absent du dépôt, ou numéro
-d'une pull request, qui partage la numérotation — est ignorée sans bruit : Done
-rend les missions qui résolvent, et seule une panne du tracker garde son
-bandeau.
+A declaration that resolves no issue — number absent from the repository, or a
+pull request number, which shares the numbering — is ignored silently: Done
+returns the missions that resolve, and only a tracker failure keeps its banner.
 
-Depuis cet onglet, une mission close peut être **archivée** : son dossier passe
-sous `missions/archives/<dossier>/`, rien n'est supprimé et le tracker n'est pas
-modifié — la mission quitte Done et reste sur le disque. Une même clé peut être
-archivée plusieurs fois : si `missions/archives/<dossier>/` existe déjà (une
-mission re-déclarée après un premier archivage), l'ancien dossier accueille les
-fichiers du nouveau sans les écraser — un fichier identique n'est pas dupliqué —
-et un fichier de même nom au contenu différent refuse le geste en le nommant.
+From this tab, a closed mission can be **archived**: its folder moves under
+`missions/archives/<folder>/`, nothing is deleted and the tracker is not
+modified — the mission leaves Done and stays on disk. The same key can be
+archived several times: if `missions/archives/<folder>/` already exists (a
+mission re-declared after a first archive), the old folder takes in the new
+files without overwriting them — an identical file is not duplicated — and a
+file with the same name and different content refuses the action by naming it.
 
-Done affiche ces closes avec l'arbre des missions : le même champ de recherche
-(`aria-label` « Done outline »), les mêmes filtres Type, Épic, Projet,
-Priorité, Clear et Missing, les mêmes ancres de checklist, le même volet et le
-même clavier. Seul le statut est figé — aucune barre d'états, aucun select — et
-le pied de liste compte les lignes closes (`N done`).
+Done shows these closed missions with the mission tree: the same search field
+(`aria-label` "Done outline"), the same Type, Epic, Project, Priority, Clear and
+Missing filters, the same checklist anchors, the same pane and the same
+keyboard. Only the status is frozen — no state bar, no select — and the list
+footer counts the closed rows (`N done`).
 
-L'onglet **Missions** est une liste plate : les missions ouvertes, une par
-ligne, à gauche de son volet droit. L'épic n'est plus un niveau de l'arbre mais
-une colonne : chaque ligne montre la clé courte de son épic (`MIS-2`), ou une
-cellule vide quand la mission n'en a pas. Le titre de l'épic n'est plus
-cherchable — une requête par nom d'épic ne déplie plus rien — mais la clé
-reste lisible en tête de ligne. Chaque ligne nomme sa priorité : le repère de
-trois barres, lu par le lecteur d'écran (« Priority: High », « No priority »
-sans niveau), garde sa forme. Elle porte aussi ses story points en texte
-(« 5 pts », « 1 pt », « 0.5 pt », rien quand le tracker n'en donne pas),
-entre le repère de priorité et la clé de la mission. La demi-pointe fait
-partie de l'échelle : une estimation de `0.5` s'écrit « 0.5 pt », un total de
-`2.5` porte le pluriel, et `0` reste au singulier (« 0 pt »). L'ordre de la liste
-est fixe : priorité décroissante, puis story points croissants, puis clé
-de la mission. Une mission bloquée ferme la liste : elle passe après toutes
-les missions actionnables, quels que soient sa priorité et ses points. Elle
-l'est par le label `blocked` — dont la raison reste un commentaire du ticket —
-ou par une dépendance Jira : un lien `Blocks` entrant vers une mission qui
-n'a pas encore atteint la revue. Entre missions bloquées, celle dont la raison
-nomme la clé d'une autre, ou qui porte cette clé en dépendance, attend que
-celle-ci passe d'abord ; la contrainte se propage, et un cycle garde l'ordre
-de base. La punaise d'une mission la fait passer devant toutes les autres,
-sans changer cet ordre : épingler ne réordonne pas les épinglées entre elles,
-et une requête garde ses épinglées en tête. Une seule exception va contre
-l'épingle : une mission bloquée ne passe jamais devant son bloqueur visible,
-même épinglée. Pendant le défilement de la liste, les épinglées tiennent
-le haut : elles restent visibles au-dessus des lignes qui passent dessous,
-détachées du reste par une règle et un peu d'air. Au repos, la
-liste et le volet vide partagent la largeur : le volet annonce ce qu'une
-mission ouvrira, comme celui de Done. Ce volet est monté dans les deux onglets
-qui listent des missions — Missions et Done ; **Tasks**,
-**Repositories** et **Settings** prennent la largeur qu'il occupait. La liste,
-elle, garde sa grille à une colonne.
-Le champ de recherche **est** la barre de la liste — `⌘K` l'ouvre, `↑` `↓`
-promènent le surlignage, `Entrée` ouvre la fiche, `Échap` referme le volet puis
-vide la requête, sans quitter la liste. Les filtres (Type, Epic, Project, Priorité,
-Clear, Missing) vivent dans cette colonne, sous le champ et au-dessus de
-la bande d'états ; Type, Epic et Project s'ouvrent sur une liste de cases à
-cocher — cocher plusieurs valeurs les réunit en OU dans la dimension, les
-dimensions restant combinées en ET — et la barre du dessus ne garde que le
-libellé Outline et Refresh. Un même matcher répond sur la clé (`206`
-trouve `MIS-206`), le titre et la ligne de checklist — une mission trouvée par sa
-checklist montre au plus deux ancres puis `+N`, avec son compte
-`checklist 3 / 5`. Le compte du champ
-nomme **une** famille (`1 of 12`, `2 actions`) : il n'est jamais additionné à
-un compte de lot. La bande d'états remplace le select Statut et suit les
-filtres et la requête : elle compte les missions que la liste montre, et chaque
-état garde son segment, à zéro s'il est exclu. Un clic sur une ligne, ou
-`Entrée` sur la ligne surlignée, ouvre la fiche **dans le volet droit de
-l'onglet** : le volet de Done, la même largeur, la même fiche — la liste garde
-la place qu'elle occupe et le volet prend la sienne. `×` ou `Échap` referment
-la fiche ; le volet reste en place, vide, à sa largeur, et la liste ne reprend
-pas la place. `Échap` ne vide la requête qu'une fois le volet fermé. Déplacer
-le surlignage ne change pas la fiche ouverte, et la sélection survit au
-changement d'onglet : revenir sur Missions rouvre la fiche,
-un volet fermé le reste. La fiche **lit et
-écrit** au même endroit — ses onglets, sa déclaration de branche, sa priorité,
-son blocage et sa punaise restent ses seuls gestes ; surligner une action de
-déclaration la laisse telle quelle, et `Save branch` est le seul bouton qui
-l'écrit. Le pied du volet est une **barre d'action nommée**, réglée par l'état :
-un bouton texte **primaire** (`Start a session — <étape>`, `PR validated` en
-revue, `Start a session — ship` en `ready-for-prod`, `Archive` en `done`), un
-secondaire texte `Check feedback` en revue, la punaise `Pin` / `Unpin` dans
-tous les états, et un menu **More** qui nomme et décrit les gestes rares :
+The **Missions** tab is a flat list: open missions, one per row, to the left of
+its right pane. The epic is no longer a tree level but a column: each row shows
+its epic's short key (`MIS-2`), or an empty cell when it has none. The epic
+title is no longer searchable — a query by epic name no longer unfolds anything
+— but the key remains readable at the head of the row. Each row names its
+priority: the three-bar marker, read by the screen reader ("Priority: High",
+"No priority" without a level), keeps its shape. It also carries its story
+points as text ("5 pts", "1 pt", "0.5 pt", nothing when the tracker gives none),
+between the priority marker and the mission key. Half a point is part of the
+scale: an estimate of `0.5` is written "0.5 pt", a total of `2.5` takes the
+plural, and `0` stays singular ("0 pt"). The list order is fixed: decreasing
+priority, then increasing story points, then mission key. A blocked mission
+closes the list: it comes after all actionable missions, whatever its priority
+and points. It is blocked by the `blocked` label — whose reason remains a
+comment on the ticket — or by a Jira dependency: an incoming `Blocks` link to a
+mission that has not yet reached review. Among blocked missions, one whose
+reason names another's key, or which carries that key as a dependency, waits for
+that one to pass first; the constraint propagates, and a cycle keeps the base
+order. A mission's pin makes it pass ahead of all others, without changing this
+order: pinning does not reorder the pinned missions among themselves, and a
+query keeps its pinned ones at the top. One exception goes against the pin: a
+blocked mission never passes ahead of its visible blocker, even when pinned.
+While the list scrolls, the pinned ones hold the top: they remain visible above
+the rows passing underneath, detached from the rest by a rule and a little air.
+At rest, the list and the empty pane share the width: the pane announces what
+opening a mission will show, like Done's. This pane is mounted in both tabs that list
+missions — Missions and Done; **Tasks**, **Repositories** and **Settings** take
+the width it occupied. The list itself keeps its single-column grid.
+
+The search field **is** the list bar — `⌘K` opens it, `↑` `↓` move the
+highlight, `Enter` opens the brief, `Escape` closes the pane then clears the
+query, without leaving the list. The filters (Type, Epic, Project, Priority,
+Clear, Missing) live in that column, under the field and above the state bar;
+Type, Epic and Project open on a list of checkboxes — checking several values
+joins them as OR within the dimension, the dimensions remaining combined as AND
+— and the bar above keeps only the Outline and Refresh label. A single matcher
+answers on the key (`206` finds `MIS-206`), the title and the checklist line — a
+mission found by its checklist shows at most two anchors then `+N`, with its
+count `checklist 3 / 5`. The field's count names **one** family (`1 of 12`,
+`2 actions`): it is never added to a batch count. The state bar replaces the
+Status select and follows the filters and the query: it counts the missions the
+list shows, and each status keeps its segment, at zero if it is excluded. A
+click on a row, or `Enter` on the highlighted row, opens the brief **in the
+tab's right pane**: Done's pane, the same width, the same brief — the list keeps
+the space it occupies and the pane takes its own. The close cross or `Escape`
+close the brief; the pane stays in place, empty, at its width, and the list does
+not take back the space. `Escape` clears the query only once the pane is closed.
+Moving the highlight does not change the open brief, and the selection survives
+a tab change: returning to Missions reopens the brief, a closed pane stays
+closed. The brief **reads and writes** in the same place — its tabs, its branch
+declaration, its priority, its blocking and its pin remain its only actions;
+highlighting a declaration action leaves it as is, and `Save branch` is the only
+button that writes it. The pane footer is a **named action bar**, set by the
+state: a **primary** text button (`Start a session — <step>`, `PR validated` in
+review, `Start a session — ship` in `ready-for-prod`, `Archive` in `done`), a
+secondary text button `Check feedback` in review, the `Pin` / `Unpin` pin in all
+states, and a **More** menu that names and describes the rare actions:
 `Validate the mission`, `Tolgee import`, `Split into several PRs`, `Open on the
-tracker`, `Start a free session`, et le danger `Close the local checkout` en
-`ready-for-prod`. Aucun geste rare ne prend la place du primaire ; la punaise
-ne dépend ni de l'état ni de la déclaration de la mission, et son propre refus
-(un `pins.yml` cassé) laisse l'affichage en place en le disant. L'archive est
-le primaire de `done` : son clic ouvre la modale du panneau, qui nomme
-`missions/<dossier>/` et `missions/archives/<dossier>/`, et `Confirm archive`
-est le second clic ; la fermeture locale, danger de **More**, ouvre la même
-modale, qui nomme la branche (toutes les paires d'une mission découpée), le
-worktree de mission et tout autre checkout de ces branches. `window.confirm`
-n'est jamais employé. Les raccourcis suivent la barre : `S` joue le geste
-primaire (et obéit au même verrou), `P` la punaise, `A` l'archive d'une mission
-`done`, `M` ouvre **More**, et `Échap` ferme **More**, puis la modale, puis le
-volet.
+tracker`, `Start a free session`, and the danger `Close the local checkout` in
+`ready-for-prod`. No rare action takes the primary's place; the pin depends
+neither on the state nor on the mission declaration, and its own refusal (a
+broken `pins.yml`) leaves the display in place while saying so. Archive is the
+primary action of `done`: its click opens the panel modal, which names
+`missions/<folder>/` and `missions/archives/<folder>/`, and `Confirm archive` is
+the second click; the local close, a **More** danger, opens the same modal,
+which names the branch (all the pairs of a split mission), the mission worktree
+and any other checkout of these branches. `window.confirm` is never used.
+Shortcuts follow the bar: `S` plays the primary action (and obeys the same
+lock), `P` the pin, `A` the archive of a `done` mission, `M` opens **More**, and
+`Escape` closes **More**, then the modal, then the pane.
 
-Le menu **More** porte aussi **Validate the mission** sur une mission **cadrée**,
-de `ready` à `in-review` (`ready`, `in-progress` ou `in-review`), d'une board
-GitHub ou Jira : il ouvre une session qui relit **le ticket seul** — titre,
-métadonnées, description et commentaires —, au CLI sur GitHub, par la route de
-l'hôte sur Jira, le jeton restant chez l'hôte. Elle éprouve le besoin (est-il
-réel, observé, pour qui, borné, non déjà couvert ?), juge sa cohérence avec
-lui-même et présente une liste numérotée de constats, chacun avec sa gravité, sa
-preuve et la correction proposée. Rien d'autre n'est lu : ni fichier local, ni
-journal, ni checklist, ni dépôt, ni branche, ni PR ; aucune vérification
-technique. Le bouton n'apparaît qu'à cette fenêtre : ni avant (`to-refine`), ni
-après la revue (`ready-for-prod`, `done`). La session s'arrête après la liste :
-aucune ligne ne s'applique avant l'accord explicite du demandeur, ligne par
-ligne. Après l'accord seulement, et pour les lignes validées seules, elle
-corrige le corps du ticket (le reste préservé) et poste un commentaire daté ;
-sur Jira, chaque correction est ciblée dans l'ADF, le reste du corps gardant ses
-mots et sa mise en forme. Elle ne touche ni au code, ni à un commit, ni à un
-push, ni à une PR, ni à l'état, aux labels ou aux champs, ni au journal ou à la
-checklist. Aucun constat ne porte sur la forme seule : un ticket écrit autrement
-mais complet n'est pas un constat.
+The **More** menu also carries **Validate the mission** on a **framed** mission,
+from `ready` to `in-review` (`ready`, `in-progress` or `in-review`), from a
+GitHub or Jira board: it opens a session that rereads **the ticket alone** —
+title, metadata, description and comments —, through the CLI on GitHub, through
+the host route on Jira, the token staying with the host. It tests the need (is
+it real, observed, for whom, bounded, not already covered?), judges its
+coherence with itself and presents a numbered list of findings, each with its
+severity, its evidence and the proposed correction. Nothing else is read: no
+local file, no journal, no checklist, no repository, no branch, no PR; no
+technical verification. The button only appears at that window: neither before
+(`to-refine`) nor after review (`ready-for-prod`, `done`). The session stops
+after the list: no line is applied before the requester's explicit agreement,
+line by line. Only after the agreement, and for the validated lines alone, does
+it correct the ticket body (the rest preserved) and post a dated comment; on
+Jira, each correction is targeted in the ADF, the rest of the body keeping its
+words and formatting. It touches neither the code, nor a commit, nor a push, nor
+a PR, nor the state, labels or fields, nor the journal or checklist. No finding
+concerns form alone: a ticket written otherwise but complete is not a finding.
 
-Le pied du volet porte aussi **Blind review** quand la mission est **en revue**
-(`in-review`), l'état où elle a une PR à relire : le clic ouvre une session
-dédiée sur `blindReviewPrompt(mission)`, qui ne joue aucune étape et ne déplace
-pas le ticket. Le bouton est absent avant (`to-refine`, `ready`, `in-progress`),
-après la revue (`ready-for-prod`, `done`) et sur un état inconnu ; il reste rendu mais désarmé quand le verrou de session refuse (dépôt,
-branche ou base manquante, conflit d'états), avec le même message dans
-l'infobulle, `aria-describedby="missions-session-blocked"` et la note
-`Session blocked:` sous le volet. La session lit **le ticket au CLI**, retrouve
-la PR de la branche (`gh pr list --head <branche> --state all`), lit la PR et son
-diff (`gh pr view`, `gh pr diff`), les commits depuis la base
-(`git log --oneline <base>..<branche>`), puis les pages qui portent les règles et
-les standards : `playbook/workspace.md` (les quatorze interdits et le standard
-global — titres de PR et messages de commit en anglais), `playbook/execution.md`
-(règles de code, de test et de commit, fiche du dépôt) et `playbook/<projet>.md`
-quand elle existe. La lecture est **à l'aveugle** : ni journal, ni checklist, ni
-historique de session avant le verdict — un contrat de prompt, pas une isolation
-technique. Chaque constat cite la règle violée avec sa page et sa section, sa
-gravité (`bloquant` / `majeur` / `mineur`), sa preuve et la correction
-proposée ; un constat sans règle citée n'est pas un constat, et « aucun
-constat » reste une réponse valable, preuves de lecture à l'appui. Le verdict
-s'écrit **au journal et à la checklist seuls** — section
-`Revue à l'aveugle — <date>`, bloc de preuves (verdict, PR et tête lue, pages
-lues, constats, contrôles exécutés) — : la session n'écrit ni code, ni commit,
-ni push, ni review ou commentaire de PR, ni corps ou commentaire de ticket, ni
-label, statut ou champ, elle ne merge pas et n'écrit pas sur `main`. Sans PR,
-elle le dit et s'arrête sans écrire ; sur une mission découpée, elle lit chaque
-PR de la pile ; si le worktree de mission manque ou n'est pas sur la branche,
-elle le dit et s'arrête sans écrire. Ce geste rejoue une lecture : il ne
-remplace ni la revue `in-review` (qui constate la validation des collègues et
-pose `ready-for-prod`), ni l'exécution, et ne pose aucun état.
+The pane footer also carries **Blind review** when the mission is **in review**
+(`in-review`), the state where it has a PR to reread: the click opens a
+dedicated session on `blindReviewPrompt(mission)`, which plays no step and does
+not move the ticket. The button is absent before (`to-refine`, `ready`,
+`in-progress`), after review (`ready-for-prod`, `done`) and on an unknown state;
+it remains rendered but disarmed when the session lock refuses (repository,
+branch or base missing, state conflict), with the same message in the tooltip,
+`aria-describedby="missions-session-blocked"` and the note `Session blocked:`
+under the pane. The session reads **the ticket through the CLI**, finds the
+branch's PR (`gh pr list --head <branch> --state all`), reads the PR and its
+diff (`gh pr view`, `gh pr diff`), the commits since the base
+(`git log --oneline <base>..<branch>`), then the pages that carry the rules and
+standards: `playbook/workspace.md` (the fourteen prohibitions and the global
+standard — PR titles and commit messages in English),
+`playbook/execution.md` (code, test and commit rules, repository brief) and
+`playbook/<project>.md` when it exists. The reading is **blind**: no journal, no
+checklist, no session history before the verdict — a prompt contract, not a
+technical isolation. Each finding cites the violated rule with its page and
+section, its severity (`blocking` / `major` / `minor`), its evidence and the
+proposed correction; a finding without a cited rule is not a finding, and "no
+finding" remains a valid answer, with reading evidence in support. The verdict
+is written **to the journal and checklist only** — section
+`Blind review — <date>`, evidence block (verdict, PR and head read, pages read,
+findings, checks run) —: the session writes neither code, nor commit, nor push,
+nor review or PR comment, nor ticket body or comment, nor label, status or
+field, it does not merge and does not write on `main`. Without a PR, it says so
+and stops without writing; on a split mission, it reads each PR in the stack; if
+the mission worktree is missing or not on the branch, it says so and stops
+without writing. This action replays a reading: it replaces neither the
+`in-review` review (which records the colleagues' validation and sets
+`ready-for-prod`) nor execution, and sets no state.
 
-Une ligne de mission fait 38 px et un filet sépare deux missions voisines,
-jamais avant la première ni après la dernière. Sous 900 px, le volet garde la
-largeur de celui de Done (`max-width: 46 %`) et la liste prend le reste : rien
-ne déborde horizontalement. Les lignes de checklist viennent de
-`GET missions/api/checklist-index`, mémorisé trente secondes (`?refresh=1` le
-paie à nouveau) : une lecture disque par ouverture de panneau, pas une par
-frappe. Les gestes comptent `search.q` (palier de longueur), `search.family`,
-`preview.kind` (`mission` seulement), `mission.open` avec son `from` (`row`) et
-`mission.pin` (`pin` ou `unpin`). **Done** monte le même arbre, avec son
-propre champ et ses propres filtres : un seul chemin de liste pour les deux
-onglets.
+A mission row is 38 px and a rule separates two neighboring missions, never
+before the first nor after the last. Below 900 px, the pane keeps Done's width
+(`max-width: 46 %`) and the list takes the rest: nothing overflows
+horizontally. The checklist rows come from
+`GET missions/api/checklist-index`, memoized thirty seconds (`?refresh=1` pays
+for it again): one disk read per panel open, not one per keystroke. The actions
+count `search.q` (length tier), `search.family`, `preview.kind` (`mission`
+only), `mission.open` with its `from` (`row`) and `mission.pin` (`pin` or
+`unpin`). **Done** mounts the same tree, with its own field and its own filters:
+a single list path for both tabs.
 
-**Repositories** lit le scan des dépôts à l'ouverture de l'onglet, sur la route
-`missions/api/repositories` ; aucun cache intermédiaire ne s'interpose entre le
-scan et l'affichage. Un scan en échec nomme l'échec et garde les lignes déjà
-lues, jamais un zéro.
+**Repositories** reads the repository scan when the tab opens, on the
+`missions/api/repositories` route; no intermediate cache comes between the scan
+and the display. A failed scan names the failure and keeps the rows already
+read, never a zero.
 
-Done et Repositories gardent leur volet, comme avant : la fiche de la mission
-close ou celle du dépôt choisi, et l'invitation quand rien n'est choisi.
+Done and Repositories keep their pane, as before: the closed mission's brief or
+the chosen repository's, and the invitation when nothing is chosen.
 
-Un projet peut déclarer ses **traductions** dans sa copie locale de
+A project can declare its **translations** in its local copy of
 `missions/projects.yml` — `translations.locales`,
-`translations.languageFile`, `translations.reference`. Le volet d'une mission de
-ce projet gagne alors un bouton **Tolgee import**, tant que la mission est en
-`in-progress` ou `in-review` — le geste s'arrête là : prête pour la production ou
-livrée, la mission ne l'offre plus, et un projet sans locales ne l'offre jamais.
-Le bouton lit le contenu de la
-branche (`git show <branche>:<fichier>`) pour les fichiers que son diff change,
-relève les clés `t()` qu'ils utilisent et écrit
-`missions/<dossier>/import-tolgee.xliff` avec celles qui manquent ou sont vides
-dans au moins une locale déclarée. Les clés sans valeur dans la locale de
-référence sont listées à part, jamais dans le fichier ; Tolgee n'est jamais appelé, l'import du fichier
-reste un geste manuel.
+`translations.languageFile`, `translations.reference`. The pane of a mission of
+that project then gains a **Tolgee import** button, as long as the mission is
+`in-progress` or `in-review` — the action stops there: ready for production or
+delivered, the mission no longer offers it, and a project without locales never
+offers it. The button reads the branch content (`git show <branch>:<file>`) for
+the files its diff changes, picks up the `t()` keys they use and writes
+`missions/<folder>/import-tolgee.xliff` with those missing or empty in at least
+one declared locale. Keys with no value in the reference locale are listed
+separately, never in the file; Tolgee is never called, the file import remains a
+manual action.
 
-## Les thèmes
+## Themes
 
-Le panneau propose deux thèmes, choisis dans le sélecteur **Theme** et retenus
-dans la session (`missions.theme`) : **Default** et **Naruto**. Un thème n'a pas
-sa propre copie de la mise en page : le thème illustré porte la peau
-`data-skin="paper"` et n'apporte que ses tokens `--skin-*` et ses rares
-variantes de décor. Naruto affiche la photo du village, le portrait de Konoha,
-le kicker « Konoha · mission log » et la marque 忍, en clair comme en sombre. Le
-bandeau vit sans JavaScript et sans quitter le compositeur : seuls `transform`
-et `opacity` bougent, donc l'animation tourne à 60 fps même quand le panneau
-relit GitHub. La caméra dérive de ±4 % sur 14 s, une brume défile en 60 s, une
-lumière traverse le cadre toutes les 12 s et neuf poussières montent sans fin ;
-le portrait et la bulle, eux, ne bougent plus. Chaque boucle revient exactement
-à son état de départ : la dérive est une boucle `alternate`, la brume un motif
-carrelé qui se décale d'une période entière, et la lumière comme les grains
-s'éteignent à zéro aux deux bouts du cycle — la couture ne se voit donc jamais.
-`prefers-reduced-motion: reduce` coupe les quatre animations. Le
-thème par défaut garde le panneau sobre du host ; une valeur stockée inconnue,
-comme l'ancien identifiant `noel`, retombe sur Default.
+The panel offers two themes, chosen in the **Theme** selector and retained in
+the session (`missions.theme`): **Default** and **Naruto**. A theme has no copy
+of the layout of its own: the illustrated theme carries the `data-skin="paper"`
+skin and brings only its `--skin-*` tokens and its rare decor variants. Naruto
+shows the village photo, the Konoha portrait, the kicker "Konoha · mission log"
+and the 忍 mark, in light as in dark. The banner lives without JavaScript and
+without leaving the compositor: only `transform` and `opacity` move, so the
+animation runs at 60 fps even when the panel rereads GitHub. The camera drifts
+±4 % over 14 s, a mist scrolls in 60 s, a light crosses the frame every 12 s and
+nine dust particles rise endlessly; the portrait and the bubble, for their part,
+no longer move. Each loop returns exactly to its starting state: the drift is an
+`alternate` loop, the mist a tiled pattern that shifts by a whole period, and
+the light as well as the grains fade to zero at both ends of the cycle — the
+seam is therefore never visible. `prefers-reduced-motion: reduce` cuts the four
+animations. The default theme keeps the host's sober panel; an unknown stored
+value, such as the old `noel` identifier, falls back to Default.
 
-## La barre et Settings
+## The bar and Settings
 
-La barre porte cinq onglets — **Missions**, **Done**, **Tasks**,
-**Repositories**, **Settings** — chacun devant son icône : un trait géométrique
-dans le thème par défaut, un motif manga dans le thème manga. Le libellé reste
-le nom accessible ; l'icône n'est qu'un repère (16 px, `currentColor`). Quatre
-onglets portent une pastille de compte : **Missions**, **Done**, **Tasks** et
-**Repositories**. Celle de Tasks compte les tâches encore ouvertes : elle est
-lue au montage sur la route locale `missions/api/tasks/count`, qu'aucun lecteur
-de tracker ne sert — le store du poste suffit —, et recalée après chaque
-écriture sur la liste que la réponse rend, sans second aller-retour. Tant qu'un
-compte n'est pas prouvé, la pastille porte l'icône de refresh du thème, animée,
-à la place du nombre ; le chiffre la remplace à la première réponse entière,
-sans requête de plus.
+The bar carries five tabs — **Missions**, **Done**, **Tasks**,
+**Repositories**, **Settings** — each with its icon in front: a geometric line in
+the default theme, a manga pattern in the manga theme. The label remains the
+accessible name; the icon is only a marker (16 px, `currentColor`). Four tabs
+carry a count badge: **Missions**, **Done**, **Tasks** and **Repositories**. The
+Tasks one counts the tasks still open: it is read at mount on the local route
+`missions/api/tasks/count`, which no tracker reader serves — the machine's store
+suffices —, and reset after each write on the list the response returns, without
+a second round trip. As long as a count is not proven, the badge carries the
+theme's refresh icon, animated, in place of the number; the figure replaces it at
+the first complete response, without one more request.
 
-**Tasks** gère les tâches personnelles qui n'ont pas de ticket, avec le layout
-des missions : une colonne de liste qui porte sa barre de recherche, et un volet
-de détail à droite de 380 px (au plus 46 % de la largeur). Une tâche porte un
-titre obligatoire, une description multiligne facultative, une priorité
-(**Urgent**, **High**, **Normal**, **Low** ; Normal par défaut) et une échéance
-facultative, choisie au sélecteur de date natif dont la valeur lue est
-`YYYY-MM-DD` ; il n'y a plus de champ Catégorie.
+**Tasks** manages personal tasks that have no ticket, with the missions layout:
+a list column that carries its search bar, and a detail pane on the right of
+380 px (at most 46 % of the width). A task carries a mandatory title, an
+optional multiline description, a priority (**Urgent**, **High**, **Normal**,
+**Low**; Normal by default) and an optional due date, chosen with the native
+date picker whose read value is `YYYY-MM-DD`; there is no longer a Category
+field.
 
-La barre cherche dans la référence, le titre et la description, sans tenir
-compte de la casse ni des accents : `#12` comme `12` trouvent la tâche `#12`,
-jamais `#112`. `⌘K` (ou `Ctrl+K`) amène le focus dans le champ, `↑` et `↓`
-déplacent le surlignage, `Entrée` ouvre la tâche surlignée, et `Échap` ferme le
-volet ouvert avant de vider la requête. Chaque ligne ne montre que sa référence
-`#<id>` et son titre : les ouvertes passent avant les terminées, chaque groupe
-dans l'ordre du fichier, et une tâche terminée garde sa ligne, titre barré.
+The bar searches the reference, the title and the description, ignoring case and
+accents: `#12` as well as `12` find task `#12`, never `#112`. `⌘K` (or `Ctrl+K`)
+brings the focus into the field, `↑` and `↓` move the highlight, `Enter` opens
+the highlighted task, and `Escape` closes the open pane before clearing the
+query. Each row shows only its reference `#<id>` and its title: open tasks come
+before done ones, each group in file order, and a done task keeps its row, title
+struck through.
 
-Le volet montre la référence, le titre, la description, la priorité, l'échéance
-et l'état terminé. Il porte les gestes : **Done**/**Reopen** bascule l'état,
-**Edit** charge les quatre champs, **Save** les enregistre, **Cancel** rend le
-détail, **Delete** retire la tâche du fichier et vide le volet. Au repos, le
-volet reste vide et invite à sélectionner une tâche ; **New task** le remplit
-d'un formulaire vide (titre, description, priorité, échéance) avec **Add** et
-**Cancel**. Un refus de l'hôte — 400 sur une saisie invalide, 404 sur une tâche
-inconnue, 409 sur un `tasks.yml` illisible — s'affiche dans le volet sans perdre
-la liste. Rien de tout cela ne passe par le tracker : ni mission, ni label, ni
-commentaire.
+The pane shows the reference, the title, the description, the priority, the due
+date and the done state. It carries the actions: **Done**/**Reopen** toggles the
+state, **Edit** loads the four fields, **Save** saves them, **Cancel** returns to
+the detail, **Delete** removes the task from the file and empties the pane. At
+rest, the pane stays empty and invites you to select a task; **New task** fills
+it with an empty form (title, description, priority, due date) with **Add** and
+**Cancel**. A host refusal — 400 on invalid input, 404 on an unknown task, 409 on
+an unreadable `tasks.yml` — is shown in the pane without losing the list. None of
+this goes through the tracker: no mission, no label, no comment.
 
-Le volet porte aussi **New session**, y compris pour une tâche terminée : le
-panneau ouvre une session dans son workspace, nommée d'après la tâche, et son
-composer reçoit le titre, la description, la priorité, l'échéance et l'état,
-avec la mention qu'il s'agit d'une tâche personnelle sans ticket ni mission.
-Rien n'est envoyé automatiquement, et `tasks.yml` n'est pas touché : la tâche ne
-note jamais qu'une session l'a ouverte. Tant que le workspace du panneau n'est
-pas résolu, le bouton reste désarmé et le volet en donne la raison.
+The pane also carries **New session**, including for a done task: the panel
+opens a session in its workspace, named after the task, and its composer receives
+the title, the description, the priority, the due date and the state, with the
+mention that it is a personal task without ticket or mission. Nothing is sent
+automatically, and `tasks.yml` is not touched: the task never notes that a
+session opened it. As long as the panel's workspace is not resolved, the button
+remains disarmed and the pane gives the reason.
 
-Les tâches vivent dans `missions/tasks.yml`, à côté de `pins.yml`, ignoré par
-git. La description accepte plusieurs lignes : elle s'écrit en bloc YAML, sinon
-les retours à la ligne seraient repliés en espaces, et la lecture les rend
-tels quels ; vide, elle vaut `null`. La clé `category` n'est plus lue : un
-`tasks.yml` qui en porte encore une garde sa valeur jusqu'à la première
-écriture, qui la retire — aucune migration n'est faite d'office. Un champ est
-refusé par l'hôte — titre vide, priorité inconnue, échéance qui n'est pas une
-date réelle comme `2026-02-30` ou `10/12/2026`, description qui n'est pas du
-texte — avec un message et sans écrire le fichier ; modifier ou supprimer une
-tâche d'un identifiant inconnu répond 404, et une écriture sur un fichier
-illisible ou portant une entrée invalide répond 409 sans le réécrire. Fichier
-absent : la liste est vide et l'onglet le dit. Fichier cassé : le message s'affiche,
-l'onglet reste utilisable, les tâches valides restent visibles et le fichier
-n'est jamais réparé d'office. L'identifiant d'une tâche est un entier stable,
-attribué au-delà du plus grand identifiant déjà servi : une tâche supprimée ne
-rend pas son numéro.
+Tasks live in `missions/tasks.yml`, next to `pins.yml`, ignored by git. The
+description accepts several lines: it is written as a YAML block, otherwise the
+line breaks would be folded into spaces, and the read returns them as they are;
+empty, it means `null`. The `category` key is no longer read: a `tasks.yml` that
+still carries one keeps its value until the first write, which removes it — no
+migration is done by default. A field is refused by the host — empty title,
+unknown priority, due date that is not a real date such as `2026-02-30` or
+`10/12/2026`, description that is not text — with a message and without writing
+the file; modifying or deleting a task with an unknown identifier returns 404,
+and a write on an unreadable file or one carrying an invalid entry returns 409
+without rewriting it. Missing file: the list is empty and the tab says so.
+Broken file: the message is shown, the tab remains usable, valid tasks remain
+visible and the file is never repaired by default. A task's identifier is a
+stable integer, assigned beyond the largest identifier already served: a deleted
+task does not give back its number.
 
-La pastille de **Missions** se comporte de même : elle attend la première
-réponse de la liste ouverte pour publier son compte. Un zéro n'est donc publié
-que si la liste a répondu — un premier échec ou une première réponse partielle
-laisse la pastille en attente, et une relecture ultérieure garde le chiffre déjà
-prouvé au lieu de ramener le loader ou de repasser par zéro.
+The **Missions** badge behaves the same way: it waits for the first response of
+the open list to publish its count. A zero is therefore published only if the
+list answered — a first failure or a first partial response leaves the badge
+waiting, and a later reread keeps the figure already proven instead of bringing
+back the loader or going through zero again.
 
-**Repositories** découpe la racine du workspace en trois segments numérotés —
-**All** (le repos), **Clones**, **Worktrees** — à la place de l'ancien
-interrupteur `Show worktrees`. Le segment ne vit que la vue : revenir sur
-l'onglet retrouve `All`, et rien n'est écrit dans la session. L'en-tête garde le
-compte du scan et la racine ; un segment vide le dit au lieu de retomber sur
-l'autre genre. Un bouton **Clean up** y propose les worktrees **propres** et
-**sans commit en avance** sur leur amont (la lecture locale de « fusionné ») :
-il ouvre une modale qui liste chaque dossier et sa branche, puis supprime les
-dossiers un par un ; un worktree qui a bougé entre-temps est refusé par l'hôte
-et rapporté, la branche n'est jamais supprimée (une worktree sans amont n'est
-pas proposée : rien ne prouve qu'elle est fusionnée).
+**Repositories** splits the workspace root into three numbered segments —
+**All** (the repos), **Clones**, **Worktrees** — in place of the old
+`Show worktrees` switch. The segment lives only in the view: returning to the tab
+finds `All` again, and nothing is written to the session. The header keeps the
+scan count and the root; an empty segment says so instead of falling back to the
+other kind. A **Clean up** button there offers the **clean** worktrees and
+**without commits ahead** of their upstream (the local reading of "merged"): it
+opens a modal that lists each folder and its branch, then deletes the folders one
+by one; a worktree that has moved in the meantime is refused by the host and
+reported, the branch is never deleted (a worktree without upstream is not
+offered: nothing proves it is merged).
 
-Entre l'en-tête et la liste, quand le genre affiché a des lignes, la barre de
-**Repositories** cherche dans le nom, la branche affichée et le sujet du dernier
-commit — jamais dans le chemin — et son filtre **State** garde les lignes qui
-répondent à l'un des quatre états : **Clean**, **Dirty**, **Detached**,
-**Unreadable**. Les états se recouvrent (un dépôt détaché et sale répond aux
-deux), la recherche et les états se combinent, et le tout s'applique au genre
-que le segment montre : l'en-tête et les pastilles, eux, restent les comptes du
-scan. Quand aucune ligne ne répond, la liste le dit et un bouton efface la
-barre. Le choix ne vit que la session — `missions.repositories.filters` dans
-`sessionStorage` — et une barre vide n'y laisse aucune clé.
+Between the header and the list, when the displayed kind has rows, the
+**Repositories** bar searches the name, the displayed branch and the last commit
+subject — never the path — and its **State** filter keeps the rows that answer
+one of the four states: **Clean**, **Dirty**, **Detached**, **Unreadable**. The
+states overlap (a detached and dirty repository answers both), the search and
+the states combine, and the whole applies to the kind the segment shows: the
+header and the badges, for their part, remain the scan counts. When no row
+answers, the list says so and a button clears the bar. The choice lives only in
+the session — `missions.repositories.filters` in `sessionStorage` — and an empty
+bar leaves no key there.
 
-Chaque ligne de dépôt n'ouvre qu'une chose : le volet du dépôt. Un worktree y
-porte ses trois gestes — `Push` et `Bring into main` dans la barre d'actions,
-`Remove worktree` dans `More`, dernier et marqué danger — et un clone n'en
-porte aucun : l'envoi pousse sa branche vers son amont (**push**), la bascule
-ramène sa branche dans le checkout principal (**adopt**), la suppression
-retire son dossier et garde sa branche (**remove**). Les deux gestes
-destructeurs ouvrent la modale du panneau, qui nomme le dossier, le chemin et
-la branche gardée ; `window.confirm` n'est plus employé. L'envoi part en un
-clic, sans confirmation. Une branche sans amont part sur `origin` avec
-`--set-upstream` ; une branche qui a un amont part sous **bail** :
-`git push --force-with-lease` sur le remote et sur la ref que l'amont nomme,
-donc la ref distante n'est réécrite que si elle est encore celle que le poste
-a lue. `main` ne se pousse jamais : un worktree sur `main` a son bouton
-désarmé, et une branche dont l'amont est `main` est refusée avant tout geste.
-Le bail ne fetch pas : si l'amont a bougé depuis le dernier fetch, git refuse
-l'envoi (« stale info ») ; si un fetch a rafraîchi la ref de suivi et que la
-branche a divergé, le bail passe et écrase ce que ce fetch a révélé. Une
-branche en retard seul ne pousse pas : l'hôte lit son amont mais ne lance
-aucun envoi, et le volet nomme le retard. Un arbre
-sale se pousse : git n'envoie que les commits, le panneau ne commit ni ne
-stashe. Sur un worktree détaché, le bouton est désarmé : il n'y a pas de
-branche à envoyer. `adopt` et `remove`, eux, demandent confirmation puis un
-`POST` ; quand le dossier ne tient que des fichiers ignorés, l'hôte refuse une
-première fois et le second accord les emporte avec lui. Le volet dit le
-résultat, la liste relit le scan et, quand il reste ouvert, le volet relit son
-détail (amont, ahead/behind). Un geste à la fois dans l'onglet, `Clean up`
-compris. Un clone ne porte aucun des trois gestes : il n'a ni checkout
-principal, ni dossier à rendre, ni branche de worktree à envoyer.
+Each repository row opens one thing only: the repository drawer. A worktree
+carries its three gestures there — `Push` and `Bring into main` in the actions
+bar, `Remove worktree` in `More`, last and marked danger — and a clone carries
+none: push sends its branch to its upstream (**push**), the switch brings its
+branch back into the main checkout (**adopt**), removal deletes its folder and
+keeps its branch (**remove**). The two destructive gestures open the panel
+modal, which names the folder, the path and the kept branch; `window.confirm` is
+no longer used. Push goes in one click, without confirmation. A branch without
+an upstream goes to `origin` with `--set-upstream`; a branch that has an
+upstream goes under **lease**: `git push --force-with-lease` on the remote and on
+the ref the upstream names, so the remote ref is rewritten only if it is still
+the one the machine read. `main` is never pushed: a worktree on `main` has its
+button disarmed, and a branch whose upstream is `main` is refused before any
+gesture. The lease does not fetch: if the upstream moved since the last fetch,
+git refuses the push ("stale info"); if a fetch refreshed the tracking ref and
+the branch diverged, the lease passes and overwrites what that fetch revealed. A
+branch that is only behind does not push: the host reads its upstream but
+launches no push, and the drawer names the lag. A dirty tree pushes: git only
+sends the commits, the panel neither commits nor stashes. On a detached
+worktree, the button is disarmed: there is no branch to send. `adopt` and
+`remove`, for their part, ask for confirmation then a `POST`; when the folder
+holds only ignored files, the host refuses a first time and the second agreement
+takes them with it. The drawer says the result, the list rereads the scan and,
+while it stays open, the drawer rereads its detail (upstream, ahead/behind). One
+gesture at a time in the tab, `Clean up` included. A clone carries none of the
+three gestures: it has no main checkout, no folder to give back, no worktree
+branch to send.
 
-**Settings** range les trois vues qui ne lisent ni le tracker ni la liste des
-missions ouvertes : **Usage**, puis **Workflows**, puis **Playbook**, dans une
-navigation verticale à gauche. La section ouverte est la seule montée ; Usage
-est le défaut. Le volet droit n'y est plus monté : les trois sections prennent
-la largeur qu'il occupait (380 px), et les quatre autres onglets gardent le
-leur, vide ou garni. Le panneau de Settings est un conteneur (`container-type:
-inline-size`) : sous 560 px de large, Workflows passe à une colonne ; le
-Playbook a son propre seuil à 820 px, où son rail se replie en pastilles et son
-en-tête s'empile, si bien qu'un panneau étroit dans une large fenêtre ne
-déborde pas. Aucune clé de stockage nouvelle :
-`missions.tab` range la section
-(`usage`, `workflows`, `playbook`) tant que Settings est ouvert, si bien qu'une
-session restée sur l'un de ces anciens onglets rouvre Settings sur cette
-section ; une valeur inconnue retombe sur Missions.
+**Settings** arranges the three views that read neither the tracker nor the open
+missions list: **Usage**, then **Workflows**, then **Playbook**, in a vertical
+navigation on the left. The open section is the only one mounted; Usage is the
+default. The right pane is no longer mounted there: the three sections take the
+width it occupied (380 px), and the four other tabs keep theirs, empty or
+filled. The Settings panel is a container (`container-type: inline-size`): below
+560 px wide, Workflows switches to one column; Playbook has its own threshold at
+820 px, where its rail folds into badges and its header stacks, so that a narrow
+panel in a wide window does not overflow. No new storage key: `missions.tab`
+holds the section (`usage`, `workflows`, `playbook`) as long as Settings is
+open, so a session left on one of these old tabs reopens Settings on that
+section; an unknown value falls back to Missions.
 
-La section Playbook ouvre la page retenue par `missions.playbook-page` — la
-première tant que rien n'est rangé — et ne touche jamais l'index. Elle se lit
-comme un parcours : un rail de 208 px porte les quatre étapes **Cadrage**,
-**Exécution**, **Revue**, **Clôture**, chacune avec son état d'entrée → sortie
-et son compte de lignes, puis **Workspace** sous **Transversal** ; la page
-ouverte montre son sur-titre d'étape, son titre, `playbook/<page>.md` et son
-nombre de lignes, le contrat de lecture (pastilles `Entrée · …` →
-`Sortie · …`, document de l'étape cité) et le gate que l'hôte calcule : les six
-sections, la ligne d'état, le document cité et le budget de 200 lignes — ambre
-à 200/200, rouge au-delà. Le corps est le markdown **rendu** par l'hôte
-(`lib/playbook-markdown.js`), jamais la source brute : titres de section
-numérotés `01` à `06`, listes, tableaux, cases à cocher, code inline, gras,
-italiques, liens, citations et blocs de code — les deux dernières constructions
-sont couvertes par le test unitaire du rendu, aucune page actuelle ne les porte
-et elles restent hors du périmètre de cette mission.
-`Lire | Écrire` bascule entre la lecture et une zone monospace ; le brouillon y
-demande confirmation avant de changer de page ou de revenir en lecture,
-`Annuler` le rend au fichier, `Enregistrer` (ou `⌘S`) l'envoie avec sa version
-`mtimeMs`. Le serveur refuse toute écriture que `node tools/check-playbook.mjs`
-ne valide pas, et un fichier changé sous l'éditeur répond 409 sans rien écrire.
-Sous Settings, pas de bandeau tracker, et le rafraîchissement périodique ne
-relit jamais la liste des missions ouvertes.
+The Playbook section opens the page retained by `missions.playbook-page` — the
+first as long as nothing is stored — and never touches the index. It reads like a
+path: a 208 px rail carries the four steps **Framing**, **Execution**,
+**Review**, **Closure**, each with its entry → exit state and its line count,
+then **Workspace** under **Cross-cutting**; the open page shows its step kicker,
+its title, `playbook/<page>.md` and its line count, the reading contract (badges
+`Entry · …` → `Exit · …`, cited step document) and the gate the host computes:
+the six sections, the status line, the cited document and the 200-line budget —
+amber at 200/200, red beyond. The body is the markdown **rendered** by the host
+(`lib/playbook-markdown.js`), never the raw source: section headings numbered
+`01` to `06`, lists, tables, checkboxes, inline code, bold, italics, links,
+quotes and code blocks — the last two constructs are covered by the rendering
+unit test, no current page carries them and they remain outside the scope of this
+mission. `Read | Write` toggles between reading and a monospace area; the draft
+asks for confirmation there before changing page or returning to reading,
+`Cancel` returns it to the file, `Save` (or `⌘S`) sends it with its `mtimeMs`
+version. The server refuses any write that `node tools/check-playbook.mjs` does
+not validate, and a file changed under the editor returns 409 without writing
+anything. Under Settings, no tracker banner, and the periodic refresh never
+rereads the open missions list.
 
-## Le relevé d'usage
+## The usage report
 
-Le panneau tient sa propre comptabilité : chaque geste — un onglet, un filtre,
-un tiroir, une session — incrémente un compteur local. Un geste = un `POST
-missions/api/usage`, jamais attendu et jamais bloquant : si le relevé échoue, le
-clic qu'il comptait se fait quand même. Rien ne sort de la machine : le fichier
-est `$DSH_HOME/storages/dsh-missions/usage.json`, écrit en une fois (dossier,
-fichier temporaire, `rename`), avec au plus 32 détails distincts de 64 caractères
-par geste.
+The panel keeps its own bookkeeping: each action — a tab, a filter, a drawer, a
+session — increments a local counter. One action = one `POST
+missions/api/usage`, never awaited and never blocking: if the usage report fails,
+the click it counted happens anyway. Nothing leaves the machine: the file is
+`$DSH_HOME/storages/dsh-missions/usage.json`, written in one go (folder,
+temporary file, `rename`), with at most 32 distinct details of 64 characters per
+action.
 
-La section **Usage** de **Settings** lit ce fichier par
-`GET missions/api/usage` et le lit comme un rapport : les gestes utilisés rangés
-par section et par nombre, le total et la fenêtre couverte, les gestes jamais
-utilisés, et les identifiants retirés du registre — qui gardent leur compte au
-lieu d'être effacés. Le registre `USAGE_ELEMENTS` ([`lib/view.js`](lib/view.js))
-est la seule source des identifiants, libellés et sections ; ajouter un geste,
-c'est l'y déclarer et l'appeler par `track()`.
+The **Usage** section of **Settings** reads this file through
+`GET missions/api/usage` and reads it as a report: the actions used sorted by
+section and by number, the total and the covered window, the actions never used,
+and the identifiers removed from the registry — which keep their count instead
+of being erased. The `USAGE_ELEMENTS` registry ([`lib/view.js`](lib/view.js)) is
+the only source of identifiers, labels and sections; adding an action means
+declaring it there and calling it through `track()`.
 
-Chaque ligne porte un verdict, imprimé avec le compte qui l'a produit. Aucun
-verdict avant que la **porte** soit franchie — 7 jours et 20 gestes depuis
-`startedAt` : un relevé jeune ne sait rien, et le dire vaut mieux que d'inventer.
-Passé la porte, le verdict se lit dans cet ordre : **Remove** (0 usage),
-**Improve** (dernier usage il y a plus de 30 jours, quel que soit son passé, ou
-1 à 2 usages), **Grow** (≥ 15 usages, ou ≥ 10 % des gestes), **Keep** (le reste,
-c'est-à-dire 3 à 14 usages récents et discrets). Ces seuils sont des hypothèses
-de départ, pas des ordres : un verdict lit des nombres, le panneau ne supprime
-jamais un geste.
+Each row carries a verdict, printed with the count that produced it. No verdict
+before the **gate** is crossed — 7 days and 20 actions since `startedAt`: a
+young usage report knows nothing, and saying so is better than inventing. Past
+the gate, the verdict reads in this order: **Remove** (0 usage), **Improve**
+(last usage more than 30 days ago, whatever its past, or 1 to 2 usages),
+**Grow** (≥ 15 usages, or ≥ 10 % of the actions), **Keep** (the rest, that is,
+3 to 14 recent and discreet usages). These thresholds are starting hypotheses,
+not orders: a verdict reads numbers, the panel never deletes an action.
 
 ## Conventions
 
-- **Le code est en anglais** : identifiants, chaînes, commentaires, messages
-  d'erreur, libellés d'interface. C'est la langue de l'outillage et des API
-  qu'il appelle.
-- **La documentation est en français** : ce README, `missions/`, `workflows/`
-  et les fiches de mission.
-- Une PR se renseigne comme son issue : assignation, type, état, lien, milestone
+- **The code is in English**: identifiers, strings, comments, error messages,
+  interface labels. It is the language of the tooling and of the APIs it calls.
+- **The documentation is in English**: this README, `missions/`, `workflows/`
+  and the mission briefs.
+- A PR is filled in like its issue: assignment, type, state, link, milestone
   ([`workflows/execution.md`](workflows/execution.md)).
 
-## Règles de lecture
+## Reading rules
 
-- Un document de workflow décrit **un geste**, pas un outil : les commandes
-  Jira et GitHub sont données côte à côte quand elles diffèrent.
-- Un critère d'acceptation sans preuve n'est pas un critère ; sans scénario, il
-  n'en est pas un non plus : la fiche nomme 2 à 4 scénarios principaux en
-  Given/When/Then, et chaque étape dit ce qui doit être vérifiable à sa sortie.
-- Ce dépôt ne contient ni code produit, ni fiche de mission, ni journal de
-  session.
+- A workflow document describes **one action**, not a tool: the Jira and GitHub
+  commands are given side by side when they differ.
+- An acceptance criterion without evidence is not a criterion; without a
+  scenario, it is not one either: the brief names 2 to 4 main scenarios in
+  Given/When/Then, and each step says what must be verifiable at its exit.
+- This repository contains neither product code, nor mission brief, nor session
+  journal.

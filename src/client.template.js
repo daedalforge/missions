@@ -116,14 +116,14 @@ window.__ModuleLoader__.load({
       /** Write into the composer through whichever surface actually answers. */
       const prefill = (binding) => {
         const session = binding?.session
-        const candidats = ['conversation', 'uiConversation', 'conversation.input']
-          .map((nom) => service(services, nom))
-          .map((valeur) => valeur?.input ?? valeur)
-          .filter((valeur) => valeur && typeof valeur.requestDraftInitialization === 'function')
+        const candidates = ['conversation', 'uiConversation', 'conversation.input']
+          .map((name) => service(services, name))
+          .map((value) => value?.input ?? value)
+          .filter((value) => value && typeof value.requestDraftInitialization === 'function')
 
-        for (const candidat of candidats) {
+        for (const candidate of candidates) {
           try {
-            candidat.requestDraftInitialization(binding, { prompt, whenDraftExists: 'replace' })
+            candidate.requestDraftInitialization(binding, { prompt, whenDraftExists: 'replace' })
             return 'conversation.input'
           } catch {
             // try the next surface
@@ -171,12 +171,12 @@ window.__ModuleLoader__.load({
       // Navigation is a separate service: creating a Session does not open it.
       // Try every surface that could take the user there, and say which one did.
       let openedBy = null
-      for (const nom of ['uiWorkspace', 'workspaceNavigation', 'navigation']) {
-        const surface = service(services, nom)
+      for (const name of ['uiWorkspace', 'workspaceNavigation', 'navigation']) {
+        const surface = service(services, name)
         if (surface && typeof surface.openSession === 'function') {
           try {
             surface.openSession(sessionId)
-            openedBy = `${nom}.openSession`
+            openedBy = `${name}.openSession`
             break
           } catch {
             // try the next surface
@@ -231,8 +231,8 @@ window.__ModuleLoader__.load({
     const TOLGEE_URL = 'missions/api/tolgee'
     const WORKFLOWS_URL = 'missions/api/workflows'
     const WORKFLOW_MODEL_URL = 'missions/api/workflows/model'
-    // Les action flows sont des entrées de la même liste : une seule lecture
-    // les rapporte, et leur propre route les enregistre.
+    // Action flows are entries of the same list: a single read
+    // reports them, and their own route saves them.
     const ACTION_FLOW_MODEL_URL = 'missions/api/action-flows/model'
     // The playbook pages: the list the section shows, then the page the editor
     // reads and writes. A save carries the version it read, and the host
@@ -291,14 +291,14 @@ window.__ModuleLoader__.load({
         // Counting never breaks the gesture it counts.
       }
     }
-  // L'ordre de la méthode, connu avant que le serveur ait répondu : il valide
-  // l'étape que la session a laissée ouverte.
-  const WORKFLOW_STEPS = ['cadrage', 'execution', 'review', 'cloture']
-  const WORKFLOW_KIND_LABELS = { etape: 'étapes', statuts: 'statuts' }
-  const WORKFLOW_FORM = { title: '', description: '', kind: 'etape', local: false }
-  // Un action flow n'est ni un genre de workflow ni un cinquième modèle : la
-  // clé de session le préfixe pour qu'un flow et un workflow homonymes ne se
-  // confondent pas à la réouverture du panneau.
+  // The method order, known before the server answered: it validates
+  // the step the session left open.
+  const WORKFLOW_STEPS = ['framing', 'execution', 'review', 'closure']
+  const WORKFLOW_KIND_LABELS = { step: 'steps', statuses: 'statuses' }
+  const WORKFLOW_FORM = { title: '', description: '', kind: 'step', local: false }
+  // An action flow is neither a workflow kind nor a fifth model: the
+  // session key prefixes it so a flow and a workflow with the same name do not
+  // get confused when the panel reopens.
   const ACTION_FLOW_KIND = 'action-flow'
   const ACTION_FLOW_KEY_PREFIX = 'action-flow:'
   const ACTION_FLOW_LABEL = 'Action flow'
@@ -324,7 +324,7 @@ window.__ModuleLoader__.load({
     ]
     const PRIORITY_LABELS = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' }
     const DEFAULT_TASK_PRIORITY = 'normal'
-    // Le repère de priorité : le nombre de barres allumées porte le niveau.
+    // The priority marker: the number of lit bars carries the level.
     const PRIORITY_LEVELS = { low: 1, normal: 2, high: 3 }
     const PRIORITY_BARS = [
       { x: 0.5, y: 7, height: 4.5 },
@@ -575,7 +575,7 @@ window.__ModuleLoader__.load({
 .missions-select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .missions-clear { flex: none; height: 30px; padding: 0 6px; border: 0; background: none; color: var(--dsw-alias-label-tertiary, #7a7168); font: inherit; font-size: 11.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .missions-clear:hover { color: var(--dsw-alias-label-primary, #1f1f1f); }
-/* Statut et priorité prennent plusieurs valeurs : un bouton ouvre leur menu. */
+/* Status and priority take several values: a button opens their menu. */
 .missions-multi { position: relative; display: inline-flex; }
 .missions-status-menu { position: absolute; top: calc(100% + 5px); left: 0; z-index: 30; min-width: 216px; padding: 5px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 9px; background: var(--dsw-alias-bg-layer-1, #ffffff); box-shadow: 0 12px 28px -10px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.06); }
 .missions-status-list { margin: 0; padding: 0; list-style: none; }
@@ -615,9 +615,9 @@ window.__ModuleLoader__.load({
 .wf-canvas-wrap { overflow: auto; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.10)); border-radius: 12px; background: var(--dsw-alias-bg-base, #fbfaf8); padding: 4px; }
 .wf-canvas { display: block; }
 .wf-node { fill: var(--dsw-alias-bg-base, #fbfaf8); stroke: var(--dsw-alias-border-l2, rgba(0,0,0,.18)); stroke-width: 1; }
-.wf-node--geste { cursor: pointer; }
-.wf-node--geste:hover { stroke: var(--dsw-alias-label-primary, #1f1f1f); }
-.wf-node--etat { fill: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
+.wf-node--step { cursor: pointer; }
+.wf-node--step:hover { stroke: var(--dsw-alias-label-primary, #1f1f1f); }
+.wf-node--state { fill: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
 .wf-node--decision { cursor: pointer; stroke-width: 1.2; }
 .wf-node--decision:hover { stroke: var(--dsw-alias-label-primary, #1f1f1f); }
 .wf-node--selected { stroke: var(--dsw-alias-label-primary, #1f1f1f); stroke-width: 2; }
@@ -694,8 +694,8 @@ window.__ModuleLoader__.load({
 .missions-drawer-close { flex: none; padding: 0 2px; border: 0; background: none; color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 20px; line-height: 1; cursor: pointer; }
 .wf-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .wf-form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08)); }
-/* Playbook: a rail of the parcours on the left, the open page on the right.
-   Reading shows the host's rendered markdown; Écrire swaps in the source. */
+/* Playbook: a rail of the path on the left, the open page on the right.
+   Reading shows the host's rendered markdown; Write swaps in the source. */
 .pb-view { padding-top: 8px; }
 .pb-path-layout { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 4px; }
 .pb-path { min-width: 0; }
@@ -966,13 +966,13 @@ window.__ModuleLoader__.load({
 .missions-blocked-by-item { display: inline-flex; align-items: baseline; gap: 4px; padding: 1px 6px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 999px; background: var(--dsw-alias-bg-layer-1, #ffffff); font-size: 11.5px; }
 .missions-blocked-by-link { color: #0969da; text-decoration: underline; }
 .missions-blocked-by-state { color: var(--dsw-alias-label-tertiary, #7a7168); }
-/* La priorité s'édite dans la ligne : le select garde la taille du volet. */
+/* Priority is edited in the row: the select keeps the drawer size. */
 .missions-priority-select { max-width: 100%; height: 24px; padding: 0 4px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 6px; background: var(--dsw-alias-bg-layer-1, #ffffff); color: var(--dsw-alias-label-primary, #1f1f1f); font: inherit; font-size: 12px; }
 .missions-priority-select:focus { outline: 2px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 40%, transparent); outline-offset: 1px; }
 .missions-priority-select:disabled { opacity: .6; }
 .missions-priority-note { margin: 0 0 10px; font-size: 11.5px; color: var(--dsw-alias-label-tertiary, #7a7168); }
 .missions-priority-note--error { color: var(--dsw-alias-label-danger, #b42318); }
-/* Les points suivent la même ligne : même taille, même focus, même note. */
+/* Points follow the same row: same size, same focus, same note. */
 .missions-points-select { max-width: 100%; height: 24px; padding: 0 4px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 6px; background: var(--dsw-alias-bg-layer-1, #ffffff); color: var(--dsw-alias-label-primary, #1f1f1f); font: inherit; font-size: 12px; }
 .missions-points-select:focus { outline: 2px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 40%, transparent); outline-offset: 1px; }
 .missions-points-select:disabled { opacity: .6; }
@@ -1433,8 +1433,8 @@ body[data-ds-dark-theme] .missions-panel[data-skin="paper"] .missions-icon-btn {
 .missions-panel[data-skin="paper"] .missions-prio[data-priority="urgent"] { color: var(--skin-danger-strong); }
 .missions-panel[data-skin="paper"] .missions-prio[data-priority="urgent"] .prio-chip { fill: var(--skin-danger); opacity: 1; }
 .missions-panel[data-skin="paper"] .missions-prio[data-priority="urgent"] .prio-mark { fill: var(--skin-ink); }
-/* Le bloc sombre manga ne redéfinit pas --skin-accent (palette claire) : c'est
-   cet orange clair qui tient le contraste du high sur --skin-page-2. */
+/* The manga dark block does not redefine --skin-accent (light palette): it is
+   that light orange that holds the high contrast on --skin-page-2. */
 body[data-ds-dark-theme] .missions-panel[data-skin="paper"] .missions-prio[data-priority="high"] { color: var(--skin-accent); }
 body[data-ds-dark-theme] .missions-panel[data-skin="paper"] .missions-prio[data-priority="urgent"] .prio-chip { fill: var(--skin-danger-strong); }
 .missions-panel[data-skin="paper"] .missions-card-title { color: var(--skin-ink); font-size: 14.5px; font-weight: 600; line-height: 1.35; }
@@ -1659,10 +1659,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       )
     }
     /**
-     * Le repère de priorité d'une carte : trois barres dont le nombre allumé
-     * porte le niveau, un carré « ! » pour urgent, un carré pointillé quand la
-     * priorité manque. La forme se lit sans la couleur ; l'infobulle et le
-     * libellé lecteur d'écran donnent le mot.
+     * A card's priority marker: three bars whose lit number carries the level,
+     * a "!" square for urgent, a dotted square when the priority is missing.
+     * The shape reads without colour; the tooltip and the screen-reader label
+     * give the word.
      */
     function PriorityMark({ priority }) {
       const level = PRIORITY_LEVELS[priority] ?? 0
@@ -1913,7 +1913,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const one = blockers.length === 1
       return h('div', { className: 'missions-blocked-by' },
         h('span', { className: 'missions-blocked-label' },
-          one ? 'Bloquée par cette mission' : 'Bloquée par ces missions',
+          one ? 'Blocked by this mission' : 'Blocked by these missions',
         ),
         h('ul', { className: 'missions-blocked-by-list' },
           blockers.map((blocker) => h('li', { className: 'missions-blocked-by-item', key: blocker.key },
@@ -1943,11 +1943,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
     function BlockedReason({ reason }) {
       if (!reason) {
         return h('p', { className: 'missions-blocked-hint' },
-          'Le label `blocked` est posé sur le ticket ; sa raison est en commentaire.',
+          'The `blocked` label is set on the ticket; its reason is in a comment.',
         )
       }
       if (reason.state === 'found') {
-        const meta = `${reason.author || 'Commentaire du ticket'}${reason.createdAt ? ` · ${relativeAge(reason.createdAt)}` : ''}`
+        const meta = `${reason.author || 'Ticket comment'}${reason.createdAt ? ` · ${relativeAge(reason.createdAt)}` : ''}`
         return h('div', { className: 'missions-blocked-reason' },
           h('div', { className: 'missions-blocked-reason-meta' }, meta),
           h('p', { className: 'missions-blocked-reason-text' }, reason.body),
@@ -1957,14 +1957,14 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 href: reason.url,
                 target: '_blank',
                 rel: 'noreferrer',
-              }, 'Voir le commentaire')
+              }, 'View the comment')
             : null,
         )
       }
       return h('p', { className: 'missions-blocked-reason-note' },
         reason.state === 'empty'
-          ? "Aucun commentaire sur le ticket : la raison n'y est pas écrite."
-          : "Raison illisible pour l'instant ; nouvelle tentative au prochain rafraîchissement.",
+          ? "No comment on the ticket: the reason is not written there."
+          : "Reason unreadable for now; a new attempt on the next refresh.",
       )
     }
 
@@ -2889,7 +2889,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }, [onClose, moreOpen, confirmArchive, confirmClose, mission.state, blocker, pinnedNow])
 
       // The free session plays no step: only `done` closes it, and its button
-      // stays live in cadrage, before the branch exists.
+      // stays live in framing, before the branch exists.
       const freeBlocker = freeSessionBlocker(mission)
       const step = missionStep(mission)
       // The step session names its step; the ship step is the one the requester
@@ -2993,11 +2993,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const startFeedbackSession = () => {
         track('mission.action', 'feedback')
         track('mission.feedback-session')
-        return openSession(feedbackPrompt, sessionName('remontées'))
+        return openSession(feedbackPrompt, sessionName('feedback'))
       }
       const startBlindReviewSession = () => {
         track('mission.blind-review')
-        return openSession(blindPrompt, sessionName('revue aveugle'))
+        return openSession(blindPrompt, sessionName('blind review'))
       }
       // Same gesture again, with the prompt that plays no step and writes
       // nothing: a question, not work on the ticket.
@@ -3013,7 +3013,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // requester gesture.
       const startSplitSession = () => {
         track('mission.split-session')
-        return openSession(splitPrompt, sessionName('découpage'))
+        return openSession(splitPrompt, sessionName('splitting'))
       }
 
       // The rare gestures, named, each with the description of what it plays.
@@ -3082,8 +3082,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           setProjectNote({
             error: false,
             text: wanted
-              ? `Dépôt enregistré : ${mission.projectChoices?.find((entry) => entry.id === wanted)?.name ?? wanted}.`
-              : 'Dépôt retiré : la mission reste sans dépôt.',
+              ? `Repository saved: ${mission.projectChoices?.find((entry) => entry.id === wanted)?.name ?? wanted}.`
+              : 'Repository removed: the mission stays without a repository.',
           })
           onProjectSaved?.({ key: mission.key, project: wanted })
         } catch (error) {
@@ -3116,8 +3116,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           setBlockNote({
             error: false,
             text: next
-              ? 'Label `blocked` posé et raison postée en commentaire du ticket.'
-              : 'Label `blocked` retiré.',
+              ? '`blocked` label set and reason posted as a ticket comment.'
+              : '`blocked` label removed.',
           })
           onSaved?.(data)
         } catch (error) {
@@ -3143,7 +3143,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           const data = await response.json().catch(() => ({}))
           if (!response.ok) throw new Error(data?.error ?? `priority failed (${response.status})`)
           setPriorityNow(next)
-          setPriorityNote({ error: false, text: `Priorité enregistrée dans le tracker : ${PRIORITY_LABELS[next] ?? next}.` })
+          setPriorityNote({ error: false, text: `Priority saved in the tracker: ${PRIORITY_LABELS[next] ?? next}.` })
           onPrioritySaved?.({ key: mission.key, priority: next })
         } catch (error) {
           setPriorityNote({ error: true, text: `Priority failed: ${error?.message ?? error}` })
@@ -3169,7 +3169,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           const data = await response.json().catch(() => ({}))
           if (!response.ok) throw new Error(data?.error ?? `points failed (${response.status})`)
           setPointsValue(value)
-          setPointsNote({ error: false, text: `Points enregistrés dans le tracker : ${data?.value ?? value}.` })
+          setPointsNote({ error: false, text: `Points saved in the tracker: ${data?.value ?? value}.` })
           onPointsSaved?.({ key: mission.key, points: value })
         } catch (error) {
           setPointsNote({ error: true, text: `Points failed: ${error?.message ?? error}` })
@@ -3286,10 +3286,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           setTolgeeNote({
             error: false,
             text: keys.length > 0
-              ? `${keys.length} clé(s) manquante(s) en ${locales.join(', ')} — fichier écrit dans ${data.file}.`
+              ? `${keys.length} missing key(s) in ${locales.join(', ')} — file written to ${data.file}.`
               : untranslated.length > 0
-                ? `${untranslated.length} clé(s) sans valeur ${reference} à écrire d’abord — aucun fichier écrit.`
-                : 'Rien à importer : aucune clé du diff ne manque dans les locales déclarées.',
+                ? `${untranslated.length} key(s) without a ${reference} value to write first — no file written.`
+                : 'Nothing to import: no diff key is missing from the declared locales.',
           })
         } catch (error) {
           setTolgeeNote({ error: true, text: `Import Tolgee : ${error?.message ?? error}` })
@@ -3441,10 +3441,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         h('div', { className: 'missions-blocked', 'data-blocked': markedBlocked ? 'true' : 'false' },
           h('div', { className: 'missions-blocked-head' },
             h('span', { className: 'missions-blocked-title' },
-              markedBlocked ? 'Mission bloquée' : 'Signaler un blocage',
+              markedBlocked ? 'Mission blocked' : 'Report a block',
             ),
             h(Switch, {
-              label: 'Bloqué',
+              label: 'Blocked',
               checked: blockedNow || armedBlock,
               disabled: writingBlock,
               onChange: toggleBlocked,
@@ -3453,13 +3453,13 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           armedBlock && !blockedNow
             ? h('div', { className: 'missions-blocked-form' },
                 h('label', { className: 'missions-blocked-field' },
-                  h('span', { className: 'missions-blocked-label' }, 'Raison du blocage'),
+                  h('span', { className: 'missions-blocked-label' }, 'Block reason'),
                   h('textarea', {
                     className: 'missions-blocked-input',
                     rows: 3,
                     value: reason,
                     disabled: writingBlock,
-                    placeholder: 'Ce qui empêche la mission d’avancer.',
+                    placeholder: 'What keeps the mission from moving forward.',
                     onChange: (event) => setReason(event.target.value),
                   }),
                 ),
@@ -3469,13 +3469,13 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     className: 'missions-blocked-apply',
                     disabled: writingBlock || !reason.trim(),
                     onClick: () => writeBlocked(true),
-                  }, writingBlock ? 'Envoi…' : 'Bloquer'),
+                  }, writingBlock ? 'Sending…' : 'Block'),
                   h('button', {
                     type: 'button',
                     className: 'missions-blocked-cancel',
                     disabled: writingBlock,
                     onClick: () => { setArmedBlock(false); setReason(''); setBlockNote(null) },
-                  }, 'Annuler'),
+                  }, 'Cancel'),
                 ),
               )
             : blockedNow
@@ -3484,7 +3484,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           heldByDependency ? h(BlockedBy, { blockers }) : null,
           !blockedNow && !armedBlock && !heldByDependency
             ? h('p', { className: 'missions-blocked-hint' },
-                'Le label `blocked` et sa raison partent dans le tracker ; rien n’est gardé ici.',
+                'The `blocked` label and its reason go to the tracker; nothing is kept here.',
               )
             : null,
           blockNote
@@ -3499,12 +3499,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 h('ul', { className: 'missions-pairs-list' },
                   declaredPairs.map((pair, index) => h('li', { key: pair.branch, className: 'missions-pairs-item' },
                     h('code', { className: 'missions-pairs-branch' }, pair.branch),
-                    h('span', { className: 'missions-pairs-base' }, ` sur ${pair.base}`),
-                    index === 0 ? h('span', { className: 'missions-pairs-first' }, ' base de mission') : null,
+                    h('span', { className: 'missions-pairs-base' }, ` on ${pair.base}`),
+                    index === 0 ? h('span', { className: 'missions-pairs-first' }, ' mission base') : null,
                   )),
                 ),
                 h('p', { className: 'missions-declare-note' },
-                  'Mission découpée en plusieurs PR : la liste se lit ici et s’écrit par la session de découpe.',
+                  'Mission split into several PRs: the list is read here and written by the split session.',
                 ),
               )
             : null,
@@ -3559,18 +3559,18 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           ? h('div', { className: 'missions-tolgee' },
               tolgeeKeys !== null && tolgeeKeys.length > 0
                 ? h('div', { className: 'missions-tolgee-block' },
-                    h('p', { className: 'missions-tolgee-title' }, 'Clés de traduction du diff'),
+                    h('p', { className: 'missions-tolgee-title' }, 'Translation keys of the diff'),
                     h('ul', { className: 'missions-tolgee-list' },
                       tolgeeKeys.map((entry) => h('li', { key: entry.key, className: 'missions-tolgee-key' },
                         h('code', null, entry.key),
-                        h('span', { className: 'missions-tolgee-missing' }, `manque en ${entry.missing.join(', ')}`),
+                        h('span', { className: 'missions-tolgee-missing' }, `missing in ${entry.missing.join(', ')}`),
                       )),
                     ),
                   )
                 : null,
               tolgeeUntranslated.length > 0
                 ? h('div', { className: 'missions-tolgee-block' },
-                    h('p', { className: 'missions-tolgee-title' }, 'À écrire en fr d’abord'),
+                    h('p', { className: 'missions-tolgee-title' }, 'To write in fr first'),
                     h('ul', { className: 'missions-tolgee-list' },
                       tolgeeUntranslated.map((entry) => h('li', { key: entry.key, className: 'missions-tolgee-key' },
                         h('code', null, entry.key),
@@ -3596,7 +3596,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             : journal.exists
               ? h('pre', { className: 'missions-journal-text', tabIndex: 0 }, journal.source)
               : h('p', { className: 'missions-journal-hint' }, journal.folder
-                  ? 'No journal yet — it is written at cadrage.'
+                  ? 'No journal yet — it is written at framing.'
                   : 'No mission folder yet — declare a branch to create it.'),
       )
 
@@ -3615,9 +3615,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             : checklist.exists
               ? checklistView.blocks.length > 0
                 ? h(ChecklistBlocks, { blocks: checklistView.blocks })
-                : h('p', { className: 'missions-checklist-hint' }, 'Empty checklist — it is filled at cadrage.')
+                : h('p', { className: 'missions-checklist-hint' }, 'Empty checklist — it is filled at framing.')
               : h('p', { className: 'missions-checklist-hint' }, checklist.folder
-                  ? 'No checklist yet — it is written at cadrage.'
+                  ? 'No checklist yet — it is written at framing.'
                   : 'No mission folder yet — declare a branch to create it.'),
       )
 
@@ -4031,7 +4031,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             h('div', { className: 'missions-drawer-key' }, 'New mission'),
             h('h2', { className: 'missions-drawer-title' }, 'Create a mission'),
           ),
-          h('button', { type: 'button', className: 'missions-drawer-close', onClick: onClose, 'aria-label': 'Close', 'data-tip': 'Close', disabled: busy }, '×'),
+          h('button', { type: 'button', className: 'missions-drawer-close', onClick: onClose, 'aria-label': 'Close', 'data-tip': 'Close', disabled: busy }, '\u00d7'),
         ),
 
         optionsError
@@ -4384,13 +4384,13 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
     }
 
 
-    // L'onglet Workflows : un workflow se crée en trois champs — le titre, la
-    // description et le type. La clé et le document en découlent, personne ne
-    // les tape. Le parcours se lit ensuite dans deux onglets : Informations
-    // (le modèle et ses bornes) et Graphe (les gestes et les arcs). Le fichier
-    // ne porte aucune coordonnée — la géométrie se recalcule à chaque rendu
-    // (`layoutWorkflow`), donc deux sauvegardes du même graphe donnent la même
-    // image et le modèle reste lisible à la main.
+    // The Workflows tab: a workflow is created with three fields — the title, the
+    // description and the kind. The key and the document follow from them, nobody
+    // types them. The path then reads in two tabs: Information
+    // (the model and its bounds) and Graph (the steps and the arcs). The file
+    // carries no coordinates — the geometry is recomputed at every render
+    // (`layoutWorkflow`), so two saves of the same graph give the same
+    // image and the model stays readable by hand.
     function WorkflowsView() {
       const [view, setView] = React.useState({ loading: true, error: null, workflows: [], actionFlows: [], writers: [], states: [] })
       const [step, setStep] = React.useState(() => {
@@ -4428,10 +4428,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
 
       React.useEffect(() => { load() }, [load])
 
-      // L'entrée ouverte suit la session, comme l'onglet : fermer le panneau
-      // sur la revue le rouvre sur la revue. Une clé que le dossier ne porte
-      // plus retombe sur la première entrée de la liste. La même liste porte
-      // les workflows puis les action flows ; le préfixe de la clé dit lequel.
+      // The open entry follows the session, like the tab: closing the panel
+      // on the review reopens it on the review. A key the folder no longer
+      // carries falls back to the first entry of the list. The same list carries
+      // the workflows then the action flows; the key prefix says which.
       const entry = view.workflows.find((item) => item.workflow === step) ?? view.workflows[0] ?? null
       const flow = (view.actionFlows ?? []).find((item) => actionFlowKey(item.flow) === step) ?? null
       const selected = flow ?? entry
@@ -4448,10 +4448,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         writeStep(filterStorage(), entry.workflow, selectionSteps)
       }, [flow && flow.flow, entry && entry.workflow, view.workflows, view.actionFlows])
 
-      // Le brouillon suit l'entrée choisie : la réponse du serveur porte des
-      // champs d'affichage (`errors`, `headings`, `file`, `summary`) que le
-      // fichier ne contient pas. Un autre modèle rouvert repart sur
-      // Informations.
+      // The draft follows the chosen entry: the server response carries display
+      // fields (`errors`, `headings`, `file`, `summary`) that the
+      // file does not contain. Another model reopened starts again from
+      // Information.
       React.useEffect(() => {
         if (flow) {
           const model = actionFlowModelOf(flow)
@@ -4482,8 +4482,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setArc({ from: '', to: '', when: '' })
       }, [flow && flow.flow, entry && entry.workflow, version])
 
-      // Une retouche non enregistrée se voit : le panneau le dit et refuse
-      // d'ouvrir la création par-dessus.
+      // An unsaved edit is visible: the panel says so and refuses
+      // to open the creation on top of it.
       const dirty = Boolean(baseline && draft) && JSON.stringify(draft) !== JSON.stringify(baseline)
 
       const patchNode = (key, value) => {
@@ -4500,9 +4500,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setStatus(null)
       }
 
-      // Le modèle garde ses bornes en liste ; l'écran les montre séparées par
-      // des virgules. Chaque frappe relit la liste, sinon une sauvegarde
-      // emporterait la valeur d'avant la dernière virgule.
+      // The model keeps its bounds as a list; the screen shows them separated by
+      // commas. Each keystroke rereads the list, otherwise a save
+      // would carry the value from before the last comma.
       const parseExits = (text) => String(text ?? '').split(',').map((value) => value.trim()).filter(Boolean)
       const changeExitText = (value) => {
         setExitText(value)
@@ -4515,9 +4515,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setStatus(null)
       }
 
-      // Les listes d'un action flow (conditions, étapes, interdits) s'éditent
-      // ligne par ligne : chaque geste remplace la liste, jamais un élément en
-      // place, pour que le brouillon reste comparable au fichier lu.
+      // The lists of an action flow (conditions, steps, interdictions) are edited
+      // line by line: each step replaces the list, never an element in
+      // place, so the draft stays comparable to the file read.
       const patchFlowList = (field, index, value) => {
         setDraft((previous) => (previous
           ? { ...previous, [field]: previous[field].map((item, position) => (position === index ? value : item)) }
@@ -4558,18 +4558,18 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         if (!entry) return null
         if (id === entry.entry) return 'initial'
         if ((entry.exit ?? []).includes(id)) return 'terminal'
-        return 'intermédiaire'
+        return 'intermediate'
       }
 
       const addGesture = () => {
-        if (!draft || draft.kind === 'statuts') return
+        if (!draft || draft.kind === 'statuses') return
         track('workflow.gesture.add')
         const id = nextGestureId(draft)
         const heading = entry?.headings?.[0] ?? ''
-        setDraft({ ...draft, nodes: [...draft.nodes, { id, label: 'Nouveau geste', section: heading, writer: view.writers[0] ?? 'session' }] })
+        setDraft({ ...draft, nodes: [...draft.nodes, { id, label: 'New step', section: heading, writer: view.writers[0] ?? 'session' }] })
         setSelectedArc(null)
         setChosen(id)
-        setTab('graphe')
+        setTab('graph')
         setStatus(null)
       }
 
@@ -4581,11 +4581,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setStatus(null)
       }
 
-      // Un même couple (départ, arrivée) ne se double pas : l'arc se relit, il
-      // ne s'ajoute pas. Réappliquer le couple met la condition à jour.
+      // The same pair (start, end) is not doubled: the arc is reread, it
+      // is not added. Applying the pair again updates the condition.
       const addArc = () => {
-        if (!draft || !arc.from || !arc.to) { setStatus({ kind: 'error', message: 'Choisis un départ et une arrivée.' }); return }
-        if (arc.from === arc.to) { setStatus({ kind: 'error', message: 'Un arc ne revient pas sur lui-même : passe par un autre point.' }); return }
+        if (!draft || !arc.from || !arc.to) { setStatus({ kind: 'error', message: 'Choose a start and an end.' }); return }
+        if (arc.from === arc.to) { setStatus({ kind: 'error', message: 'An arc does not return to itself: go through another point.' }); return }
         const exists = (draft.edges ?? []).some((edge) => edge.from === arc.from && edge.to === arc.to)
         track(exists ? 'workflow.arc.update' : 'workflow.arc.add')
         setDraft(upsertEdge(draft, arc.from, arc.to, arc.when.trim()))
@@ -4607,9 +4607,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setStatus(null)
       }
 
-      // Le serveur valide, dit non, et n'écrit rien : le bouton ne fait
-      // qu'envoyer, jamais juger. Un action flow part sur sa propre route ; le
-      // workflow garde la sienne, contrat inchangé.
+      // The server validates, says no, and writes nothing: the button only
+      // sends, never judges. An action flow goes on its own route; the
+      // workflow keeps its own, contract unchanged.
       const save = () => {
         if (!draft || saving) return
         track('workflow.save')
@@ -4637,7 +4637,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 setDraft(model)
                 setBaseline(model)
               }
-              setStatus({ kind: 'ok', message: `Enregistré — ${data.file}` })
+              setStatus({ kind: 'ok', message: `Saved — ${data.file}` })
             })
             .catch((error) => setStatus({ kind: 'error', message: error?.message ?? 'save failed' }))
             .finally(() => setSaving(false))
@@ -4666,14 +4666,14 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               setBaseline(model)
               setExitText((model.exit ?? []).join(', '))
             }
-            setStatus({ kind: 'ok', message: `Enregistré — ${data.file}` })
+            setStatus({ kind: 'ok', message: `Saved — ${data.file}` })
           })
           .catch((error) => setStatus({ kind: 'error', message: error?.message ?? 'save failed' }))
           .finally(() => setSaving(false))
       }
 
-      // Annuler rend le brouillon au dernier état lu sur le serveur : les
-      // retouches non enregistrées partent, le fichier n'a jamais bougé.
+      // Cancel returns the draft to the last state read from the server: the
+      // unsaved edits go, the file never moved.
       const revert = () => {
         if (!baseline) return
         if (baseline.kind === ACTION_FLOW_KIND) {
@@ -4685,7 +4685,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           })
           setChosen(null)
           setSelectedArc(null)
-          setStatus({ kind: 'ok', message: 'Modifications annulées.' })
+          setStatus({ kind: 'ok', message: 'Changes cancelled.' })
           return
         }
         setDraft({
@@ -4696,12 +4696,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setExitText((baseline.exit ?? []).join(', '))
         setChosen(null)
         setSelectedArc(null)
-        setStatus({ kind: 'ok', message: 'Modifications annulées.' })
+        setStatus({ kind: 'ok', message: 'Changes cancelled.' })
       }
 
-      // La création ne demande que ce que personne ne peut déduire : le titre,
-      // la description et le type. La clé est le slug du titre, le document en
-      // découle — les deux restent modifiables par l'API, jamais par l'écran.
+      // Creation asks only what nobody can derive: the title,
+      // the description and the kind. The key is the title's slug, the document
+      // follows — both stay editable through the API, never through the screen.
       const updateForm = (field, value) => {
         setForm((previous) => ({ ...previous, [field]: value }))
         setFormErrors((previous) => ({ ...previous, [field]: undefined }))
@@ -4710,7 +4710,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const openCreate = () => {
         setTab('infos')
         if (dirty) {
-          setStatus({ kind: 'error', message: 'Enregistre ou annule d’abord : la création partirait sur un brouillon non enregistré.' })
+          setStatus({ kind: 'error', message: 'Save or cancel first: the creation would start from an unsaved draft.' })
           return
         }
         setForm(WORKFLOW_FORM)
@@ -4726,8 +4726,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const create = () => {
         if (creatingBusy) return
         const errors = {}
-        if (!form.title.trim()) errors.title = 'Le titre est obligatoire.'
-        if (form.description.trim().length > 280) errors.description = 'La description fait 280 caractères au plus.'
+        if (!form.title.trim()) errors.title = 'The title is required.'
+        if (form.description.trim().length > 280) errors.description = 'The description is 280 characters at most.'
         if (Object.keys(errors).length) { setFormErrors(errors); return }
         setCreatingBusy(true)
         fetch(WORKFLOWS_URL, {
@@ -4751,7 +4751,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             setCreating(false)
             setStep(data.workflow)
             setTab('infos')
-            setStatus({ kind: 'ok', message: `Créé — ${data.document}` })
+            setStatus({ kind: 'ok', message: `Created — ${data.document}` })
             load()
           })
           .catch((error) => setStatus({ kind: 'error', message: error?.message ?? 'create failed' }))
@@ -4765,16 +4765,16 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         return () => document.removeEventListener('keydown', onKey)
       }, [creating])
 
-      // La création vit dans le panneau, jamais dans une modale : trois champs
-      // seulement, le reste se déduit du titre ou se pose par défaut.
+      // Creation lives in the panel, never in a modal: three fields
+      // only, the rest is derived from the title or defaults.
       const createForm = h('form', {
         className: 'wf-form wf-form--create',
         onSubmit: (event) => { event.preventDefault(); create() },
       },
         h('label', { className: 'wf-field' },
-          h('span', null, 'Titre'),
+          h('span', null, 'Title'),
           h('input', { value: form.title, autoFocus: true, 'aria-invalid': formErrors.title ? 'true' : 'false', onChange: (event) => updateForm('title', event.target.value) }),
-          h('small', { className: 'wf-field-hint' }, 'la clé et le document s’en déduisent'),
+          h('small', { className: 'wf-field-hint' }, 'the key and the document follow from it'),
           formErrors.title ? h('p', { className: 'wf-error', role: 'alert' }, formErrors.title) : null,
         ),
         h('label', { className: 'wf-field' },
@@ -4783,63 +4783,63 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             value: form.description,
             rows: 3,
             maxLength: 280,
-            placeholder: 'À quoi sert ce parcours',
+            placeholder: 'What this path is for',
             'aria-invalid': formErrors.description ? 'true' : 'false',
             onChange: (event) => updateForm('description', event.target.value),
           }),
-          h('small', { className: 'wf-field-hint' }, 'trois lignes au moins, 280 caractères au plus'),
+          h('small', { className: 'wf-field-hint' }, 'three lines at least, 280 characters at most'),
           formErrors.description ? h('p', { className: 'wf-error', role: 'alert' }, formErrors.description) : null,
         ),
         h('label', { className: 'wf-field' },
           h('span', null, 'Type'),
           h('select', { value: form.kind, onChange: (event) => updateForm('kind', event.target.value) },
-            h('option', { value: 'etape' }, 'Étapes'),
-            h('option', { value: 'statuts' }, 'Statuts'),
+            h('option', { value: 'step' }, 'Steps'),
+            h('option', { value: 'statuses' }, 'Statuses'),
           ),
           formErrors.kind ? h('p', { className: 'wf-error', role: 'alert' }, formErrors.kind) : null,
         ),
         h('div', { className: 'wf-field' },
           Switch({
-            label: 'Versionné',
+            label: 'Versioned',
             checked: form.local !== true,
             onChange: (value) => updateForm('local', !value),
           }),
           h('small', { className: 'wf-field-hint' }, form.local === true
-            ? 'rangé sous workflows/local/, ignoré par git'
-            : 'rangé sous workflows/model/, versionné'),
+            ? 'stored under workflows/local/, ignored by git'
+            : 'stored under workflows/model/, versioned'),
         ),
         formErrors.key ? h('p', { className: 'wf-error', role: 'alert' }, formErrors.key) : null,
         formErrors.document ? h('p', { className: 'wf-error', role: 'alert' }, formErrors.document) : null,
         h('div', { className: 'wf-form-actions' },
-          h('button', { type: 'button', className: 'missions-btn', onClick: closeCreate }, 'Annuler'),
-          h('button', { type: 'submit', className: 'missions-btn wf-primary', disabled: creatingBusy }, creatingBusy ? 'Création…' : 'Créer'),
+          h('button', { type: 'button', className: 'missions-btn', onClick: closeCreate }, 'Cancel'),
+          h('button', { type: 'submit', className: 'missions-btn wf-primary', disabled: creatingBusy }, creatingBusy ? 'Creating…' : 'Create'),
         ),
       )
 
       const createPanel = h('div', { className: 'wf-panel' },
         h('div', { className: 'wf-panel-head' },
           h('div', null,
-            h('h3', { className: 'wf-card-title' }, 'Nouveau workflow'),
-            h('p', { className: 'wf-note' }, 'Le modèle et le document sont écrits sous workflows/, jamais à la place d’un fichier existant.'),
+            h('h3', { className: 'wf-card-title' }, 'New workflow'),
+            h('p', { className: 'wf-note' }, 'The model and the document are written under workflows/, never in place of an existing file.'),
           ),
-          h('button', { type: 'button', className: 'missions-drawer-close', 'aria-label': 'Fermer la création', 'data-tip': 'Fermer la création', onClick: closeCreate }, '×'),
+          h('button', { type: 'button', className: 'missions-drawer-close', 'aria-label': 'Close the creation', 'data-tip': 'Close the creation', onClick: closeCreate }, '\u00d7'),
         ),
         createForm,
       )
 
-      // Deux attentes : la liste puis le modèle de l'entrée choisie. Entre les
-      // deux, l'entrée existe et le brouillon n'est pas encore posé — lire
-      // l'entrée du brouillon ici ferait tomber le panneau entier.
+      // Two waits: the list then the model of the chosen entry. Between the
+      // two, the entry exists and the draft is not set yet — reading
+      // the draft entry here would crash the whole panel.
       if (!selected || !draft) {
         return h('div', { className: 'wf-view' },
           h('div', { className: 'wf-toolbar' },
             h('span', { className: 'wf-note' },
-              view.loading ? 'Chargement du parcours…'
-                : !selected ? view.error ?? 'Aucun modèle de workflow.'
-                  : 'Chargement du modèle du parcours…'),
+              view.loading ? 'Loading the path…'
+                : !selected ? view.error ?? 'No workflow model.'
+                  : 'Loading the path model…'),
             h('div', { className: 'wf-actions' },
-              h('button', { type: 'button', className: 'missions-btn', onClick: () => { track('workflow.reload'); return load() } }, 'Recharger'),
-              h('button', { type: 'button', className: 'missions-btn wf-primary', onClick: openCreate }, 'Nouveau workflow'),
+              h('button', { type: 'button', className: 'missions-btn', onClick: () => { track('workflow.reload'); return load() } }, 'Reload'),
+              h('button', { type: 'button', className: 'missions-btn wf-primary', onClick: openCreate }, 'New workflow'),
             ),
           ),
           creating ? createPanel : null,
@@ -4847,7 +4847,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }
 
       const isFlow = draft.kind === ACTION_FLOW_KIND
-      const statuts = draft.kind === 'statuts'
+      const statuses = draft.kind === 'statuses'
       const selectedKey = isFlow ? actionFlowKey(draft.flow) : entry.workflow
       const prop = (label, value) => h('p', { className: 'wf-prop' }, h('span', null, label), h('code', null, value ?? '—'))
       const panelTab = (name, label) => h('button', {
@@ -4861,23 +4861,23 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const toolbar = h('div', { className: 'wf-toolbar' },
         h('div', { className: 'wf-toolbar-head' },
           h('h2', { className: 'wf-overview-title', id: 'wf-overview-title' }, 'Workflows'),
-          h('p', { className: 'wf-note' }, `${view.workflows.length} workflow(s) · ${(view.actionFlows ?? []).length} action flow(s) · le fichier YAML est la source, le panneau l’édite.`),
+          h('p', { className: 'wf-note' }, `${view.workflows.length} workflow(s) · ${(view.actionFlows ?? []).length} action flow(s) · the YAML file is the source, the panel edits it.`),
         ),
         h('div', { className: 'wf-actions' },
-          h('button', { type: 'button', className: 'missions-btn', onClick: () => { track('workflow.reload'); return load() } }, 'Recharger'),
-          h('button', { type: 'button', className: 'missions-btn', onClick: save, disabled: saving || !baseline }, saving ? 'Enregistrement…' : 'Enregistrer'),
-          h('button', { type: 'button', className: 'missions-btn', onClick: revert, disabled: !baseline }, 'Annuler'),
-          h('button', { type: 'button', className: 'missions-btn wf-primary', onClick: openCreate }, 'Nouveau workflow'),
+          h('button', { type: 'button', className: 'missions-btn', onClick: () => { track('workflow.reload'); return load() } }, 'Reload'),
+          h('button', { type: 'button', className: 'missions-btn', onClick: save, disabled: saving || !baseline }, saving ? 'Saving…' : 'Save'),
+          h('button', { type: 'button', className: 'missions-btn', onClick: revert, disabled: !baseline }, 'Cancel'),
+          h('button', { type: 'button', className: 'missions-btn wf-primary', onClick: openCreate }, 'New workflow'),
         ),
       )
 
-      const counts = (workflow) => (workflow.kind === 'statuts'
-        ? `${workflow.counts?.nodes ?? workflow.nodes.length} états · ${workflow.counts?.edges ?? workflow.edges.length} événements`
-        : `${workflow.counts?.nodes ?? workflow.nodes.length} gestes · ${workflow.counts?.edges ?? workflow.edges.length} arcs`)
-      const flowCounts = (item) => `${item.counts?.entry ?? item.entry.length} conditions · ${item.counts?.steps ?? item.steps.length} étapes · ${item.counts?.forbidden ?? item.forbidden.length} interdits`
+      const counts = (workflow) => (workflow.kind === 'statuses'
+        ? `${workflow.counts?.nodes ?? workflow.nodes.length} states · ${workflow.counts?.edges ?? workflow.edges.length} events`
+        : `${workflow.counts?.nodes ?? workflow.nodes.length} steps · ${workflow.counts?.edges ?? workflow.edges.length} arcs`)
+      const flowCounts = (item) => `${item.counts?.entry ?? item.entry.length} conditions · ${item.counts?.steps ?? item.steps.length} steps · ${item.counts?.forbidden ?? item.forbidden.length} interdictions`
 
-      // Une seule liste : les workflows d'abord, les action flows ensuite. Le
-      // badge dit le type, le lien dit le nœud que le flow documente.
+      // One list: the workflows first, the action flows next. The
+      // badge says the kind, the link says the node the flow documents.
       const list = h('ul', { className: 'wf-list', 'aria-label': 'Workflows' },
         [
           ...view.workflows.map((workflow) => h('li', { key: workflow.workflow },
@@ -4944,14 +4944,14 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         h('div', null,
           h('h3', { className: 'wf-detail-title' }, draft.title || (isFlow ? draft.flow : entry.workflow)),
           h('p', { className: 'wf-note' }, isFlow
-            ? `${draft.workflow || '?'} › ${draft.action || '?'} · section « ${draft.section || '?'} » · ${draft.writer || '?'} — ${selected.file}`
-            : `${entry.document} — entrée ${entry.entry ?? '?'} · sortie(s) ${(entry.exit ?? []).join(', ') || '?'}`),
+            ? `${draft.workflow || '?'} › ${draft.action || '?'} · section "${draft.section || '?'}" · ${draft.writer || '?'} — ${selected.file}`
+            : `${entry.document} — entry ${entry.entry ?? '?'} · exit(es) ${(entry.exit ?? []).join(', ') || '?'}`),
         ),
         h('span', { className: 'wf-pick-badges' },
           selected.local ? h('span', { className: 'wf-pick-local' }, 'Local') : null,
           isFlow
             ? h('span', { className: 'wf-pick-kind' }, ACTION_FLOW_LABEL)
-            : statuts ? h('span', { className: 'wf-pick-kind' }, WORKFLOW_KIND_LABELS.statuts) : null,
+            : statuses ? h('span', { className: 'wf-pick-kind' }, WORKFLOW_KIND_LABELS.statuses) : null,
         ),
       )
 
@@ -4962,9 +4962,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         (status.errors ?? []).map((error, index) => h('p', { key: `${error.code}-${index}`, className: 'wf-error' }, `${error.field} — ${error.message}`)),
       )
 
-      // Un action flow n'a pas de graphe : sa fiche porte Informations et
-      // Procédure, et la procédure se lit en liste numérotée. La gate, les
-      // conditions, les interdits et la preuve s'éditent ligne par ligne.
+      // An action flow has no graph: its sheet carries Information and
+      // Procedure, and the procedure reads as a numbered list. The gate, the
+      // conditions, the interdictions and the proof are edited line by line.
       if (isFlow) {
         const flowRow = (field, index, label, extra = []) => h('div', { className: 'wf-flow-row', key: `${field}-${index}` },
           field === 'steps' ? h('span', { className: 'wf-flow-row-index' }, `${index + 1}.`) : null,
@@ -4974,20 +4974,20 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             onChange: (event) => patchFlowList(field, index, event.target.value),
           }),
           extra,
-          h('button', { type: 'button', className: 'missions-btn', 'aria-label': `Supprimer ${label.toLowerCase()} ${index + 1}`, onClick: () => removeFlowItem(field, index) }, '×'),
+          h('button', { type: 'button', className: 'missions-btn', 'aria-label': `Remove ${label.toLowerCase()} ${index + 1}`, onClick: () => removeFlowItem(field, index) }, '\u00d7'),
         )
 
-        const flowInformations = h('div', { className: 'wf-panel' },
+        const flowInformation = h('div', { className: 'wf-panel' },
           h('div', { className: 'wf-panel-head' },
             h('div', null,
-              h('h3', { className: 'wf-card-title' }, 'Informations'),
-              h('p', { className: 'wf-note' }, 'Ce que le flow dit de lui — le lien et la section viennent du nœud.'),
+              h('h3', { className: 'wf-card-title' }, 'Information'),
+              h('p', { className: 'wf-note' }, 'What the flow says about itself — the link and the section come from the node.'),
             ),
-            dirty ? h('span', { className: 'wf-pick-kind' }, 'brouillon non enregistré') : null,
+            dirty ? h('span', { className: 'wf-pick-kind' }, 'unsaved draft') : null,
           ),
           h('div', { className: 'wf-form' },
             h('label', { className: 'wf-field' },
-              h('span', null, 'Titre'),
+              h('span', null, 'Title'),
               h('input', { value: draft.title ?? '', onChange: (event) => patchModel('title', event.target.value) }),
             ),
             h('label', { className: 'wf-field' },
@@ -4996,10 +4996,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 value: draft.description ?? '',
                 rows: 3,
                 maxLength: 280,
-                placeholder: 'À quoi sert cette procédure',
+                placeholder: 'What this procedure is for',
                 onChange: (event) => patchModel('description', event.target.value),
               }),
-              h('small', { className: 'wf-field-hint' }, 'trois lignes au moins, 280 caractères au plus'),
+              h('small', { className: 'wf-field-hint' }, 'three lines at least, 280 characters at most'),
             ),
           ),
           h('div', { className: 'wf-props' },
@@ -5007,52 +5007,52 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             prop('Workflow', draft.workflow),
             prop('Action', draft.action),
             prop('Section', draft.section),
-            prop('Écrivain', draft.writer),
+            prop('Writer', draft.writer),
           ),
-          h('p', { className: 'wf-note' }, 'Le flow, le workflow, l’action, la section et l’écrivain sont en lecture seule : ils viennent du nœud lié.'),
+          h('p', { className: 'wf-note' }, 'The flow, the workflow, the action, the section and the writer are read-only: they come from the linked node.'),
         )
 
         const flowProcedure = h('div', { className: 'wf-panel' },
           h('div', { className: 'wf-panel-head' },
             h('div', null,
-              h('h3', { className: 'wf-card-title' }, 'Procédure'),
-              h('p', { className: 'wf-note' }, 'Les conditions d’entrée, les étapes dans l’ordre, la gate, les interdits et la preuve de sortie.'),
+              h('h3', { className: 'wf-card-title' }, 'Procedure'),
+              h('p', { className: 'wf-note' }, 'The entry conditions, the steps in order, the gate, the interdictions and the exit proof.'),
             ),
-            dirty ? h('span', { className: 'wf-pick-kind' }, 'brouillon non enregistré') : null,
+            dirty ? h('span', { className: 'wf-pick-kind' }, 'unsaved draft') : null,
           ),
           h('div', { className: 'wf-field' },
-            h('span', null, 'Conditions d’entrée'),
+            h('span', null, 'Entry conditions'),
             (draft.entry ?? []).map((condition, index) => flowRow('entry', index, 'Condition', [])),
             h('div', { className: 'wf-actions' },
-              h('button', { type: 'button', className: 'missions-btn', onClick: () => addFlowItem('entry', '') }, 'Ajouter une condition'),
+              h('button', { type: 'button', className: 'missions-btn', onClick: () => addFlowItem('entry', '') }, 'Add a condition'),
             ),
           ),
           h('div', { className: 'wf-field' },
-            h('span', null, 'Étapes'),
-            (draft.steps ?? []).map((step, index) => flowRow('steps', index, 'Étape', [
-              h('button', { key: 'up', type: 'button', className: 'missions-btn', 'aria-label': `Monter l’étape ${index + 1}`, disabled: index === 0, onClick: () => moveFlowStep(index, -1) }, '↑'),
-              h('button', { key: 'down', type: 'button', className: 'missions-btn', 'aria-label': `Descendre l’étape ${index + 1}`, disabled: index === (draft.steps ?? []).length - 1, onClick: () => moveFlowStep(index, 1) }, '↓'),
+            h('span', null, 'Steps'),
+            (draft.steps ?? []).map((step, index) => flowRow('steps', index, 'Step', [
+              h('button', { key: 'up', type: 'button', className: 'missions-btn', 'aria-label': `Move step ${index + 1}`, disabled: index === 0, onClick: () => moveFlowStep(index, -1) }, '↑'),
+              h('button', { key: 'down', type: 'button', className: 'missions-btn', 'aria-label': `Move step ${index + 1}`, disabled: index === (draft.steps ?? []).length - 1, onClick: () => moveFlowStep(index, 1) }, '↓'),
             ])),
             h('div', { className: 'wf-actions' },
-              h('button', { type: 'button', className: 'missions-btn', onClick: () => addFlowItem('steps', 'Nouvelle étape') }, 'Ajouter une étape'),
+              h('button', { type: 'button', className: 'missions-btn', onClick: () => addFlowItem('steps', 'New step') }, 'Add a step'),
             ),
           ),
           h('label', { className: 'wf-field' },
             h('span', null, 'Gate'),
-            h('input', { value: draft.gate ?? '', placeholder: 'Ce qui doit être vrai pour avancer', onChange: (event) => patchModel('gate', event.target.value) }),
+            h('input', { value: draft.gate ?? '', placeholder: 'What must be true to move on', onChange: (event) => patchModel('gate', event.target.value) }),
           ),
           h('div', { className: 'wf-field' },
-            h('span', null, 'Interdits'),
-            (draft.forbidden ?? []).map((item, index) => flowRow('forbidden', index, 'Interdit', [])),
+            h('span', null, 'Interdictions'),
+            (draft.forbidden ?? []).map((item, index) => flowRow('forbidden', index, 'Interdiction', [])),
             h('div', { className: 'wf-actions' },
-              h('button', { type: 'button', className: 'missions-btn', onClick: () => addFlowItem('forbidden', '') }, 'Ajouter un interdit'),
+              h('button', { type: 'button', className: 'missions-btn', onClick: () => addFlowItem('forbidden', '') }, 'Add an interdiction'),
             ),
           ),
           h('label', { className: 'wf-field' },
-            h('span', null, 'Preuve de sortie'),
+            h('span', null, 'Exit proof'),
             h('textarea', { rows: 2, value: draft.proof ?? '', onChange: (event) => patchModel('proof', event.target.value) }),
           ),
-          h('p', { className: 'wf-note' }, 'Le lien, la section et l’écrivain sont en lecture seule : ils se changent sur le nœud du workflow.'),
+          h('p', { className: 'wf-note' }, 'The link, the section and the writer are read-only: they are changed on the workflow node.'),
         )
 
         return h('div', { className: 'wf-view' },
@@ -5064,11 +5064,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           list,
           detailHead,
           h('div', { className: 'wf-flow' },
-            h('div', { className: 'wf-tabs', role: 'tablist', 'aria-label': 'Sections de l’action flow' },
-              panelTab('infos', 'Informations'),
-              panelTab('procedure', 'Procédure'),
+            h('div', { className: 'wf-tabs', role: 'tablist', 'aria-label': 'Action flow sections' },
+              panelTab('infos', 'Information'),
+              panelTab('procedure', 'Procedure'),
             ),
-            creating ? createPanel : (tab === 'infos' ? flowInformations : flowProcedure),
+            creating ? createPanel : (tab === 'infos' ? flowInformation : flowProcedure),
           ),
         )
       }
@@ -5091,17 +5091,17 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const outgoing = (id) => draft.edges.filter((edge) => edge.from === id)
       const entryChoices = view.states.includes(draft.entry) ? view.states : [draft.entry, ...view.states]
 
-      const informations = h('div', { className: 'wf-panel' },
+      const information = h('div', { className: 'wf-panel' },
         h('div', { className: 'wf-panel-head' },
           h('div', null,
-            h('h3', { className: 'wf-card-title' }, 'Informations'),
-            h('p', { className: 'wf-note' }, 'Ce que le parcours dit de lui — la clé et le document en découlent.'),
+            h('h3', { className: 'wf-card-title' }, 'Information'),
+            h('p', { className: 'wf-note' }, 'What the path says about itself — the key and the document follow from it.'),
           ),
-          dirty ? h('span', { className: 'wf-pick-kind' }, 'brouillon non enregistré') : null,
+          dirty ? h('span', { className: 'wf-pick-kind' }, 'unsaved draft') : null,
         ),
         h('div', { className: 'wf-form' },
           h('label', { className: 'wf-field' },
-            h('span', null, 'Titre'),
+            h('span', null, 'Title'),
             h('input', { value: draft.title ?? '', onChange: (event) => patchModel('title', event.target.value) }),
           ),
           h('label', { className: 'wf-field' },
@@ -5110,49 +5110,49 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               value: draft.description ?? '',
               rows: 3,
               maxLength: 280,
-              placeholder: 'À quoi sert ce parcours',
+              placeholder: 'What this path is for',
               onChange: (event) => patchModel('description', event.target.value),
             }),
-            h('small', { className: 'wf-field-hint' }, 'trois lignes au moins, 280 caractères au plus'),
+            h('small', { className: 'wf-field-hint' }, 'three lines at least, 280 characters at most'),
           ),
           h('label', { className: 'wf-field' },
-            h('span', null, 'Entrée'),
+            h('span', null, 'Entry'),
             h('select', { value: draft.entry ?? '', onChange: (event) => patchModel('entry', event.target.value) },
               entryChoices.map((state) => h('option', { key: state, value: state }, state)),
             ),
           ),
           h('label', { className: 'wf-field' },
-            h('span', null, 'Sorties'),
+            h('span', null, 'Exits'),
             h('input', { value: exitText, placeholder: 'done', onChange: (event) => changeExitText(event.target.value) }),
-            h('small', { className: 'wf-field-hint' }, 'un ou plusieurs états, séparés par des virgules'),
+            h('small', { className: 'wf-field-hint' }, 'one or more states, separated by commas'),
           ),
           h('div', { className: 'wf-field' },
             Switch({
-              label: 'Versionné',
+              label: 'Versioned',
               checked: draft.local !== true,
               onChange: (value) => patchModel('local', !value),
             }),
             h('small', { className: 'wf-field-hint' }, draft.local === true
-              ? 'rangé sous workflows/local/, ignoré par git'
-              : 'rangé sous workflows/model/, versionné'),
+              ? 'stored under workflows/local/, ignored by git'
+              : 'stored under workflows/model/, versioned'),
           ),
         ),
         h('div', { className: 'wf-props' },
-          prop('Clé', draft.workflow),
+          prop('Key', draft.workflow),
           prop('Document', draft.document),
           prop('Type', WORKFLOW_KIND_LABELS[draft.kind] ?? draft.kind),
         ),
-        h('p', { className: 'wf-note' }, 'La clé et le document se déduisent du titre : personne ne les tape.'),
+        h('p', { className: 'wf-note' }, 'The key and the document are derived from the title: nobody types them.'),
       )
 
       const canvas = h('div', null,
         h('div', { className: 'wf-canvas-wrap' },
           graph.boxes.length === 0
             ? h('div', { className: 'wf-empty' },
-                h('p', { className: 'wf-note' }, 'Graphe vide'),
-                h('p', { className: 'wf-note' }, statuts
-                  ? 'Aucun événement : ajoute un arc entre deux états pour relier le parcours.'
-                  : 'Aucun geste : ajoute le premier point du parcours.'),
+                h('p', { className: 'wf-note' }, 'Empty graph'),
+                h('p', { className: 'wf-note' }, statuses
+                  ? 'No event: add an arc between two states to link the path.'
+                  : 'No step: add the first point of the path.'),
               )
             : h('svg', {
                 className: 'wf-canvas',
@@ -5160,9 +5160,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 width: graph.width,
                 height: graph.height,
                 role: 'img',
-                'aria-label': statuts
-                  ? `${entry.title} — ${graph.boxes.length} états, ${graph.links.length} événements`
-                  : `${entry.title} — ${graph.boxes.length} gestes, ${graph.links.length} arcs`,
+                'aria-label': statuses
+                  ? `${entry.title} — ${graph.boxes.length} states, ${graph.links.length} events`
+                  : `${entry.title} — ${graph.boxes.length} steps, ${graph.links.length} arcs`,
               },
                 h('defs', null,
                   h('marker', { id: 'wf-arrow', viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, h('path', { d: 'M 0 0 L 8 4 L 0 8 z', fill: 'currentColor', opacity: 0.45 })),
@@ -5177,9 +5177,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     tabIndex: 0,
                     'data-from': link.from,
                     'data-to': link.to,
-                    'aria-label': `Événement de ${link.from} vers ${link.to}${link.when ? ` — ${link.when}` : ''}`,
-                    onClick: () => { openArc(link); setTab('graphe') },
-                    onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openArc(link); setTab('graphe') } },
+                    'aria-label': `Event from ${link.from} to ${link.to}${link.when ? ` — ${link.when}` : ''}`,
+                    onClick: () => { openArc(link); setTab('graph') },
+                    onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openArc(link); setTab('graph') } },
                   },
                     h('path', { className: 'wf-link-hit', d: link.path }),
                     h('path', {
@@ -5198,7 +5198,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 graph.decisions.map((decision) => h('g', {
                   key: `decision-${decision.id}`,
                   className: 'wf-node-group wf-node-group--decision',
-                  onClick: () => { setSelectedArc(null); setChosen(decision.id); setTab('graphe'); setStatus(null) },
+                  onClick: () => { setSelectedArc(null); setChosen(decision.id); setTab('graph'); setStatus(null) },
                 },
                   h('polygon', {
                     className: `wf-node wf-node--decision${decision.id === chosen ? ' wf-node--selected' : ''}`,
@@ -5206,7 +5206,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                   }),
                 )),
                 graph.boxes.map((box) => {
-                  const state = box.kind === 'etat'
+                  const state = box.kind === 'state'
                   const role = entry && box.id === entry.entry ? 'initial' : entry && (entry.exit ?? []).includes(box.id) ? 'terminal' : null
                   return h('g', {
                     key: box.id,
@@ -5215,9 +5215,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     tabIndex: 0,
                     'data-node': box.id,
                     'data-kind': box.kind,
-                    'aria-label': `${state ? 'État' : 'Geste'} ${box.label}`,
-                    onClick: () => { setSelectedArc(null); setChosen(box.id); setTab('graphe'); setStatus(null) },
-                    onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedArc(null); setChosen(box.id); setTab('graphe'); setStatus(null) } },
+                    'aria-label': `${state ? 'State' : 'Step'} ${box.label}`,
+                    onClick: () => { setSelectedArc(null); setChosen(box.id); setTab('graph'); setStatus(null) },
+                    onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedArc(null); setChosen(box.id); setTab('graph'); setStatus(null) } },
                   },
                     h('rect', { className: `wf-node wf-node--${box.kind}${box.id === chosen ? ' wf-node--selected' : ''}`, x: box.x, y: box.y, width: box.width, height: box.height, rx: 9 }),
                     state
@@ -5234,12 +5234,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 }),
               ),
         ),
-        statuts
-          ? h('div', { className: 'wf-legend', 'aria-label': 'Légende' },
-              h('span', { className: 'wf-swatch wf-swatch--etat' }), 'état',
+        statuses
+          ? h('div', { className: 'wf-legend', 'aria-label': 'Legend' },
+              h('span', { className: 'wf-swatch wf-swatch--state' }), 'state',
               h('span', { className: 'wf-swatch wf-swatch--initial' }), 'initial',
               h('span', { className: 'wf-swatch wf-swatch--terminal' }), 'terminal',
-              h('span', { className: 'wf-swatch wf-swatch--back' }), 'arc retour',
+              h('span', { className: 'wf-swatch wf-swatch--back' }), 'back arc',
             )
           : null,
       )
@@ -5247,101 +5247,101 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const side = h('div', { className: 'wf-side' },
         chosenNode
           ? h('div', { className: 'wf-card' },
-              h('div', { className: 'wf-card-title' }, statuts ? 'État' : 'Geste'),
+              h('div', { className: 'wf-card-title' }, statuses ? 'State' : 'Step'),
               h('p', { className: 'wf-note' }, chosenNode.id),
-              h('label', { className: 'wf-field' }, h('span', null, 'Libellé'), h('input', { value: chosenNode.label ?? '', onChange: (event) => patchNode('label', event.target.value) })),
-              statuts
+              h('label', { className: 'wf-field' }, h('span', null, 'Label'), h('input', { value: chosenNode.label ?? '', onChange: (event) => patchNode('label', event.target.value) })),
+              statuses
                 ? h('label', { className: 'wf-field' }, h('span', null, 'Description'), h('textarea', { rows: 3, value: chosenNode.description ?? '', onChange: (event) => patchNode('description', event.target.value) }))
                 : h('div', null,
-                    h('label', { className: 'wf-field' }, h('span', null, 'Section du document'), h('select', { value: chosenNode.section ?? '', onChange: (event) => patchNode('section', event.target.value) }, sectionChoices.map((text) => h('option', { key: text, value: text }, text || '—')))),
-                    h('label', { className: 'wf-field' }, h('span', null, 'Écrivain'), h('select', { value: chosenNode.writer ?? '', onChange: (event) => patchNode('writer', event.target.value) }, view.writers.map((writer) => h('option', { key: writer, value: writer }, writer)))),
-                    h('label', { className: 'wf-field' }, h('span', null, 'Condition'), h('input', { value: chosenNode.condition ?? '', placeholder: 'Quand ce geste a lieu', onChange: (event) => patchNode('condition', event.target.value) })),
-                    h('label', { className: 'wf-field' }, h('span', null, 'Artefact'), h('input', { value: chosenNode.artifact ?? '', placeholder: 'Ce que le geste produit', onChange: (event) => patchNode('artifact', event.target.value) })),
-                    h('label', { className: 'wf-field' }, h('span', null, 'Porte'), h('input', { value: chosenNode.gate ?? '', placeholder: 'Ce qui doit être vrai pour avancer', onChange: (event) => patchNode('gate', event.target.value) })),
+                    h('label', { className: 'wf-field' }, h('span', null, 'Document section'), h('select', { value: chosenNode.section ?? '', onChange: (event) => patchNode('section', event.target.value) }, sectionChoices.map((text) => h('option', { key: text, value: text }, text || '—')))),
+                    h('label', { className: 'wf-field' }, h('span', null, 'Writer'), h('select', { value: chosenNode.writer ?? '', onChange: (event) => patchNode('writer', event.target.value) }, view.writers.map((writer) => h('option', { key: writer, value: writer }, writer)))),
+                    h('label', { className: 'wf-field' }, h('span', null, 'Condition'), h('input', { value: chosenNode.condition ?? '', placeholder: 'When this step happens', onChange: (event) => patchNode('condition', event.target.value) })),
+                    h('label', { className: 'wf-field' }, h('span', null, 'Artifact'), h('input', { value: chosenNode.artifact ?? '', placeholder: 'What the step produces', onChange: (event) => patchNode('artifact', event.target.value) })),
+                    h('label', { className: 'wf-field' }, h('span', null, 'Gate'), h('input', { value: chosenNode.gate ?? '', placeholder: 'What must be true to move on', onChange: (event) => patchNode('gate', event.target.value) })),
                   ),
               h('div', { className: 'wf-props' },
-                prop('Identifiant', chosenNode.id),
-                prop('Rôle', roleOf(chosenNode.id)),
-                statuts ? prop('Tracker', chosenNode.tracker) : null,
+                prop('Identifier', chosenNode.id),
+                prop('Role', roleOf(chosenNode.id)),
+                statuses ? prop('Tracker', chosenNode.tracker) : null,
               ),
-              h('p', { className: 'wf-note' }, statuts
-                ? 'Identifiant, rôle et tracker sont en lecture seule : ils viennent du vocabulaire du workspace.'
-                : `Entrants : ${incoming(chosenNode.id).map((edge) => edge.from).join(', ') || '—'} · Sortants : ${outgoing(chosenNode.id).map((edge) => edge.to).join(', ') || '—'}`),
-              statuts
+              h('p', { className: 'wf-note' }, statuses
+                ? 'Identifier, role and tracker are read-only: they come from the workspace vocabulary.'
+                : `Incoming: ${incoming(chosenNode.id).map((edge) => edge.from).join(', ') || '—'} · Outgoing: ${outgoing(chosenNode.id).map((edge) => edge.to).join(', ') || '—'}`),
+              statuses
                 ? null
-                : h('div', { className: 'wf-actions' }, h('button', { type: 'button', className: 'missions-btn', onClick: removeGesture }, 'Supprimer le geste')),
+                : h('div', { className: 'wf-actions' }, h('button', { type: 'button', className: 'missions-btn', onClick: removeGesture }, 'Delete the step')),
             )
           : chosenEdge
             ? h('div', { className: 'wf-card' },
-                h('div', { className: 'wf-card-title' }, 'Événement'),
+                h('div', { className: 'wf-card-title' }, 'Event'),
                 h('p', { className: 'wf-note' }, `${labelOf(chosenEdge.from)} → ${labelOf(chosenEdge.to)}`),
                 h('div', { className: 'wf-props' },
-                  prop('De', chosenEdge.from),
-                  prop('Vers', chosenEdge.to),
+                  prop('From', chosenEdge.from),
+                  prop('To', chosenEdge.to),
                 ),
-                h('label', { className: 'wf-field' }, h('span', null, 'Quand (condition)'), h('input', { value: chosenEdge.when ?? '', placeholder: 'ce qui déclenche l’arc', onChange: (event) => patchEdge(chosenEdge.from, chosenEdge.to, 'when', event.target.value) })),
-                h('label', { className: 'wf-field' }, h('span', null, 'Écrivain'),
+                h('label', { className: 'wf-field' }, h('span', null, 'When (condition)'), h('input', { value: chosenEdge.when ?? '', placeholder: 'what triggers the arc', onChange: (event) => patchEdge(chosenEdge.from, chosenEdge.to, 'when', event.target.value) })),
+                h('label', { className: 'wf-field' }, h('span', null, 'Writer'),
                   h('select', { value: chosenEdge.writer ?? '', onChange: (event) => patchEdge(chosenEdge.from, chosenEdge.to, 'writer', event.target.value) },
                     h('option', { value: '' }, '—'),
                     view.writers.map((writer) => h('option', { key: writer, value: writer }, writer)),
                   )),
-                h('label', { className: 'wf-field' }, h('span', null, 'Artefact'), h('input', { value: chosenEdge.artifact ?? '', onChange: (event) => patchEdge(chosenEdge.from, chosenEdge.to, 'artifact', event.target.value) })),
-                h('label', { className: 'wf-field' }, h('span', null, 'Porte'), h('input', { value: chosenEdge.gate ?? '', onChange: (event) => patchEdge(chosenEdge.from, chosenEdge.to, 'gate', event.target.value) })),
-                h('p', { className: 'wf-note' }, 'Le couple départ/arrivée est en lecture seule : supprime l’arc et repose-le pour le changer.'),
-                h('div', { className: 'wf-actions' }, h('button', { type: 'button', className: 'missions-btn', onClick: () => removeArc(chosenEdge.from, chosenEdge.to) }, 'Supprimer l’arc')),
+                h('label', { className: 'wf-field' }, h('span', null, 'Artifact'), h('input', { value: chosenEdge.artifact ?? '', onChange: (event) => patchEdge(chosenEdge.from, chosenEdge.to, 'artifact', event.target.value) })),
+                h('label', { className: 'wf-field' }, h('span', null, 'Gate'), h('input', { value: chosenEdge.gate ?? '', onChange: (event) => patchEdge(chosenEdge.from, chosenEdge.to, 'gate', event.target.value) })),
+                h('p', { className: 'wf-note' }, 'The start/end pair is read-only: delete the arc and set it again to change it.'),
+                h('div', { className: 'wf-actions' }, h('button', { type: 'button', className: 'missions-btn', onClick: () => removeArc(chosenEdge.from, chosenEdge.to) }, 'Delete the arc')),
               )
             : h('div', { className: 'wf-card' },
-                h('div', { className: 'wf-card-title' }, 'Graphe'),
-                h('p', { className: 'wf-note' }, statuts ? 'Clique un état ou un événement pour ouvrir son détail.' : 'Clique un geste ou un arc pour ouvrir son détail.'),
-                h('p', { className: 'wf-note' }, `Écrivains : ${view.writers.join(', ') || '—'}`),
-                h('p', { className: 'wf-note' }, statuts
-                  ? `${draft.nodes.length} états · ${draft.edges.length} événements`
-                  : `${draft.nodes.length} gestes · ${draft.edges.length} arcs`),
-                statuts
+                h('div', { className: 'wf-card-title' }, 'Graph'),
+                h('p', { className: 'wf-note' }, statuses ? 'Click a state or an event to open its details.' : 'Click a step or an arc to open its details.'),
+                h('p', { className: 'wf-note' }, `Writers: ${view.writers.join(', ') || '—'}`),
+                h('p', { className: 'wf-note' }, statuses
+                  ? `${draft.nodes.length} states · ${draft.edges.length} events`
+                  : `${draft.nodes.length} steps · ${draft.edges.length} arcs`),
+                statuses
                   ? h('div', null,
                       h('div', { className: 'wf-card-title' }, 'Mapping tracker'),
                       h('table', { className: 'wf-map-table' },
-                        h('thead', null, h('tr', null, h('th', null, 'État'), h('th', null, 'Tracker'))),
+                        h('thead', null, h('tr', null, h('th', null, 'State'), h('th', null, 'Tracker'))),
                         h('tbody', null, draft.nodes.map((node) => h('tr', { key: node.id }, h('td', null, node.label), h('td', null, h('code', null, node.tracker ?? '—'))))),
                       ),
                     )
-                  : h('div', { className: 'wf-actions' }, h('button', { type: 'button', className: 'missions-btn', onClick: addGesture }, 'Ajouter un geste')),
+                  : h('div', { className: 'wf-actions' }, h('button', { type: 'button', className: 'missions-btn', onClick: addGesture }, 'Add a step')),
               ),
 
         h('div', { className: 'wf-card' },
-          h('div', { className: 'wf-card-title' }, statuts ? 'Événements' : 'Arcs'),
+          h('div', { className: 'wf-card-title' }, statuses ? 'Events' : 'Arcs'),
           draft.edges.length === 0
-            ? h('p', { className: 'wf-note' }, statuts ? 'Aucun événement.' : 'Aucun arc.')
+            ? h('p', { className: 'wf-note' }, statuses ? 'No event.' : 'No arc.')
             : h('div', null, draft.edges.map((edge) => h('div', {
                 key: `${edge.from}→${edge.to}`,
                 className: 'wf-arc',
                 role: 'button',
                 tabIndex: 0,
-                title: 'Ouvrir le détail de cet arc',
+                title: 'Open the details of this arc',
                 onClick: () => openArc(edge),
                 onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openArc(edge) } },
               },
                 h('span', null, `${labelOf(edge.from)} → ${labelOf(edge.to)}`),
                 edge.when ? h('span', { className: 'wf-arc-when' }, edge.when) : null,
-                h('button', { type: 'button', className: 'wf-arc-del', 'aria-label': 'Supprimer l’arc', 'data-tip': 'Supprimer l’arc', onClick: (event) => { event.stopPropagation(); removeArc(edge.from, edge.to) } }, '×'),
+                h('button', { type: 'button', className: 'wf-arc-del', 'aria-label': 'Delete the arc', 'data-tip': 'Delete the arc', onClick: (event) => { event.stopPropagation(); removeArc(edge.from, edge.to) } }, '\u00d7'),
               ))),
-          h('label', { className: 'wf-field' }, h('span', null, 'Du'), h('select', { value: arc.from, onChange: (event) => setArc({ ...arc, from: event.target.value }) }, h('option', { value: '' }, '—'), ends.map((end) => h('option', { key: `from-${end.id}`, value: end.id }, end.id)))),
-          h('label', { className: 'wf-field' }, h('span', null, 'Au'), h('select', { value: arc.to, onChange: (event) => setArc({ ...arc, to: event.target.value }) }, h('option', { value: '' }, '—'), ends.map((end) => h('option', { key: `to-${end.id}`, value: end.id }, end.id)))),
-          h('label', { className: 'wf-field' }, h('span', null, 'Quand (facultatif)'), h('input', { value: arc.when, placeholder: 'si …', onChange: (event) => setArc({ ...arc, when: event.target.value }) })),
+          h('label', { className: 'wf-field' }, h('span', null, 'From'), h('select', { value: arc.from, onChange: (event) => setArc({ ...arc, from: event.target.value }) }, h('option', { value: '' }, '—'), ends.map((end) => h('option', { key: `from-${end.id}`, value: end.id }, end.id)))),
+          h('label', { className: 'wf-field' }, h('span', null, 'To'), h('select', { value: arc.to, onChange: (event) => setArc({ ...arc, to: event.target.value }) }, h('option', { value: '' }, '—'), ends.map((end) => h('option', { key: `to-${end.id}`, value: end.id }, end.id)))),
+          h('label', { className: 'wf-field' }, h('span', null, 'When (optional)'), h('input', { value: arc.when, placeholder: 'if …', onChange: (event) => setArc({ ...arc, when: event.target.value }) })),
           h('div', { className: 'wf-actions' },
-            h('button', { type: 'button', className: 'missions-btn', onClick: addArc }, draft.edges.some((edge) => edge.from === arc.from && edge.to === arc.to && arc.from && arc.to) ? 'Mettre à jour l’arc' : 'Ajouter l’arc'),
+            h('button', { type: 'button', className: 'missions-btn', onClick: addArc }, draft.edges.some((edge) => edge.from === arc.from && edge.to === arc.to && arc.from && arc.to) ? 'Update the arc' : 'Add the arc'),
           ),
         ),
       )
 
-      // Le canevas reste visible ; le panneau se docke à droite et ses onglets
-      // ne changent que sa colonne, jamais le dessin.
+      // The canvas stays visible; the panel docks to the right and its tabs
+      // only change its column, never the drawing.
       const dock = h('div', { className: 'wf-side' },
-        h('div', { className: 'wf-tabs', role: 'tablist', 'aria-label': 'Sections du workflow' },
-          panelTab('infos', 'Informations'),
-          panelTab('graphe', 'Graphe'),
+        h('div', { className: 'wf-tabs', role: 'tablist', 'aria-label': 'Workflow sections' },
+          panelTab('infos', 'Information'),
+          panelTab('graph', 'Graph'),
         ),
-        tab === 'infos' ? (creating ? createPanel : informations) : side,
+        tab === 'infos' ? (creating ? createPanel : information) : side,
       )
 
       return h('div', { className: 'wf-view' },
@@ -5350,7 +5350,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           ? h('div', null, activeErrors.map((error, index) => h('p', { key: `${error.code}-${index}`, className: 'wf-error' }, `${error.field} — ${error.message}`)))
           : null,
         orphanSections.length > 0
-          ? h('p', { className: 'wf-note' }, `Sans geste : ${orphanSections.join(' · ')}`)
+          ? h('p', { className: 'wf-note' }, `Without a step: ${orphanSections.join(' · ')}`)
           : null,
         statusBlock,
         list,
@@ -5389,7 +5389,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             // longer carries falls back to the first page.
             setChosen((current) => current ?? readPlaybookPage(filterStorage(), pages.map((entry) => entry.page)))
           })
-          .catch((error) => setView((previous) => ({ ...previous, loading: false, error: error?.message ?? 'lecture impossible' })))
+          .catch((error) => setView((previous) => ({ ...previous, loading: false, error: error?.message ?? 'read impossible' })))
       }, [])
 
       React.useEffect(() => { load() }, [load])
@@ -5407,7 +5407,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         writePlaybookPage(filterStorage(), page.page, view.pages.map((entry) => entry.page))
       }, [page && page.page, view.pages])
 
-      // The page arrives whole — text for Écrire, HTML and gate for Lire — or
+      // The page arrives whole — text for Write, HTML and gate for Read — or
       // not at all: the view never shows the previous page's text in its place.
       React.useEffect(() => {
         if (!page) {
@@ -5423,7 +5423,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           .then(({ ok, data }) => {
             if (!current) return
             if (!ok) {
-              const message = data?.error ?? 'lecture impossible'
+              const message = data?.error ?? 'read impossible'
               setPageError(message)
               setStatus({ kind: 'error', message })
               return
@@ -5436,7 +5436,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           })
           .catch((error) => {
             if (!current) return
-            const message = error?.message ?? 'lecture impossible'
+            const message = error?.message ?? 'read impossible'
             setPageError(message)
             setStatus({ kind: 'error', message })
           })
@@ -5444,7 +5444,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }, [page && page.page, attempt])
 
       // An unsaved edit shows itself and opens the only question the screen
-      // asks: abandon or stay. Nothing is sent before Enregistrer — the file
+      // asks: discard or stay. Nothing is sent before Save — the file
       // does not move on a keystroke.
       const dirty = baseline !== null && draft !== baseline
 
@@ -5461,8 +5461,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setStatus(null)
       }
 
-      // The confirmation is inline, never a system box: Abandonner loads the
-      // asked page (or the reading mode), Continuer l'édition keeps the draft.
+      // The confirmation is inline, never a system box: Discard loads the
+      // asked page (or the reading mode), Keep editing keeps the draft.
       const discardDraft = () => {
         if (saving) return
         if (pending?.mode === 'read') {
@@ -5514,7 +5514,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           .then((response) => response.json().then((data) => ({ ok: response.ok, data })))
           .then(({ ok, data }) => {
             if (!ok) {
-              setStatus({ kind: 'error', message: data?.error ?? 'enregistrement impossible', errors: data?.errors ?? [] })
+              setStatus({ kind: 'error', message: data?.error ?? 'save impossible', errors: data?.errors ?? [] })
               return
             }
             setBaseline(draft)
@@ -5523,10 +5523,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               ...previous,
               pages: previous.pages.map((entry) => (entry.page === page.page ? { ...entry, ...data } : entry)),
             }))
-            const heure = savedAt(data.mtimeMs)
-            setStatus({ kind: 'ok', message: `Enregistré — ${data.file}${heure ? ` à ${heure}` : ''}` })
+            const time = savedAt(data.mtimeMs)
+            setStatus({ kind: 'ok', message: `Saved — ${data.file}${time ? ` at ${time}` : ''}` })
           })
-          .catch((error) => setStatus({ kind: 'error', message: error?.message ?? 'enregistrement impossible' }))
+          .catch((error) => setStatus({ kind: 'error', message: error?.message ?? 'save impossible' }))
           .finally(() => setSaving(false))
       }
 
@@ -5542,12 +5542,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         return () => document.removeEventListener('keydown', onKey)
       }, [mode, dirty, saving, draft, doc, page])
 
-      // Annuler returns the draft to the last saved state: the edits go away,
+      // Cancel returns the draft to the last saved state: the edits go away,
       // the file never moved.
       const revert = () => {
         if (baseline === null) return
         setDraft(baseline)
-        setStatus({ kind: 'ok', message: 'Modifications annulées.' })
+        setStatus({ kind: 'ok', message: 'Changes cancelled.' })
       }
 
       const savedAt = (value) => {
@@ -5557,10 +5557,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }
 
       const stateLabel = (entry) => {
-        if (entry.exists === false) return 'fichier absent'
+        if (entry.exists === false) return 'file absent'
         const entryState = entry.stateLine?.entry
         const exitState = entry.stateLine?.exit
-        if (!entryState && !exitState) return 'toutes les étapes'
+        if (!entryState && !exitState) return 'every step'
         return `${entryState ?? '—'} → ${exitState ?? '—'}`
       }
 
@@ -5589,12 +5589,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       if (!page || draft === null || doc === null) {
         return h('div', { className: 'pb-view' },
           h('p', { className: 'pb-note' },
-            view.loading ? 'Chargement du playbook…'
-              : view.error ?? pageError ?? (!page ? 'Aucune page de playbook.' : 'Chargement de la page…')),
+            view.loading ? 'Loading the playbook…'
+              : view.error ?? pageError ?? (!page ? 'No playbook page.' : 'Loading the page…')),
           h('div', { className: 'pb-actions' },
-            h('button', { type: 'button', className: 'missions-btn', onClick: () => { load(); setAttempt((current) => current + 1) } }, 'Recharger'),
+            h('button', { type: 'button', className: 'missions-btn', onClick: () => { load(); setAttempt((current) => current + 1) } }, 'Reload'),
             fallback
-              ? h('button', { type: 'button', className: 'missions-btn pb-primary', onClick: () => openPage(fallback) }, `Ouvrir « ${fallback.page} »`)
+              ? h('button', { type: 'button', className: 'missions-btn pb-primary', onClick: () => openPage(fallback) }, `Open "${fallback.page}"`)
               : null,
           ),
         )
@@ -5608,17 +5608,17 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const over = maxBudget > 0 && budget > maxBudget
       const budgetClass = over ? ' pb-chip--warn pb-chip--bad' : full ? ' pb-chip--warn' : ''
       const stepPage = page.step !== null
-      const kicker = stepNumber > 0 ? `Étape ${stepNumber} sur 4 · Playbook` : 'Transversal · Playbook'
+      const kicker = stepNumber > 0 ? `Step ${stepNumber} of 4 · Playbook` : 'Cross-cutting · Playbook'
 
       return h('div', { className: 'pb-view' },
         h('div', { className: 'pb-path-layout' },
-          h('nav', { className: 'pb-path', 'aria-label': 'Parcours du playbook' },
-            h('div', { className: 'pb-path-kicker' }, 'Parcours'),
+          h('nav', { className: 'pb-path', 'aria-label': 'Playbook path' },
+            h('div', { className: 'pb-path-kicker' }, 'Path'),
             h('div', { className: 'pb-steps' }, steps.map((entry, index) => stepButton(entry, index + 1))),
             supports.length === 0
               ? null
               : h('div', { className: 'pb-path-support' },
-                  h('div', { className: 'pb-path-kicker' }, 'Transversal'),
+                  h('div', { className: 'pb-path-kicker' }, 'Cross-cutting'),
                   h('div', { className: 'pb-steps' }, supports.map((entry) => stepButton(entry, 0, '§'))),
                 ),
           ),
@@ -5630,34 +5630,34 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 h('p', { className: 'pb-page-meta' },
                   h('code', null, doc.file ?? page.file),
                   h('span', { className: 'pb-sep' }, '·'),
-                  h('span', null, `${budget} lignes`),
+                  h('span', null, `${budget} lines`),
                 ),
               ),
               h('div', { className: 'pb-page-actions' },
-                h('div', { className: 'pb-seg', role: 'group', 'aria-label': 'Mode de lecture' },
-                  h('button', { type: 'button', disabled: saving, 'aria-pressed': mode === 'read' ? 'true' : 'false', onClick: showRead }, 'Lire'),
-                  h('button', { type: 'button', disabled: saving, 'aria-pressed': mode === 'write' ? 'true' : 'false', onClick: showWrite }, 'Écrire'),
+                h('div', { className: 'pb-seg', role: 'group', 'aria-label': 'Reading mode' },
+                  h('button', { type: 'button', disabled: saving, 'aria-pressed': mode === 'read' ? 'true' : 'false', onClick: showRead }, 'Read'),
+                  h('button', { type: 'button', disabled: saving, 'aria-pressed': mode === 'write' ? 'true' : 'false', onClick: showWrite }, 'Write'),
                 ),
-                mode === 'write' && dirty ? h('span', { className: 'pb-dirty' }, 'Brouillon non enregistré') : null,
+                mode === 'write' && dirty ? h('span', { className: 'pb-dirty' }, 'Unsaved draft') : null,
                 mode === 'write'
-                  ? h('button', { type: 'button', className: 'missions-btn', disabled: saving || !dirty, onClick: revert }, 'Annuler')
+                  ? h('button', { type: 'button', className: 'missions-btn', disabled: saving || !dirty, onClick: revert }, 'Cancel')
                   : null,
                 mode === 'write'
-                  ? h('button', { type: 'button', className: 'missions-btn pb-primary', disabled: saving || !dirty, onClick: save }, saving ? 'Enregistrement…' : 'Enregistrer')
+                  ? h('button', { type: 'button', className: 'missions-btn pb-primary', disabled: saving || !dirty, onClick: save }, saving ? 'Saving…' : 'Save')
                   : null,
               ),
             ),
             h('div', { className: 'pb-contract' },
               stepPage
-                ? h('span', { className: 'pb-pill' }, `Entrée · ${doc.stateLine?.entry ?? '—'}`)
+                ? h('span', { className: 'pb-pill' }, `Entry · ${doc.stateLine?.entry ?? '—'}`)
                 : null,
               stepPage ? h('span', { className: 'pb-arrow' }, '→') : null,
               stepPage
-                ? h('span', { className: 'pb-pill' }, `Sortie · ${doc.stateLine?.exit ?? '—'}`)
+                ? h('span', { className: 'pb-pill' }, `Exit · ${doc.stateLine?.exit ?? '—'}`)
                 : null,
               stepPage ? h('span', { className: 'pb-sep' }, '·') : null,
               h('span', null,
-                stepPage ? 'Document de l’étape ' : 'Page transversale, lue à toutes les étapes',
+                stepPage ? 'Step document ' : 'Cross-cutting page, read at every step',
                 stepPage ? h('code', null, doc.document?.path ?? '—') : null,
               ),
             ),
@@ -5669,30 +5669,30 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               stepPage
                 ? h('span', { className: `pb-chip${doc.stateLine?.ok ? '' : ' pb-chip--bad'}` },
                     h('span', { className: 'pb-dot' }),
-                    doc.stateLine?.ok ? 'ligne d’état conforme' : 'ligne d’état non conforme',
+                    doc.stateLine?.ok ? 'state line compliant' : 'state line not compliant',
                   )
                 : null,
               stepPage && doc.document?.path
                 ? h('span', { className: `pb-chip${doc.document?.ok ? '' : ' pb-chip--bad'}` },
                     h('span', { className: 'pb-dot' }),
-                    doc.document?.ok ? 'document de l’étape cité' : 'document de l’étape absent',
+                    doc.document?.ok ? 'step document cited' : 'step document absent',
                   )
                 : null,
               h('span', { className: `pb-chip${budgetClass}` },
                 h('span', { className: 'pb-dot' }),
                 h('span', { className: 'pb-chip-n' }, `${budget} / ${maxBudget}`),
-                over ? ' lignes — plafond dépassé' : full ? ' lignes — plafond atteint' : ' lignes',
+                over ? ' lines — cap exceeded' : full ? ' lines — cap reached' : ' lines',
               ),
             ),
             pending
-              ? h('div', { className: 'pb-confirm', role: 'alertdialog', 'aria-label': 'Modifications non enregistrées' },
+              ? h('div', { className: 'pb-confirm', role: 'alertdialog', 'aria-label': 'Unsaved changes' },
                   h('p', { className: 'pb-confirm-text' },
                     pending.mode === 'read'
-                      ? `« ${page.page} » a des modifications non enregistrées. Les abandonner pour repasser en lecture ?`
-                      : `« ${page.page} » a des modifications non enregistrées. Les abandonner pour ouvrir « ${pending.page} » ?`),
+                      ? `"${page.page}" has unsaved changes. Discard them to switch back to reading?`
+                      : `"${page.page}" has unsaved changes. Discard them to open "${pending.page}"?`),
                   h('div', { className: 'pb-confirm-actions' },
-                    h('button', { type: 'button', className: 'missions-btn', onClick: keepEditing }, 'Continuer l’édition'),
-                    h('button', { type: 'button', className: 'missions-btn pb-primary', onClick: discardDraft }, 'Abandonner'),
+                    h('button', { type: 'button', className: 'missions-btn', onClick: keepEditing }, 'Keep editing'),
+                    h('button', { type: 'button', className: 'missions-btn pb-primary', onClick: discardDraft }, 'Discard'),
                   ),
                 )
               : null,
@@ -5706,7 +5706,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               : null,
             mode === 'write'
               ? h('label', { className: 'pb-field' },
-                  h('span', null, 'Markdown de la page'),
+                  h('span', null, 'Page markdown'),
                   h('textarea', {
                     className: 'pb-text',
                     value: draft,
@@ -6235,11 +6235,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         }
       }
 
-      // Le second geste du volet : replier la branche de mission en un commit,
-      // dans le workspace dont le chemin est ce dépôt. Le panneau n'écrit pas
-      // de git : le prompt demande, la session replie. Le bouton garde sa
-      // place tant que le détail est inconnu — le geste ne bouge pas, il
-      // attend ou dit pourquoi il ne peut pas.
+      // The drawer's second gesture: fold the mission branch into one commit,
+      // in the workspace whose path is this repository. The panel writes no
+      // git: the prompt asks, the session folds. The button keeps its
+      // place while the detail is unknown — the gesture does not move, it
+      // waits or says why it cannot.
       const squashLabel = 'Squash the mission branch into one commit'
       const squashBlocker = detail.loading
         ? 'Reading the repository…'
@@ -6651,7 +6651,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         ? null
         : h('span', { className: 'missions-usage-values' },
             entry.details.slice(0, 5).map((detail) => h('span', { className: 'missions-usage-value', key: detail.detail },
-              detail.count > 1 ? `${detail.detail} ×${detail.count}` : detail.detail)),
+              detail.count > 1 ? `${detail.detail} \u00d7${detail.count}` : detail.detail)),
           )
       const rowOf = (entry) => h('li', { className: 'missions-usage-row', key: entry.id },
         h('span', { className: 'missions-usage-label' }, entry.label),
@@ -6932,7 +6932,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           onClick: onClose,
           'aria-label': 'Close',
           disabled: busy,
-        }, '×'),
+        }, '\u00d7'),
       )
     }
 
@@ -7508,7 +7508,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // then says the index is not there instead of claiming an empty checklist.
       const [checklistIndex, setChecklistIndex] = React.useState(null)
 
-      // The creation drawer, beside the fiche and never with it: the tab opens
+      // The creation drawer, beside the mission sheet and never with it: the tab opens
       // one or the other, and a tab switch closes what it cannot own.
       const [creating, setCreating] = React.useState(false)
 

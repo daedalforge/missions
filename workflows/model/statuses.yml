@@ -1,0 +1,81 @@
+workflow: statuses
+kind: statuses
+title: Mission statuses
+document: workflows/statuses.md
+entry: to-refine
+exit:
+  - done
+nodes:
+  - id: to-refine
+    label: To refine
+    description: The ticket is open; nothing is decided yet.
+    tracker: native status Backlog
+  - id: ready
+    label: Ready
+    description: 'The framing is validated: scope, criteria and plan.'
+    tracker: native status Todo
+  - id: in-progress
+    label: In progress
+    description: The branch is pushed; the execution is working.
+    tracker: native status In progress
+  - id: in-review
+    label: In review
+    description: The PR is open and the colleagues have read it; the review records their validation. A PR that is too big can be split into several stacked PRs.
+    tracker: native status In review
+  - id: ready-for-prod
+    label: Ready for prod
+    description: The PR is validated — or every PR of the stack; the requester delivers.
+    tracker: label ready-for-prod
+  - id: done
+    label: Done
+    description: 'Merge done, ticket closed, branches deleted.'
+    tracker: native status Done or closed issue
+edges:
+  - from: to-refine
+    to: ready
+    when: framing validated
+    writer: session
+    artifact: native status Todo
+    gate: nine framing boxes ticked and the requester's agreement
+  - from: ready
+    to: in-progress
+    when: branch pushed
+    writer: session
+    artifact: native status In progress
+    gate: the branch is pushed toward the base
+  - from: in-progress
+    to: in-review
+    when: PR open and complete
+    writer: session
+    artifact: native status In review
+    gate: 'PR assigned, typed, milestone set, Closes #N, internal blind review validated'
+  - from: in-progress
+    to: to-refine
+    when: wrong framing
+    writer: requester
+    artifact: native status Backlog
+    gate: the framing or the scope changes
+  - from: in-review
+    to: ready-for-prod
+    when: colleagues' validation recorded on each PR
+    writer: session
+    artifact: label ready-for-prod
+    gate: five review exit boxes ticked, each PR validated
+  - from: in-review
+    to: in-progress
+    when: changes requested
+    writer: requester
+    artifact: native status In progress
+    gate: a proof is missing
+  - from: in-review
+    to: to-refine
+    when: diff outside the scope
+    writer: requester
+    artifact: native status Backlog
+    gate: the diff leaves the framing, or a criterion has no scenario
+  - from: ready-for-prod
+    to: done
+    when: merge and ticket closed
+    writer: requester
+    artifact: issue closed
+    gate: each PR merged and ticket closed

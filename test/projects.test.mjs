@@ -83,7 +83,7 @@ test('the workspace file declares its trackers and repositories, complete', asyn
   assert.deepEqual(alp.map.states['ready-for-prod'], ['Local Testing', 'Staging Test', 'Ready for prod'])
   assert.deepEqual(alp.map.states.done, ['Released'])
   assert.deepEqual(alp.map.labels, products)
-  // Jira nomme `Story` et `Task` : les deux se lisent `story` en local.
+  // Jira names `Story` and `Task`: both read `story` locally.
   assert.deepEqual(alp.map.types.story, ['Story', 'Task'])
 
   assert.equal(bet.reference, 'BET')
@@ -108,7 +108,7 @@ test('the workspace file declares its trackers and repositories, complete', asyn
   )
 })
 
-test('le bloc translations est rendu pour alpha, absent ailleurs', async () => {
+test('the translations block is returned for alpha, absent elsewhere', async () => {
   const { projects } = await loadProjects(FIXTURE)
   const [, alpha] = projects
 
@@ -119,7 +119,7 @@ test('le bloc translations est rendu pour alpha, absent ailleurs', async () => {
   })
 })
 
-test('deux dépôts peuvent travailler la même board sans la déclarer', async () => {
+test('two repositories can work the same board without declaring it', async () => {
   const url = await writeProjects([
     '  - id: clienthub',
     '    repo: ~/projects/clienthub',
@@ -136,7 +136,7 @@ test('deux dépôts peuvent travailler la même board sans la déclarer', async 
   assert.equal(trackerForKey(trackers, 'MIS-3')?.id, 'mis')
 })
 
-test('un dépôt qui ne nomme aucune board se lit tel quel', async () => {
+test('a repository that names no board reads as is', async () => {
   const url = await writeProjects([
     '  - id: docs',
     '    repo: ~/projects/docs',
@@ -146,7 +146,7 @@ test('un dépôt qui ne nomme aucune board se lit tel quel', async () => {
   assert.deepEqual(projects[0], { id: 'docs', name: 'docs', repo: '~/projects/docs', translations: null })
 })
 
-test('un dépôt qui garde un tracker est refusé en nommant le dépôt et le champ', async () => {
+test('a repository that keeps a tracker is refused naming the repository and the field', async () => {
   const url = await writeProjects([
     '  - id: docs',
     '    repo: ~/projects/docs',
@@ -159,7 +159,7 @@ test('un dépôt qui garde un tracker est refusé en nommant le dépôt et le ch
   )
 })
 
-test('un projet sans repo est refusé en nommant le champ', async () => {
+test('a project without a repo is refused naming the field', async () => {
   const url = await writeProjects([
     '  - id: docs',
     '    name: Documentation',
@@ -168,7 +168,7 @@ test('un projet sans repo est refusé en nommant le champ', async () => {
   await assert.rejects(() => loadProjects(url), /docs has no repo/)
 })
 
-test('un projet qui garde reference ou map est refusé vers les trackers', async () => {
+test('a project that keeps reference or map is refused toward the trackers', async () => {
   const url = await writeProjects([
     '  - id: docs',
     '    repo: ~/projects/docs',
@@ -178,7 +178,7 @@ test('un projet qui garde reference ou map est refusé vers les trackers', async
   await assert.rejects(() => loadProjects(url), /docs declares reference; reference belongs to a tracker/)
 })
 
-test('un fichier resté à l’ancien schéma explique la migration', async () => {
+test('a file left on the old schema explains the migration', async () => {
   const url = await writeProjects([], [])
   const directory = await mkdtemp(join(tmpdir(), 'projects-'))
   const file = join(directory, 'projects.yml')
@@ -201,7 +201,7 @@ test('un fichier resté à l’ancien schéma explique la migration', async () =
   assert.ok(url)
 })
 
-test('deux trackers ne peuvent pas partager une référence', async () => {
+test('two trackers cannot share a reference', async () => {
   const tracker = (id) => [
     `  - id: ${id}`,
     '    reference: MIS',
@@ -216,7 +216,7 @@ test('deux trackers ne peuvent pas partager une référence', async () => {
   await assert.rejects(() => loadProjects(url), /reference "MIS" is used by both one and two/)
 })
 
-test('un tracker de type inconnu est refusé', async () => {
+test('a tracker of unknown kind is refused', async () => {
   const url = await writeWorkspace(
     [
       '  - id: x',
@@ -232,7 +232,7 @@ test('un tracker de type inconnu est refusé', async () => {
   await assert.rejects(() => loadProjects(url), /tracker x has an unknown tracker \("gitlab"\)/)
 })
 
-test('une référence invalide est refusée en nommant le champ', async () => {
+test('an invalid reference is refused naming the field', async () => {
   const url = await writeWorkspace(
     [
       '  - id: x',
@@ -249,7 +249,7 @@ test('une référence invalide est refusée en nommant le champ', async () => {
   await assert.rejects(() => loadProjects(url), /tracker x has an invalid reference \("mis"\)/)
 })
 
-test('un tracker avec une projection incomplète est refusé', async () => {
+test('a tracker with an incomplete projection is refused', async () => {
   const url = await writeWorkspace(
     [
       '  - id: x',
@@ -286,7 +286,7 @@ test('un tracker avec une projection incomplète est refusé', async () => {
   assert.ok(url)
 })
 
-test('un état peut nommer plusieurs valeurs du tracker', async () => {
+test('a state can name several tracker values', async () => {
   const url = await writeWorkspace(
     [
       '  - id: jira',
@@ -303,7 +303,7 @@ test('un état peut nommer plusieurs valeurs du tracker', async () => {
   assert.deepEqual(trackers[0].map.states.done, ['Released', 'Ready for prod'])
 })
 
-test('une valeur du tracker projetée sur deux états est refusée', async () => {
+test('a tracker value projected onto two states is refused', async () => {
   const url = await writeWorkspace(
     [
       '  - id: jira',
@@ -319,7 +319,7 @@ test('une valeur du tracker projetée sur deux états est refusée', async () =>
   await assert.rejects(() => loadProjects(url), /maps "Released" to both/)
 })
 
-test('un bloc translations incomplet est refusé', async () => {
+test('an incomplete translations block is refused', async () => {
   const project = (translations) => [
     '  - id: so',
     '    repo: ~/projects/so',
@@ -342,14 +342,14 @@ test('un bloc translations incomplet est refusé', async () => {
   }
 })
 
-test('le tracker se lit par préfixe et le dépôt se résout par son id', async () => {
+test('the tracker reads by prefix and the repository resolves by its id', async () => {
   const { trackers, projects } = await loadProjects(FIXTURE)
 
   assert.equal(trackerForKey(trackers, 'ALP-12')?.id, 'alp')
   assert.equal(trackerForKey(trackers, 'XXX-1'), null)
 
-  // Sans dépôt nommé, le lecteur ne choisit pas à la place de la mission : le
-  // repli sur l'unique dépôt de la board a disparu.
+  // Without a named repository, the reader does not choose for the mission: the
+  // fallback to the board's only repository is gone.
   assert.throws(
     () => resolveMissionProject({ projects, trackers }, 'MIS-3'),
     (error) => error.status === 400 && error.message === 'project is required',
@@ -365,7 +365,7 @@ test('le tracker se lit par préfixe et le dépôt se résout par son id', async
   )
 })
 
-test('un dépôt se résout sur sa board ou sur une autre, sans rattachement', async () => {
+test('a repository resolves on its board or on another, without attachment', async () => {
   const url = await writeProjects([
     '  - id: clienthub',
     '    repo: ~/projects/clienthub',
@@ -378,7 +378,7 @@ test('un dépôt se résout sur sa board ou sur une autre, sans rattachement', a
   assert.equal(resolveMissionProject(workspace, 'MIS-3', 'clienthub').project.id, 'clienthub')
 })
 
-test('le lecteur de tracker porte le dépôt du projet', async () => {
+test('the tracker reader carries the project repository', async () => {
   const { trackers, projects } = await loadProjects(FIXTURE)
   const [mis] = trackers
   const reader = readerFor(mis, projects[0])
@@ -392,7 +392,7 @@ test('le lecteur de tracker porte le dépôt du projet', async () => {
   assert.equal(reader.map.states.ready, 'ready')
 })
 
-test("le gabarit d'exemple reste valide", async () => {
+test('the example template stays valid', async () => {
   const example = new URL('../missions/projects.example.yml', import.meta.url)
   const { trackers, projects } = await loadProjects(example)
   assert.equal(trackers.length, 1)
@@ -403,12 +403,12 @@ test("le gabarit d'exemple reste valide", async () => {
   assert.equal('tracker' in projects[0], false)
 })
 
-test('un fichier projects.yml absent explique où copier le gabarit', async () => {
+test('an absent projects.yml file explains where to copy the template', async () => {
   const missing = new URL('./fixtures/projects-absent.yml', import.meta.url)
   await assert.rejects(() => loadProjects(missing), /copy missions\/projects\.example\.yml there/)
 })
 
-test('une board GitHub porte son état par le statut natif et le reste par ses champs', async () => {
+test('a GitHub board carries its state through the native status and the rest through its fields', async () => {
   const file = await writeWorkspace([
     '  - id: cfg',
     '    reference: CFG',
@@ -427,7 +427,7 @@ test('une board GitHub porte son état par le statut natif et le reste par ses c
   assert.deepEqual(trackers[0].map.states, { 'ready-for-prod': 'ready-for-prod' })
 })
 
-test('le champ d’état n’est plus un rôle de déclaration', async () => {
+test('the state field is no longer a declaration role', async () => {
   const file = await writeWorkspace([
     '  - id: cfg',
     '    reference: CFG',
@@ -442,7 +442,7 @@ test('le champ d’état n’est plus un rôle de déclaration', async () => {
   await assert.rejects(() => loadProjects(file), /unknown role "state"/)
 })
 
-test('les statuts natifs complètent la map et ne doublonnent pas une valeur', async () => {
+test('native statuses complete the map and do not duplicate a value', async () => {
   const twice = await writeWorkspace([
     '  - id: cfg',
     '    reference: CFG',
@@ -471,7 +471,7 @@ test('les statuts natifs complètent la map et ne doublonnent pas une valeur', a
   await assert.rejects(() => loadProjects(reused), /maps "Ready for prod" to both/)
 })
 
-test('les statuts natifs restent une affaire de GitHub', async () => {
+test('native statuses stay a GitHub matter', async () => {
   const jira = await writeWorkspace([
     '  - id: alp',
     '    reference: ALP',
@@ -486,7 +486,7 @@ test('les statuts natifs restent une affaire de GitHub', async () => {
   await assert.rejects(() => loadProjects(jira), /native issue statuses exist on GitHub only/)
 })
 
-test('ready-for-prod reste un label, jamais un statut natif', async () => {
+test('ready-for-prod stays a label, never a native status', async () => {
   const file = await writeWorkspace([
     '  - id: cfg',
     '    reference: CFG',
@@ -501,7 +501,7 @@ test('ready-for-prod reste un label, jamais un statut natif', async () => {
   await assert.rejects(() => loadProjects(file), /statuses must not carry ready-for-prod/)
 })
 
-test('les champs restent une affaire de GitHub et ne portent pas `blocked`', async () => {
+test('the fields stay a GitHub matter and do not carry `blocked`', async () => {
   const jira = await writeWorkspace([
     '  - id: alp',
     '    reference: ALP',
@@ -539,7 +539,7 @@ test('les champs restent une affaire de GitHub et ne portent pas `blocked`', asy
   await assert.rejects(() => loadProjects(empty), /fields\.priority needs a field name/)
 })
 
-test('un champ d’estimation et un préfixe de label ne se déclarent pas ensemble', async () => {
+test('an estimate field and a label prefix are not declared together', async () => {
   const file = await writeWorkspace([
     '  - id: cfg',
     '    reference: CFG',

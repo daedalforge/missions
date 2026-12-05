@@ -46,7 +46,7 @@ async function refusal(root, dir, name, transform) {
   return { changed, before, expected }
 }
 
-test('la liste décrit les cinq pages dans l’ordre du parcours', async (t) => {
+test('the list describes the five pages in path order', async (t) => {
   // Given
   const { dir } = await fixture(t)
 
@@ -54,13 +54,13 @@ test('la liste décrit les cinq pages dans l’ordre du parcours', async (t) => 
   const pages = await listPlaybooks(dir)
 
   // Then
-  assert.deepEqual(pages.map((page) => page.page), ['cadrage', 'execution', 'revue', 'cloture', 'workspace'])
-  assert.deepEqual(pages.map((page) => page.step), ['cadrage', 'exécution', 'revue', 'clôture', null])
+  assert.deepEqual(pages.map((page) => page.page), ['framing', 'execution', 'review', 'closure', 'workspace'])
+  assert.deepEqual(pages.map((page) => page.step), ['framing', 'execution', 'review', 'closure', null])
   assert.deepEqual(pages.map((page) => page.file), [
-    'playbook/cadrage.md',
+    'playbook/framing.md',
     'playbook/execution.md',
-    'playbook/revue.md',
-    'playbook/cloture.md',
+    'playbook/review.md',
+    'playbook/closure.md',
     'playbook/workspace.md',
   ])
   const states = pages.map((page) => page.stateLine)
@@ -73,29 +73,29 @@ test('la liste décrit les cinq pages dans l’ordre du parcours', async (t) => 
   ])
   for (const page of pages) {
     assert.equal(page.exists, true)
-    assert.equal('text' in page, false, `${page.page} ne porte pas son texte`)
-    assert.equal('maxLines' in page, false, `${page.page} ne porte pas la projection entière`)
-    assert.match(page.title, /^[A-ZÀ-Ý]/)
+    assert.equal('text' in page, false, `${page.page} does not carry its text`)
+    assert.equal('maxLines' in page, false, `${page.page} does not carry the whole projection`)
+    assert.match(page.title, /^[A-Z]/)
     assert.ok(page.lines > 0)
   }
 })
 
-test('une page absente du disque garde sa place avec exists: false', async (t) => {
+test('a page absent from disk keeps its place with exists: false', async (t) => {
   // Given
   const { dir } = await fixture(t)
-  await rm(join(dir, 'revue.md'))
+  await rm(join(dir, 'review.md'))
 
   // When
   const pages = await listPlaybooks(dir)
 
   // Then
-  const revue = pages.find((page) => page.page === 'revue')
-  assert.equal(revue.exists, false)
-  assert.equal(revue.title, null)
-  assert.equal(revue.lines, 0)
+  const review = pages.find((page) => page.page === 'review')
+  assert.equal(review.exists, false)
+  assert.equal(review.title, null)
+  assert.equal(review.lines, 0)
 })
 
-test('la projection du gate lit une page d’étape sans la juger', async (t) => {
+test('the gate projection reads a step page without judging it', async (t) => {
   // Given
   const { dir } = await fixture(t)
   const source = await pageText(dir, 'execution.md')
@@ -111,24 +111,24 @@ test('la projection du gate lit une page d’étape sans la juger', async (t) =>
   assert.deepEqual(gate.document, { path: 'workflows/execution.md', ok: true })
 })
 
-test('la projection du gate nomme ce qui manque à une page', async (t) => {
+test('the gate projection names what a page is missing', async (t) => {
   // Given
   const { dir } = await fixture(t)
   const source = (await pageText(dir, 'execution.md'))
-    .replace('## Pièges observés', '## Pièges')
-    .replace('Entrée : ready → Sortie : in-review', 'Entrée : done → Sortie : ready')
-    .replaceAll('workflows/execution.md', 'workflows/autre.md')
+    .replace('## Observed traps', '## Traps')
+    .replace('Entry: ready → Exit: in-review', 'Entry: done → Exit: ready')
+    .replaceAll('workflows/execution.md', 'workflows/other.md')
 
   // When
   const gate = inspectPage('playbook/execution.md', source)
 
   // Then
-  assert.equal(gate.sections.find((section) => section.name === '## Pièges observés').ok, false)
+  assert.equal(gate.sections.find((section) => section.name === '## Observed traps').ok, false)
   assert.deepEqual(gate.stateLine, { ok: false, entry: 'done', exit: 'ready' })
   assert.deepEqual(gate.document, { path: 'workflows/execution.md', ok: false })
 })
 
-test('la projection d’une page transversale n’invente ni état ni document', async (t) => {
+test('the projection of a cross-cutting page invents neither state nor document', async (t) => {
   // Given
   const { dir } = await fixture(t)
   const source = await pageText(dir, 'workspace.md')
@@ -142,7 +142,7 @@ test('la projection d’une page transversale n’invente ni état ni document',
   assert.ok(gate.sections.every((section) => section.ok))
 })
 
-test('la lecture rend le texte du fichier et sa version', async (t) => {
+test('the read returns the file text and its version', async (t) => {
   // Given
   const { dir } = await fixture(t)
   const expected = await pageText(dir, 'execution.md')
@@ -153,25 +153,25 @@ test('la lecture rend le texte du fichier et sa version', async (t) => {
   // Then
   assert.equal(page.text, expected)
   assert.equal(page.file, 'playbook/execution.md')
-  assert.equal(page.step, 'exécution')
-  assert.match(page.title, /^Exécution/)
+  assert.equal(page.step, 'execution')
+  assert.match(page.title, /^Execution/)
   assert.equal(page.mtimeMs, (await stat(join(dir, 'execution.md'))).mtimeMs)
   assert.equal(page.maxLines, 200)
   assert.equal(page.sections.length, SECTIONS.length)
   assert.ok(page.sections.every((section) => section.ok))
   assert.deepEqual(page.stateLine, { ok: true, entry: 'ready', exit: 'in-review' })
   assert.deepEqual(page.document, { path: 'workflows/execution.md', ok: true })
-  assert.match(page.html, /<h2 id="avant-d-agir"><span class="pb-doc-num">01<\/span>Avant d&#39;agir<\/h2>/)
+  assert.match(page.html, /<h2 id="before-acting"><span class="pb-doc-num">01<\/span>Before acting<\/h2>/)
   assert.match(page.html, /<table>/)
-  assert.doesNotMatch(page.html, /## Avant d'agir/)
+  assert.doesNotMatch(page.html, /## Before acting/)
 })
 
-test('une page inconnue, l’index et une traversée sont refusés en 400', async (t) => {
+test('an unknown page, the index and a traversal are refused with 400', async (t) => {
   // Given
   const { dir } = await fixture(t)
 
   // When / Then
-  for (const page of ['inconnue', 'README', 'index', '../projects', '../../etc/passwd']) {
+  for (const page of ['unknown', 'README', 'index', '../projects', '../../etc/passwd']) {
     await assert.rejects(readPlaybook(dir, page), (error) => {
       assert.ok(error instanceof PlaybookError)
       assert.equal(error.status, 400)
@@ -181,24 +181,24 @@ test('une page inconnue, l’index et une traversée sont refusés en 400', asyn
   }
 })
 
-test('une page absente du disque est refusée en 404', async (t) => {
+test('a page absent from disk is refused with 404', async (t) => {
   // Given
   const { dir } = await fixture(t)
-  await rm(join(dir, 'cloture.md'))
+  await rm(join(dir, 'closure.md'))
 
   // When / Then
-  await assert.rejects(readPlaybook(dir, 'cloture'), (error) => {
+  await assert.rejects(readPlaybook(dir, 'closure'), (error) => {
     assert.equal(error.status, 404)
-    assert.match(error.message, /playbook\/cloture\.md/)
+    assert.match(error.message, /playbook\/closure\.md/)
     return true
   })
 })
 
-test('une page valide est écrite puis relue avec sa nouvelle version', async (t) => {
+test('a valid page is written then reread with its new version', async (t) => {
   // Given
   const { dir } = await fixture(t)
   const page = await readPlaybook(dir, 'execution')
-  const changed = `${page.text}\nUne ligne de plus.\n`
+  const changed = `${page.text}\nOne more line.\n`
 
   // When
   const saved = await savePlaybook(dir, { page: 'execution', text: changed, mtimeMs: page.mtimeMs })
@@ -222,49 +222,49 @@ test('une page valide est écrite puis relue avec sa nouvelle version', async (t
   assert.equal(after.text, changed)
 })
 
-const FAUTES = [
+const FAULTS = [
   {
     page: 'execution',
     name: 'execution.md',
-    label: 'section manquante',
-    transform: (text) => text.replace("## Pièges observés", '## Pièges'),
+    label: 'a missing section',
+    transform: (text) => text.replace("## Observed traps", '## Traps'),
   },
   {
     page: 'execution',
     name: 'execution.md',
-    label: 'plus de 200 lignes',
-    transform: (text) => `${text}${'ligne ajoutée\n'.repeat(120)}`,
+    label: 'more than 200 lines',
+    transform: (text) => `${text}${'added line\n'.repeat(120)}`,
   },
   {
     page: 'execution',
     name: 'execution.md',
-    label: 'mauvaise ligne Entrée → Sortie',
-    transform: (text) => text.replace('Entrée : ready → Sortie : in-review', 'Entrée : done → Sortie : ready'),
+    label: 'a wrong Entry → Exit line',
+    transform: (text) => text.replace('Entry: ready → Exit: in-review', 'Entry: done → Exit: ready'),
   },
   {
     page: 'execution',
     name: 'execution.md',
-    label: 'document de workflow absent',
-    transform: (text) => text.replaceAll('workflows/execution.md', 'workflows/autre.md'),
+    label: 'a missing workflow document',
+    transform: (text) => text.replaceAll('workflows/execution.md', 'workflows/other.md'),
   },
   {
     page: 'workspace',
     name: 'workspace.md',
-    label: 'interdits mal numérotés',
+    label: 'misnumbered interdictions',
     transform: (text) => text.replace(/^14\. /m, '15. '),
   },
 ]
 
-for (const faute of FAUTES) {
-  test(`la sauvegarde refuse une page avec ${faute.label} et n’écrit rien`, async (t) => {
+for (const fault of FAULTS) {
+  test(`a save refuses a page with ${fault.label} and writes nothing`, async (t) => {
     // Given
     const { dir } = await fixture(t)
-    const { changed, before, expected } = await refusal(null, dir, faute.name, faute.transform)
-    assert.ok(expected.length > 0, 'la règle détecte la faute')
+    const { changed, before, expected } = await refusal(null, dir, fault.name, fault.transform)
+    assert.ok(expected.length > 0, 'the rule detects the fault')
 
     // When
     await assert.rejects(
-      savePlaybook(dir, { page: faute.page, text: changed, mtimeMs: before.mtimeMs }),
+      savePlaybook(dir, { page: fault.page, text: changed, mtimeMs: before.mtimeMs }),
       (error) => {
         assert.ok(error instanceof PlaybookError)
         assert.equal(error.status, 400)
@@ -275,15 +275,15 @@ for (const faute of FAUTES) {
     )
 
     // Then
-    assert.deepEqual(await fingerprint(dir, faute.name), before)
+    assert.deepEqual(await fingerprint(dir, fault.name), before)
   })
 }
 
-test('l’hôte refuse exactement ce que le CLI refuse sur la même page', async (t) => {
+test('the host refuses exactly what the CLI refuses on the same page', async (t) => {
   // Given
   const { root, dir } = await fixture(t)
   const text = await pageText(dir, 'execution.md')
-  const changed = text.replace('Entrée : ready → Sortie : in-review', 'Entrée : ready → Sortie : done')
+  const changed = text.replace('Entry: ready → Exit: in-review', 'Entry: ready → Exit: done')
   await writeFile(join(dir, 'execution.md'), changed)
   const page = await readPlaybook(dir, 'execution')
   const expected = []
@@ -305,38 +305,38 @@ test('l’hôte refuse exactement ce que le CLI refuse sur la même page', async
   )
 })
 
-test('une version périmée répond 409 sans écrire', async (t) => {
+test('a stale version answers 409 without writing', async (t) => {
   // Given
   const { dir } = await fixture(t)
-  const page = await readPlaybook(dir, 'revue')
-  const before = await fingerprint(dir, 'revue.md')
+  const page = await readPlaybook(dir, 'review')
+  const before = await fingerprint(dir, 'review.md')
 
   // When
   await assert.rejects(
-    savePlaybook(dir, { page: 'revue', text: `${page.text}\nAutre version.\n`, mtimeMs: page.mtimeMs - 1000 }),
+    savePlaybook(dir, { page: 'review', text: `${page.text}\nAnother version.\n`, mtimeMs: page.mtimeMs - 1000 }),
     (error) => {
       assert.ok(error instanceof PlaybookError)
       assert.equal(error.status, 409)
-      assert.match(error.message, /playbook\/revue\.md changed since it was read/)
+      assert.match(error.message, /playbook\/review\.md changed since it was read/)
       return true
     },
   )
 
   // Then
-  assert.deepEqual(await fingerprint(dir, 'revue.md'), before)
+  assert.deepEqual(await fingerprint(dir, 'review.md'), before)
 })
 
-test('un page hors liste ou un corps incomplet est refusé en 400', async (t) => {
+test('a page outside the list or an incomplete body is refused with 400', async (t) => {
   // Given
   const { dir } = await fixture(t)
-  const page = await readPlaybook(dir, 'cadrage')
+  const page = await readPlaybook(dir, 'framing')
 
   // When / Then
   for (const body of [
     { page: '../../etc/passwd', text: 'x', mtimeMs: page.mtimeMs },
     { page: 'README', text: 'x', mtimeMs: page.mtimeMs },
-    { page: 'cadrage', text: 42, mtimeMs: page.mtimeMs },
-    { page: 'cadrage', text: page.text },
+    { page: 'framing', text: 42, mtimeMs: page.mtimeMs },
+    { page: 'framing', text: page.text },
   ]) {
     await assert.rejects(savePlaybook(dir, body), (error) => {
       assert.ok(error instanceof PlaybookError)
@@ -346,23 +346,23 @@ test('un page hors liste ou un corps incomplet est refusé en 400', async (t) =>
   }
 })
 
-test('une page supprimée n’est jamais recréée par une sauvegarde', async (t) => {
+test('a deleted page is never recreated by a save', async (t) => {
   // Given
   const { dir } = await fixture(t)
-  const before = await readPlaybook(dir, 'cadrage')
-  await rm(join(dir, 'cadrage.md'))
+  const before = await readPlaybook(dir, 'framing')
+  await rm(join(dir, 'framing.md'))
 
   // When
-  await assert.rejects(savePlaybook(dir, { page: 'cadrage', text: before.text, mtimeMs: before.mtimeMs }), (error) => {
+  await assert.rejects(savePlaybook(dir, { page: 'framing', text: before.text, mtimeMs: before.mtimeMs }), (error) => {
     assert.equal(error.status, 404)
     return true
   })
 
   // Then
-  await assert.rejects(stat(join(dir, 'cadrage.md')), { code: 'ENOENT' })
+  await assert.rejects(stat(join(dir, 'framing.md')), { code: 'ENOENT' })
 })
 
-test('un dossier en lecture seule échoue sans laisser de .tmp ni d’autre page', async (t) => {
+test('a read-only folder fails without leaving a .tmp or another page', async (t) => {
   // Given
   const { dir } = await fixture(t)
   const page = await readPlaybook(dir, 'workspace')
@@ -372,7 +372,7 @@ test('un dossier en lecture seule échoue sans laisser de .tmp ni d’autre page
   try {
     // When
     await assert.rejects(
-      savePlaybook(dir, { page: 'workspace', text: `${page.text}\nRefus du disque.\n`, mtimeMs: page.mtimeMs }),
+      savePlaybook(dir, { page: 'workspace', text: `${page.text}\nDisk refusal.\n`, mtimeMs: page.mtimeMs }),
       (error) => {
         assert.equal(error.code, 'EACCES')
         return true
@@ -387,9 +387,9 @@ test('un dossier en lecture seule échoue sans laisser de .tmp ni d’autre page
   }
 })
 
-test('le périmètre est la constante dérivée du contrat des pages', async () => {
+test('the perimeter is the constant derived from the page contract', async () => {
   // Given
-  const expected = ['cadrage', 'execution', 'revue', 'cloture', 'workspace']
+  const expected = ['framing', 'execution', 'review', 'closure', 'workspace']
 
   // When
   const pages = PLAYBOOK_PAGES.map((entry) => entry.page)

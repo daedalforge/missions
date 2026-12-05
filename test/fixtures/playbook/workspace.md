@@ -1,33 +1,33 @@
 # Workspace
 
-## Avant d'agir
-- Lire le workspace.
+## Before acting
+- Read the workspace.
 
-## Les gestes, dans l'ordre
-- Geste.
+## The steps, in order
+- Step.
 
-## Pièges observés
-- Piège.
+## Observed traps
+- Trap.
 
-## Preuve de sortie
-- Preuve.
+## Exit proof
+- Proof.
 
-## Les règles
-1. Interdit 1 : le clone garde sa base, la branche vit dans le worktree.
-2. Interdit 2.
-3. Interdit 3.
-4. Interdit 4.
-5. Interdit 5.
-6. Interdit 6.
-7. Interdit 7.
-8. Interdit 8.
-9. Interdit 9.
-10. Interdit 10.
-11. Interdit 11.
-12. Interdit 12.
-13. Interdit 13.
-14. Interdit 14 : *Raison : une règle qui vit ailleurs devient fausse sans
-    bruit.*
+## The rules
+1. Interdiction 1: the clone keeps its base, the branch lives in the worktree.
+2. Interdiction 2.
+3. Interdiction 3.
+4. Interdiction 4.
+5. Interdiction 5.
+6. Interdiction 6.
+7. Interdiction 7.
+8. Interdiction 8.
+9. Interdiction 9.
+10. Interdiction 10.
+11. Interdiction 11.
+12. Interdiction 12.
+13. Interdiction 13.
+14. Interdiction 14: *Reason: a rule that lives elsewhere becomes false without
+    noise.*
 
-## La fiche du dépôt
-- Dépôts : `example`.
+## The repository sheet
+- Repositories: `example`.
