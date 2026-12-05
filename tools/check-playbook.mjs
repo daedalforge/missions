@@ -63,33 +63,33 @@ async function main() {
 
   const errors = []
   for (const page of present) {
-    if (!indexed.has(page)) errors.push(`page présente mais absente de l'index : ${page}`)
+    if (!indexed.has(page)) errors.push(`page present but absent from the index: ${page}`)
   }
   for (const page of indexed) {
-    if (!present.includes(page)) errors.push(`page indexée mais absente du disque : ${page}`)
+    if (!present.includes(page)) errors.push(`indexed page but absent from disk: ${page}`)
   }
 
   for (const step of Object.keys(PLAYBOOK_STEP_FILES)) {
     const expected = playbookFile(step)
     const row = rows.get(step)
     if (!row || row.length === 0) {
-      errors.push(`le contrat de lecture ne nomme aucune page pour l'étape ${step}`)
+      errors.push(`the reading contract names no page for the step ${step}`)
       continue
     }
     if (row[0] !== expected) {
-      errors.push(`l'étape ${step} du contrat cite ${row[0]} alors que le prompt cite ${expected}`)
+      errors.push(`the contract's step ${step} cites ${row[0]} while the prompt cites ${expected}`)
     }
     if (!present.includes(expected)) {
-      errors.push(`l'étape ${step} pointe ${expected}, absent du disque`)
+      errors.push(`the step ${step} points at ${expected}, absent from disk`)
     }
   }
 
   const workspace = `${PLAYBOOK_DIR}/${PLAYBOOK_WORKSPACE}`
   if (!readme.includes(workspace)) {
-    errors.push(`le contrat de lecture ne nomme pas ${workspace}`)
+    errors.push(`the reading contract does not name ${workspace}`)
   }
   if (!present.includes(workspace)) {
-    errors.push(`page du contrat absente du disque : ${workspace}`)
+    errors.push(`contract page absent from disk: ${workspace}`)
   }
 
   for (const page of present) {

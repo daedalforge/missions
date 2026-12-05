@@ -1,21 +1,21 @@
 #!/usr/bin/env node
 /**
- * field.mjs — écrit l'état, la priorité ou l'estimation d'une mission GitHub.
+ * field.mjs — writes the state, the priority or the estimate of a GitHub mission.
  *
- * Sur une board à statut natif (`statuses:` dans `projects.yml`), l'état
- * s'écrit par la mutation `setIssueStatus`, sauf `ready-for-prod`, qui reste un
- * label posé sur l'issue. La priorité et l'estimation vivent dans les champs
- * d'organisation (`fields:`) quand la board les déclare. Le label `blocked`,
+ * On a board with a native status (`statuses:` in `projects.yml`), the state
+ * is written through the `setIssueStatus` mutation, except `ready-for-prod`, which stays a
+ * label set on the issue. The priority and the estimate live in the organization
+ * fields (`fields:`) when the board declares them. The `blocked` label,
  * lui, reste un label : `gh issue edit <n> --add-label blocked`.
  *
  *   node tools/field.mjs <state|priority|points> <KEY> <valeur> [--projects <fichier>]
  *
- * La valeur est le mot canonique pour l'état et la priorité (`in-review`,
- * `high`), la taille pour l'estimation (`point` de l'échelle du workspace). Le
- * `map` du tracker possède le nom du label et des options de champ, la
+ * The value is the canonical word for the state and the priority (`in-review`,
+ * `high`), the size for the estimate (`point` of the workspace scale). The
+ * tracker `map` owns the label name and the field options, the
  * commande l'affiche.
  *
- * Codes de sortie : 0 écrit, 1 refus (board, clé ou valeur inconnue), 2 usage.
+ * Exit codes: 0 written, 1 refusal (board, key or unknown value), 2 usage.
  */
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -30,8 +30,8 @@ const USAGE = `Usage : node tools/field.mjs <state|priority|points> <KEY> <valeu
   priority  <KEY> <urgent|high|normal|low>
   points    <KEY> <${POINTS_SCALE.join('|')}>
 
-Le label \`blocked\` reste un label : gh issue edit <n> --add-label blocked.
-L'état est le statut natif de l'issue ; \`ready-for-prod\` reste un label.
+The \`blocked\` label stays a label: gh issue edit <n> --add-label blocked.
+The state is the issue's native status; \`ready-for-prod\` stays a label.
 `
 
 function usage(message) {
@@ -59,8 +59,8 @@ for (let index = 0; index < argv.length; index += 1) {
 }
 
 const [role, key, ...rest] = positional
-if (!role || !key || rest.length === 0) usage('trois arguments sont attendus')
-if (!['state', 'priority', 'points'].includes(role)) usage(`rôle inconnu : ${role}`)
+if (!role || !key || rest.length === 0) usage('three arguments are expected')
+if (!['state', 'priority', 'points'].includes(role)) usage(`unknown role: ${role}`)
 const value = rest.join(' ').trim()
 
 let bundle
@@ -75,19 +75,19 @@ const { canonical, trackers } = bundle
 const tracker = trackerForKey(trackers, key)
 if (!tracker) {
   const references = trackers.map((entry) => entry.reference).join(', ')
-  console.error(`field: aucune board ne déclare ${key} (références : ${references})`)
+  console.error(`field: no board declares ${key} (references: ${references})`)
   process.exit(1)
 }
 if (tracker.tracker !== 'github') {
-  console.error(`field: ${tracker.id} est une board ${tracker.tracker}, pas GitHub`)
+  console.error(`field: ${tracker.id} is a ${tracker.tracker} board, not GitHub`)
   process.exit(1)
 }
 if (role === 'state' && !tracker.statuses) {
-  console.error(`field: ${tracker.id} ne déclare pas de statuses natifs (statuses) dans projects.yml`)
+  console.error(`field: ${tracker.id} declares no native statuses (statuses) in projects.yml`)
   process.exit(1)
 }
 if (role !== 'state' && !tracker.fields?.[role]) {
-  console.error(`field: ${tracker.id} ne déclare pas fields.${role} dans projects.yml`)
+  console.error(`field: ${tracker.id} declares no fields.${role} in projects.yml`)
   process.exit(1)
 }
 
@@ -104,7 +104,7 @@ try {
 /** The state is canonical: `setState` owns the native status or the label. */
 async function writeState(tracker, canonical, key, value) {
   if (!canonical.states.includes(value)) {
-    throw new Error(`${value} n'est pas un state du workspace (${canonical.states.join(', ')})`)
+    throw new Error(`${value} is not a workspace state (${canonical.states.join(', ')})`)
   }
   return setState(readerFor(tracker), key, { state: value })
 }
@@ -114,17 +114,17 @@ async function writeField(tracker, canonical, key, role, value) {
   if (role === 'points') {
     const target = Number(value)
     if (!POINTS_SCALE.includes(target)) {
-      throw new Error(`${value} n'est pas une taille de l'échelle (${POINTS_SCALE.join(', ')})`)
+      throw new Error(`${value} is not a size of the scale (${POINTS_SCALE.join(', ')})`)
     }
     return setField(readerFor(tracker), key, { role, value: target })
   }
   const allowed = canonical.priorities
   if (!allowed.includes(value)) {
-    throw new Error(`${value} n'est pas un priority du workspace (${allowed.join(', ')})`)
+    throw new Error(`${value} is not a workspace priority (${allowed.join(', ')})`)
   }
   const option = tracker.map?.priorities?.[value]
   if (option === null || option === undefined) {
-    throw new Error(`${tracker.id} n'a pas d'option pour ${role} ${value}`)
+    throw new Error(`${tracker.id} has no option for ${role} ${value}`)
   }
   return setField(readerFor(tracker), key, { role, value: option })
 }
