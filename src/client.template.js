@@ -615,8 +615,8 @@ window.__ModuleLoader__.load({
 .wf-canvas-wrap { overflow: auto; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.10)); border-radius: 12px; background: var(--dsw-alias-bg-base, #fbfaf8); padding: 4px; }
 .wf-canvas { display: block; }
 .wf-node { fill: var(--dsw-alias-bg-base, #fbfaf8); stroke: var(--dsw-alias-border-l2, rgba(0,0,0,.18)); stroke-width: 1; }
-.wf-node--geste { cursor: pointer; }
-.wf-node--geste:hover { stroke: var(--dsw-alias-label-primary, #1f1f1f); }
+.wf-node--step { cursor: pointer; }
+.wf-node--step:hover { stroke: var(--dsw-alias-label-primary, #1f1f1f); }
 .wf-node--etat { fill: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
 .wf-node--decision { cursor: pointer; stroke-width: 1.2; }
 .wf-node--decision:hover { stroke: var(--dsw-alias-label-primary, #1f1f1f); }
@@ -3482,7 +3482,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     className: 'missions-blocked-cancel',
                     disabled: writingBlock,
                     onClick: () => { setArmedBlock(false); setReason(''); setBlockNote(null) },
-                  }, 'Annuler'),
+                  }, 'Cancel'),
                 ),
               )
             : blockedNow
@@ -4576,7 +4576,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setDraft({ ...draft, nodes: [...draft.nodes, { id, label: 'New step', section: heading, writer: view.writers[0] ?? 'session' }] })
         setSelectedArc(null)
         setChosen(id)
-        setTab('graphe')
+        setTab('graph')
         setStatus(null)
       }
 
@@ -4818,7 +4818,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         formErrors.key ? h('p', { className: 'wf-error', role: 'alert' }, formErrors.key) : null,
         formErrors.document ? h('p', { className: 'wf-error', role: 'alert' }, formErrors.document) : null,
         h('div', { className: 'wf-form-actions' },
-          h('button', { type: 'button', className: 'missions-btn', onClick: closeCreate }, 'Annuler'),
+          h('button', { type: 'button', className: 'missions-btn', onClick: closeCreate }, 'Cancel'),
           h('button', { type: 'submit', className: 'missions-btn wf-primary', disabled: creatingBusy }, creatingBusy ? 'Creating…' : 'Create'),
         ),
       )
@@ -4826,7 +4826,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const createPanel = h('div', { className: 'wf-panel' },
         h('div', { className: 'wf-panel-head' },
           h('div', null,
-            h('h3', { className: 'wf-card-title' }, 'Nouveau workflow'),
+            h('h3', { className: 'wf-card-title' }, 'New workflow'),
             h('p', { className: 'wf-note' }, 'The model and the document are written under workflows/, never in place of an existing file.'),
           ),
           h('button', { type: 'button', className: 'missions-drawer-close', 'aria-label': 'Close the creation', 'data-tip': 'Close the creation', onClick: closeCreate }, '\u00d7'),
@@ -4845,8 +4845,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 : !selected ? view.error ?? 'No workflow model.'
                   : 'Loading the path model…'),
             h('div', { className: 'wf-actions' },
-              h('button', { type: 'button', className: 'missions-btn', onClick: () => { track('workflow.reload'); return load() } }, 'Recharger'),
-              h('button', { type: 'button', className: 'missions-btn wf-primary', onClick: openCreate }, 'Nouveau workflow'),
+              h('button', { type: 'button', className: 'missions-btn', onClick: () => { track('workflow.reload'); return load() } }, 'Reload'),
+              h('button', { type: 'button', className: 'missions-btn wf-primary', onClick: openCreate }, 'New workflow'),
             ),
           ),
           creating ? createPanel : null,
@@ -4871,16 +4871,16 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           h('p', { className: 'wf-note' }, `${view.workflows.length} workflow(s) · ${(view.actionFlows ?? []).length} action flow(s) · the YAML file is the source, the panel edits it.`),
         ),
         h('div', { className: 'wf-actions' },
-          h('button', { type: 'button', className: 'missions-btn', onClick: () => { track('workflow.reload'); return load() } }, 'Recharger'),
+          h('button', { type: 'button', className: 'missions-btn', onClick: () => { track('workflow.reload'); return load() } }, 'Reload'),
           h('button', { type: 'button', className: 'missions-btn', onClick: save, disabled: saving || !baseline }, saving ? 'Saving…' : 'Save'),
-          h('button', { type: 'button', className: 'missions-btn', onClick: revert, disabled: !baseline }, 'Annuler'),
-          h('button', { type: 'button', className: 'missions-btn wf-primary', onClick: openCreate }, 'Nouveau workflow'),
+          h('button', { type: 'button', className: 'missions-btn', onClick: revert, disabled: !baseline }, 'Cancel'),
+          h('button', { type: 'button', className: 'missions-btn wf-primary', onClick: openCreate }, 'New workflow'),
         ),
       )
 
       const counts = (workflow) => (workflow.kind === 'statuses'
         ? `${workflow.counts?.nodes ?? workflow.nodes.length} states · ${workflow.counts?.edges ?? workflow.edges.length} events`
-        : `${workflow.counts?.nodes ?? workflow.nodes.length} gestes · ${workflow.counts?.edges ?? workflow.edges.length} arcs`)
+        : `${workflow.counts?.nodes ?? workflow.nodes.length} steps · ${workflow.counts?.edges ?? workflow.edges.length} arcs`)
       const flowCounts = (item) => `${item.counts?.entry ?? item.entry.length} conditions · ${item.counts?.steps ?? item.steps.length} steps · ${item.counts?.forbidden ?? item.forbidden.length} interdits`
 
       // One list: the workflows first, the action flows next. The
@@ -5052,7 +5052,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             h('span', null, 'Interdictions'),
             (draft.forbidden ?? []).map((item, index) => flowRow('forbidden', index, 'Interdiction', [])),
             h('div', { className: 'wf-actions' },
-              h('button', { type: 'button', className: 'missions-btn', onClick: () => addFlowItem('forbidden', '') }, 'Ajouter un interdit'),
+              h('button', { type: 'button', className: 'missions-btn', onClick: () => addFlowItem('forbidden', '') }, 'Add an interdiction'),
             ),
           ),
           h('label', { className: 'wf-field' },
@@ -5156,7 +5156,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         h('div', { className: 'wf-canvas-wrap' },
           graph.boxes.length === 0
             ? h('div', { className: 'wf-empty' },
-                h('p', { className: 'wf-note' }, 'Graphe vide'),
+                h('p', { className: 'wf-note' }, 'Empty graph'),
                 h('p', { className: 'wf-note' }, statuses
                   ? 'No event: add an arc between two states to link the path.'
                   : 'No step: add the first point of the path.'),
@@ -5169,7 +5169,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 role: 'img',
                 'aria-label': statuses
                   ? `${entry.title} — ${graph.boxes.length} states, ${graph.links.length} events`
-                  : `${entry.title} — ${graph.boxes.length} gestes, ${graph.links.length} arcs`,
+                  : `${entry.title} — ${graph.boxes.length} steps, ${graph.links.length} arcs`,
               },
                 h('defs', null,
                   h('marker', { id: 'wf-arrow', viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, h('path', { d: 'M 0 0 L 8 4 L 0 8 z', fill: 'currentColor', opacity: 0.45 })),
@@ -5185,8 +5185,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     'data-from': link.from,
                     'data-to': link.to,
                     'aria-label': `Event from ${link.from} to ${link.to}${link.when ? ` — ${link.when}` : ''}`,
-                    onClick: () => { openArc(link); setTab('graphe') },
-                    onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openArc(link); setTab('graphe') } },
+                    onClick: () => { openArc(link); setTab('graph') },
+                    onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openArc(link); setTab('graph') } },
                   },
                     h('path', { className: 'wf-link-hit', d: link.path }),
                     h('path', {
@@ -5205,7 +5205,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 graph.decisions.map((decision) => h('g', {
                   key: `decision-${decision.id}`,
                   className: 'wf-node-group wf-node-group--decision',
-                  onClick: () => { setSelectedArc(null); setChosen(decision.id); setTab('graphe'); setStatus(null) },
+                  onClick: () => { setSelectedArc(null); setChosen(decision.id); setTab('graph'); setStatus(null) },
                 },
                   h('polygon', {
                     className: `wf-node wf-node--decision${decision.id === chosen ? ' wf-node--selected' : ''}`,
@@ -5223,8 +5223,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     'data-node': box.id,
                     'data-kind': box.kind,
                     'aria-label': `${state ? 'State' : 'Step'} ${box.label}`,
-                    onClick: () => { setSelectedArc(null); setChosen(box.id); setTab('graphe'); setStatus(null) },
-                    onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedArc(null); setChosen(box.id); setTab('graphe'); setStatus(null) } },
+                    onClick: () => { setSelectedArc(null); setChosen(box.id); setTab('graph'); setStatus(null) },
+                    onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedArc(null); setChosen(box.id); setTab('graph'); setStatus(null) } },
                   },
                     h('rect', { className: `wf-node wf-node--${box.kind}${box.id === chosen ? ' wf-node--selected' : ''}`, x: box.x, y: box.y, width: box.width, height: box.height, rx: 9 }),
                     state
@@ -5246,7 +5246,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               h('span', { className: 'wf-swatch wf-swatch--state' }), 'state',
               h('span', { className: 'wf-swatch wf-swatch--initial' }), 'initial',
               h('span', { className: 'wf-swatch wf-swatch--terminal' }), 'terminal',
-              h('span', { className: 'wf-swatch wf-swatch--back' }), 'arc retour',
+              h('span', { className: 'wf-swatch wf-swatch--back' }), 'back arc',
             )
           : null,
       )
@@ -5283,7 +5283,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 h('div', { className: 'wf-card-title' }, 'Event'),
                 h('p', { className: 'wf-note' }, `${labelOf(chosenEdge.from)} → ${labelOf(chosenEdge.to)}`),
                 h('div', { className: 'wf-props' },
-                  prop('De', chosenEdge.from),
+                  prop('From', chosenEdge.from),
                   prop('To', chosenEdge.to),
                 ),
                 h('label', { className: 'wf-field' }, h('span', null, 'When (condition)'), h('input', { value: chosenEdge.when ?? '', placeholder: 'what triggers the arc', onChange: (event) => patchEdge(chosenEdge.from, chosenEdge.to, 'when', event.target.value) })),
@@ -5298,12 +5298,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 h('div', { className: 'wf-actions' }, h('button', { type: 'button', className: 'missions-btn', onClick: () => removeArc(chosenEdge.from, chosenEdge.to) }, 'Delete the arc')),
               )
             : h('div', { className: 'wf-card' },
-                h('div', { className: 'wf-card-title' }, 'Graphe'),
+                h('div', { className: 'wf-card-title' }, 'Graph'),
                 h('p', { className: 'wf-note' }, statuses ? 'Click a state or an event to open its details.' : 'Click a step or an arc to open its details.'),
                 h('p', { className: 'wf-note' }, `Writers: ${view.writers.join(', ') || '—'}`),
                 h('p', { className: 'wf-note' }, statuses
                   ? `${draft.nodes.length} states · ${draft.edges.length} events`
-                  : `${draft.nodes.length} gestes · ${draft.edges.length} arcs`),
+                  : `${draft.nodes.length} steps · ${draft.edges.length} arcs`),
                 statuses
                   ? h('div', null,
                       h('div', { className: 'wf-card-title' }, 'Mapping tracker'),
@@ -5346,7 +5346,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const dock = h('div', { className: 'wf-side' },
         h('div', { className: 'wf-tabs', role: 'tablist', 'aria-label': 'Workflow sections' },
           panelTab('infos', 'Information'),
-          panelTab('graphe', 'Graphe'),
+          panelTab('graph', 'Graph'),
         ),
         tab === 'infos' ? (creating ? createPanel : informations) : side,
       )
@@ -5451,7 +5451,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }, [page && page.page, attempt])
 
       // An unsaved edit shows itself and opens the only question the screen
-      // asks: abandon or stay. Nothing is sent before Enregistrer — the file
+      // asks: discard or stay. Nothing is sent before Save — the file
       // does not move on a keystroke.
       const dirty = baseline !== null && draft !== baseline
 
@@ -5468,7 +5468,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setStatus(null)
       }
 
-      // The confirmation is inline, never a system box: Abandonner loads the
+      // The confirmation is inline, never a system box: Discard loads the
       // asked page (or the reading mode), Keep editing keeps the draft.
       const discardDraft = () => {
         if (saving) return
@@ -5549,7 +5549,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         return () => document.removeEventListener('keydown', onKey)
       }, [mode, dirty, saving, draft, doc, page])
 
-      // Annuler returns the draft to the last saved state: the edits go away,
+      // Cancel returns the draft to the last saved state: the edits go away,
       // the file never moved.
       const revert = () => {
         if (baseline === null) return
@@ -5597,11 +5597,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         return h('div', { className: 'pb-view' },
           h('p', { className: 'pb-note' },
             view.loading ? 'Loading the playbook…'
-              : view.error ?? pageError ?? (!page ? 'Aucune page de playbook.' : 'Chargement de la page…')),
+              : view.error ?? pageError ?? (!page ? 'No playbook page.' : 'Loading the page…')),
           h('div', { className: 'pb-actions' },
-            h('button', { type: 'button', className: 'missions-btn', onClick: () => { load(); setAttempt((current) => current + 1) } }, 'Recharger'),
+            h('button', { type: 'button', className: 'missions-btn', onClick: () => { load(); setAttempt((current) => current + 1) } }, 'Reload'),
             fallback
-              ? h('button', { type: 'button', className: 'missions-btn pb-primary', onClick: () => openPage(fallback) }, `Ouvrir « ${fallback.page} »`)
+              ? h('button', { type: 'button', className: 'missions-btn pb-primary', onClick: () => openPage(fallback) }, `Open "${fallback.page}"`)
               : null,
           ),
         )
@@ -5637,17 +5637,17 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 h('p', { className: 'pb-page-meta' },
                   h('code', null, doc.file ?? page.file),
                   h('span', { className: 'pb-sep' }, '·'),
-                  h('span', null, `${budget} lignes`),
+                  h('span', null, `${budget} lines`),
                 ),
               ),
               h('div', { className: 'pb-page-actions' },
-                h('div', { className: 'pb-seg', role: 'group', 'aria-label': 'Mode de lecture' },
+                h('div', { className: 'pb-seg', role: 'group', 'aria-label': 'Reading mode' },
                   h('button', { type: 'button', disabled: saving, 'aria-pressed': mode === 'read' ? 'true' : 'false', onClick: showRead }, 'Read'),
                   h('button', { type: 'button', disabled: saving, 'aria-pressed': mode === 'write' ? 'true' : 'false', onClick: showWrite }, 'Write'),
                 ),
                 mode === 'write' && dirty ? h('span', { className: 'pb-dirty' }, 'Unsaved draft') : null,
                 mode === 'write'
-                  ? h('button', { type: 'button', className: 'missions-btn', disabled: saving || !dirty, onClick: revert }, 'Annuler')
+                  ? h('button', { type: 'button', className: 'missions-btn', disabled: saving || !dirty, onClick: revert }, 'Cancel')
                   : null,
                 mode === 'write'
                   ? h('button', { type: 'button', className: 'missions-btn pb-primary', disabled: saving || !dirty, onClick: save }, saving ? 'Saving…' : 'Save')
@@ -5660,7 +5660,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 : null,
               stepPage ? h('span', { className: 'pb-arrow' }, '→') : null,
               stepPage
-                ? h('span', { className: 'pb-pill' }, `Sortie · ${doc.stateLine?.exit ?? '—'}`)
+                ? h('span', { className: 'pb-pill' }, `Exit · ${doc.stateLine?.exit ?? '—'}`)
                 : null,
               stepPage ? h('span', { className: 'pb-sep' }, '·') : null,
               h('span', null,
@@ -5699,7 +5699,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                       : `"${page.page}" has unsaved changes. Discard them to open "${pending.page}"?`),
                   h('div', { className: 'pb-confirm-actions' },
                     h('button', { type: 'button', className: 'missions-btn', onClick: keepEditing }, 'Keep editing'),
-                    h('button', { type: 'button', className: 'missions-btn pb-primary', onClick: discardDraft }, 'Abandonner'),
+                    h('button', { type: 'button', className: 'missions-btn pb-primary', onClick: discardDraft }, 'Discard'),
                   ),
                 )
               : null,
@@ -5713,7 +5713,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               : null,
             mode === 'write'
               ? h('label', { className: 'pb-field' },
-                  h('span', null, 'Markdown de la page'),
+                  h('span', null, 'Page markdown'),
                   h('textarea', {
                     className: 'pb-text',
                     value: draft,

@@ -46,7 +46,7 @@ console.log(`action flows · ${actionFlows.length} versioned · ${localFlows.len
 for (const entry of [...workflows, ...local]) {
   const broken = entry.errors.length > 0
   if (broken) failures += 1
-  const exit = entry.exit.length ? entry.exit.join(', ') : '(aucune sortie)'
+  const exit = entry.exit.length ? entry.exit.join(', ') : '(no exit)'
   const counts = entry.kind === 'statuses'
     ? `${entry.counts.nodes} states · ${entry.counts.edges} events`
     : `${entry.counts.nodes} steps · ${entry.counts.edges} arcs`

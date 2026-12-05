@@ -77,10 +77,10 @@ for (let index = 0; index < args.length; index += 1) {
   } else if (arg === '-h' || arg === '--help') {
     console.log(USAGE)
     process.exit(0)
-  } else die(`argument inconnu : ${arg}`)
+  } else die(`unknown argument: ${arg}`)
 }
 
-if (!home) die('aucun dossier personnel : passer --home')
+if (!home) die('no home folder: pass --home')
 
 let manifest
 let manifestText
