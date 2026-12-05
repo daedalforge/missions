@@ -2179,7 +2179,7 @@ test('GET repositories/commits serves a branch page, and refuses the rest', asyn
     'alpha rev-list --count refs/heads/main': '3094\n',
     'alpha log --format=%h%x1f%ct%x1f%s -n 50 --skip=0 refs/heads/main': ROUTE_COMMIT + '\nbc0ffee\x1f1794467060\x1fMIS-114: stack the labels\n',
     'alpha rev-list --count refs/heads/feat/a': '51\n',
-    'alpha log --format=%h%x1f%ct%x1f%s -n 50 --skip=50 refs/heads/feat/a': 'd00d1e0\x1f1794460800\x1fMIS-120: fin\n',
+    'alpha log --format=%h%x1f%ct%x1f%s -n 50 --skip=50 refs/heads/feat/a': 'd00d1e0\x1f1794460800\x1fMIS-120: end\n',
   })
   const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
 

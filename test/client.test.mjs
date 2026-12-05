@@ -2650,8 +2650,8 @@ test('unchecking the last box empties the dimension, with no published detail', 
 test('each drawer keeps the missions-drawer family and its title', () => {
   // Given a mission sheet, which the panel mounts in its right drawer,
   // and that of a repository, which keeps its own panel.
-  const { tree: fiche } = mountDrawer()
-  const drawerView = findAll(fiche, 'aside')[0]
+  const { tree: sheetValue } = mountDrawer()
+  const drawerView = findAll(sheetValue, 'aside')[0]
   const repositoryNode = findAll(repositoryDrawer(REPO_SCAN.repositories[0]).inner, 'aside')[0]
   const cas = [
     [drawerView, MISSION.title],
@@ -2765,10 +2765,10 @@ test('the chosen sheet is mounted once in the Missions drawer', () => {
 
   // Then the sheet is rendered once, without an extra gate, and the body
   // keeps its drawer beside it.
-  const fiche = findAll(onMissions, 'MissionDrawer')
-  assert.equal(fiche.length, 1, 'the chosen mission sheet is rendered once')
-  assert.equal(fiche[0].props.mission.key, MISSION.key)
-  assert.equal(fiche[0].props.onOpenFullMission, undefined)
+  const sheetValue = findAll(onMissions, 'MissionDrawer')
+  assert.equal(sheetValue.length, 1, 'the chosen mission sheet is rendered once')
+  assert.equal(sheetValue[0].props.mission.key, MISSION.key)
+  assert.equal(sheetValue[0].props.onOpenFullMission, undefined)
   const contentText = findAll(onMissions, 'div').find((node) => node.props.className === 'missions-content')
   const enfants = contentText.children.filter((enfant) => enfant !== null && enfant !== undefined)
   assert.equal(enfants.length, 2, 'the body and its drawer')
@@ -3172,9 +3172,9 @@ test('Save sends the model, and the server answer replaces the draft', async () 
     // model and judges nothing itself.
     const sendingState = recordedCalls.find((recordedCall) => recordedCall.url === 'missions/api/workflows/model')
     assert.equal(sendingState?.options?.method, 'POST')
-    const corps = JSON.parse(sendingState.options.body)
-    assert.equal(corps.workflow, 'review')
-    assert.equal(corps.model.nodes.length, review.nodes.length)
+    const bodyValue = JSON.parse(sendingState.options.body)
+    assert.equal(bodyValue.workflow, 'review')
+    assert.equal(bodyValue.model.nodes.length, review.nodes.length)
     assert.equal(setters.some((value) => value?.kind === 'ok' && value.message === 'Saved — workflows/model/review.yml'), true)
     assert.equal(setters.some((value) => value?.workflow === 'review' && value?.title === review.title), true, 'the server answer becomes the list again')
   } finally {
@@ -4198,23 +4198,23 @@ test('the Naruto skin doubles the pin in ink, on the paper', () => {
   const pin = SOURCE.indexOf('\n.missions-panel[data-skin="paper"] .missions-action--pinned {')
   assert.ok(renderedButton >= 0 && pin > renderedButton, 'the pin rule is set after the button rule')
 
-  const specificite = (selector) => (selector.match(/\.[\w-]+|\[[^\]]+\]|:[\w-]+/g) ?? []).length
-  const corps = '.missions-panel[data-skin="paper"] .missions-action--pinned'
+  const specificityValue = (selector) => (selector.match(/\.[\w-]+|\[[^\]]+\]|:[\w-]+/g) ?? []).length
+  const bodyValue = '.missions-panel[data-skin="paper"] .missions-action--pinned'
 
   // Then the pin frame takes the ink, the skin paper and its shadow;
   // the inner rule follows the `currentColor` ink.
-  const reglePeau = skinRule(corps)
-  assert.match(reglePeau, /border: 1\.5px solid var\(--skin-ink\)/)
-  assert.match(reglePeau, /background: var\(--skin-page-2\)/)
-  assert.match(reglePeau, /color: var\(--skin-ink\)/)
-  assert.match(reglePeau, /box-shadow: 2px 2px 0 var\(--skin-shadow\)/)
+  const skinRuleValue = skinRule(bodyValue)
+  assert.match(skinRuleValue, /border: 1\.5px solid var\(--skin-ink\)/)
+  assert.match(skinRuleValue, /background: var\(--skin-page-2\)/)
+  assert.match(skinRuleValue, /color: var\(--skin-ink\)/)
+  assert.match(skinRuleValue, /box-shadow: 2px 2px 0 var\(--skin-shadow\)/)
 
   // Then its hover stays on the paper, in ink, and its specificity passes
   // before the button.
-  assert.match(skinRule(`${corps}:hover`), /background: var\(--skin-page-2\)/)
-  assert.match(skinRule(`${corps}:hover`), /color: var\(--skin-ink\)/)
-  assert.ok(specificite(corps) >= 3, 'the pin weighs at least (0, 3, 0)')
-  assert.ok(specificite(`${corps}:hover`) >= 4, 'the hover weighs at least (0, 4, 0)')
+  assert.match(skinRule(`${bodyValue}:hover`), /background: var\(--skin-page-2\)/)
+  assert.match(skinRule(`${bodyValue}:hover`), /color: var\(--skin-ink\)/)
+  assert.ok(specificityValue(bodyValue) >= 3, 'the pin weighs at least (0, 3, 0)')
+  assert.ok(specificityValue(`${bodyValue}:hover`) >= 4, 'the hover weighs at least (0, 4, 0)')
 })
 
 test('the pinned pin keeps its contrast in both skins', () => {
@@ -4301,8 +4301,8 @@ test('the pin stamp plays once and the sway stays in the drawing', () => {
   const composition = rule('.missions-action--pinned .missions-pin-icon--stamped .missions-icon-pin')
   assert.match(composition, /missions-pin-drop 340ms/)
   assert.match(composition, /missions-pin-sway 3\.6s ease-in-out 340ms infinite/)
-  const specificite = (selector) => (selector.match(/\.[\w-]+|\[[^\]]+\]|:[\w-]+/g) ?? []).length
-  assert.ok(specificite('.missions-action--pinned .missions-pin-icon--stamped .missions-icon-pin') > specificite('.missions-action--pinned .missions-icon-pin'))
+  const specificityValue = (selector) => (selector.match(/\.[\w-]+|\[[^\]]+\]|:[\w-]+/g) ?? []).length
+  assert.ok(specificityValue('.missions-action--pinned .missions-pin-icon--stamped .missions-icon-pin') > specificityValue('.missions-action--pinned .missions-icon-pin'))
 
   // Then reduced motion cuts the five animations, without removing the drawing
   // or leaving a static ring (the pulse base opacity is zero).
@@ -4317,7 +4317,7 @@ test('the pin drawing replays its stamp on every toggle, never on opening', asyn
   const replyAction = (pinned) => {
     globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ key: 'MIS-42', pinned }) })
   }
-  const missionEpinglee = { ...MISSION, pinned: true, updatedAt: MISSION.updated }
+  const pinnedMissionValue = { ...MISSION, pinned: true, updatedAt: MISSION.updated }
 
   // Given the drawer of a mission at rest, opened for the first time. The
   // panel does not replay the update here: it is the drawing being judged.
@@ -4344,17 +4344,17 @@ test('the pin drawing replays its stamp on every toggle, never on opening', asyn
   // When the refreshed list returns the pinned mission, the drawer effect
   // clears the success note: the drawing must not be remounted for that,
   // otherwise the animation would be cut after one frame.
-  const itemList = firstPanel.rerender(missionEpinglee)
+  const itemList = firstPanel.rerender(pinnedMissionValue)
   const recalage = firstPanel.effects.filter((entry) => /setPinNote\(null\)/.test(String(entry.fn))).at(-1)
   assert.ok(recalage, 'the effect that realigns the pin on the list exists')
   recalage.fn()
-  const recale = firstPanel.rerender(missionEpinglee)
-  assert.equal(wrapper(recale).props.key, wrapper(itemList).props.key, 'the cleared note does not remount the drawing')
-  assert.equal(wrapper(recale).props.className, 'missions-pin-icon missions-pin-icon--stamped')
+  const rerenderedValue = firstPanel.rerender(pinnedMissionValue)
+  assert.equal(wrapper(rerenderedValue).props.key, wrapper(itemList).props.key, 'the cleared note does not remount the drawing')
+  assert.equal(wrapper(rerenderedValue).props.className, 'missions-pin-icon missions-pin-icon--stamped')
 
   // When the second write succeeds, the stamp replays in the other direction.
   replyAction(false)
-  await renderedButton(recale, 'Unpin').props.onClick()
+  await renderedButton(rerenderedValue, 'Unpin').props.onClick()
   const repose = wrapper(firstPanel.rerender())
   assert.equal(repose.props.key, 'pin-down-2')
   assert.equal(repose.props.className, 'missions-pin-icon missions-pin-icon--stamped')
@@ -4584,8 +4584,8 @@ test('a tab icon redraws itself when the theme changes', () => {
   // The pending badge follows the same theme: the default theme's arrow
   // becomes the shuriken in manga, without remounting the bar.
   for (const id of ['missions-tab-missions', 'missions-tab-done', 'missions-tab-repositories']) {
-    assert.equal(defaults[id].badge.length, 1, `badgeNode en waitingBadge absente : ${id}`)
-    assert.equal(manga[id].badge.length, 1, `badgeNode en waitingBadge absente en manga : ${id}`)
+    assert.equal(defaults[id].badge.length, 1, `waiting badge missing in ${id}`)
+    assert.equal(manga[id].badge.length, 1, `waiting badge missing in manga for ${id}`)
     assert.notDeepEqual(manga[id].badge, defaults[id].badge, `identical badge in both themes: ${id}`)
   }
   // The manga ink is thicker, like the rest of the bar.
@@ -4859,10 +4859,10 @@ test('Read mode renders the server markdown, Write mode shows its source', () =>
   assert.ok(!labelList.includes('Keep editing'), 'the confirmation is not mounted without a draft')
 
   // Then the section carries the English labels.
-  const debut = SOURCE.indexOf('function PlaybookView')
-  const fin = SOURCE.indexOf('function RepositoriesView')
-  const source = SOURCE.slice(debut, fin)
-  assert.ok(debut > -1 && fin > debut)
+  const startValue = SOURCE.indexOf('function PlaybookView')
+  const endValue = SOURCE.indexOf('function RepositoriesView')
+  const source = SOURCE.slice(startValue, endValue)
+  assert.ok(startValue > -1 && endValue > startValue)
   for (const anglais of ['Read', 'Write', 'Save', 'Keep editing', 'Unsaved changes']) {
     assert.equal(source.includes(anglais), true, `${anglais} is used in the section`)
   }
@@ -5087,9 +5087,9 @@ test('an unsaved draft blocks the page change and the return to reading', () => 
   assert.deepEqual(lectureSetters, ['read', PLAYBOOK_DOC.text, null, null])
 
   // Then never a system box: the question is the panel's.
-  const debut = SOURCE.indexOf('function PlaybookView')
-  const fin = SOURCE.indexOf('function RepositoriesView')
-  const source = SOURCE.slice(debut, fin)
+  const startValue = SOURCE.indexOf('function PlaybookView')
+  const endValue = SOURCE.indexOf('function RepositoriesView')
+  const source = SOURCE.slice(startValue, endValue)
   assert.equal(/\bconfirm\(/.test(source), false)
 })
 
@@ -5219,9 +5219,9 @@ test('an unreadable page shows the server refusal and offers a readable page', a
 })
 
 test('a server refusal shows with its cause and writes nothing', async () => {
-  const manque = 'playbook/execution.md: missing section “The rules”'
+  const missingValue = 'playbook/execution.md: missing section “The rules”'
   const realFetch = globalThis.fetch
-  globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: 'page invalid', errors: [manque] }) })
+  globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: 'page invalid', errors: [missingValue] }) })
   try {
     // Given execution in Write mode, one section removed.
     const { tree, setters } = mountPlaybook(playbookStates({ mode: 'write', draft: 'court\n' }))
@@ -5233,15 +5233,15 @@ test('a server refusal shows with its cause and writes nothing', async () => {
 
     // Then the refusal arrives with the checkPage list.
     const refusalState = setters.filter((value) => value && typeof value === 'object' && value.kind === 'error').at(-1)
-    assert.deepEqual(refusalState, { kind: 'error', message: 'page invalid', errors: [manque] })
+    assert.deepEqual(refusalState, { kind: 'error', message: 'page invalid', errors: [missingValue] })
 
     // Then rendered, the refusal is an alert and each gap a real text,
     // while the gate stays that of the saved version.
     const { tree: renderedView } = mountPlaybook(playbookStates({ mode: 'write', draft: 'court\n', status: refusalState }))
-    const alerte = findAll(renderedView, 'div').find((node) => /pb-status pb-status--error/.test(node.props.className ?? ''))
-    assert.equal(alerte.props.role, 'alert')
-    assert.match(textOf(alerte), /page invalid/)
-    assert.equal(textOf(findAll(alerte, 'li')[0]), manque)
+    const alertValue = findAll(renderedView, 'div').find((node) => /pb-status pb-status--error/.test(node.props.className ?? ''))
+    assert.equal(alertValue.props.role, 'alert')
+    assert.match(textOf(alertValue), /page invalid/)
+    assert.equal(textOf(findAll(alertValue, 'li')[0]), missingValue)
     const budget = chipsOf(renderedView).at(-1)
     assert.equal(textOf(budget), '200 / 200 lines — cap reached')
     assert.match(budget.props.className, /pb-chip--warn/)
@@ -7355,7 +7355,7 @@ test('should offer the Tolgee import only in More, for a translated mission at w
     const renderedView = mountDrawer({ ...MISSION, state, translations: TRANSLATIONS, updatedAt: MISSION.updated })
     const labels = moreItemsOf(renderedView).map((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')))
     const expected = state === 'in-progress' || state === 'in-review'
-    assert.equal(labels.includes('Tolgee import'), expected, `Tolgee en ${state}`)
+    assert.equal(labels.includes('Tolgee import'), expected, `Tolgee in ${state}`)
     const withoutValue = mountDrawer({ ...MISSION, state, translations: null, updatedAt: MISSION.updated })
     const noLabelItems = moreItemsOf(withoutValue).map((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')))
     assert.equal(noLabelItems.includes('Tolgee import'), false, `no import without locales in ${state}`)
@@ -7390,10 +7390,10 @@ test('should import the diff from More and render the report', async () => {
     const imports = calls.filter((entry) => entry.url === 'missions/api/tolgee')
     assert.deepEqual(imports, [{ url: 'missions/api/tolgee', method: 'POST', body: { key: 'MIS-42', project: 'missions' } }])
     const afterCall = renderedView.rerender()
-    const bilan = findAll(afterCall, 'p').find((node) => node.props.className === 'missions-tolgee-note')
-    assert.ok(bilan)
-    assert.match(textOf(bilan), /2 missing key\(s\) in en, de/)
-    assert.match(textOf(bilan), /file written to missions\/MIS-42\/import-tolgee\.xliff/)
+    const reportValue = findAll(afterCall, 'p').find((node) => node.props.className === 'missions-tolgee-note')
+    assert.ok(reportValue)
+    assert.match(textOf(reportValue), /2 missing key\(s\) in en, de/)
+    assert.match(textOf(reportValue), /file written to missions\/MIS-42\/import-tolgee\.xliff/)
     const itemList = findAll(afterCall, 'div').find((node) => node.props.className === 'missions-tolgee')
     assert.ok(itemList)
     assert.match(textOf(itemList), /greet/)
@@ -7437,9 +7437,9 @@ test('should report a refused Tolgee import in an alert', async () => {
     await itemDeMore(openMore(renderedView), 'Tolgee import').props.onClick()
 
     const afterCall = renderedView.rerender()
-    const alerte = findAll(afterCall, 'p').find((node) => node.props.role === 'alert')
-    assert.ok(alerte)
-    assert.match(textOf(alerte), /^Import Tolgee : no changed source file on feat\/mis-42 against main/)
+    const alertValue = findAll(afterCall, 'p').find((node) => node.props.role === 'alert')
+    assert.ok(alertValue)
+    assert.match(textOf(alertValue), /^Import Tolgee : no changed source file on feat\/mis-42 against main/)
     assert.equal(findAll(afterCall, 'div').some((node) => node.props.className === 'missions-tolgee'), false)
   } finally {
     globalThis.fetch = realValue
@@ -7527,7 +7527,7 @@ function mountSection(section) {
  * `selected` keeps a mission chosen outside the tab, to prove that it
  * does not open a sheet under Settings.
  */
-function mountUsage(releve = USAGE_LOADED, selected = null) {
+function mountUsage(usageReport = USAGE_LOADED, selected = null) {
   const { api, ctx, registered, setters, effects } = load(
     undefined,
     [
@@ -7557,7 +7557,7 @@ function mountUsage(releve = USAGE_LOADED, selected = null) {
       null,
       // The scan revision and the gesture lock, before the view.
       0, false,
-      { loading: false, usage: releve, error: null },
+      { loading: false, usage: usageReport, error: null },
     ],
     memorySession({ 'missions.tab': 'usage' }),
   )
@@ -8356,10 +8356,10 @@ test('should name the archive instead of a session block in done', () => {
   assert.equal(findAll(tree, 'button').some((node) => /^Start a session/.test(gestureName(node))), false)
 
   // Another blocker keeps its sentence and its alert colour.
-  const { tree: bloque } = mountDrawer({ ...MISSION, state: 'in-progress', branch: null, updatedAt: MISSION.updated })
-  assert.match(textOf(bloque), /Session blocked: branch is not declared/)
-  const alerte = findAll(bloque, 'p').find((node) => node.props.id === 'missions-session-blocked')
-  assert.equal(alerte.props.className, 'missions-drawer-note missions-drawer-note--blocked')
+  const { tree: blockedValue } = mountDrawer({ ...MISSION, state: 'in-progress', branch: null, updatedAt: MISSION.updated })
+  assert.match(textOf(blockedValue), /Session blocked: branch is not declared/)
+  const alertValue = findAll(blockedValue, 'p').find((node) => node.props.id === 'missions-session-blocked')
+  assert.equal(alertValue.props.className, 'missions-drawer-note missions-drawer-note--blocked')
 })
 
 test('should report a refused archive and reopen its modal on the next click', async () => {
@@ -8520,7 +8520,7 @@ function statusesEntry() {
       { from: 'to-refine', to: 'ready', when: 'framing validated', writer: 'session' },
       { from: 'ready', to: 'in-progress', when: 'branch pushed', writer: 'session' },
       { from: 'in-progress', to: 'in-review', when: 'PR open and complete', writer: 'session' },
-      { from: 'in-progress', to: 'to-refine', when: 'framing faux', writer: 'requester' },
+      { from: 'in-progress', to: 'to-refine', when: 'wrong framing', writer: 'requester' },
       { from: 'in-review', to: 'ready-for-prod', when: 'review approved', writer: 'session' },
       { from: 'in-review', to: 'in-progress', when: 'changes requested', writer: 'requester' },
       { from: 'in-review', to: 'to-refine', when: 'diff out of scope', writer: 'requester' },
@@ -8890,9 +8890,9 @@ test('the creation in the panel only asks for the title, the description and the
 
 const WITHOUT_IMAGES = SOURCE.replace(/[A-Za-z0-9+/=]{200,}/g, '')
 
-function paletteOf(debut) {
-  const at = SOURCE.indexOf(debut)
-  assert.ok(at >= 0, `palette absente : ${debut}`)
+function paletteOf(startValue) {
+  const at = SOURCE.indexOf(startValue)
+  assert.ok(at >= 0, `palette missing: ${startValue}`)
   const open = SOURCE.indexOf('{', at)
   const body = SOURCE.slice(open + 1, SOURCE.indexOf('}', open))
   const tokens = new Map()
@@ -8954,16 +8954,16 @@ test('the illustrated theme is unique and its skin stays shared', () => {
   const defaultSkin = JSON.stringify(themeRendering('default'))
 
   // When the dark skin overrides the light skin
-  const clairs = new Set([...paletteOf(MANGA_CLAIR).keys()])
-  const sombres = [...paletteOf(MANGA_SOMBRE).keys()]
+  const lightItems = new Set([...paletteOf(MANGA_CLAIR).keys()])
+  const darkItems = [...paletteOf(MANGA_SOMBRE).keys()]
 
   // Then the skin is requested only by Naruto
   assert.match(manga, /"data-skin":"paper"/)
   assert.doesNotMatch(defaultSkin, /"data-skin"/)
 
   // Then the dark block names only tokens already defined in light
-  assert.ok(clairs.size > 0, 'the light palette carries its tokens')
-  for (const nameValue of sombres) assert.ok(clairs.has(nameValue), `unknown dark token: ${nameValue}`)
+  assert.ok(lightItems.size > 0, 'the light palette carries its tokens')
+  for (const nameValue of darkItems) assert.ok(lightItems.has(nameValue), `unknown dark token: ${nameValue}`)
 
   // Then the structure lives under data-skin and no theme rule copies it
   for (const cssClass of CLASSES_PARTAGEES) {
@@ -9158,22 +9158,22 @@ test('the portrait, the badge and the bubble align on the ring', () => {
 
 test('the narrow banner keeps the ring nine pixels from the edge', () => {
   // Given the narrow width step of the banner
-  const debut = SOURCE.indexOf('@container (max-width: 760px) {')
-  assert.ok(debut >= 0, 'the narrow step exists')
+  const startValue = SOURCE.indexOf('@container (max-width: 760px) {')
+  assert.ok(startValue >= 0, 'the narrow step exists')
 
   // When its rule block is extracted up to the closing brace
-  const bloc = SOURCE.slice(debut, SOURCE.indexOf('\n}', debut) + 2)
+  const blockValue = SOURCE.slice(startValue, SOURCE.indexOf('\n}', startValue) + 2)
 
   // Then the banner and the head shortening together
-  assert.match(bloc, /\.missions-hero \{ height: 150px; \}/)
+  assert.match(blockValue, /\.missions-hero \{ height: 150px; \}/)
 
   // Then the portrait shrinks without taking back the skin anchor
-  assert.match(bloc, /\.missions-hero-avatar \{ width: 84px; height: 84px; \}/)
-  assert.doesNotMatch(bloc, /missions-hero-avatar \{[^}]*(?:right|bottom):/)
+  assert.match(blockValue, /\.missions-hero-avatar \{ width: 84px; height: 84px; \}/)
+  assert.doesNotMatch(blockValue, /missions-hero-avatar \{[^}]*(?:right|bottom):/)
 
   // Then the bubble disappears and the badge keeps its edge, without a local override
-  assert.match(bloc, /\.missions-hero-bubble \{ display: none; \}/)
-  assert.doesNotMatch(bloc, /missions-actions/)
+  assert.match(blockValue, /\.missions-hero-bubble \{ display: none; \}/)
+  assert.doesNotMatch(blockValue, /missions-actions/)
 })
 
 test('the mist slides one whole tile per cycle', () => {
@@ -9249,20 +9249,20 @@ test('the banner animations only touch transform and opacity', () => {
   // When each keyframe is read
   // Then none moves a layout, paint or shadow property
   for (const nameValue of keyframes) {
-    const bloc = lineOf(`@keyframes ${nameValue}`)
-    assert.ok(bloc.includes(`@keyframes ${nameValue}`), `keyframe missing: ${nameValue}`)
-    assert.doesNotMatch(bloc, /(?:^|[\s;{])(width|height|top|left|margin|box-shadow|filter)\s*:/)
+    const blockValue = lineOf(`@keyframes ${nameValue}`)
+    assert.ok(blockValue.includes(`@keyframes ${nameValue}`), `keyframe missing: ${nameValue}`)
+    assert.doesNotMatch(blockValue, /(?:^|[\s;{])(width|height|top|left|margin|box-shadow|filter)\s*:/)
   }
 })
 
 test('the dust cadence is the same in the CSS and the markup', () => {
   // Given the period named in the markup block and the CSS declaration
-  const bloc = SOURCE.slice(SOURCE.indexOf('const HERO_MOTES = '), SOURCE.indexOf('const THEME_CSS = '))
-  const periode = Number(bloc.match(/period: (\d+),/)[1])
+  const blockValue = SOURCE.slice(SOURCE.indexOf('const HERO_MOTES = '), SOURCE.indexOf('const THEME_CSS = '))
+  const periodValue = Number(blockValue.match(/period: (\d+),/)[1])
   const declaration = lineOf('animation: missions-hero-mote')
 
   // Then the CSS animates the dust on that period
-  assert.match(declaration, new RegExp(`animation: missions-hero-mote ${periode}s linear infinite`))
+  assert.match(declaration, new RegExp(`animation: missions-hero-mote ${periodValue}s linear infinite`))
 })
 
 test('reduced motion cuts the four banner animations', () => {
@@ -9271,14 +9271,14 @@ test('reduced motion cuts the four banner animations', () => {
   assert.ok(at >= 0, 'the banner has its own reduced-motion block')
 
   // When the cut selectors are read
-  const bloc = SOURCE.slice(at, SOURCE.indexOf('\n}', at))
+  const blockValue = SOURCE.slice(at, SOURCE.indexOf('\n}', at))
 
   // Then the photo returns to its original framing, without zoom or drift
-  assert.match(bloc, /{ animation: none; transform: none; }/)
+  assert.match(blockValue, /{ animation: none; transform: none; }/)
 
   // Then the mist, the light and the dust stop too
-  for (const selecteur of [`${CADRE_HERO}::before`, `${CADRE_HERO}::after`, `${AIR_HERO} i`]) {
-    assert.ok(bloc.includes(selecteur), `animation not cut: ${selecteur}`)
+  for (const selectorNode of [`${CADRE_HERO}::before`, `${CADRE_HERO}::after`, `${AIR_HERO} i`]) {
+    assert.ok(blockValue.includes(selectorNode), `animation not cut: ${selectorNode}`)
   }
 })
 
@@ -9292,7 +9292,7 @@ test('the banner animations only live under the paper skin', () => {
   // Then each declaration is carried by the paper skin, never the bare skin
   assert.ok(animees.length >= 3, 'the three animations are declared')
   for (const { selector } of animees) {
-    assert.ok(selector.startsWith('.missions-panel[data-skin="paper"] '), `animation hors peau : ${selector}`)
+    assert.ok(selector.startsWith('.missions-panel[data-skin="paper"] '), `animation outside the skin: ${selector}`)
   }
 })
 
@@ -9338,14 +9338,14 @@ test('the theme selector offers Default then Naruto', () => {
 
 test('THEMES declares the two themes in order', () => {
   // Given
-  const debut = SOURCE.indexOf('const THEMES = [')
-  assert.ok(debut >= 0, 'THEMES is declared')
+  const startValue = SOURCE.indexOf('const THEMES = [')
+  assert.ok(startValue >= 0, 'THEMES is declared')
 
   // When
-  const bloc = SOURCE.slice(debut, SOURCE.indexOf('\n    ]', debut))
+  const blockValue = SOURCE.slice(startValue, SOURCE.indexOf('\n    ]', startValue))
 
   // Then
-  const entryList = [...bloc.matchAll(/\{ id: '([^']+)', label: '([^']+)' \}/g)].map((match) => [match[1], match[2]])
+  const entryList = [...blockValue.matchAll(/\{ id: '([^']+)', label: '([^']+)' \}/g)].map((match) => [match[1], match[2]])
   assert.deepEqual(entryList, [['default', 'Default'], ['manga', 'Naruto']])
 })
 
@@ -10375,8 +10375,8 @@ test('the arrows move the highlight without opening, Enter opens', () => {
 
   // Enter, for its part, opens the highlighted mission, from the row.
   const entryList = []
-  const arbreEntree = renderedTree({ cursor: 'mission:MIS-201' }, { onSelect: (mission, from) => entryList.push([mission.key, from]) })
-  arbreEntree.props.onKeyDown({ key: 'Enter', preventDefault() {} })
+  const entryTree = renderedTree({ cursor: 'mission:MIS-201' }, { onSelect: (mission, from) => entryList.push([mission.key, from]) })
+  entryTree.props.onKeyDown({ key: 'Enter', preventDefault() {} })
   assert.deepEqual(entryList, [['MIS-201', 'row']])
 })
 
@@ -10667,22 +10667,22 @@ test('the row keeps its height and its titles once the points are added', () => 
 test('pinned missions keep the top of the list when it scrolls', () => {
   // The sheet: the block sticks to the top of the scrolling area, and the skin
   // paper gives it its opaque page to cover the ranks passing underneath.
-  const collant = rule('.missions-wb-pins')
-  assert.match(collant, /position: sticky/)
-  assert.match(collant, /top: 0/)
-  assert.match(collant, /z-index: 2/)
+  const stickyValue = rule('.missions-wb-pins')
+  assert.match(stickyValue, /position: sticky/)
+  assert.match(stickyValue, /top: 0/)
+  assert.match(stickyValue, /z-index: 2/)
   // The band detaches from the rest of the list: it carries its own air under
   // the pinned ones, a stronger rule than the rank separators and a
   // soft shadow, instead of blending into the first row below.
-  assert.match(collant, /padding-bottom: 8px/, 'the band keeps its air under the pinned ones')
-  assert.match(collant, /border-bottom: 1px solid var\(--dsw-alias-border-l2/, 'a stronger rule closes the band')
-  assert.match(collant, /box-shadow: 0 8px 10px -10px/, 'the band lifts off the list')
+  assert.match(stickyValue, /padding-bottom: 8px/, 'the band keeps its air under the pinned ones')
+  assert.match(stickyValue, /border-bottom: 1px solid var\(--dsw-alias-border-l2/, 'a stronger rule closes the band')
+  assert.match(stickyValue, /box-shadow: 0 8px 10px -10px/, 'the band lifts off the list')
   assert.doesNotMatch(SOURCE, /\.missions-wb-pins \.missions-tree-row:last-child/, 'the band no longer blends into the rank separators')
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-wb-pins \{ background: var\(--skin-page\); border-bottom: 1\.5px solid var\(--skin-ink\); box-shadow: none; \}/)
 
   // The scrolling area has no air at the top: that air (2 px) is a margin
   // outside the scroll, otherwise the ranks pass into the band above
-  // bloc collant.
+  // the sticky band.
   const zone = rule('.missions-wb-tree')
   assert.match(zone, /margin-top: 2px/, 'the top air stays outside the scrolling area')
   assert.match(zone, /padding: 0 6px 10px/, 'the scrolling area starts flush with the block')
@@ -10719,15 +10719,15 @@ test('opening a mission mounts its sheet in the tab drawer, without a second pan
   // component, the same width, and no more inline render in the tree.
   const asides = findAll(tree, 'aside')
   assert.equal(asides.length, 1, 'a single detail drawer')
-  const fiche = asides[0]
-  assert.match(fiche.props.className, /(^|\s)missions-drawer(\s|$)/)
-  assert.equal(fiche.props['aria-label'], `Mission ${TREE_CHECK.key}`)
-  assert.equal(fiche.props['data-inline'], undefined, 'the sheet is no longer rendered in the tree')
+  const sheetValue = asides[0]
+  assert.match(sheetValue.props.className, /(^|\s)missions-drawer(\s|$)/)
+  assert.equal(sheetValue.props['aria-label'], `Mission ${TREE_CHECK.key}`)
+  assert.equal(sheetValue.props['data-inline'], undefined, 'the sheet is no longer rendered in the tree')
 
   // Then it carries the whole sheet: its tabs, its title, its gestures.
-  assert.equal(findAll(fiche, 'div').filter((node) => node.props.className === 'missions-drawer-tabs').length, 1)
-  assert.equal(findAll(fiche, 'h2').length, 1)
-  assert.equal(textOf(findAll(fiche, 'h2')[0]), TREE_CHECK.title)
+  assert.equal(findAll(sheetValue, 'div').filter((node) => node.props.className === 'missions-drawer-tabs').length, 1)
+  assert.equal(findAll(sheetValue, 'h2').length, 1)
+  assert.equal(textOf(findAll(sheetValue, 'h2')[0]), TREE_CHECK.title)
 
   // Then the tree, for its part, keeps its column and its rows, with no right half.
   const { workbench } = mountDrawer(TREE_CHECK)
@@ -11055,14 +11055,14 @@ test('a refusal shows its message, keeps the input and opens no drawer', async (
 })
 
 test('a creation warning reads, then the row opens on closing', async () => {
-  const avertissement = 'the issue was created, but its mission folder could not be written: EACCES'
+  const warningValue = 'the issue was created, but its mission folder could not be written: EACCES'
   const recordedCalls = []
   const realFetch = globalThis.fetch
   globalThis.fetch = async (url, init = {}) => {
     const targetNode = String(url)
     recordedCalls.push({ url: targetNode, method: init.method ?? 'GET' })
     if (targetNode === 'missions/api/create') {
-      return { ok: true, status: 201, json: async () => ({ ...CREATE_MISSION, warning: avertissement }) }
+      return { ok: true, status: 201, json: async () => ({ ...CREATE_MISSION, warning: warningValue }) }
     }
     if (targetNode === 'missions/api/list?refresh=1') {
       return { ok: true, json: async () => ({ missions: [CREATE_MISSION], errors: [], workspaceId: 'w', workspaceRoot: '/w' }) }
@@ -11078,7 +11078,7 @@ test('a creation warning reads, then the row opens on closing', async () => {
     // Then no row opens, and the warning is the drawer state.
     assert.deepEqual(mountedView.created, [], 'no row open while the warning is displayed')
     const stateName = mountedView.setters.filter((value) => value && typeof value === 'object' && 'warning' in value).at(-1)
-    assert.match(stateName.warning, new RegExp(avertissement.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    assert.match(stateName.warning, new RegExp(warningValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
 
     // Then the rendered form freezes and says what was not written.
     const stateList = mountedView.stateList
@@ -11171,7 +11171,7 @@ function fakeTrigger({
   return {
     triggerNode,
     targetNode: {
-      closest: (selecteur) => (selecteur === '[data-tip]' ? triggerNode : null),
+      closest: (selectorNode) => (selectorNode === '[data-tip]' ? triggerNode : null),
       matches: focusMatches,
     },
   }
@@ -11469,7 +11469,7 @@ test('the paper skin draws the switch badge as a four-blade shuriken', () => {
 
 test('the paper switch paints only with the theme tokens', () => {
   // Given each paper rule that touches the switch
-  const selecteurs = [
+  const selectorNodes = [
     '.missions-panel[data-skin="paper"] .missions-switch',
     '.missions-panel[data-skin="paper"] .missions-switch-track',
     '.missions-panel[data-skin="paper"] .missions-switch-thumb',
@@ -11482,17 +11482,17 @@ test('the paper switch paints only with the theme tokens', () => {
   ]
 
   // When the bodies of these rules are read
-  const corps = selecteurs.map((selecteur) => skinRule(selecteur))
+  const bodyValue = selectorNodes.map((selectorNode) => skinRule(selectorNode))
 
   // Then none carries a hard-coded color: neither hexadecimal nor function
-  for (const [index, textValue] of corps.entries()) {
-    assert.doesNotMatch(textValue, /#[0-9a-fA-F]{3,8}\b/, `hard-coded color in ${selecteurs[index]}`)
-    assert.doesNotMatch(textValue, /\b(?:rgb|rgba|hsl|hsla)\(/, `hard-coded color in ${selecteurs[index]}`)
+  for (const [index, textValue] of bodyValue.entries()) {
+    assert.doesNotMatch(textValue, /#[0-9a-fA-F]{3,8}\b/, `hard-coded color in ${selectorNodes[index]}`)
+    assert.doesNotMatch(textValue, /\b(?:rgb|rgba|hsl|hsla)\(/, `hard-coded color in ${selectorNodes[index]}`)
   }
   // and each hue set comes from a `--skin-` token of the theme
-  for (const [index, textValue] of corps.entries()) {
+  for (const [index, textValue] of bodyValue.entries()) {
     for (const [, fieldValue] of textValue.matchAll(/(?:background|border|border-color|color):\s*([^;]+);/g)) {
-      assert.match(fieldValue, /var\(--skin-/, `hue outside tokens in ${selecteurs[index]}`)
+      assert.match(fieldValue, /var\(--skin-/, `hue outside tokens in ${selectorNodes[index]}`)
     }
   }
 })
@@ -11500,7 +11500,7 @@ test('the paper switch paints only with the theme tokens', () => {
 test('only the Blocked drawer keeps the danger red on the switch', () => {
   // Given the ordinary active state rule and the blocked drawer one
   const activeItem = skinRule('.missions-panel[data-skin="paper"] .missions-switch[aria-checked="true"] .missions-switch-track')
-  const bloque = skinRule('.missions-panel[data-skin="paper"] .missions-blocked .missions-switch[aria-checked="true"] .missions-switch-track')
+  const blockedValue = skinRule('.missions-panel[data-skin="paper"] .missions-blocked .missions-switch[aria-checked="true"] .missions-switch-track')
   const trou = skinRule('.missions-panel[data-skin="paper"] .missions-blocked .missions-switch[aria-checked="true"] .missions-switch-thumb::after')
   const badgeNode = skinRule('.missions-panel[data-skin="paper"] .missions-switch[aria-checked="true"] .missions-switch-thumb')
 
@@ -11509,8 +11509,8 @@ test('only the Blocked drawer keeps the danger red on the switch', () => {
   assert.match(activeItem, /background: var\(--skin-accent\)/)
   assert.match(activeItem, /border-color: var\(--skin-ink\)/)
   // and the blocked drawer keeps the red, badge hole included
-  assert.match(bloque, /background: var\(--skin-danger\)/)
-  assert.match(bloque, /border-color: var\(--skin-danger-strong\)/)
+  assert.match(blockedValue, /background: var\(--skin-danger\)/)
+  assert.match(blockedValue, /border-color: var\(--skin-danger-strong\)/)
   assert.match(trou, /background: var\(--skin-danger\)/)
   // The active badge stays in accent ink: it contrasts on both
   // active tracks, orange as red, in both themes.
@@ -11519,20 +11519,20 @@ test('only the Blocked drawer keeps the danger red on the switch', () => {
 
 test('the switch keeps its markup: a named button, a track and a badge', () => {
   // Given the base Switch component
-  const debut = SOURCE.indexOf('function Switch({ label, checked, onChange, disabled = false })')
-  assert.ok(debut >= 0, 'the Switch component is the base one')
-  const corps = SOURCE.slice(debut, SOURCE.indexOf('function ', debut + 1))
+  const startValue = SOURCE.indexOf('function Switch({ label, checked, onChange, disabled = false })')
+  assert.ok(startValue >= 0, 'the Switch component is the base one')
+  const bodyValue = SOURCE.slice(startValue, SOURCE.indexOf('function ', startValue + 1))
 
   // When its body is read
   // Then a button[role=switch] remains with its state, its track and its badge
-  assert.match(corps, /role: 'switch'/)
-  assert.match(corps, /'aria-checked': checked \? 'true' : 'false'/)
-  assert.match(corps, /className: 'missions-switch'/)
-  assert.match(corps, /className: 'missions-switch-track'/)
-  assert.match(corps, /className: 'missions-switch-thumb'/)
-  assert.match(corps, /className: 'missions-switch-label'/)
+  assert.match(bodyValue, /role: 'switch'/)
+  assert.match(bodyValue, /'aria-checked': checked \? 'true' : 'false'/)
+  assert.match(bodyValue, /className: 'missions-switch'/)
+  assert.match(bodyValue, /className: 'missions-switch-track'/)
+  assert.match(bodyValue, /className: 'missions-switch-thumb'/)
+  assert.match(bodyValue, /className: 'missions-switch-label'/)
   // and the drawing added no attribute to the markup: no shape carried in hard
-  assert.doesNotMatch(corps, /clip-path|shuriken|data-form/)
+  assert.doesNotMatch(bodyValue, /clip-path|shuriken|data-form/)
 })
 
 test('reduced motion cuts the transition of the paper switch', () => {
@@ -11585,9 +11585,9 @@ test('should disarm the split with the session lock and open its prompt from Mor
   }
   // Given a mission in review without a declared branch.
   const withoutValue = mountDrawer({ ...MISSION, state: 'in-review', branch: null, updatedAt: MISSION.updated })
-  const bloque = itemDeMore(openMore(withoutValue), 'Split into several PRs')
-  assert.ok(bloque)
-  assert.equal(bloque.props.disabled, true)
+  const blockedValue = itemDeMore(openMore(withoutValue), 'Split into several PRs')
+  assert.ok(blockedValue)
+  assert.equal(blockedValue.props.disabled, true)
 
   // When the declared mission opens its split session from More.
   const renderedView = mountDrawer(
@@ -12192,9 +12192,9 @@ test('a host refusal shows in the drawer without losing the list', async () => {
 
   // Then the error shows in the drawer, the list stays above
   const refusalState = mountTasks({ loading: false, tasks: [TASK], errors: [] }, { creating: true, form, message: errorNode })
-  const alerte = findAll(drawerOf(refusalState.inner), 'p').find((node) => node.props.role === 'alert')
-  assert.ok(alerte, 'the refusal is an alert in the drawer')
-  assert.match(textOf(alerte), /due is not a real date: 2026-02-30/)
+  const alertValue = findAll(drawerOf(refusalState.inner), 'p').find((node) => node.props.role === 'alert')
+  assert.ok(alertValue, 'the refusal is an alert in the drawer')
+  assert.match(textOf(alertValue), /due is not a real date: 2026-02-30/)
   assert.equal(taskRows(refusalState.inner).length, 1, 'the list stays')
 
   // Given a broken store and a 409 refusal at the key

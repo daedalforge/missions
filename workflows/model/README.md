@@ -190,7 +190,7 @@ by default, and is never re-entered.
 
 - **The key** is the title folded into a slug: accents removed, lowercase,
   anything that is not a letter or a digit becomes a dash, 80 characters at
-  most. `Deja vu !` gives `deja-vu`; a title with no letter or digit is refused
+  most. `Deploy v2 !` gives `deploy-v2`; a title with no letter or digit is refused
   (`invalid-key`).
 - **The document** is `workflows/<key>.md`, or `workflows/local/<key>.md` when
   the workflow is local.
