@@ -549,10 +549,12 @@ test('“PR validated” opens a session with the review prompt, without rereadi
   assert.match(captures[0], /Current step: review \(status in-review\)\./)
   assert.match(captures[0], /You only do the review/)
   assert.match(captures[0], /the review of the diff is your colleagues'/)
-  assert.match(captures[0], /you record their validation on the PR/)
-  assert.match(captures[0], /every acceptance criterion carries its proof/)
+  assert.match(captures[0], /you record their validation on each PR/)
+  assert.match(captures[0], /citing the verdict and its date/)
+  assert.doesNotMatch(captures[0], /every acceptance criterion carries its proof/)
+  assert.doesNotMatch(captures[0], /the scope and the tests hold/)
   assert.match(captures[0], /you set the ready-for-prod label/)
-  assert.match(captures[0], /without your colleagues' validation/)
+  assert.match(captures[0], /without a cited validation/)
   assert.match(captures[0], /Playbook to read: playbook\/review\.md/)
   assert.doesNotMatch(captures[0], /Project repository/)
   // Rereading the diff is no longer the gesture: yesterday's brief does not return.
@@ -3119,13 +3121,13 @@ test('the choice diamond is drawn, shows the full conditions and opens the gestu
   queue.push(...workflowStates(review))
   const graph = renderTree(viewNode)
   const diamonds = findAll(graph, 'polygon').filter((node) => /wf-node--decision/.test(node.props.className ?? ''))
-  assert.equal(diamonds.length, 2, 'the check-scope and decide nodes carry a diamond')
+  assert.equal(diamonds.length, 1, 'the decide node carries a diamond')
 
   const labels = findAll(graph, 'text').filter((node) => /wf-link-label--forward/.test(node.props.className ?? ''))
   const texts = labels.map((node) => textOf(node))
-  assert.ok(texts.includes('everything complies'))
-  assert.ok(texts.includes('a criterion has no scenario'), 'the long condition is shown in full')
-  assert.ok(texts.includes('the PR leaves the scope'))
+  assert.ok(texts.includes('the validation is cited on each PR'))
+  assert.ok(texts.includes('the requester redoes the framing'), 'the long condition is shown in full')
+  assert.ok(texts.includes('the colleagues requested changes'))
   assert.equal(texts.some((text) => text.includes('…')), false, 'no label is truncated')
 
   // A click on the diamond chooses the gesture it represents.

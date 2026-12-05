@@ -15,8 +15,8 @@ Document: workflows/review.md
 - Known trap.
 
 ## Exit proof
-- [ ] A dated comment carries the decision and, for each criterion, its
-  scenario and proof checked, or the refusal.
+- [ ] A dated comment carries the decision — the PR, the verdict and its
+  date — or names the PR that lacks one.
 - [x] The journal and the checklist carry the decision and the proofs.
 
 ## The rules
@@ -26,9 +26,9 @@ Document: workflows/review.md
 ### Findings and decisions
 | Finding | Decision | Who sets the state |
 | --- | --- | --- |
-| Validation cited on each PR, criteria and scenarios complete, journal and checklist up to date | The review is done: ticket ready to ship | The session, `ready-for-prod` |
-| The colleagues reported changes on the PR | Back to execution: the feedback session fixes on the branch | The requester, `in-progress` |
-| The PR leaves the framing scope, or a criterion has no scenario | Back to framing, branch and PR open | The requester, `to-refine` |
+| Validation cited on each PR, verdict and date | The review is done: ticket ready to ship | The session, `ready-for-prod` |
+| The colleagues requested changes on the PR | Back to execution: the feedback session fixes on the branch | The requester, `in-progress` |
+| The requester decides the framing must be redone | Back to framing, branch and PR open | The requester, `to-refine` |
 
 ## The repository sheet
 - Repository: `example`.

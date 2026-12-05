@@ -1585,9 +1585,9 @@ test('should draw a diamond on every deciding gesture in the review', async () =
   const graph = layoutWorkflow(review)
   const deciding = graph.decisions.map((item) => item.id).sort()
 
-  assert.deepEqual(deciding, ['check-scope', 'decide'])
+  assert.deepEqual(deciding, ['decide'])
   const labels = graph.links.filter((link) => link.from === 'decide' && link.when).map((link) => link.when).sort()
-  assert.deepEqual(labels, ['a criterion has no scenario', 'a proof is missing', 'everything complies'])
+  assert.deepEqual(labels, ['the colleagues requested changes', 'the requester redoes the framing', 'the validation is cited on each PR'])
   // No other gesture carries one: the diamond is set only on a real choice.
   for (const node of review.nodes) {
     const outs = review.edges.filter((edge) => edge.from === node.id).length
@@ -2009,15 +2009,15 @@ test("should state the colleagues' validation word for word in the review brief"
   // colleagues', and it is pinned like the execution one.
   assert.equal(
     STEP_BRIEFS.review,
-    "You only do the review: the review of the diff is your colleagues' and happened during execution; you record their validation on the PR (`gh pr view --json reviewDecision,reviews`), you check that every acceptance criterion carries its proof, that the scope and the tests hold, that the journal and the checklist are up to date, you write the dated decision in the ticket, you set the ready-for-prod label and you stop; without your colleagues' validation, you name what is missing and you do not move the labels.",
+    "You only do the review: the review of the diff is your colleagues' and happened during execution; you record their validation on each PR (`gh pr view --json reviewDecision,reviews,comments`), citing the verdict and its date, you write the dated decision in the ticket, you set the ready-for-prod label and you stop; without a cited validation, you name the PR that lacks it and you do not move the labels.",
   )
 
   const prompt = missionSessionPrompt({ ...WITNESS, state: 'in-review' })
   assert.match(prompt, /Current step: review \(status in-review\)\. You only do the review: the review of the diff is your colleagues'/)
-  assert.match(prompt, /record their validation on the PR/)
-  assert.match(prompt, /every acceptance criterion carries its proof/)
+  assert.match(prompt, /record their validation on each PR/)
+  assert.match(prompt, /citing the verdict and its date/)
   assert.match(prompt, /you set the ready-for-prod label/)
-  assert.match(prompt, /without your colleagues' validation, you name what is missing and you do not move the labels/)
+  assert.match(prompt, /without a cited validation, you name the PR that lacks it and you do not move the labels/)
   assert.match(prompt, /Playbook to read: playbook\/review\.md\./)
   assert.match(prompt, /Mission journal: missions\/MIS-42\/journal\.md/)
   assert.match(prompt, /Mission checklist: missions\/MIS-42\/checklist\.md/)

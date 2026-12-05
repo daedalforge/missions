@@ -60,19 +60,19 @@ edges:
     when: colleagues' validation recorded on each PR
     writer: session
     artifact: label ready-for-prod
-    gate: five review exit boxes ticked, each PR validated
+    gate: the colleagues' verdict is cited on each PR
   - from: in-review
     to: in-progress
     when: changes requested
     writer: requester
     artifact: native status In progress
-    gate: a proof is missing
+    gate: the colleagues requested changes on the PR
   - from: in-review
     to: to-refine
     when: diff outside the scope
     writer: requester
     artifact: native status Backlog
-    gate: the diff leaves the framing, or a criterion has no scenario
+    gate: the requester decides the framing must be redone
   - from: ready-for-prod
     to: done
     when: merge and ticket closed
