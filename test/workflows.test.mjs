@@ -101,7 +101,9 @@ test('the five repository models are valid and agree with their documents', asyn
       assert.ok(entry.nodes.every((node) => node.label && node.description && node.tracker))
       continue
     }
-    assert.ok(entry.nodes.length >= 10, `${entry.workflow} carries its steps`)
+    // Review is the short step: recording a cited validation, the split and
+    // the two returns still describe eight gestures; the other steps are longer.
+    assert.ok(entry.nodes.length >= 8, `${entry.workflow} carries its steps`)
     assert.ok(entry.edges.length >= entry.nodes.length, `${entry.workflow} carries its arcs`)
     // Every step comes from a heading of the document: that is the concordance.
     for (const node of entry.nodes) {

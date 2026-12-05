@@ -440,7 +440,7 @@ to do.
   does not rewrite.
 - **When.** Opened at framing (verbatim request, readings, observed state,
   hypotheses, open points, plan), then completed at each step: changes and
-  evidence at execution, decision and verified criteria at review, merge and
+  evidence at execution, the cited validation and the decision at review, merge and
   follow-ups at closure.
 - **Who.** The session agent writes; the panel reads. The pane shows it in the
   **Journal** tab, as text, with its date, on the pane's remaining height, and
@@ -463,7 +463,7 @@ acceptance criteria, which remain in the ticket; it says how they are verified.
   keep their original title (`# Manual checklist — SLV-114`): the form above is
   that of the checklists written by the agent at framing.
 - **When.** Opened at framing with the plan's actions, checked at execution as
-  you go, review with the PR's evidence, settled at closure: a checkbox left
+  you go, review with the cited validation, settled at closure: a checkbox left
   open is a named follow-up, not an oversight.
 - **Who.** The agent writes, the panel reads: the pane shows it in the
   **Checklist** tab — counter `checked/total`, sections and checkboxes, on the

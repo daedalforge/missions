@@ -29,9 +29,9 @@ only one state at a time.
 | `ready` | `in-progress` | branch pushed | session | native status `In progress` | the branch is pushed to the base |
 | `in-progress` | `in-review` | PR opened and complete | session | native status `In review` | PR assigned, typed, milestone set, `Closes #N`, internal blind review validated |
 | `in-progress` | `to-refine` | wrong framing | requester | native status `Backlog` | the framing or the scope changes |
-| `in-review` | `ready-for-prod` | colleagues' validation recorded | session | label `ready-for-prod` | five review exit boxes ticked |
-| `in-review` | `in-progress` | changes requested | requester | native status `In progress` | a proof is missing |
-| `in-review` | `to-refine` | out-of-scope diff | requester | native status `Backlog` | the diff leaves the framing, or a criterion has no scenario |
+| `in-review` | `ready-for-prod` | colleagues' validation recorded | session | label `ready-for-prod` | the colleagues' verdict is cited on each PR |
+| `in-review` | `in-progress` | changes requested | requester | native status `In progress` | the colleagues requested changes on the PR |
+| `in-review` | `to-refine` | out-of-scope diff | requester | native status `Backlog` | the requester decides the framing must be redone |
 | `ready-for-prod` | `done` | merge and ticket closed | requester | issue closed | PR merged and ticket closed |
 
 The three returns (`in-progress` → `to-refine`, `in-review` → `in-progress`,
