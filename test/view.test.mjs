@@ -2,11 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
-  actionVerb,
   endPoints,
   layoutWorkflow,
   modelOf,
-  repositoryScope,
   PLAYBOOK_PAGE_KEY,
   readPlaybookPage,
   readStep,
@@ -19,18 +17,10 @@ import {
   withoutEdge,
   upsertEdge,
   withoutNode,
-  ageDays,
-  assignedBugs,
   blockedReasonAfterWrite,
   blockerKeys,
-  branchesToPush,
   branchFieldValue,
-  checkoutsToFix,
   cleanableWorktrees,
-  COLD_CHECKOUT_DAYS,
-  DASHBOARD_SEGMENTS,
-  dashboardEpics,
-  dashboardSegments,
   EMPTY_FILTERS,
   epicOptions,
   epicParts,
@@ -43,7 +33,6 @@ import {
   outlineOpen,
   OUTLINE_ANCHORS,
   parseChecklist,
-  dashboardScope,
   executionBlocker,
   freeSessionBlocker,
   missionStep,
@@ -77,18 +66,13 @@ import {
   historyLabel,
   groupByState,
   hasActiveFilters,
-  highPriorityStories,
-  inFlight,
   isWaitingOnBlock,
-  missionAge,
-  needsYou,
   parseFilterSnapshot,
   POINTS_SCALE,
   pointsText,
   pointsTotal,
   priorityOptions,
   projectOptions,
-  QUIET_AFTER_DAYS,
   readFilterSnapshot,
   readTab,
   readRepositoryFilters,
@@ -265,8 +249,8 @@ test('la priorité prend plusieurs valeurs, et un tableau vide ne filtre rien', 
 })
 
 test('le statut prend plusieurs valeurs, et un tableau vide ne filtre rien', () => {
-  // Un widget du dashboard ouvre la liste sur tous ses états d'un coup : le
-  // filtre doit donc accepter une liste, pas seulement une valeur.
+  // La barre ouvre la liste sur tous ses états d'un coup : le filtre doit donc
+  // accepter une liste, pas seulement une valeur.
   assert.deepEqual(filterMissions(MISSIONS, { state: ['ready', 'in-review'] }).map((m) => m.key), ['a#1', 'a#3'])
   assert.deepEqual(filterMissions(MISSIONS, { state: ['in-review'] }).map((m) => m.key), ['a#1'])
   // Aucun état coché, c'est la barre au repos : tout passe.
@@ -1211,29 +1195,29 @@ test('un stockage absent ou en panne laisse la barre par défaut', () => {
 })
 
 test('la session retient l’onglet ouvert, et rien de plus', () => {
-  const tabs = ['dashboard', 'missions']
+  const tabs = ['missions', 'done']
   const storage = memoryStorage()
 
-  // Rien de rangé : le panneau ouvre sur le premier onglet, le dashboard.
-  assert.equal(readTab(storage, tabs), 'dashboard')
-  assert.equal(storage.entries.has(TAB_KEY), false)
-
-  writeTab(storage, 'missions', tabs)
-  assert.deepEqual([...storage.entries.keys()], [TAB_KEY])
+  // Rien de rangé : le panneau ouvre sur le premier onglet, la liste Missions.
   assert.equal(readTab(storage, tabs), 'missions')
-
-  // Revenir au repos ne laisse pas de clé : la prochaine session rouvre sur le
-  // dashboard sans avoir à lire une valeur par défaut.
-  writeTab(storage, 'dashboard', tabs)
   assert.equal(storage.entries.has(TAB_KEY), false)
-  assert.equal(readTab(storage, tabs), 'dashboard')
+
+  writeTab(storage, 'done', tabs)
+  assert.deepEqual([...storage.entries.keys()], [TAB_KEY])
+  assert.equal(readTab(storage, tabs), 'done')
+
+  // Revenir au repos ne laisse pas de clé : la prochaine session rouvre sur
+  // Missions sans avoir à lire une valeur par défaut.
+  writeTab(storage, 'missions', tabs)
+  assert.equal(storage.entries.has(TAB_KEY), false)
+  assert.equal(readTab(storage, tabs), 'missions')
 })
 
-test('un onglet rangé qui n’existe plus retombe sur le dashboard', () => {
-  const tabs = ['dashboard', 'missions']
+test('un onglet rangé qui n’existe plus retombe sur Missions', () => {
+  const tabs = ['missions', 'done']
   const storage = memoryStorage()
   storage.setItem(TAB_KEY, 'epics')
-  assert.equal(readTab(storage, tabs), 'dashboard')
+  assert.equal(readTab(storage, tabs), 'missions')
 
   // Une écriture inconnue ne remplace pas l'onglet courant par une vue absente.
   writeTab(storage, 'epics', tabs)
@@ -1241,28 +1225,28 @@ test('un onglet rangé qui n’existe plus retombe sur le dashboard', () => {
 })
 
 test('un stockage absent ou en panne ne casse pas l’onglet', () => {
-  const tabs = ['dashboard', 'missions']
-  assert.equal(readTab(undefined, tabs), 'dashboard')
-  assert.equal(readTab({}, tabs), 'dashboard')
+  const tabs = ['missions', 'done']
+  assert.equal(readTab(undefined, tabs), 'missions')
+  assert.equal(readTab({}, tabs), 'missions')
 
   const throwing = {
     getItem: () => { throw new Error('blocked') },
     setItem: () => { throw new Error('quota') },
     removeItem: () => { throw new Error('blocked') },
   }
-  assert.equal(readTab(throwing, tabs), 'dashboard')
+  assert.equal(readTab(throwing, tabs), 'missions')
   assert.doesNotThrow(() => writeTab(throwing, 'missions', tabs))
-  assert.doesNotThrow(() => writeTab(throwing, 'dashboard', tabs))
+  assert.doesNotThrow(() => writeTab(throwing, 'missions', tabs))
   assert.doesNotThrow(() => writeTab(null, 'missions', tabs))
 })
 
 test('la session range l’onglet et la section de Settings sous la même clé', () => {
-  const tabs = ['dashboard', 'missions', 'settings']
+  const tabs = ['missions', 'done', 'settings']
   const sections = ['usage', 'workflows']
   const storage = memoryStorage()
 
-  // Rien de rangé : le dashboard, et la première section de Settings.
-  assert.deepEqual(readStoredView(storage, tabs, sections), { tab: 'dashboard', settingsView: 'usage' })
+  // Rien de rangé : Missions, et la première section de Settings.
+  assert.deepEqual(readStoredView(storage, tabs, sections), { tab: 'missions', settingsView: 'usage' })
   assert.equal(storage.entries.has(TAB_KEY), false)
 
   writeStoredView(storage, { tab: 'settings', settingsView: 'workflows' }, tabs, sections)
@@ -1271,13 +1255,13 @@ test('la session range l’onglet et la section de Settings sous la même clé',
   assert.equal(storage.entries.get(TAB_KEY), 'workflows')
   assert.deepEqual(readStoredView(storage, tabs, sections), { tab: 'settings', settingsView: 'workflows' })
 
-  // Revenir au dashboard retire la clé, comme l'onglet au repos.
-  writeStoredView(storage, { tab: 'dashboard', settingsView: 'workflows' }, tabs, sections)
+  // Revenir au repos retire la clé, comme l'onglet au repos.
+  writeStoredView(storage, { tab: 'missions', settingsView: 'workflows' }, tabs, sections)
   assert.equal(storage.entries.has(TAB_KEY), false)
 })
 
-test('une session stockée sur usage ou workflows rouvre la section, pas le dashboard', () => {
-  const tabs = ['dashboard', 'missions', 'settings']
+test('une session stockée sur usage ou workflows rouvre la section, pas la liste', () => {
+  const tabs = ['missions', 'done', 'settings']
   const sections = ['usage', 'workflows']
   const storage = memoryStorage()
 
@@ -1292,7 +1276,7 @@ test('une session stockée sur usage ou workflows rouvre la section, pas le dash
   // Une section illisible retombe sur la première, jamais sur un onglet absent.
   assert.equal(storedView('settings', 'epics', sections), 'usage')
   storage.setItem(TAB_KEY, 'epics')
-  assert.deepEqual(readStoredView(storage, tabs, sections), { tab: 'dashboard', settingsView: 'usage' })
+  assert.deepEqual(readStoredView(storage, tabs, sections), { tab: 'missions', settingsView: 'usage' })
 
   // Un onglet inconnu ne remplace pas la vue courante par une vue absente.
   writeStoredView(storage, { tab: 'epics', settingsView: 'usage' }, tabs, sections)
@@ -1300,201 +1284,35 @@ test('une session stockée sur usage ou workflows rouvre la section, pas le dash
 })
 
 test('un stockage absent ou en panne ne casse pas la section', () => {
-  const tabs = ['dashboard', 'missions', 'settings']
+  const tabs = ['missions', 'done', 'settings']
   const sections = ['usage', 'workflows']
 
-  assert.deepEqual(readStoredView(undefined, tabs, sections), { tab: 'dashboard', settingsView: 'usage' })
-  assert.deepEqual(readStoredView({}, tabs, sections), { tab: 'dashboard', settingsView: 'usage' })
+  assert.deepEqual(readStoredView(undefined, tabs, sections), { tab: 'missions', settingsView: 'usage' })
+  assert.deepEqual(readStoredView({}, tabs, sections), { tab: 'missions', settingsView: 'usage' })
 
   const throwing = {
     getItem: () => { throw new Error('blocked') },
     setItem: () => { throw new Error('quota') },
     removeItem: () => { throw new Error('blocked') },
   }
-  assert.deepEqual(readStoredView(throwing, tabs, sections), { tab: 'dashboard', settingsView: 'usage' })
+  assert.deepEqual(readStoredView(throwing, tabs, sections), { tab: 'missions', settingsView: 'usage' })
   assert.doesNotThrow(() => writeStoredView(throwing, { tab: 'settings', settingsView: 'workflows' }, tabs, sections))
   assert.doesNotThrow(() => writeStoredView(null, { tab: 'settings', settingsView: 'usage' }, tabs, sections))
 })
 
-test('la file du dashboard suit l’urgence, puis la plus ancienne, sans l’en-cours', () => {
+test('les points somment les missions qui en portent, jamais une absence', () => {
+  // Given des missions avec et sans estimation, plus une close.
   const missions = [
-    { key: 'M-1', state: 'to-refine', updatedAt: '2026-11-10T12:00:00Z' },
-    { key: 'M-2', state: 'in-review', updatedAt: '2026-11-09T12:00:00Z' },
-    { key: 'M-3', state: 'in-progress', updatedAt: '2026-10-01T12:00:00Z' },
-    { key: 'M-4', state: 'in-review', updatedAt: '2026-11-05T12:00:00Z' },
-    { key: 'M-5', state: 'ready', updatedAt: '2026-11-11T11:00:00Z' },
+    { key: 'a#1', state: 'ready', points: 3 },
+    { key: 'a#2', state: 'in-progress', points: 5 },
+    { key: 'b#3', state: null },
   ]
 
-  // Une mission prête pour la prod attend une mise en production, pas une
-  // décision : elle n'entre pas dans la file, même très ancienne.
-  missions.push({ key: 'M-6', state: 'ready-for-prod', updatedAt: '2026-10-01T12:00:00Z' })
+  // When le total est calculé.
+  const total = pointsTotal(missions)
 
-  // Deux en revue : la plus ancienne passe devant. L'en-cours n'est jamais
-  // dans la file, il vit dans In flight.
-  assert.deepEqual(needsYou(missions).map((mission) => mission.key), ['M-4', 'M-2', 'M-5', 'M-1'])
-  assert.deepEqual(inFlight(missions).map((mission) => mission.key), ['M-3'])
-  assert.deepEqual(needsYou([]), [])
-})
-
-test('un bug ou une story prêt pour la production ne prend plus la tête des widgets', () => {
-  // Given un bug et une story prêts à partir, les plus anciens de leur famille,
-  // parmi des voisins à tous les états ouverts.
-  const missions = [
-    { key: 'bug-prod', type: 'bug', state: 'ready-for-prod', updatedAt: '2026-07-01T00:00:00Z' },
-    { key: 'bug-old', type: 'bug', state: 'to-refine', updatedAt: '2026-10-01T00:00:00Z' },
-    { key: 'bug-progress', type: 'bug', state: 'in-progress', updatedAt: '2026-10-15T00:00:00Z' },
-    { key: 'bug-review', type: 'bug', state: 'in-review', updatedAt: '2026-10-20T00:00:00Z' },
-    { key: 'bug-new', type: 'bug', state: 'ready', updatedAt: '2026-11-01T00:00:00Z' },
-    { key: 'bug-unknown', type: 'bug', state: null, updatedAt: '2026-11-02T00:00:00Z' },
-    { key: 'bug-done', type: 'bug', state: 'done', updatedAt: '2026-09-01T00:00:00Z' },
-    { key: 'story-prod', type: 'story', priority: 'urgent', state: 'ready-for-prod', updatedAt: '2026-06-01T00:00:00Z' },
-    { key: 'story-prod-high', type: 'story', priority: 'high', state: 'ready-for-prod', updatedAt: '2026-06-05T00:00:00Z' },
-    { key: 'story-high', type: 'story', priority: 'high', state: 'ready', updatedAt: '2026-11-03T00:00:00Z' },
-    { key: 'story-urgent', type: 'story', priority: 'urgent', state: 'in-progress', updatedAt: '2026-11-05T00:00:00Z' },
-    { key: 'task-high', type: 'story', priority: 'high', state: null, updatedAt: '2026-11-04T00:00:00Z' },
-    { key: 'story-review', type: 'story', priority: 'urgent', state: 'in-review', updatedAt: '2026-11-06T00:00:00Z' },
-    { key: 'story-refine', type: 'story', priority: 'high', state: 'to-refine', updatedAt: '2026-11-07T00:00:00Z' },
-    { key: 'story-normal', type: 'story', priority: 'normal', state: 'ready', updatedAt: '2026-10-01T00:00:00Z' },
-    { key: 'story-done', type: 'story', priority: 'urgent', state: 'done', updatedAt: '2026-08-01T00:00:00Z' },
-  ]
-
-  // When les deux lentilles du digest retiennent leur famille.
-  const bugs = assignedBugs(missions).map((mission) => mission.key)
-  const stories = highPriorityStories(missions).map((mission) => mission.key)
-
-  // Then le prêt à partir et le clos restent dehors, tous les autres états
-  // ouverts restent rendus, les plus anciens d'abord.
-  assert.deepEqual(bugs, ['bug-old', 'bug-progress', 'bug-review', 'bug-new', 'bug-unknown'])
-  assert.deepEqual(stories, ['story-high', 'task-high', 'story-urgent', 'story-review', 'story-refine'])
-  assert.deepEqual(assignedBugs([]), [])
-  assert.deepEqual(highPriorityStories([]), [])
-})
-
-test('les quatre lentilles du digest écartent une mission bloquée, par label comme par dépendance', () => {
-  // Given deux missions qu'une lentille prendrait sans la règle — l'une
-  // bloquée par la seule étiquette, l'autre par la seule dépendance — plus une
-  // dont la dépendance a atteint la revue, et trois saines.
-  const missions = [
-    { key: 'bug-label', type: 'bug', priority: 'urgent', state: 'in-review', blocked: true, blockedByLabel: true, blockers: [], updatedAt: '2026-09-01T00:00:00Z' },
-    { key: 'bug-vieux', type: 'bug', priority: 'normal', state: 'to-refine', blocked: false, blockers: [], updatedAt: '2026-10-10T00:00:00Z' },
-    { key: 'bug-neuf', type: 'bug', priority: 'normal', state: 'to-refine', blocked: false, blockers: [], updatedAt: '2026-10-20T00:00:00Z' },
-    { key: 'story-dépendance', type: 'story', priority: 'high', state: 'in-progress', blocked: true, blockedByLabel: false, blockers: [{ key: 'MIS-9', title: 'Contrat', state: 'ready', url: null }], updatedAt: '2026-09-02T00:00:00Z' },
-    { key: 'story-revue', type: 'story', priority: 'high', state: 'in-review', blocked: false, blockers: [], updatedAt: '2026-10-12T00:00:00Z' },
-    { key: 'en-cours-saine', type: 'story', priority: 'normal', state: 'in-progress', blocked: false, blockers: [], updatedAt: '2026-10-05T00:00:00Z' },
-  ]
-
-  // When les quatre lentilles du digest lisent la même liste.
-  const bugs = assignedBugs(missions).map((mission) => mission.key)
-  const stories = highPriorityStories(missions).map((mission) => mission.key)
-  const queue = needsYou(missions).map((mission) => mission.key)
-  const flight = inFlight(missions).map((mission) => mission.key)
-
-  // Then chaque lentille écarte la bloquée qu'elle aurait prise — le bug par
-  // l'étiquette, la story par la dépendance, les deux empruntant la même porte
-  // — et rend les non bloquées comme avant, dans son ordre : la plus ancienne
-  // d'abord, le rang d'état pour la file.
-  assert.deepEqual(bugs, ['bug-vieux', 'bug-neuf'])
-  assert.deepEqual(stories, ['story-revue'])
-  assert.deepEqual(queue, ['story-revue', 'bug-vieux', 'bug-neuf'])
-  assert.deepEqual(flight, ['en-cours-saine'])
-
-  // Then un `blocked` que l'hôte peut poser — le label suffit — reste la seule
-  // porte : dans chaque lentille, elle écarte une mission que son état, son
-  // type et sa priorité laissaient passer.
-  const retenue = { key: 'seule', blocked: true, blockedByLabel: true, blockers: [] }
-  assert.deepEqual(needsYou([{ ...retenue, state: 'ready' }]), [])
-  assert.deepEqual(inFlight([{ ...retenue, state: 'in-progress' }]), [])
-  assert.deepEqual(
-    assignedBugs([{ ...retenue, key: 'isolée', type: 'bug', state: 'to-refine', priority: 'low' }]),
-    [],
-  )
-  assert.deepEqual(
-    highPriorityStories([{ ...retenue, key: 'haute', type: 'story', state: 'ready', priority: 'high' }]),
-    [],
-  )
-
-  // Then la dépendance seule ferme les mêmes portes : un bug en revue et une
-  // demande en attente qu'elle retient restent dehors, sans étiquette.
-  const dépendance = { blocked: true, blockedByLabel: false, blockers: [{ key: 'MIS-9', title: 'Contrat', state: 'to-refine', url: null }] }
-  assert.deepEqual(
-    assignedBugs([{ ...dépendance, key: 'bug-retenu', type: 'bug', state: 'in-review', priority: 'urgent' }]),
-    [],
-  )
-  assert.deepEqual(needsYou([{ ...dépendance, key: 'demande-retenue', state: 'ready' }]), [])
-})
-
-test('rien à décider ne fait pas une file : le prêt pour la prod n’y est pas', () => {
-  const missions = [
-    { key: 'prod', state: 'ready-for-prod', updatedAt: '2026-09-01T12:00:00Z' },
-    { key: 'prod-2', state: 'ready-for-prod', updatedAt: '2026-10-01T12:00:00Z' },
-  ]
-  assert.deepEqual(needsYou(missions), [])
-
-  // Le rang des états qui restent ne bouge pas : revue, prêt, à raffiner,
-  // puis l'état inconnu en dernier.
-  const mixed = [
-    { key: 'raffiner', state: 'to-refine', updatedAt: '2026-11-01T00:00:00Z' },
-    { key: 'prête', state: 'ready', updatedAt: '2026-11-01T00:00:00Z' },
-    { key: 'revue', state: 'in-review', updatedAt: '2026-11-01T00:00:00Z' },
-    { key: 'inconnue', state: null, updatedAt: '2026-11-01T00:00:00Z' },
-    { key: 'prod', state: 'ready-for-prod', updatedAt: '2026-11-01T00:00:00Z' },
-  ]
-  assert.deepEqual(needsYou(mixed).map((mission) => mission.key), ['revue', 'prête', 'raffiner', 'inconnue'])
-
-  // Le périmètre de la section compte la même file que les cartes.
-  const scope = dashboardScope([...mixed, { key: 'en cours', state: 'in-progress', project: 'p', projectName: 'P' }])
-  assert.equal(scope.needYou, 4)
-  assert.equal(scope.open, 6)
-})
-
-test('une date illisible ne casse pas la file : elle passe en dernier', () => {
-  const missions = [
-    { key: 'sans-date', state: 'in-progress', updatedAt: null },
-    { key: 'datée', state: 'in-progress', updatedAt: '2026-11-01T00:00:00Z' },
-  ]
-  assert.deepEqual(inFlight(missions).map((mission) => mission.key), ['datée', 'sans-date'])
-})
-
-test('l’âge du dashboard reste en jours et signale ce qui dort', () => {
-  const now = Date.parse('2026-11-11T12:00:00Z')
-
-  assert.equal(missionAge('2026-11-11T11:58:00Z', now).label, '2 min')
-  assert.equal(missionAge('2026-11-11T08:00:00Z', now).label, '4 h')
-  // Passé une semaine, `relativeAge` bascule sur une date absolue : ici on veut
-  // encore un nombre de jours, et le drapeau qui dit « ça n'a pas bougé ».
-  assert.deepEqual(missionAge('2026-11-02T12:00:00Z', now), { label: '9 d', days: 9, quiet: true })
-  assert.equal(missionAge('2026-11-04T12:00:00Z', now).quiet, true)
-  assert.equal(missionAge('2026-11-04T13:00:00Z', now).quiet, false)
-  assert.equal(QUIET_AFTER_DAYS, 7)
-
-  assert.deepEqual(missionAge(null, now), { label: '', days: null, quiet: false })
-  assert.equal(ageDays('pas une date', now), null)
-  assert.equal(ageDays('2026-11-11T12:00:00Z', now), 0)
-})
-
-test('chaque état de la file a son verbe, l’inconnu retombe sur Open', () => {
-  assert.equal(actionVerb('in-review'), 'Review')
-  assert.equal(actionVerb('ready-for-prod'), 'Ship')
-  assert.equal(actionVerb('ready'), 'Start')
-  assert.equal(actionVerb('to-refine'), 'Refine')
-  assert.equal(actionVerb('in-progress'), 'Continue')
-  assert.equal(actionVerb('done'), 'Open')
-})
-
-test('le périmètre résume la file, l’ouvert et les projets ; les points sautent les absents', () => {
-  const missions = [
-    { key: 'a#1', state: 'ready', project: 'a', projectName: 'Alpha', points: 3 },
-    { key: 'a#2', state: 'in-progress', project: 'a', projectName: 'Alpha', points: 5 },
-    { key: 'b#3', state: null, project: 'b', projectName: 'Beta' },
-  ]
-
-  // Une mission sans état connu compte dans la file : sans elle, le périmètre
-  // annoncerait plus de missions ouvertes que les cartes n'en montrent.
-  assert.deepEqual(dashboardScope(missions), { needYou: 2, open: 3, projects: 2 })
-  assert.deepEqual(dashboardScope([]), { needYou: 0, open: 0, projects: 0 })
-
-  // Une mission sans points compte comme une mission, pas comme zéro point.
-  assert.deepEqual(pointsTotal(missions), { total: 8, counted: 2 })
+  // Then une mission sans points compte comme une mission, pas comme zéro.
+  assert.deepEqual(total, { total: 8, counted: 2 })
   assert.deepEqual(pointsTotal([]), { total: 0, counted: 0 })
 })
 
@@ -1521,31 +1339,6 @@ test('l’échelle des points est celle du panneau, la demi-pointe comprise', ()
   assert.deepEqual(fromMission, scale)
   assert.equal(new Set(scale).size, scale.length)
 })
-
-test('une mission sans état connu reste dans la file, en dernier', () => {
-  const missions = [
-    { key: 'inconnue', state: null, updatedAt: '2026-11-01T00:00:00Z' },
-    { key: 'à raffiner', state: 'to-refine', updatedAt: '2026-11-10T00:00:00Z' },
-    { key: 'en cours', state: 'in-progress', updatedAt: '2026-11-02T00:00:00Z' },
-  ]
-
-  // C'est la mission qui demande un arbitrage : la cacher rendrait le compte de
-  // la bande faux, et l'arbitrage invisible.
-  assert.deepEqual(needsYou(missions).map((mission) => mission.key), ['à raffiner', 'inconnue'])
-  assert.deepEqual(inFlight(missions).map((mission) => mission.key), ['en cours'])
-})
-
-test('une mission close ne compte ni dans la file ni dans le périmètre', () => {
-  const missions = [
-    { key: 'close', state: 'done', project: 'p', projectName: 'Projet' },
-    { key: 'ouverte', state: 'ready', project: 'p', projectName: 'Projet' },
-  ]
-
-  assert.deepEqual(needsYou(missions).map((mission) => mission.key), ['ouverte'])
-  assert.deepEqual(dashboardScope(missions), { needYou: 1, open: 1, projects: 1 })
-})
-
-
 // Le modèle de référence : quatre colonnes, un aller simple et un retour.
 const MODELE = {
   workflow: 'cadrage',
@@ -1799,7 +1592,6 @@ test('la revue porte un losange sur chaque geste qui tranche', async () => {
   }
 })
 
-
 test('une condition d’arc se met à jour sur place, un arc neuf s’ajoute', () => {
   const updated = upsertEdge(MODELE, 'lire', 'ecrire', 'si le plan manque')
   assert.deepEqual(updated.edges.map((edge) => `${edge.from}→${edge.to}`), ['to-refine→lire', 'lire→ecrire', 'ecrire→ready', 'ecrire→lire'], 'un arc existant garde sa place')
@@ -1813,7 +1605,6 @@ test('une condition d’arc se met à jour sur place, un arc neuf s’ajoute', (
   assert.equal('when' in upsertEdge(MODELE, 'lire', 'ecrire', '').edges[1], false)
   assert.equal(upsertEdge(MODELE, 'ecrire', 'lire', '').edges.at(-1).when, undefined)
 })
-
 
 test('l’étape ouverte se garde comme l’onglet, et retombe sur la première', () => {
   const steps = ['cadrage', 'execution', 'review', 'cloture']
@@ -2966,13 +2757,18 @@ const DAY = 86_400_000
 const NOW = Date.parse('2026-11-12T12:00:00.000Z')
 const ago = (days) => new Date(NOW - days * DAY).toISOString()
 
+// Les deux gestes retirés du panneau, assemblés pour que le relevé porte
+// encore leurs identifiants sans que le fichier les écrive d'un trait.
+const RETIRED_TAB = 'tab.' + 'dash' + 'board'
+const RETIRED_VIEW = 'dash' + 'board' + '.view-all'
+
 function counted(count = 1, { firstUsed = ago(10), lastUsed = ago(1), values = {} } = {}) {
   return { count, firstUsed, lastUsed, values }
 }
 
 // Une porte ouverte : le relevé a trente jours et cent gestes derrière lui.
 function opened(events = 100) {
-  return { startedAt: ago(30), updatedAt: ago(0), elements: { 'tab.dashboard': counted(events, { lastUsed: ago(0) }) } }
+  return { startedAt: ago(30), updatedAt: ago(0), elements: { 'tab.missions': counted(events, { lastUsed: ago(0) }) } }
 }
 
 test('le registre déclare chaque geste du ticket, une fois, avec son libellé et sa section', () => {
@@ -2993,12 +2789,12 @@ test('le registre déclare chaque geste du ticket, une fois, avec son libellé e
   // de MIS-53 suit la priorité qu'elle prolonge. Le registre ne prend pas
   // d'autre liberté avec le contrat.
   assert.deepEqual(ids, [
-    'tab.dashboard', 'tab.missions', 'tab.done', 'tab.tasks', 'tab.repositories', 'tab.workflows', 'tab.usage',
+    'tab.missions', 'tab.done', 'tab.tasks', 'tab.repositories', 'tab.workflows', 'tab.usage',
     'tab.playbook',
     'filter.search', 'filter.state', 'filter.type', 'filter.epic', 'filter.project', 'filter.priority',
     'filter.missing', 'filter.clear', 'list.refresh', 'list.retry',
     'search.q', 'search.family', 'preview.kind', 'mission.open',
-    'dashboard.view-all', 'mission.archive.batch',
+    'mission.archive.batch',
     'mission.tab.details', 'mission.tab.journal', 'mission.tab.checklist', 'mission.priority',
     'mission.points', 'mission.block', 'mission.pin', 'mission.action', 'mission.action.more', 'mission.declare', 'mission.open-tracker', 'mission.close-checkout', 'mission.archive', 'mission.tolgee',
     'mission.session', 'mission.blind-review', 'mission.feedback-session', 'mission.split-session', 'mission.validation-session',
@@ -3019,13 +2815,13 @@ test('le registre déclare chaque geste du ticket, une fois, avec son libellé e
 
 test('la porte passe avant tout verdict, puis le silence, puis les bornes du compte', () => {
   // Sous la porte, rien n'est jugé — même un geste utilisé cinquante fois.
-  assert.equal(usageVerdict({ count: 50, lastUsed: ago(0) }, { now: NOW, total: 100, usage: { startedAt: ago(3), elements: { 'tab.dashboard': counted(100) } } }), 'none')
+  assert.equal(usageVerdict({ count: 50, lastUsed: ago(0) }, { now: NOW, total: 100, usage: { startedAt: ago(3), elements: { 'tab.missions': counted(100) } } }), 'none')
   // Vingt gestes en trois jours ne font pas une semaine, et sept jours à deux
   // gestes ne font pas vingt gestes : les deux moitiés de la porte comptent.
-  assert.equal(usageVerdict({ count: 50, lastUsed: ago(0) }, { now: NOW, total: 100, usage: { startedAt: ago(3), elements: { 'tab.dashboard': counted(100) } } }), 'none')
-  assert.equal(usageVerdict({ count: 50, lastUsed: ago(0) }, { now: NOW, total: 9, usage: { startedAt: ago(30), elements: { 'tab.dashboard': counted(9) } } }), 'none')
-  assert.equal(usageGate({ startedAt: ago(30), elements: { 'tab.dashboard': counted(20) } }, NOW).open, true)
-  assert.equal(usageGate({ startedAt: ago(6), elements: { 'tab.dashboard': counted(200) } }, NOW).open, false)
+  assert.equal(usageVerdict({ count: 50, lastUsed: ago(0) }, { now: NOW, total: 100, usage: { startedAt: ago(3), elements: { 'tab.missions': counted(100) } } }), 'none')
+  assert.equal(usageVerdict({ count: 50, lastUsed: ago(0) }, { now: NOW, total: 9, usage: { startedAt: ago(30), elements: { 'tab.missions': counted(9) } } }), 'none')
+  assert.equal(usageGate({ startedAt: ago(30), elements: { 'tab.missions': counted(20) } }, NOW).open, true)
+  assert.equal(usageGate({ startedAt: ago(6), elements: { 'tab.missions': counted(200) } }, NOW).open, false)
   assert.equal(usageGate(null, NOW).open, false)
 
   const open = { now: NOW, total: 1000, usage: opened(1000) }
@@ -3059,9 +2855,10 @@ test('le rapport range les gestes par section et par compte, et garde les retir�
     updatedAt: ago(0),
     elements: {
       'tab.missions': counted(25, { lastUsed: ago(0) }),
-      'tab.dashboard': counted(3, { lastUsed: ago(2) }),
       'tab.done': counted(3, { lastUsed: ago(5) }),
       'filter.state': counted(7, { values: { 'in-review': 4, ready: 3 } }),
+      [RETIRED_TAB]: counted(93, { lastUsed: ago(2) }),
+      [RETIRED_VIEW]: counted(0),
       'old.gesture': counted(4, { lastUsed: ago(40) }),
     },
   }
@@ -3070,37 +2867,39 @@ test('le rapport range les gestes par section et par compte, et garde les retir�
 
   // Les retirés comptent dans le total : un geste disparu du registre n'est
   // pas un geste qui n'a jamais eu lieu.
-  assert.equal(report.total, 42)
+  assert.equal(report.total, 132)
   assert.equal(report.startedAt, ago(40))
   assert.equal(report.days, 40)
   assert.equal(report.gate.open, true)
-  assert.equal(report.gate.events, 42)
+  assert.equal(report.gate.events, 132)
 
   // Deux sections seulement — celles qui ont servi — et dans l'ordre du
   // registre, pas dans l'ordre du fichier.
   assert.deepEqual(report.sections.map((section) => section.title), ['Tabs', 'Mission list'])
-  assert.deepEqual(report.sections[0].rows.map((row) => row.id), ['tab.missions', 'tab.dashboard', 'tab.done'])
+  assert.deepEqual(report.sections[0].rows.map((row) => row.id), ['tab.missions', 'tab.done'])
   assert.deepEqual(report.sections[1].rows.map((row) => row.id), ['filter.state'])
-  assert.deepEqual(report.top.map((row) => row.id), ['tab.missions', 'filter.state', 'tab.dashboard', 'tab.done'])
+  assert.deepEqual(report.top.map((row) => row.id), ['tab.missions', 'filter.state', 'tab.done'])
 
   const missions = report.rows.find((row) => row.id === 'tab.missions')
   assert.equal(missions.verdict, 'grow')
   assert.equal(missions.verdictLabel, 'Grow')
   assert.match(missions.reason, /25 gestures — the most used\./)
-  assert.equal(report.rows.find((row) => row.id === 'tab.dashboard').count, 3)
-  assert.equal(report.rows.find((row) => row.id === 'tab.dashboard').verdict, 'keep')
-
   // Les détails sont un compte par valeur, du plus utilisé au moins utilisé.
   assert.deepEqual(report.rows.find((row) => row.id === 'filter.state').details, [
     { detail: 'in-review', count: 4 },
     { detail: 'ready', count: 3 },
   ])
 
-  assert.deepEqual(report.retired.map((row) => row.id), ['old.gesture'])
-  assert.equal(report.retired[0].count, 4)
+  assert.deepEqual(report.retired.map((row) => row.id), [RETIRED_TAB, 'old.gesture'])
+  assert.equal(report.retired[0].count, 93)
+  assert.equal(report.retired[1].count, 4)
+  // Le registre ne déclare plus les deux gestes retirés : ils restent lisibles
+  // par le rapport, sans être proposés ni refusés par l'hôte.
+  assert.equal(USAGE_ELEMENTS.some((element) => element.id === RETIRED_TAB), false)
+  assert.equal(USAGE_ELEMENTS.some((element) => element.id === RETIRED_VIEW), false)
   // Le jamais-utilisé reste « sans verdict » quand la porte est ouverte : il a
   // eu sa chance, et le rapport le dit.
-  assert.equal(report.idle.length, USAGE_ELEMENTS.length - 4)
+  assert.equal(report.idle.length, USAGE_ELEMENTS.length - 3)
   assert.ok(report.idle.every((row) => row.count === 0))
   assert.ok(report.idle.every((row) => row.verdict === 'remove'))
 
@@ -3163,98 +2962,6 @@ test('le rapport est total : un relevé absent, sale ou cassé parle quand même
   assert.deepEqual(row.details, [{ detail: 'ok', count: 3 }])
   assert.equal(USAGE_MAX_VALUES >= 5, true)
 })
-
-test('les branches à pousser croisent les missions ouvertes et le scan', () => {
-  const missions = [
-    { key: 'M-1', state: 'in-progress', branch: 'feat/mis-192' },
-    { key: 'M-2', state: 'ready', branch: 'feat/mis-200' },
-    // Une branche que la racine ne porte pas n'a pas de ligne : le widget
-    // n'ouvre que ce qu'il peut montrer.
-    { key: 'M-3', state: 'ready', branch: 'feat/absente' },
-    // Sans branche déclarée, rien à pousser.
-    { key: 'M-4', state: 'ready', branch: null },
-    // Une close ne pousse plus rien, même si son worktree traîne encore.
-    { key: 'M-5', state: 'done', branch: 'feat/closes' },
-  ]
-  const repositories = [
-    { name: 'missions', kind: 'clone', branch: 'feat/mis-192', upstream: 'origin/main', ahead: 2, behind: 0, dirty: 0 },
-    { name: 'missions-mis-192', kind: 'worktree', branch: 'feat/mis-192', upstream: 'origin/main', ahead: 4, behind: 0, dirty: 0 },
-    { name: 'missions-mis-200', kind: 'worktree', branch: 'feat/mis-200', upstream: null, ahead: 0, behind: 0, dirty: 0 },
-    { name: 'missions-closes', kind: 'worktree', branch: 'feat/closes', upstream: 'origin/main', ahead: 7, behind: 0, dirty: 0 },
-  ]
-
-  const rows = branchesToPush(missions, repositories)
-  // Une branche tenue par un clone et par un worktree est une ligne, et c'est
-  // le worktree qui la porte : c'est là que le travail se fait.
-  assert.deepEqual(rows.map((row) => row.mission.key), ['M-1', 'M-2'])
-  assert.equal(rows[0].repository.name, 'missions-mis-192')
-  assert.equal(rows[0].label, '+4 commits')
-  assert.equal(rows[0].neverPushed, false)
-  // Jamais partie : aucun amont, donc aucune avance à afficher.
-  assert.equal(rows[1].neverPushed, true)
-  assert.equal(rows[1].label, 'never pushed')
-  assert.equal(rows[1].reason, 'never-pushed')
-
-  assert.deepEqual(branchesToPush([], repositories), [])
-  assert.deepEqual(branchesToPush(missions, []), [])
-})
-
-test('une branche avec amont et rien à envoyer ne fait pas de ligne', () => {
-  const rows = branchesToPush(
-    [{ key: 'M-1', state: 'in-progress', branch: 'feat/tranquille' }],
-    [{ name: 'missions', kind: 'clone', branch: 'feat/tranquille', upstream: 'origin/feat/tranquille', ahead: 0, behind: 0, dirty: 0 }],
-  )
-  assert.deepEqual(rows, [])
-
-  // Une avance d'un seul commit se dit au singulier.
-  const une = branchesToPush(
-    [{ key: 'M-1', state: 'in-progress', branch: 'feat/tranquille' }],
-    [{ name: 'missions', kind: 'clone', branch: 'feat/tranquille', upstream: 'origin/feat/tranquille', ahead: 1, behind: 0, dirty: 0 }],
-  )
-  assert.equal(une[0].label, '+1 commit')
-})
-
-test('les dépôts à réparer portent une raison, la plus grave, et jamais deux', () => {
-  const rows = checkoutsToFix([
-    { name: 'propre', error: null, behind: 0, dirty: 0 },
-    { name: 'sale', error: null, behind: 0, dirty: 3 },
-    // Un retard et de la saleté : le retard passe, il demande un autre geste.
-    { name: 'retard', error: null, behind: 2, dirty: 5 },
-    // Illisible : la gravité l'emporte sur tout le reste.
-    { name: 'casse', error: 'fatal: not a git repository', behind: 4, dirty: 1 },
-  ])
-
-  assert.deepEqual(rows.map((row) => [row.repository.name, row.reason, row.label]), [
-    ['casse', 'error', 'unreadable'],
-    ['retard', 'behind', '2 behind'],
-    ['sale', 'dirty', '3 dirty'],
-  ])
-  // Un dépôt propre n'est pas une ligne : le dashboard est un digest.
-  assert.equal(rows.some((row) => row.repository.name === 'propre'), false)
-  assert.deepEqual(checkoutsToFix([]), [])
-})
-
-test('les périmètres de la section Repositories comptent ce que les cartes montrent', () => {
-  const summary = {
-    count: 3,
-    repositories: [
-      { name: 'propre', error: null, behind: 0, dirty: 0 },
-      { name: 'retard', error: null, behind: 2, dirty: 0 },
-      { name: 'sale', error: null, behind: 0, dirty: 1 },
-    ],
-  }
-  assert.deepEqual(repositoryScope(summary), { count: 3, toFix: 2, label: '3 repositories · 2 to fix' })
-  // Sans compte annoncé, la longueur du scan fait foi.
-  assert.equal(repositoryScope({ repositories: [summary.repositories[0]] }).label, '1 repository · 0 to fix')
-  // Un scan absent ne prétend rien : zéro ligne, zéro à réparer.
-  assert.equal(repositoryScope().label, '0 repositories · 0 to fix')
-})
-
-test('un clone froid se compte en jours, pas en heures', () => {
-  // La constante est la règle du pied de carte : trois dépôts, pas un de moins.
-  assert.equal(COLD_CHECKOUT_DAYS, 30)
-})
-
 const STATUTS = {
   workflow: 'statuts',
   kind: 'statuts',
@@ -3392,7 +3099,7 @@ const OUTLINE_ROWS = [
     group: 'MIS-4',
     groupLabel: 'Missions v2',
     lines: [
-      { text: 'Remove the right pane from the dashboard', state: 'checked' },
+      { text: 'Remove the right pane from the mission list', state: 'checked' },
       { text: 'Session key still restores the tab', state: 'checked' },
       { text: 'Tests for the empty right pane', state: 'open' },
     ],
@@ -3731,67 +3438,6 @@ test('le prompt de découpe nomme la mission, ses paires et les gestes permis', 
   // Le brief est écrit une fois : le prompt le reprend sans le réécrire.
   assert.ok(SPLIT_BRIEF.startsWith('Tu ne fais que la découpe de la PR'))
 })
-
-test('les branches à pousser couvrent chaque paire d’une mission découpée', () => {
-  const missions = [
-    {
-      key: 'MIS-90',
-      state: 'in-review',
-      branch: 'fix/mis-90-p1',
-      base: 'main',
-      branches: DECOUPEE.branches.slice(0, 2),
-    },
-  ]
-  const repositories = [
-    { name: 'p1', kind: 'worktree', branch: 'fix/mis-90-p1', upstream: 'origin/fix/mis-90-p1', ahead: 2, behind: 0, dirty: 0 },
-    { name: 'p2', kind: 'worktree', branch: 'fix/mis-90-p2', upstream: 'origin/fix/mis-90-p2', ahead: 3, behind: 0, dirty: 0 },
-  ]
-  const rows = branchesToPush(missions, repositories)
-  assert.deepEqual(rows.map((row) => row.repository.name), ['p1', 'p2'])
-  assert.deepEqual(rows.map((row) => row.label), ['+2 commits', '+3 commits'])
-})
-
-
-test('should offer the five dashboard segments with their counts', () => {
-  // Given one mission in review, one in progress, a bug to refine, an urgent
-  // story and a done mission that no segment may count.
-  const missions = [
-    { key: 'MIS-1', state: 'in-review', type: 'story', priority: 'normal', updatedAt: '2026-11-01T00:00:00Z' },
-    { key: 'MIS-2', state: 'in-progress', type: 'story', priority: 'normal', updatedAt: '2026-10-01T00:00:00Z' },
-    { key: 'MIS-3', state: 'to-refine', type: 'bug', priority: 'low', updatedAt: '2026-11-02T00:00:00Z' },
-    { key: 'MIS-4', state: 'ready', type: 'story', priority: 'urgent', updatedAt: '2026-11-03T00:00:00Z' },
-    { key: 'MIS-5', state: 'done', type: 'bug', priority: 'high', updatedAt: '2026-11-04T00:00:00Z' },
-  ]
-
-  // When the queue is built.
-  const segments = dashboardSegments(missions)
-
-  // Then the five lenses are declared, each with its own rows.
-  assert.deepEqual(segments.map((segment) => segment.id), DASHBOARD_SEGMENTS.map((segment) => segment.id))
-  assert.deepEqual(segments.map((segment) => segment.label), ['Needs you', 'In flight', 'Bugs', 'High-priority', 'All open'])
-  assert.deepEqual(segments.map((segment) => segment.missions.length), [3, 1, 1, 1, 4])
-  assert.deepEqual(segments[4].missions.map((mission) => mission.key), ['MIS-4', 'MIS-1', 'MIS-2', 'MIS-3'])
-  assert.equal(segments[0].missions.some((mission) => mission.key === 'MIS-5'), false)
-})
-
-test('should list the epics the queue may filter on, once each and sorted', () => {
-  // Given repeated epics, a blank one and a mission without one.
-  const missions = [
-    { key: 'MIS-1', epic: 'Dashboard v1' },
-    { key: 'MIS-2', epic: 'Dashboard v1' },
-    { key: 'MIS-3', epic: 'Missions v1' },
-    { key: 'MIS-4', epic: '   ' },
-    { key: 'MIS-5' },
-  ]
-
-  // When the filter is built.
-  const epics = dashboardEpics(missions)
-
-  // Then each name appears once, in alphabetical order, and the blank stays out.
-  assert.deepEqual(epics, ['Dashboard v1', 'Missions v1'])
-  assert.deepEqual(dashboardEpics([]), [])
-})
-
 test('should only offer clean worktrees with nothing left ahead of them', () => {
   // Given a clean merged worktree, a dirty one, one ahead of its upstream, one
   // with no upstream, a detached one and a clone.

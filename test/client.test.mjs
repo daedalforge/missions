@@ -142,7 +142,7 @@ function flat(children) {
 /**
  * Rend un arbre comme React le ferait : chaque composant sans état est appelé
  * avec ses props, chaque nœud hôte garde ses enfants. Le panneau lui-même a des
- * hooks, on ne le rend donc pas — seulement le dashboard, qui n'en a aucun.
+ * hooks, on ne le rend donc pas — seulement ses vues, qui n'en ont aucun.
  */
 function renderTree(node) {
   if (node === null || node === undefined || node === false) return null
@@ -179,17 +179,6 @@ function findAll(node, type, found = []) {
   if (node.type === type) found.push(node)
   findAll(node.children, type, found)
   return found
-}
-
-/** Le dashboard que le panneau rend, résolu en arbre ordinaire. */
-function renderDashboard(initialStates, props = {}) {
-  const { api, ctx, registered, setters } = charger(undefined, initialStates)
-  api.apply(ctx)
-
-  const view = findAll(registered.main({}), 'DashboardView')[0]
-  assert.ok(view, 'le panneau doit rendre DashboardView')
-
-  return { view, tree: renderTree({ ...view, props: { ...view.props, ...props } }), setters }
 }
 
 test('le bundle charge et déclare ses slots', () => {
@@ -1192,30 +1181,6 @@ test('should leave the folder when the second yes on ignored entries is refused'
     globalThis.fetch = vrai
   }
 })
-
-test('should wire a segment click and an epic change from the dashboard', () => {
-  const missions = [
-    { ...MISSION, key: 'MIS-1', state: 'ready', epic: 'Dashboard v1', updatedAt: MISSION.updated },
-    { ...MISSION, key: 'MIS-2', state: 'in-progress', epic: 'Missions v1', updatedAt: MISSION.updated },
-  ]
-  const { api, ctx, registered, setters } = charger(
-    undefined,
-    [EMPTY_BAR, dashboardView(missions), 'dashboard'],
-    memorySession(),
-  )
-  api.apply(ctx)
-  const tree = renderTree(findAll(registered.main({}), 'DashboardView')[0])
-
-  // Then the segment button sends its id to the panel.
-  findAll(tree, 'button').find((node) => textOf(node) === 'Bugs0').props.onClick()
-  assert.ok(setters.includes('bugs'))
-
-  // And the epic select sends the chosen name.
-  const epic = findAll(tree, 'select').find((node) => node.props['aria-label'] === 'Filter by epic')
-  epic.props.onChange({ target: { value: 'Dashboard v1' } })
-  assert.ok(setters.includes('Dashboard v1'))
-})
-
 test('should keep the close confirm disabled until the worktrees are read', async () => {
   const vrai = globalThis.fetch
   let liberer = null
@@ -1326,13 +1291,6 @@ test('should read the repositories once on mount, and name an unreadable one', (
     globalThis.fetch = vrai
   }
 })
-
-test('should carry data-view="dashboard" on the panel content', () => {
-  const tree = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'])
-  const content = findAll(tree, 'div').find((node) => node.props.className === 'missions-content')
-  assert.equal(content.props['data-view'], 'dashboard')
-})
-
 test('should offer the free session for every state but done, in More', () => {
   const labelsOf = (mission) => moreItemsOf(monterVolet(mission)).map((node) => (
     textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label'))
@@ -1364,25 +1322,6 @@ test('should hide Check feedback outside review', () => {
   }
   assert.ok(boutonRemontees(monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated }).tree))
 })
-
-test('should render the dashboard note as a status, and its failure as an alert', () => {
-  const ok = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], {
-    now: DASH_NOW,
-    note: { error: false, text: 'Session created — pick it in the sidebar.' },
-  }).tree
-  const status = findAll(ok, 'p').find((node) => String(node.props.className ?? '').startsWith('missions-queue-note'))
-  assert.equal(status.props.role, 'status')
-  assert.doesNotMatch(status.props.className, /--error/)
-
-  const ko = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], {
-    now: DASH_NOW,
-    note: { error: true, text: 'Session not opened: no workspace' },
-  }).tree
-  const alerte = findAll(ko, 'p').find((node) => String(node.props.className ?? '').startsWith('missions-queue-note'))
-  assert.equal(alerte.props.role, 'alert')
-  assert.match(alerte.props.className, /--error/)
-})
-
 test('should disable Clean up while a worktree gesture runs, and close the drawer it removes', async () => {
   const vrai = globalThis.fetch
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ removed: true }) })
@@ -1544,7 +1483,7 @@ test('l’onglet Done rend l’arbre de Missions, son vide et son pied', () => {
   }
   const states = (missions) => [
     EMPTY_BAR,
-    dashboardView(DASH_MISSIONS.filter((mission) => mission.state !== 'done')),
+    openView(DASH_MISSIONS.filter((mission) => mission.state !== 'done')),
     'done',
     '',
     { ...EMPTY_BAR.filters },
@@ -1755,8 +1694,7 @@ test('le thème Naruto rend le bandeau et les images embarquées', () => {
   assert.match(flat, /missions-hero-frame/)
   assert.match(flat, /data:image\/webp;base64,/)
   assert.match(SOURCE, /Naruto theme/)
-  assert.match(flat, /DashboardView/)
-  assert.doesNotMatch(flat, /DashboardQueue/)
+  assert.match(flat, /MissionsView/)
   assert.doesNotMatch(SOURCE, /missions-drawer--empty \{ display: none; \}/)
   assert.match(SOURCE, /\[data-skin="paper"\] \.missions-card\[data-interactive="true"\]:hover \{[^}]*background: color-mix/)
   assert.doesNotMatch(SOURCE, /\[data-skin="paper"\] \.missions-card\[data-interactive="true"\]:hover \{[^}]*translateY/)
@@ -1800,9 +1738,8 @@ test('le thème Naruto finit le formulaire de branche et le menu des filtres', (
   // Le menu des filtres garde la teinte du thème ; les accents d'état, eux,
   // ont quitté le bundle avec `StatusFilter`.
   assert.match(manga('.missions-status-option:hover'), /background: color-mix\(in srgb, var\(--skin-ink\) 8%, transparent\)/)
-  // Le vide des cartes a quitté le bundle : ni bandeau pointillé, ni état vide
-  // héros, les deux seules classes `missions-empty*` du chemin cartes.
-  assert.doesNotMatch(SOURCE, /missions-empty/)
+  // Le vide des cartes de la file a quitté le bundle.
+  assert.doesNotMatch(SOURCE, /missions-card-empty/)
   // L'aide d'erreur repasse au corail clair en thème sombre : le corail profond
   // du thème clair tomberait à 2,6:1 sur le fond sombre.
   const darkError = SOURCE.slice(SOURCE.indexOf(':root[data-ds-dark-theme] .missions-panel[data-skin="paper"] .missions-declare-note--error,'))
@@ -1872,19 +1809,6 @@ test('chaque carte porte un repère de priorité qui se lit sans la couleur', ()
   // elles prennent le noir par défaut et disparaissent en thème sombre.
   assert.ok(SOURCE.includes('.missions-prio .prio-bar, .missions-prio .prio-mark { fill: currentColor; }'))
 })
-
-test('une carte statique n’est pas un bouton, une carte active l’est', () => {
-  const { tree } = renderDigest()
-  const widgets = findAll(tree, 'article').filter((node) => /missions-card--widget/.test(node.props.className ?? ''))
-  assert.equal(widgets.length, 2, 'les deux cartes du digeste des dépôts restent des cartes')
-  for (const carte of widgets) {
-    assert.equal(carte.props.role, undefined, 'pas de rôle de bouton')
-    assert.equal(carte.props.tabIndex, undefined, 'pas dans l’ordre de tabulation')
-    assert.equal(carte.props['data-interactive'], undefined, 'aucune affordance de contrôle')
-    assert.equal(carte.props.onClick, undefined, 'aucun clic')
-  }
-})
-
 test('la carte d’un workflow est un bouton natif, actif et pressé', () => {
   const { rendered, setters } = montrerWorkflows([workflowEntry(), statutsEntry()])
   const cartes = findAll(rendered, 'button').filter((node) => /missions-card--pick/.test(node.props.className ?? ''))
@@ -1905,21 +1829,16 @@ test('les deux listes qui gardent une carte passent par la même coque', () => {
   // montage de `Card`, et deux sites l'appellent — la liste des missions n'est
   // plus un article, elle est un arbre.
   assert.equal((SOURCE.match(/className: \['missions-card', `missions-card--\$\{variant\}`/g) ?? []).length, 1)
-  assert.equal((SOURCE.match(/h\(Card, \{/g) ?? []).length, 3, 'le dashboard et les deux types de la liste Workflows passent par Card')
-
-  // Dashboard : les six widgets, sans interaction.
-  const { tree: dashboard } = renderDigest()
-  const widgets = findAll(dashboard, 'article').filter((node) => /missions-card--widget/.test(node.props.className ?? ''))
-  assert.equal(widgets.length, 2, 'les deux cartes du digeste passent par Card')
+  assert.equal((SOURCE.match(/h\(Card, \{/g) ?? []).length, 2, 'les deux types de la liste Workflows passent par Card')
 
   // Workflows : les deux cartes de choix, boutons natifs.
   const { rendered } = montrerWorkflows([workflowEntry(), statutsEntry()])
   const picks = findAll(rendered, 'button').filter((node) => /missions-card--pick/.test(node.props.className ?? ''))
   assert.equal(picks.length, 2, 'les cartes de workflow passent par Card')
 
-  // Les deux variantes partagent le cadre et ne peignent que leur géométrie.
-  for (const carte of [...widgets, ...picks]) {
-    assert.match(carte.props.className, /^missions-card missions-card--(widget|pick)( |$)/)
+  // La variante restante partage le cadre et ne peint que sa géométrie.
+  for (const carte of picks) {
+    assert.match(carte.props.className, /^missions-card missions-card--pick( |$)/)
   }
 })
 
@@ -1955,7 +1874,6 @@ test('les panneaux statiques ne sont pas des cartes', () => {
 test('le cadre de carte est commun, le pick garde sa géométrie et son affordance', () => {
   // Une seule coque : la classe de widget ne peint plus son propre cadre.
   assert.match(SOURCE, /^\.missions-card \{ display: flex/m)
-  assert.doesNotMatch(SOURCE, /^\.missions-dash-card \{/m, 'la coque du dashboard a rejoint le cadre commun')
   assert.match(regle('.missions-card--pick'), /width: 100%/)
   // Le survol, le focus et l'état pressé n'existent que sur une carte active.
   assert.match(SOURCE, /\.missions-card\[data-interactive="true"\]:hover/)
@@ -1990,33 +1908,28 @@ test('la sélection d’une carte pick se peint aussi en peau papier', () => {
   assert.ok(generique >= 0 && generique < pressee, 'la règle générique reste en amont')
 })
 
-test('le montage lit l’ouvert et les deux comptes ; Done et le résumé paient leur lecture, le bouton et le tick forcent', () => {
+test('le montage lit l’ouvert et les trois comptes ; Done paie sa lecture, le bouton et le tick forcent', () => {
   // Le panneau est remonté à chaque changement de vue : forcer au montage
   // paierait tout le trajet tracker à chaque retour sur Missions. Le cache
   // serveur de 60 s est lu ; le bouton Refresh et le tick de 60 s forcent.
   assert.match(SOURCE, /const load = React\.useCallback\(\(\{ silent = false, refresh = false \} = \{\}\) => \{/)
   assert.match(SOURCE, /const loadDone = React\.useCallback\(\(\{ silent = false, refresh = false \} = \{\}\) => \{/)
   assert.match(SOURCE, /const loadDoneCount = React\.useCallback\(\(\) => \{/)
-  assert.match(SOURCE, /const loadSummary = React\.useCallback\(\(\{ refresh = false \} = \{\}\) => \{/)
   assert.match(SOURCE, /const url = refresh \? `\$\{LIST_URL\}\?refresh=1` : LIST_URL/)
   assert.match(SOURCE, /const url = `\$\{LIST_URL\}\?done=1\$\{refresh \? '&refresh=1' : ''\}`/)
-  assert.match(SOURCE, /const url = refresh \? `\$\{REPOSITORIES_SUMMARY_URL\}\?refresh=1` : REPOSITORIES_SUMMARY_URL/)
   // Le montage appelle load(), le compte de Done, celui des dépôts et celui
-  // des tâches, sans option ; les lignes closes et le résumé attendent
-  // l'ouverture de leur onglet, et le compte des dépôts se relit au tick quel
-  // que soit l'onglet.
+  // des tâches, sans option ; les lignes closes attendent l'ouverture de leur
+  // onglet, et le compte des dépôts se relit au tick quel que soit l'onglet.
   assert.match(SOURCE, /React\.useEffect\(\(\) => \{\n\s+load\(\)\n\s+loadDoneCount\(\)\n\s+loadRepositoryCount\(\)\n\s+loadTaskCount\(\)\n\s+\}, \[load, loadDoneCount, loadRepositoryCount, loadTaskCount\]\)/)
   assert.match(SOURCE, /if \(tab !== 'done'\) return undefined\n\s+loadDone\(\)/)
-  assert.match(SOURCE, /if \(tab !== 'dashboard'\) return undefined\n\s+loadSummary\(\)\n\s+return undefined\n\s+\}, \[tab, loadSummary\]\)/)
-  // Le tick suit le périmètre de la vue ouverte : le Dashboard relit son
-  // résumé, Done relit le clos, les vues tracker lisent l'ouvert, et Settings
-  // n'en relit aucune.
-  assert.match(SOURCE, /if \(tab === 'dashboard'\) loadSummary\(\)\n\s+else if \(tab === 'done'\) loadDone\(\{ silent: true, refresh: true \}\)\n\s+else if \(trackerTab\) load\(\{ silent: true, refresh: true \}\)/)
+  // Le tick suit le périmètre de la vue ouverte : Done relit le clos, les vues
+  // tracker lisent l'ouvert, et Settings n'en relit aucune.
+  assert.match(SOURCE, /if \(tab === 'done'\) loadDone\(\{ silent: true, refresh: true \}\)\n\s+else if \(trackerTab\) load\(\{ silent: true, refresh: true \}\)/)
   assert.match(SOURCE, /loadRepositoryCount\(\)\n\s+\}, REFRESH_MS\)/)
   assert.match(SOURCE, /doneTab \? loadDone\(\{ refresh: true \}\) : load\(\{ refresh: true \}\)/)
-  // Deux lectures savent forcer — la liste ouverte et le résumé du Dashboard ;
-  // aucune ne part sans que la fonction ait reçu `refresh`.
-  assert.equal((SOURCE.match(/\?refresh=1/g) ?? []).length, 2)
+  // Une seule lecture sait forcer — la liste ouverte ; elle ne part pas sans
+  // que la fonction ait reçu `refresh`.
+  assert.equal((SOURCE.match(/\?refresh=1/g) ?? []).length, 1)
 })
 
 test('un refresh garde la vue montée : le châssis et le loader, jamais un écran vide', () => {
@@ -2065,13 +1978,12 @@ test('un refresh garde la vue montée : le châssis et le loader, jamais un écr
   assert.equal(findAll(button, 'svg')[0].props['aria-hidden'], 'true')
 })
 
-test('le montage initial ouvre sur le dashboard, en chargement, et le polling reste silencieux', () => {
+test('le montage initial ouvre sur Missions, en chargement, et le polling reste silencieux', () => {
   const { api, ctx, registered } = charger()
   api.apply(ctx)
   const flat = JSON.stringify(registered.main({}))
-  // Sans session, le panneau atterrit sur le dashboard : c'est lui qui porte le
-  // chargement, pas le loader de la liste.
-  assert.match(flat, /"type":"DashboardView"/)
+  // Sans session, le panneau atterrit sur la liste Missions, en chargement.
+  assert.match(flat, /"type":"MissionsView"/)
   assert.match(flat, /"loading":true/)
   assert.doesNotMatch(flat, /"type":"PanelLoader"/)
   // Seul un chargement non silencieux lève l'état de chargement : le timer de
@@ -2080,26 +1992,8 @@ test('le montage initial ouvre sur le dashboard, en chargement, et le polling re
   assert.match(SOURCE, /load\(\{ silent: true, refresh: true \}\)/)
   assert.doesNotMatch(SOURCE, /missions-btn-spinner/)
 })
-
-test('le loader et le bouton de la liste ne débordent pas sur le Dashboard', () => {
-  // Un refresh lancé depuis Missions ne doit pas remplacer le Dashboard par le
-  // loader si l'on change d'onglet pendant la requête : le Dashboard est hors
-  // périmètre, garde ses lignes et ne porte aucune commande de la liste.
-  const view = { loading: true, missions: [MISSION], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
-  const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, view, 'dashboard'])
-  api.apply(ctx)
-
-  const panel = registered.main({})
-  assert.equal(findAll(panel, 'MissionsView').length, 0)
-  const dashboard = findAll(panel, 'DashboardView')[0]
-  assert.ok(dashboard)
-  const tree = renderTree({ ...dashboard, props: { ...dashboard.props } })
-  assert.equal(findAll(tree, 'PanelLoader').length, 0)
-  assert.doesNotMatch(JSON.stringify(panel), /"title":"Refresh"/)
-})
-
 test('aucune commande ne reste dans l’en-tête : le sélecteur de thème est seul', () => {
-  const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions'])
+  const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'])
   api.apply(ctx)
   const panel = registered.main({})
 
@@ -2277,8 +2171,8 @@ test('le sceau se tamponne des deux côtés, sauf en mouvement réduit', () => {
 const PANEL_ERROR = { project: 'panel', message: 'tracker unreachable' }
 
 test('le bandeau d’erreurs suit la lecture, pas l’onglet', () => {
-  // Dashboard et Missions lisent le même tracker : le bandeau les couvre tous
-  // les deux. Workflows lit ses propres fichiers : il n'en porte pas.
+  // Missions lit le tracker : le bandeau la couvre. Workflows lit ses propres
+  // fichiers : il n'en porte pas.
   const view = { loading: false, missions: [], errors: [PANEL_ERROR], workspaceId: 'w', workspaceRoot: '/w' }
   const mount = (tab) => {
     const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, view, tab])
@@ -2286,7 +2180,7 @@ test('le bandeau d’erreurs suit la lecture, pas l’onglet', () => {
     return registered.main({})
   }
 
-  for (const tab of ['dashboard', 'missions']) {
+  for (const tab of ['missions']) {
     const panel = mount(tab)
     const banner = findAll(panel, 'div').filter((node) => node.props.className === 'missions-errors')
     assert.equal(banner.length, 1, `bandeau attendu sur ${tab}`)
@@ -2309,17 +2203,6 @@ test('le bandeau d’erreurs suit la lecture, pas l’onglet', () => {
 
 test('une lecture en échec ne se déguise pas en file vide', () => {
   const view = { loading: false, missions: [], errors: [PANEL_ERROR], workspaceId: 'w', workspaceRoot: '/w' }
-
-  // Dashboard : le message d'accueil serait un mensonge, le digest se tait et
-  // le bandeau du panneau dit ce qui a échoué.
-  const dash = (() => {
-    const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, view, 'dashboard'])
-    api.apply(ctx)
-    const node = findAll(registered.main({}), 'DashboardView')[0]
-    return renderTree({ ...node, props: { ...node.props } })
-  })()
-  assert.doesNotMatch(textOf(dash), /No mission is assigned to you yet\./)
-  assert.equal(findAll(dash, 'PanelLoader').length, 0)
 
   // Missions : la barre reste, le corps se tait (le bandeau parle) et l'icône
   // est retirée — ce serait une seconde commande pour le même geste.
@@ -2353,7 +2236,6 @@ test('l’icône de rafraîchissement est servie par les deux thèmes', () => {
 
 test('la source d’un onglet est déclarée dans TABS, pas recopiée', () => {
   // L'ajout d'un onglet (MIS-116) ne doit pas obliger à réécrire les conditions.
-  assert.match(SOURCE, /\{ id: 'dashboard', label: 'Dashboard', source: 'tracker' \},/)
   assert.match(SOURCE, /\{ id: 'missions', label: 'Missions', source: 'tracker', badge: 'missions' \},/)
   // Done porte le compte des closes déclarées : son badge est nommé, lui aussi.
   assert.match(SOURCE, /\{ id: 'done', label: 'Done', source: 'tracker', badge: 'done' \},/)
@@ -2380,7 +2262,7 @@ test('la source d’un onglet est déclarée dans TABS, pas recopiée', () => {
 })
 
 /**
- * Le jeu de données du dashboard, à dates fixes : sans elles, un âge dépendrait
+ * Le jeu de données de la liste, à dates fixes : sans elles, un âge dépendrait
  * du jour où la suite tourne.
  */
 const DASH_NOW = Date.parse('2026-11-11T12:00:00Z')
@@ -2406,7 +2288,7 @@ const DASH_MISSIONS = [
   { key: 'MIS-10', title: 'story bloquée', state: 'ready', type: 'story', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-09-20T12:00:00Z', blocked: true, blockedByLabel: false, blockers: [{ key: 'MIS-77', title: 'Contrat', state: 'ready', url: null }] },
 ]
 
-function dashboardView(missions, loading = false) {
+function openView(missions, loading = false) {
   return {
     loading,
     count: missions.filter((mission) => mission.state !== 'done').length,
@@ -2511,20 +2393,34 @@ function workflowPanelStates(draft, patch = {}) {
   return workflowStateValues(draft, patch)
 }
 
-test('sans onglet retenu, le panneau ouvre sur le dashboard', () => {
-  const tree = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession())
+test('sans onglet retenu, le panneau ouvre sur Missions', () => {
+  const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
 
-  assert.equal(findAll(tree, 'DashboardView').length, 1, 'le panneau doit atterrir sur le dashboard')
-  assert.equal(findAll(tree, 'MissionsView').length, 0)
+  assert.equal(findAll(tree, 'MissionsView').length, 1, 'le panneau doit atterrir sur Missions')
+  // La barre n’offre plus que les cinq vues conservées, Missions sélectionnée.
+  const tabs = findAll(tree, 'button').filter((node) => node.props.role === 'tab')
+  assert.equal(tabs.length, 5)
+  assert.match(textOf(tabs[0]), /^Missions/)
+  assert.equal(tabs[0].props['aria-selected'], 'true')
+})
+
+test('une session rangée sur la vue retirée retombe sur la liste Missions', () => {
+  // Given une session dont le stockage porte encore l’ancien onglet.
+  const session = memorySession({ 'missions.tab': 'dash' + 'board' })
+
+  // When le panneau lit la vue au montage.
+  const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], session)
+
+  // Then il monte la liste Missions, jamais une vue absente.
+  assert.equal(findAll(tree, 'MissionsView').length, 1)
 })
 
 test("l'onglet rangé par la session est rouvert au montage", () => {
   // « missions.tab » vient de `TAB_KEY` : la clé est le contrat, pas un détail.
   const session = memorySession({ 'missions.tab': 'missions' })
-  const tree = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+  const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], session)
 
   assert.equal(findAll(tree, 'MissionsView').length, 1, 'le panneau doit rouvrir sur la liste')
-  assert.equal(findAll(tree, 'DashboardView').length, 0)
 })
 
 /** L'effet qui range la vue dans la session, retrouvé par ce qu'il appelle. */
@@ -2536,20 +2432,20 @@ function tabEffect(effects) {
 
 test("le panneau range l'onglet ouvert dans la session", () => {
   const session = memorySession()
-  const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions'], session)
+  const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'done'], session)
   api.apply(ctx)
   registered.main({})
 
-  // L'onglet vaut « missions » : l'effet doit l'écrire, pas le laisser filer.
+  // L'onglet vaut « done » : l'effet doit l'écrire, pas le laisser filer.
   tabEffect(effects).fn()
-  assert.equal(session.entries.get('missions.tab'), 'missions')
+  assert.equal(session.entries.get('missions.tab'), 'done')
   // L'effet de l'onglet n'écrit que sa clé : la barre garde la sienne.
   assert.equal(session.entries.has('missions.filters'), false)
 })
 
-test("revenir sur le dashboard retire la clé de l'onglet", () => {
-  const session = memorySession({ 'missions.tab': 'missions' })
-  const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], session)
+test("revenir sur Missions retire la clé de l'onglet", () => {
+  const session = memorySession({ 'missions.tab': 'done' })
+  const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'], session)
   api.apply(ctx)
   registered.main({})
 
@@ -2557,497 +2453,15 @@ test("revenir sur le dashboard retire la clé de l'onglet", () => {
   assert.equal(session.entries.has('missions.tab'), false, 'le repos ne laisse pas de clé derrière lui')
 })
 
-test("un onglet rangé qui n'existe plus retombe sur le dashboard", () => {
-  const tree = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'epics' }))
+test("un onglet rangé qui n'existe plus retombe sur Missions", () => {
+  const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'epics' }))
 
-  assert.equal(findAll(tree, 'DashboardView').length, 1)
-})
-
-/** The five segment buttons of the queue, in display order. */
-function segmentsOf(tree) {
-  return findAll(tree, 'button').filter((node) => node.props.className === 'missions-segment')
-}
-
-/** The queue's rows, pinned group and segment alike. */
-function queueRows(tree) {
-  return findAll(tree, 'li').filter((node) => node.props.className === 'missions-queue-item')
-}
-
-/** The keys of the queue's rows, in document order. */
-function queueKeys(tree) {
-  return queueRows(tree).map((row) => textOf(findAll(row, 'span').find((span) => span.props.className === 'missions-rowkey')))
-}
-
-/** The name of each segment with the count it carries. */
-function segmentNames(tree) {
-  return segmentsOf(tree).map((node) => textOf(node))
-}
-
-test('should render one queue, five labeled counts, and the pinned group first', () => {
-  // Given the dashboard missions, one of them pinned and carrying an epic.
-  const missions = DASH_MISSIONS.map((mission) => (mission.key === 'MIS-4' ? { ...mission, pinned: true } : mission))
-
-  // When the queue renders.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW })
-
-  // Then one file, five segments with their counts, and no digest card left.
-  assert.deepEqual(segmentNames(tree), ['Needs you3', 'In flight2', 'Bugs2', 'High-priority3', 'All open9'])
-  assert.equal(findAll(tree, 'button').filter((button) => textOf(button).includes('View all')).length, 0)
-  assert.equal(findAll(tree, 'article').length, 0, 'la file n’est plus une grille de cartes')
-
-  // And the pinned row sits above the file, once, out of its segment.
-  const groups = findAll(tree, 'div').filter((node) => node.props.className === 'missions-queue-group')
-  assert.equal(groups.length, 1)
-  assert.match(textOf(groups[0]), /^Pinned1/)
-  assert.deepEqual(queueKeys(groups[0]), ['MIS-4'])
-  assert.deepEqual(queueKeys(tree), ['MIS-4', 'MIS-1', 'MIS-2', 'MIS-5'])
-  assert.equal(queueKeys(tree).filter((key) => key === 'MIS-4').length, 1, 'une ligne épinglée ne se double pas')
-})
-
-test('should show every row of a segment, without the ten-row cap', () => {
-  // Given fourteen bugs waiting on a decision.
-  const missions = Array.from({ length: 14 }, (_, index) => ({
-    key: `Q-${index}`,
-    title: `file ${index}`,
-    state: 'ready',
-    type: 'bug',
-    priority: 'normal',
-    project: 'missions',
-    projectName: 'Missions',
-    updatedAt: new Date(Date.UTC(2026, 10, 1) + index * 3600000).toISOString(),
-  }))
-
-  // When the Bugs segment is shown.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], {
-    now: DASH_NOW,
-    segment: 'bugs',
-  })
-
-  // Then the file renders all fourteen, with no cap and no link out.
-  assert.equal(queueRows(tree).length, 14)
-  assert.equal(segmentsOf(tree).find((node) => textOf(node) === 'Bugs14').props['aria-pressed'], 'true')
-  assert.doesNotMatch(textOf(tree), /View all/)
-})
-
-test('should filter the queue on one epic and keep the counts of the filtered file', () => {
-  // Given two epics and a mission without one.
-  const missions = [
-    { key: 'MIS-1', title: 'queue', state: 'ready', epic: 'Dashboard v1', project: 'missions', updatedAt: '2026-11-01T00:00:00Z' },
-    { key: 'MIS-2', title: 'autre', state: 'ready', epic: 'Missions v1', project: 'missions', updatedAt: '2026-11-02T00:00:00Z' },
-    { key: 'MIS-3', title: 'sans épic', state: 'in-progress', project: 'missions', updatedAt: '2026-11-03T00:00:00Z' },
-  ]
-
-  // When the epic filter is set.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW, epic: 'Dashboard v1' })
-
-  // Then only the filtered mission is counted and listed.
-  assert.deepEqual(segmentNames(tree), ['Needs you1', 'In flight0', 'Bugs0', 'High-priority0', 'All open1'])
-  assert.deepEqual(queueKeys(tree), ['MIS-1'])
-  const select = findAll(tree, 'select').find((node) => node.props['aria-label'] === 'Filter by epic')
-  assert.equal(select.props.value, 'Dashboard v1')
-  assert.deepEqual(findAll(select, 'option').map(textOf), ['All epics', 'Dashboard v1', 'Missions v1'])
-})
-
-test('should open the mission in the dashboard drawer, start its session and pin it from the row', () => {
-  // Given spies for the row's three gestures.
-  const opened = []
-  const sessions = []
-  const pins = []
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], {
-    now: DASH_NOW,
-    onOpen: (mission) => opened.push(mission.key),
-    onSession: (mission) => sessions.push(mission.key),
-    onPin: (mission) => pins.push(mission.key),
-  })
-
-  // When the row is opened, then its session and its pin are clicked.
-  const row = queueRows(tree)[0]
-  findAll(row, 'button').find((button) => button.props.className === 'missions-queue-open').props.onClick()
-  findAll(row, 'button').find((button) => textOf(button) === 'Start session').props.onClick()
-  findAll(row, 'button').find((button) => textOf(button) === 'Pin').props.onClick()
-
-  // Then each gesture names its own mission, and the row itself never opens a session.
-  assert.deepEqual(opened, ['MIS-1'])
-  assert.deepEqual(sessions, ['MIS-1'])
-  assert.deepEqual(pins, ['MIS-1'])
-  assert.equal(textOf(findAll(row, 'button').find((button) => textOf(button) === 'Start session')), 'Start session')
-})
-
-test('should block only the row session of a mission without a declared branch', () => {
-  // Given an undeclared mission.
-  const mission = { ...DASH_MISSIONS[0], branch: null, base: null }
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView([mission]), 'dashboard'], { now: DASH_NOW })
-
-  // Then its session is disarmed and says why, while its pin stays live.
-  const row = queueRows(tree)[0]
-  const session = findAll(row, 'button').find((button) => textOf(button) === 'Start session')
-  assert.equal(session.props.disabled, true)
-  assert.match(session.props.title, /branch is not declared/)
-  const pin = findAll(row, 'button').find((button) => textOf(button) === 'Pin')
-  assert.equal(pin.props.disabled, false)
-})
-
-test('should open a dashboard row in the dashboard drawer, without switching tab', () => {
-  // Given the panel mounted on the dashboard, no mission selected.
-  const { api, ctx, registered, setters } = charger(
-    undefined,
-    [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard', '', EMPTY_BAR.filters, null],
-  )
-  api.apply(ctx)
-  const view = findAll(registered.main({}), 'DashboardView')[0]
-  const tree = renderTree(view)
-
-  // When a row is clicked.
-  const row = queueRows(tree)[0]
-  findAll(row, 'button').find((button) => button.props.className === 'missions-queue-open').props.onClick()
-
-  // Then the mission is selected and the tab is left where it was.
-  assert.ok(setters.some((next) => next && next.key === 'MIS-1'), 'la ligne ouvre la fiche')
-  assert.equal(setters.includes('missions'), false, 'le Dashboard ne bascule pas sur Missions')
-})
-
-test('should mount the mission drawer on the dashboard with the door to Missions', () => {
-  // Given a mission selected under the dashboard.
-  const { api, ctx, registered, setters } = charger(
-    undefined,
-    [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard', '', EMPTY_BAR.filters, MISSION],
-  )
-  api.apply(ctx)
-  const drawer = findAll(registered.main({}), 'MissionDrawer')[0]
-  assert.ok(drawer, 'le Dashboard monte le volet de la mission choisie')
-  const tree = renderTree(drawer)
-
-  // Then the drawer names the mission and offers one door to its tab.
-  assert.equal(drawer.props.origin, 'dashboard')
-  const door = findAll(tree, 'button').find((button) => textOf(button) === 'Open full mission')
-  assert.ok(door, 'le volet porte « Open full mission »')
-  door.props.onClick()
-  assert.ok(setters.includes('missions'), 'la porte ouvre l’onglet Missions')
-})
-
-test('should count the row session with the dashboard source', async () => {
-  const spy = espionUsage()
-  try {
-    const { api, ctx, registered } = charger(
-      undefined,
-      [EMPTY_BAR, dashboardView([{ ...MISSION, state: 'ready' }]), 'dashboard'],
-      memorySession(),
-    )
-    api.apply(ctx)
-    const dash = renderTree(findAll(registered.main({ services: { getService: () => null } }), 'DashboardView')[0])
-    const session = findAll(dash, 'button').find((node) => textOf(node) === 'Start session')
-    await session.props.onClick()
-    spy.geste('mission.session', 'bar:dashboard')
-  } finally {
-    spy.restore()
-  }
-})
-
-test('should clear the dashboard note before the next gesture', async () => {
-  const vrai = globalThis.fetch
-  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ missions: [], errors: [], repositories: [] }) })
-  try {
-    const services = { getService: () => ({ startSession: () => { throw new Error('workspace/not-found') } }) }
-    const { api, ctx, registered, setters } = charger(
-      undefined,
-      [EMPTY_BAR, dashboardView([{ ...MISSION, state: 'ready' }]), 'dashboard'],
-      memorySession(),
-    )
-    api.apply(ctx)
-    const dash = renderTree(findAll(registered.main({ services }), 'DashboardView')[0])
-    await findAll(dash, 'button').find((node) => textOf(node) === 'Start session').props.onClick()
-    const failure = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
-    assert.equal(failure.error, true)
-
-    // A refresh clears the note instead of leaving the old failure on screen.
-    findAll(dash, 'button').find((node) => textOf(node) === 'Refresh').props.onClick()
-    const after = setters.slice(setters.indexOf(failure) + 1)
-    assert.ok(after.includes(null), 'la note tombe au rafraîchissement')
-  } finally {
-    globalThis.fetch = vrai
-  }
-})
-
-test('should keep the dashboard drawer under the queue below 960 px', () => {
-  // The panel is not always as wide as the window: the switch is a container
-  // query on the panel itself, not a viewport media query.
-  assert.match(SOURCE, /@container \(max-width: 960px\) \{\n  \.missions-content\[data-view="dashboard"\] \{ flex-direction: column; \}/)
-  assert.match(SOURCE, /\.missions-content\[data-view="dashboard"\] \.missions-drawer \{ width: 100%; max-width: none; max-height: 55%;/)
-  assert.match(regle('.missions-panel'), /container-type: inline-size/)
-  assert.match(regle('.missions-panel'), /contain: layout/)
-  assert.match(SOURCE, /@container \(max-width: 860px\) \{\n  \.missions-queue-open \{ grid-template-columns: 6px 54px minmax\(0, 1fr\) 42px; \}/)
-  // The confirmation is fixed: it must cover the drawer even when the fiche scrolls.
-  assert.match(regle('.missions-confirm'), /position: fixed/)
-})
-
-test('should count all open missions in the header, blocked and ready to ship included', () => {
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], { now: DASH_NOW })
-  const scope = findAll(tree, 'span').find((span) => span.props.className === 'missions-sect-scope')
-  assert.equal(textOf(scope), '3 need you · 9 open · 2 projects')
-  // Neither blocked mission takes a queue row, but both count as open.
-  assert.deepEqual(queueKeys(tree).filter((key) => key === 'MIS-9' || key === 'MIS-10'), [])
-})
-
-test('should keep a done mission out of every segment', () => {
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], {
-    now: DASH_NOW,
-    segment: 'open',
-  })
-  assert.equal(queueKeys(tree).includes('MIS-6'), false)
-  assert.equal(queueKeys(tree).length, 9)
-})
-
-test('should say a segment is empty without inventing a row', () => {
-  const missions = DASH_MISSIONS.filter((mission) => mission.state !== 'in-progress')
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW, segment: 'flight' })
-
-  assert.equal(queueRows(tree).length, 0)
-  assert.match(textOf(tree), /Nothing is in progress\./)
-})
-
-/** Le digeste du scan tel que la route le rend : trois lignes à problèmes. */
-const DASH_SUMMARY = {
-  root: '/Users/moi/projects',
-  count: 5,
-  durationMs: 1904,
-  scannedAt: '2026-11-11T09:00:00Z',
-  errors: [],
-  repositories: [
-    { name: 'missions', kind: 'clone', branch: 'feat/mis-192', upstream: 'origin/main', ahead: 3, behind: 0, dirty: 0, error: null, lastCommit: { sha: 'a1b2c3d', date: '2026-11-11T08:00:00Z', subject: 'MIS-191' }, main: null },
-    { name: 'missions-mis-192', kind: 'worktree', branch: 'feat/mis-192', upstream: 'origin/main', ahead: 3, behind: 0, dirty: 0, error: null, lastCommit: { sha: 'a1b2c3d', date: '2026-11-11T08:00:00Z', subject: 'MIS-191' }, main: { name: 'missions', path: '/Users/moi/projects/missions' } },
-    { name: 'missions-mis-100', kind: 'worktree', branch: 'feat/mis-100', upstream: null, ahead: 0, behind: 0, dirty: 2, error: null, lastCommit: { sha: 'd4e5f6a', date: '2026-10-01T09:00:00Z', subject: 'MIS-100' }, main: { name: 'missions', path: '/Users/moi/projects/missions' } },
-    { name: 'retard', kind: 'clone', branch: 'main', upstream: 'origin/main', ahead: 0, behind: 2, dirty: 0, error: null, lastCommit: { sha: 'c3d4e5f', date: '2026-11-11T06:00:00Z', subject: 'main' }, main: null },
-    { name: 'casse', kind: 'clone', branch: null, upstream: null, ahead: 0, behind: 0, dirty: 0, error: 'not a git repository', lastCommit: null, main: null },
-  ],
-}
-
-/** Le dashboard monté avec le digeste du scan. */
-function renderDigest(props = {}) {
-  const missions = DASH_MISSIONS.map((mission) => (
-    mission.key === 'MIS-1' ? { ...mission, branch: 'feat/mis-192' } : mission
-  ))
-  const { tree, setters } = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], {
-    now: DASH_NOW,
-    summary: DASH_SUMMARY,
-    ...props,
-  })
-  const section = (title) => findAll(tree, 'section').find((node) => {
-    const head = findAll(node, 'h2')[0]
-    return head !== undefined && textOf(head) === title
-  })
-  return { tree, setters, section, missions }
-}
-
-test('should keep the repository digest beside the queue, with its two cards', () => {
-  const { tree, section } = renderDigest()
-
-  // The dashboard has two sections; the missions one is a queue, not a grid.
-  const sections = findAll(tree, 'section')
-  assert.deepEqual(sections.map((node) => textOf(findAll(node, 'h2')[0])), ['Missions', 'Repositories'])
-  assert.equal(findAll(tree, 'article').length, 2, 'deux cartes pour Repositories seulement')
-  assert.deepEqual(
-    findAll(section('Repositories'), 'article').map((card) => textOf(findAll(card, 'h3')[0])),
-    ['Branches to push', 'Checkouts to fix'],
-  )
-
-  // The queue keeps its five segments and the repository section its scope.
-  assert.deepEqual(segmentNames(section('Missions')), ['Needs you3', 'In flight2', 'Bugs2', 'High-priority3', 'All open9'])
-  const scope = (title) => textOf(findAll(findAll(section(title), 'header')[0], 'span').find((span) => span.props.className === 'missions-sect-scope'))
-  assert.equal(scope('Repositories'), '5 repositories · 3 to fix')
-  const links = findAll(tree, 'button').filter((button) => button.props.className === 'missions-sect-link').map(textOf)
-  assert.deepEqual(links, ['Open Repositories→'], 'le Missions porte ses boutons nommés, pas un lien de carte')
-  const dashboardButtons = findAll(section('Missions'), 'button').filter((button) => button.props.className === 'missions-btn').map(textOf)
-  assert.deepEqual(dashboardButtons, ['Refresh', 'Open Missions'])
-})
-
-test('les branches à pousser portent leur avance, et leur clic ouvre le dépôt', () => {
-  const ouverts = []
-  const { section, tree } = renderDigest({ onOpenRepository: (repository) => ouverts.push(repository) })
-  const card = findAll(section('Repositories'), 'article').find((node) => textOf(findAll(node, 'h3')[0]) === 'Branches to push')
-  const rows = findAll(card, 'button').filter((button) => button.props['data-reason'] !== undefined)
-
-  // Une seule ligne pour la branche tenue par le clone et le worktree, et
-  // c'est le worktree qui la porte. La close n'en est pas, la mission sans
-  // branche non plus.
-  assert.equal(rows.length, 1)
-  assert.deepEqual(findAll(card, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf), ['MIS-1'])
-  assert.deepEqual(findAll(card, 'span').filter((span) => span.props.className === 'missions-rowwhy').map(textOf), ['+3 commits'])
-  assert.match(textOf(findAll(card, 'div').find((node) => node.props.className === 'missions-card-foot')), /0 never pushed · 3 commits ahead · scanned 3 h ago/)
-
-  rows[0].props.onClick()
-  assert.equal(ouverts.length, 1)
-  assert.equal(ouverts[0].name, 'missions-mis-192')
-
-  // La sortie de section ouvre l'onglet Repositories, comme les cartes ouvrent
-  // la liste : le digeste route par le panneau.
-  const sortie = findAll(tree, 'button').find((button) => textOf(button) === 'Open Repositories→')
-  sortie.props.onClick()
-  assert.ok(findAll(tree, 'section').length === 2)
-})
-
-test('les dépôts à réparer disent leur raison la plus grave et l’âge du dernier commit', () => {
-  const { section } = renderDigest()
-  const card = findAll(section('Repositories'), 'article').find((node) => textOf(findAll(node, 'h3')[0]) === 'Checkouts to fix')
-  const rows = findAll(card, 'button').filter((button) => button.props['data-reason'] !== undefined)
-
-  // Une raison par ligne, de la plus grave à la moins grave, puis par nom.
-  assert.deepEqual(rows.map((row) => row.props['data-reason']), ['error', 'behind', 'dirty'])
-  assert.deepEqual(findAll(card, 'span').filter((span) => span.props.className === 'missions-rowwhy').map(textOf), ['unreadable', '2 behind', '2 dirty'])
-  assert.deepEqual(findAll(card, 'span').filter((span) => span.props.className === 'missions-rowkey').map(textOf), ['casse', 'retard', 'missions-mis-100'])
-  // L'âge du dernier commit : rien à lire pour l'entrée illisible, six heures
-  // pour le retard, et un dépôt qui dort depuis plus d'un mois est marqué.
-  const ages = findAll(card, 'span').filter((span) => span.props.className === 'missions-rowage')
-  assert.deepEqual(ages.map(textOf), ['', '6 h', '41 d'])
-  assert.equal(ages[2].props['data-quiet'], 'true')
-  assert.match(textOf(findAll(card, 'div').find((node) => node.props.className === 'missions-card-foot')), /1 cold clone · scanned 3 h ago/)
-})
-
-test('un scan en échec garde la section, nomme l’échec et propose Retry', () => {
-  const essais = []
-  const { tree, section } = renderDigest({ summary: null, summaryError: 'permission denied', onRetrySummary: () => essais.push('retry') })
-
-  // Aucune ligne n'a jamais été lue : les cartes ne prétendent pas un zéro.
-  const alert = findAll(section('Repositories'), 'div').find((node) => node.props.className === 'missions-sect-error')
-  assert.ok(alert, 'la section nomme l’échec')
-  assert.equal(alert.props.role, 'alert')
-  assert.match(textOf(alert), /The repository scan failed: permission denied/)
-  const retry = findAll(alert, 'button').find((button) => button.props.className === 'missions-retry')
-  assert.equal(textOf(retry), 'Retry')
-  retry.props.onClick()
-  assert.deepEqual(essais, ['retry'])
-
-  const metas = findAll(section('Repositories'), 'span').filter((span) => span.props.className === 'missions-card-meta').map(textOf)
-  assert.deepEqual(metas, ['—', '—'], 'un scan absent ne se lit pas comme zéro')
-  // Les autres sections restent visibles : l'échec est local.
-  assert.ok(section('Missions'))
-  assert.equal(findAll(tree, 'article').length, 2, 'les deux cartes Repositories restent seules')
-})
-
-test('un échec chaud garde les lignes du scan précédent', () => {
-  const { section } = renderDigest({ summaryError: 'offline' })
-  const card = findAll(section('Repositories'), 'article').find((node) => textOf(findAll(node, 'h3')[0]) === 'Checkouts to fix')
-  // La section nomme l'échec et garde ses trois lignes : un zéro serait un
-  // mensonge, une liste effacée aussi.
-  assert.deepEqual(findAll(card, 'button').filter((button) => button.props['data-reason'] !== undefined).map((button) => button.props['data-reason']), ['error', 'behind', 'dirty'])
-  assert.equal(findAll(section('Repositories'), 'div').filter((node) => node.props.className === 'missions-sect-error').length, 1)
-})
-
-test('le résumé se lit à l’ouverture du Dashboard et à son tick, jamais ailleurs', async () => {
-  const appels = []
-  const vraiFetch = globalThis.fetch
-  const vraiSetInterval = globalThis.setInterval
-  const vraiDocument = globalThis.document
-  let tick = null
-  globalThis.setInterval = (fn) => { tick = fn; return 0 }
-  // Le panneau injecte sa feuille de style au montage : le faux document sert
-  // aussi ce geste-là, pas seulement le drapeau du tick.
-  globalThis.document = {
-    hidden: false,
-    createElement: () => ({ dataset: {}, textContent: '', remove: () => {} }),
-    head: { append: () => {} },
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }
-  globalThis.fetch = async (url) => {
-    const cible = String(url)
-    appels.push(cible)
-    if (cible === 'missions/api/repositories/summary') return { ok: true, json: async () => DASH_SUMMARY }
-    return { ok: true, json: async () => ({ missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' }) }
-  }
-  try {
-    // Onglet Missions : l'ouverture du Dashboard ne paie rien.
-    const ferme = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'missions' }))
-    ferme.api.apply(ferme.ctx)
-    ferme.registered.main({})
-    const ouverture = ferme.effects.find((effect) => String(effect.fn).includes("if (tab !== 'dashboard')"))
-    assert.ok(ouverture, 'le Dashboard a son effet d’ouverture')
-    assert.equal(ouverture.deps[0], 'missions')
-    ouverture.fn()
-    await new Promise((done) => setTimeout(done, 0))
-    assert.deepEqual(appels, [], 'aucun autre onglet ne paie le résumé')
-
-    // Onglet Dashboard : le résumé, sans forcer.
-    appels.length = 0
-    const ouvert = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'dashboard' }))
-    ouvert.api.apply(ouvert.ctx)
-    ouvert.registered.main({})
-    const effet = ouvert.effects.find((effect) => String(effect.fn).includes("if (tab !== 'dashboard')"))
-    assert.equal(effet.deps[0], 'dashboard')
-    await effet.fn()
-    assert.deepEqual(appels, ['missions/api/repositories/summary'], 'le résumé, une fois')
-    assert.equal(appels.some((url) => url.includes('refresh=1')), false, 'l’ouverture ne force pas')
-
-    // Le tick : page cachée, rien ne part ; page visible, le résumé se relit
-    // sans forcer, et le compte toujours.
-    appels.length = 0
-    for (const effect of ouvert.effects) effect.fn()
-    await new Promise((done) => setTimeout(done, 0))
-    appels.length = 0
-    globalThis.document.hidden = true
-    tick()
-    await new Promise((done) => setTimeout(done, 0))
-    assert.deepEqual(appels, [], 'une page cachée ne relit rien')
-    globalThis.document.hidden = false
-    tick()
-    await new Promise((done) => setTimeout(done, 0))
-    assert.deepEqual(appels, ['missions/api/repositories/summary', 'missions/api/repositories/count'], 'le tick relit le résumé et le compte')
-  } finally {
-    globalThis.fetch = vraiFetch
-    globalThis.setInterval = vraiSetInterval
-    if (vraiDocument === undefined) delete globalThis.document
-    else globalThis.document = vraiDocument
-  }
-})
-
-test('un résumé en échec nomme l’échec au panneau, et le Retry force le scan', async () => {
-  const appels = []
-  const vraiFetch = globalThis.fetch
-  globalThis.fetch = async (url) => {
-    appels.push(String(url))
-    return { ok: false, status: 500, json: async () => ({ error: '/Users/moi/projects: permission denied' }) }
-  }
-  const panneau = [
-    EMPTY_BAR,
-    dashboardView(DASH_MISSIONS),
-    'dashboard',
-    '',
-    { ...EMPTY_BAR.filters },
-    null,
-    'default',
-    null,
-    EMPTY_BAR,
-    { loading: false, missions: [], errors: [], workspaceId: null, workspaceRoot: null, count: null },
-    '',
-    { ...EMPTY_BAR.filters, state: ['done'] },
-    null,
-    'usage',
-    // Le résumé tel qu'une tentative ratée l'a laissé : la ligne d'échec est là.
-    { loading: false, data: null, error: '/Users/moi/projects: permission denied' },
-  ]
-  try {
-    const { api, ctx, registered } = charger(undefined, [...panneau], memorySession())
-    api.apply(ctx)
-    const view = findAll(registered.main({}), 'DashboardView')[0]
-    assert.ok(view, 'l’onglet Dashboard est ouvert')
-    const tree = renderTree(view)
-    const alert = findAll(tree, 'div').find((node) => node.props.className === 'missions-sect-error')
-    assert.ok(alert, 'le panneau reçoit l’échec du résumé')
-    assert.match(textOf(alert), /The repository scan failed: \/Users\/moi\/projects: permission denied/)
-
-    const retry = findAll(alert, 'button').find((button) => button.props.className === 'missions-retry')
-    await retry.props.onClick()
-    // Le seul geste du résumé qui force : le Retry paie un nouveau scan. Le
-    // geste est compté au passage, comme tous ceux du panneau.
-    assert.equal(appels.at(-1), 'missions/api/repositories/summary?refresh=1')
-    assert.equal(appels.filter((url) => url.includes('repositories/summary')).length, 1)
-  } finally {
-    globalThis.fetch = vraiFetch
-  }
+  assert.equal(findAll(tree, 'MissionsView').length, 1)
 })
 
 test('la priorité prend plusieurs valeurs et la barre les montre', () => {
   const session = memorySession({ 'missions.tab': 'missions' })
-  const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+  const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
   api.apply(ctx)
   const view = findAll(registered.main({}), 'MissionsView')[0]
   assert.ok(view, 'le panneau doit rendre la liste')
@@ -3077,7 +2491,7 @@ test('la priorité prend plusieurs valeurs et la barre les montre', () => {
 })
 test('les chips Type, Epic et Repository prennent plusieurs valeurs et la barre les montre', () => {
   const session = memorySession({ 'missions.tab': 'missions' })
-  const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+  const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
   api.apply(ctx)
   const view = findAll(registered.main({}), 'MissionsView')[0]
   assert.ok(view, 'le panneau doit rendre la liste')
@@ -3122,7 +2536,7 @@ test('un libellé long d’épic garde son texte complet en infobulle dans le me
   const missions = [{ ...DASH_MISSIONS[1], epic: longEpic }]
   const { api, ctx, registered, queue } = charger(
     undefined,
-    [EMPTY_BAR, dashboardView(missions), 'missions', '', EMPTY_BAR.filters],
+    [EMPTY_BAR, openView(missions), 'missions', '', EMPTY_BAR.filters],
     memorySession(),
   )
   api.apply(ctx)
@@ -3148,7 +2562,7 @@ test('le menu Type coche les deux valeurs, en décocher une laisse l’autre', (
       undefined,
       [
         EMPTY_BAR,
-        dashboardView(DASH_MISSIONS),
+        openView(DASH_MISSIONS),
         'missions',
         '',
         { ...EMPTY_BAR.filters, type: ['bug', 'story'] },
@@ -3181,7 +2595,7 @@ test('cocher une valeur avant une autre range la liste dans l’ordre du panneau
       undefined,
       [
         EMPTY_BAR,
-        dashboardView(DASH_MISSIONS),
+        openView(DASH_MISSIONS),
         'missions',
         '',
         { ...EMPTY_BAR.filters, type: ['story'] },
@@ -3211,7 +2625,7 @@ test('décocher la dernière case vide la dimension, sans détail publié', () =
       undefined,
       [
         EMPTY_BAR,
-        dashboardView(DASH_MISSIONS),
+        openView(DASH_MISSIONS),
         'missions',
         '',
         { ...EMPTY_BAR.filters, type: ['bug'] },
@@ -3232,76 +2646,6 @@ test('décocher la dernière case vide la dimension, sans détail publié', () =
   } finally {
     spy.restore()
   }
-})
-
-test('should flag a quiet mission on its queue row', () => {
-  // Given the default queue: MIS-1 waited 9 days, MIS-2 one, MIS-5 six.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], { now: DASH_NOW })
-
-  // When the rows render, only the week-old one carries the quiet mark.
-  const rows = queueRows(tree)
-  const quiet = rows.filter((row) => textOf(findAll(row, 'span').find((span) => span.props.className === 'missions-rowage')).includes('d')
-    && findAll(row, 'span').find((span) => span.props.className === 'missions-rowage').props['data-quiet'] === 'true')
-  const ages = rows.map((row) => findAll(row, 'span').find((span) => span.props.className === 'missions-rowage'))
-  assert.deepEqual(ages.map((span) => span.props['data-quiet']), ['true', 'false', 'false'])
-  assert.deepEqual(ages.map(textOf), ['9 d', '1 d', '6 d'])
-  assert.equal(quiet.length, 1)
-  // The row's accessible name carries the same signal.
-  assert.match(findAll(rows[0], 'button')[0].props['aria-label'], /not updated for a week/)
-})
-
-test('should say what each repository card is for, under its title', () => {
-  // Given the repository digest.
-  const { tree } = renderDigest()
-
-  // Then each card carries its line, just under its header.
-  const subs = findAll(tree, 'p').filter((node) => node.props.className === 'missions-card-sub')
-  assert.deepEqual(subs.map(textOf), [
-    'Open missions whose branch is not on the remote yet.',
-    'Unreadable, behind, or dirty: the gravest reason wins.',
-  ])
-  for (const card of findAll(tree, 'article')) {
-    const line = card.children.findIndex((child) => child?.props?.className === 'missions-card-sub')
-    assert.equal(line, 1, 'la ligne se place entre l’en-tête et le corps')
-    assert.equal(card.children[0].type, 'header')
-  }
-  assert.match(SOURCE, /^\.missions-card-sub \{/m, 'la règle de style est présente')
-})
-
-test('sans mission, le dashboard rend son état vide', () => {
-  // Le premier mount n'a rien à montrer : la section garde son cadre et son
-  // texte, plutôt qu'une grille vide ou une erreur.
-  const { tree } = renderDashboard([EMPTY_BAR, dashboardView([]), 'dashboard'], { now: DASH_NOW })
-
-  assert.equal(findAll(tree, 'article').length, 0)
-  assert.match(textOf(tree), /No mission is assigned to you yet\./)
-  assert.equal(findAll(tree, 'div').filter((div) => div.props.className === 'missions-dash-empty').length, 1)
-})
-
-test('should say what a segment lacks, without inventing a row or a link', () => {
-  // Given one ordinary story: no bug, no high-priority story.
-  const missions = [
-    { key: 'S-1', title: 'story normale', state: 'ready', type: 'story', priority: 'normal', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-01T12:00:00Z' },
-  ]
-  const bugs = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW, segment: 'bugs' }).tree
-  const stories = renderDashboard([EMPTY_BAR, dashboardView(missions), 'dashboard'], { now: DASH_NOW, segment: 'priority' }).tree
-
-  // Then each empty segment says what it lacks, and no row or link pretends otherwise.
-  assert.equal(queueRows(bugs).length, 0)
-  assert.match(textOf(bugs), /No unblocked bug before its release\./)
-  assert.equal(queueRows(stories).length, 0)
-  assert.match(textOf(stories), /No unblocked high-priority story before its release\./)
-  assert.equal(findAll(bugs, 'button').filter((button) => textOf(button).includes('View all')).length, 0)
-})
-
-test('un chargement sans donnée rend le loader, un refresh garde les lignes', () => {
-  const cold = renderDashboard([EMPTY_BAR, dashboardView([], true), 'dashboard'], { now: DASH_NOW })
-  assert.equal(findAll(cold.tree, 'div').filter((div) => div.props.className === 'missions-loader').length, 1)
-
-  // Un refresh lancé depuis un autre onglet ne doit pas vider le dashboard.
-  const warm = renderDashboard([EMPTY_BAR, dashboardView(DASH_MISSIONS, true), 'dashboard'], { now: DASH_NOW })
-  assert.equal(findAll(warm.tree, 'div').filter((div) => div.props.className === 'missions-loader').length, 0)
-  assert.equal(queueRows(warm.tree).length, 3, 'un refresh garde les lignes de la file')
 })
 
 test('chaque volet garde la famille missions-drawer et son titre', () => {
@@ -3328,13 +2672,13 @@ test('chaque volet garde la famille missions-drawer et son titre', () => {
   assert.equal(findAll(arbre, 'MissionDrawer').length, 0)
 })
 
-test('le volet est monté dans les quatre autres onglets, et pas sous Settings', () => {
+test('le volet est monté dans les trois autres onglets, et pas sous Settings', () => {
   // Given chaque onglet du panneau, monté au repos, sans mission choisie.
-  const onglets = ['dashboard', 'missions', 'done', 'repositories']
+  const onglets = ['missions', 'done', 'repositories']
   const vide = { loading: false, missions: [], errors: [], workspaceId: null, workspaceRoot: null, count: null }
   const etats = (onglet) => [
     EMPTY_BAR, vide, onglet, '', { ...EMPTY_BAR.filters }, null, 'default', null,
-    EMPTY_BAR, vide, '', { ...EMPTY_BAR.filters, state: ['done'] }, 0, 'usage', 0, { loading: true, data: null, error: null }, null,
+    EMPTY_BAR, vide, '', { ...EMPTY_BAR.filters, state: ['done'] }, 0, 'usage', 0, null,
   ]
 
   for (const onglet of onglets) {
@@ -3376,7 +2720,7 @@ test('le volet est monté dans les quatre autres onglets, et pas sous Settings',
 
 test('le volet vide garde la classe et l’invitation de Done', () => {
   // Given le panneau monté sur Missions sans sélection.
-  const tree = monter([EMPTY_BAR, dashboardView([]), 'missions'])
+  const tree = monter([EMPTY_BAR, openView([]), 'missions'])
 
   // Then le volet est celui de Done, à la classe et au texte près.
   const volet = findAll(tree, 'aside')[0]
@@ -3392,30 +2736,9 @@ test('le volet vide garde la classe et l’invitation de Done', () => {
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-drawer--empty \{ border-left: 1\.5px dashed var\(--skin-line-strong\); \}/)
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-drawer-hint \{ color: var\(--skin-ink-3\); \}/)
 })
-
-test('le Dashboard monte son digest et un volet vide, jamais une fiche', () => {
-  // Given le panneau monté sur le dashboard, avec des missions ouvertes.
-  const tree = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'])
-
-  // Then le digest est là, et le volet droit reste monté, vide : le Dashboard
-  // pleine largeur de MIS-206 est retourné par MIS-11.
-  assert.equal(findAll(tree, 'DashboardView').length, 1)
-  assert.doesNotMatch(JSON.stringify(tree), /DashboardQueue/)
-  const asides = findAll(tree, 'aside')
-  assert.equal(asides.length, 1, 'un volet vide et un seul')
-  assert.equal(asides[0].props.className, 'missions-drawer missions-drawer--empty')
-  assert.equal(asides[0].props['aria-label'], 'Mission details')
-  assert.equal(textOf(asides[0]), 'Select a mission to see its details and act on it.')
-
-  // Then le volet ne dépend pas des lignes : un Dashboard sans mission garde
-  // le même volet, au lieu de rétrécir à zéro.
-  const vide = monter([EMPTY_BAR, dashboardView([]), 'dashboard'])
-  assert.equal(findAll(vide, 'aside').length, 1)
-})
-
-test('sous le Dashboard, missions-content porte le corps puis son volet vide', () => {
-  // Given le panneau monté sur le dashboard.
-  const tree = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'])
+test('sous Missions, missions-content porte le corps puis son volet vide', () => {
+  // Given le panneau monté sur Missions.
+  const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions'])
 
   // Then missions-content porte deux enfants, le corps puis le volet vide, et
   // le corps garde la largeur restante.
@@ -3437,22 +2760,15 @@ test('sous le Dashboard, missions-content porte le corps puis son volet vide', (
   assert.doesNotMatch(SOURCE, /\.missions-drawer[^{}]*\{[^}]*display: none/)
 })
 
-test('should mount the chosen mission\'s drawer under the Dashboard too', () => {
-  // Given the same mission chosen, under the Dashboard then under Missions.
-  const surDashboard = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard', '', EMPTY_BAR.filters, MISSION])
-  const surMissions = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions', '', EMPTY_BAR.filters, MISSION])
+test('la fiche choisie est montée une fois dans le volet de Missions', () => {
+  // Given une mission choisie sous Missions.
+  const surMissions = monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions', '', EMPTY_BAR.filters, MISSION])
 
-  // Then the Dashboard mounts the fiche in its own drawer, once, with its door.
-  const surDash = findAll(surDashboard, 'MissionDrawer')
-  assert.equal(surDash.length, 1, 'le Dashboard monte la fiche choisie')
-  assert.equal(surDash[0].props.mission.key, MISSION.key)
-  assert.equal(surDash[0].props.origin, 'dashboard')
-  assert.equal(typeof surDash[0].props.onOpenFullMission, 'function')
-  assert.equal(findAll(surDashboard, 'aside').length, 0, 'le volet est un composant, pas encore un aside')
-
-  // Then Missions mounts the same fiche, with no extra door.
+  // Then la fiche est rendue une fois, sans porte supplémentaire, et le corps
+  // garde son volet à côté.
   const fiche = findAll(surMissions, 'MissionDrawer')
   assert.equal(fiche.length, 1, 'la fiche de la mission choisie est rendue une fois')
+  assert.equal(fiche[0].props.mission.key, MISSION.key)
   assert.equal(fiche[0].props.onOpenFullMission, undefined)
   const contenu = findAll(surMissions, 'div').find((node) => node.props.className === 'missions-content')
   const enfants = contenu.children.filter((enfant) => enfant !== null && enfant !== undefined)
@@ -3461,7 +2777,7 @@ test('should mount the chosen mission\'s drawer under the Dashboard too', () => 
   assert.equal(enfants[1].props.mission.key, MISSION.key)
 
   // Then au repos, le volet vide reste : la largeur ne revient pas au corps.
-  const repos = findAll(monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions']), 'div')
+  const repos = findAll(monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions']), 'div')
     .find((node) => node.props.className === 'missions-content')
   const seuls = repos.children.filter((enfant) => enfant !== null && enfant !== undefined)
   assert.equal(seuls.length, 2)
@@ -3472,7 +2788,7 @@ test('should mount the chosen mission\'s drawer under the Dashboard too', () => 
 test('fermer la fiche laisse le volet vide et la largeur au volet', () => {
   // Given le panneau monté sur une mission choisie, dont le volet porte la
   // fermeture que le panneau lui a passée.
-  const panneau = [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions', '', EMPTY_BAR.filters, MISSION]
+  const panneau = [EMPTY_BAR, openView(DASH_MISSIONS), 'missions', '', EMPTY_BAR.filters, MISSION]
   const { api, ctx, registered, queue, resetHooks } = charger(undefined, [...panneau])
   api.apply(ctx)
   const ouvert = registered.main({})
@@ -3655,10 +2971,9 @@ test('la barre est restaurée au montage et réécrite à chaque changement', ()
   assert.doesNotMatch(SOURCE, /localStorage\.(?:get|set)Item\(FILTERS_KEY/)
 })
 
-
 test('la barre ouvre Settings sur la section stockée, et Workflows y monte l’éditeur', () => {
   const session = memorySession({ 'missions.tab': 'workflows' })
-  const tree = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+  const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], session)
 
   // La barre ne porte plus Workflows : un onglet Settings s'ouvre sur sa section.
   assert.equal(findAll(tree, 'SettingsView').length, 1, 'l’onglet Settings porte la vue à deux volets')
@@ -3694,7 +3009,7 @@ test('l’éditeur demande le parcours au serveur et garde l’étape ouverte', 
   }
   try {
     const session = memorySession({ 'missions.tab': 'workflows', 'missions.workflow-step': 'review' })
-    const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+    const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
     api.apply(ctx)
     const tree = registered.main({})
     // Les effets du panneau (dont son rafraîchissement de 60 s) ne sont pas
@@ -3795,7 +3110,7 @@ test('la liste, le volet et le canevas gardent leurs règles de repli', () => {
 test('le losange du choix se dessine, montre les conditions entières et ouvre le geste', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const session = memorySession({ 'missions.tab': 'workflows' })
-  const { api, ctx, registered, queue, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+  const { api, ctx, registered, queue, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
   api.apply(ctx)
   const tree = registered.main({})
   const vue = findAll(tree, 'WorkflowsView')[0]
@@ -3842,7 +3157,7 @@ test('Enregistrer envoie le modèle, et la réponse du serveur remplace le broui
   }
   try {
     const session = memorySession({ 'missions.tab': 'workflows' })
-    const { api, ctx, registered, queue, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+    const { api, ctx, registered, queue, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
     api.apply(ctx)
     const tree = registered.main({})
     queue.push(...workflowPanelStates(review))
@@ -3878,7 +3193,7 @@ test('Annuler rend le brouillon au dernier état lu, sans rien envoyer', async (
   }
   try {
     const session = memorySession({ 'missions.tab': 'workflows' })
-    const { api, ctx, registered, queue, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+    const { api, ctx, registered, queue, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
     api.apply(ctx)
     const tree = registered.main({})
     queue.push(...workflowPanelStates(review))
@@ -3906,7 +3221,7 @@ test('Recharger redemande la liste au serveur', async () => {
   }
   try {
     const session = memorySession({ 'missions.tab': 'workflows' })
-    const { api, ctx, registered, queue } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+    const { api, ctx, registered, queue } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
     api.apply(ctx)
     const tree = registered.main({})
     queue.push(...workflowPanelStates(review))
@@ -3925,7 +3240,7 @@ test('Recharger redemande la liste au serveur', async () => {
 test('la création ne demande que le titre, la description et le type', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const session = memorySession({ 'missions.tab': 'workflows' })
-  const { api, ctx, registered, queue, reset } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+  const { api, ctx, registered, queue, reset } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
   api.apply(ctx)
   const vue = findAll(registered.main({}), 'WorkflowsView')[0]
   queue.push(...workflowPanelStates(review))
@@ -3964,7 +3279,7 @@ test('la création envoie le titre, la description et le type, jamais la clé', 
   }
   try {
     const session = memorySession({ 'missions.tab': 'workflows' })
-    const { api, ctx, registered, queue, reset, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+    const { api, ctx, registered, queue, reset, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
     api.apply(ctx)
     const vue = findAll(registered.main({}), 'WorkflowsView')[0]
     queue.push(...workflowPanelStates(review))
@@ -4028,7 +3343,7 @@ test('la création refuse un titre vide avant tout envoi', async () => {
   }
   try {
     const session = memorySession({ 'missions.tab': 'workflows' })
-    const { api, ctx, registered, queue, setters, reset } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+    const { api, ctx, registered, queue, setters, reset } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
     api.apply(ctx)
     const vue = findAll(registered.main({}), 'WorkflowsView')[0]
     queue.push(...workflowPanelStates(review))
@@ -4051,7 +3366,7 @@ test('la création refuse un titre vide avant tout envoi', async () => {
 test('les onglets Informations et Graphe se répartissent le panneau', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const session = memorySession({ 'missions.tab': 'workflows' })
-  const { api, ctx, registered, queue, reset } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+  const { api, ctx, registered, queue, reset } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
   api.apply(ctx)
   const vue = findAll(registered.main({}), 'WorkflowsView')[0]
 
@@ -5100,7 +4415,7 @@ const REPO_SCAN = {
 function repositoriesStates(view, repository = null, count = null) {
   return [
     EMPTY_BAR,
-    dashboardView(DASH_MISSIONS),
+    openView(DASH_MISSIONS),
     'repositories',
     '',
     { ...EMPTY_BAR.filters },
@@ -5114,8 +4429,6 @@ function repositoriesStates(view, repository = null, count = null) {
     count,
     // La quatorzième état est la section de Settings, restaurée avec l'onglet.
     'usage',
-    // Le résumé du Dashboard : lu à l'ouverture de l'onglet, gardé en mémoire.
-    { loading: true, data: null, error: null },
     // L'index des checklists de l'arbre, lu à l'ouverture de l'onglet Missions.
     null,
     // Le tiroir de création, fermé au repos : la vue des dépôts vient après.
@@ -5126,9 +4439,7 @@ function repositoriesStates(view, repository = null, count = null) {
     // La pastille de Tasks, sans nombre avant sa première réponse : la vue des
     // dépôts vient après.
     null,
-    // La file du Dashboard : son segment, son filtre d'épic, sa note et la
     // ligne dont l'épingle s'écrit — quatre états du panneau, avant les vues.
-    null, null, null, null,
     view,
   ]
 }
@@ -5181,15 +4492,14 @@ test('la barre d’onglets place Done, Tasks et Repositories entre Missions et S
   assert.equal(tabs.includes("'usage'"), false, 'Usage ne vit plus dans la barre')
   assert.equal(tabs.includes("'workflows'"), false, 'Workflows ne vit plus dans la barre')
 
-  const tree = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'repositories' }))
+  const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'repositories' }))
   assert.equal(findAll(tree, 'RepositoriesView').length, 1)
-  assert.equal(findAll(tree, 'DashboardView').length, 0)
   assert.equal(findAll(tree, 'MissionsView').length, 0)
   assert.equal(findAll(tree, 'MissionDrawer').length, 0, 'aucune mission n’a de tiroir dans cet onglet')
   assert.match(textOf(tree), /Select a repository to see its remote/)
 })
 
-test('la barre porte six onglets, chacun devant son icône et son libellé', () => {
+test('la barre porte cinq onglets, chacun devant son icône et son libellé', () => {
   const tree = monter([EMPTY_BAR, vueSansReponse()], memorySession())
   const bar = findAll(tree, 'div').find((node) => node.props.className === 'missions-tabs')
   assert.ok(bar, 'la barre est rendue')
@@ -5198,11 +4508,11 @@ test('la barre porte six onglets, chacun devant son icône et son libellé', () 
   // les anciennes vues Usage, Workflows et Playbook.
   const onglets = findAll(bar, 'button').filter((node) => node.props.role === 'tab')
   assert.deepEqual(onglets.map((node) => node.props.id), [
-    'missions-tab-dashboard', 'missions-tab-missions', 'missions-tab-done',
+    'missions-tab-missions', 'missions-tab-done',
     'missions-tab-tasks', 'missions-tab-repositories', 'missions-tab-settings',
   ])
 
-  const labels = ['Dashboard', 'Missions', 'Done', 'Tasks', 'Repositories', 'Settings']
+  const labels = ['Missions', 'Done', 'Tasks', 'Repositories', 'Settings']
   for (const [index, label] of labels.entries()) {
     const html = renderTree(onglets[index])
     // L'icône n'enlève rien au nom : le libellé reste le nom accessible.
@@ -5232,7 +4542,7 @@ test('la barre porte six onglets, chacun devant son icône et son libellé', () 
   assert.equal(dessin[0].props['aria-hidden'], 'true', 'le dessin ne double pas le nom')
   assert.equal(textOf(rendu), 'Missions', 'le loader n’ajoute aucun mot au nom')
   assert.equal(missionsTab.props.role, 'tab')
-  assert.equal(missionsTab.props['aria-selected'], 'false')
+  assert.equal(missionsTab.props['aria-selected'], 'true')
 })
 
 test('l’icône d’un onglet se redessine quand le thème change', () => {
@@ -5277,14 +4587,14 @@ test('l’icône d’un onglet se redessine quand le thème change', () => {
     assert.notDeepEqual(manga[id].badge, defaults[id].badge, `pastille identique dans les deux thèmes : ${id}`)
   }
   // L'encre manga est plus épaisse, comme le reste de la barre.
-  assert.equal(defaults['missions-tab-dashboard'].strokeWidth, 1.3)
-  assert.equal(manga['missions-tab-dashboard'].strokeWidth, 1.7)
+  assert.equal(defaults['missions-tab-missions'].strokeWidth, 1.3)
+  assert.equal(manga['missions-tab-missions'].strokeWidth, 1.7)
 })
 
 test('Settings montre ses trois sections dans une navigation verticale, et la section active seule', () => {
   const { api, ctx, registered, setters } = charger(
     undefined,
-    [EMPTY_BAR, dashboardView(DASH_MISSIONS)],
+    [EMPTY_BAR, openView(DASH_MISSIONS)],
     memorySession({ 'missions.tab': 'usage' }),
   )
   api.apply(ctx)
@@ -5330,23 +4640,22 @@ test('Settings montre ses trois sections dans une navigation verticale, et la se
   }
 })
 
-test('une session Usage ou Workflows rouvre la section, une valeur inconnue retombe sur le dashboard', () => {
-  const usage = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'usage' }))
+test('une session Usage ou Workflows rouvre la section, une valeur inconnue retombe sur Missions', () => {
+  const usage = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'usage' }))
   assert.equal(findAll(usage, 'SettingsView').length, 1, 'usage rouvre Settings')
   assert.equal(findAll(usage, 'UsageTab').length, 1, '... sur sa section Usage')
   assert.equal(findAll(usage, 'WorkflowsView').length, 0)
 
-  const workflows = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'workflows' }))
+  const workflows = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'workflows' }))
   assert.equal(findAll(workflows, 'SettingsView').length, 1, 'workflows rouvre Settings')
   assert.equal(findAll(workflows, 'WorkflowsView').length, 1, '... sur sa section Workflows')
   assert.equal(findAll(workflows, 'UsageTab').length, 0)
 
-  // Une valeur qui ne nomme plus rien ne ressuscite aucun onglet : dashboard.
-  const unknown = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'epics' }))
+  // Une valeur qui ne nomme plus rien ne ressuscite aucun onglet : Missions.
+  const unknown = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'epics' }))
   assert.equal(findAll(unknown, 'SettingsView').length, 0)
-  assert.equal(findAll(unknown, 'DashboardView').length, 1)
+  assert.equal(findAll(unknown, 'MissionsView').length, 1)
 })
-
 
 const PLAYBOOK_SECTIONS = [
   "## Avant d'agir",
@@ -5423,7 +4732,7 @@ function playbookStates(patch = {}) {
 
 /** Le panneau monté sur la section Playbook, puis la vue résolue. */
 function monterPlaybook(states, session = memorySession({ 'missions.tab': 'playbook' })) {
-  const { api, ctx, registered, setters, queue, effects } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], session)
+  const { api, ctx, registered, setters, queue, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
   api.apply(ctx)
   const panneau = registered.main({})
   const node = findAll(panneau, 'PlaybookView')[0]
@@ -6014,7 +5323,7 @@ test('sous Settings, le tick ne relit pas la liste des missions ouvertes', async
   try {
     const { api, ctx, registered, effects } = charger(
       undefined,
-      [EMPTY_BAR, dashboardView(DASH_MISSIONS)],
+      [EMPTY_BAR, openView(DASH_MISSIONS)],
       memorySession({ 'missions.tab': 'usage' }),
     )
     api.apply(ctx)
@@ -6050,7 +5359,7 @@ test('ouvrir Done lit les closes une fois, sans toucher à la liste ouverte', as
   }
   try {
     // Onglet Missions : le montage lit l'ouvert, l'effet de Done ne lit rien.
-    const ouvert = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'missions' }))
+    const ouvert = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'missions' }))
     ouvert.api.apply(ouvert.ctx)
     ouvert.registered.main({})
     const montageOuvert = ouvert.effects.find((effect) => String(effect.fn).includes('loadRepositoryCount()') && String(effect.fn).includes('loadDoneCount()'))
@@ -6063,7 +5372,7 @@ test('ouvrir Done lit les closes une fois, sans toucher à la liste ouverte', as
 
     // Onglet Done : les mêmes effets ne lisent que les closes.
     appels.length = 0
-    const done = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'done' }))
+    const done = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'done' }))
     done.api.apply(done.ctx)
     done.registered.main({})
     const montageDone = done.effects.find((effect) => String(effect.fn).includes('loadRepositoryCount()') && String(effect.fn).includes('loadDoneCount()'))
@@ -6079,12 +5388,12 @@ test('ouvrir Done lit les closes une fois, sans toucher à la liste ouverte', as
 })
 
 test('un clic sur l’onglet Repositories bascule le panneau et ferme le volet', () => {
-  const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession())
+  const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
   api.apply(ctx)
   const tree = registered.main({})
 
   const boutons = findAll(tree, 'button').filter((button) => button.props.role === 'tab')
-  assert.equal(boutons.length, 6, 'Dashboard, Missions, Done, Tasks, Repositories, Settings')
+  assert.equal(boutons.length, 5, 'Missions, Done, Tasks, Repositories, Settings')
   const bouton = boutons.find((button) => button.props.id === 'missions-tab-repositories')
   assert.ok(bouton, 'l’onglet a un identifiant stable')
   assert.equal(bouton.props['aria-selected'], 'false')
@@ -6186,7 +5495,7 @@ test('le montage sans réponse laisse la pastille de Missions en attente', () =>
   assert.equal(findAll(pastilleEnAttente(rendu), 'svg').length, 1, 'la pastille en attente porte le dessin du thème')
   assert.equal(textOf(rendu), 'Missions', 'le loader n’ajoute aucun mot au nom')
   assert.equal(bouton.props.role, 'tab')
-  assert.equal(bouton.props['aria-selected'], 'false')
+  assert.equal(bouton.props['aria-selected'], 'true')
 })
 
 test('une première réponse entière et vide prouve le zéro de Missions', async () => {
@@ -6442,10 +5751,10 @@ test('un Refresh explicite en échec laisse le chiffre de Missions déjà prouv�
  * Les états du panneau pour la pastille de Done : le compte vit dans l'état de
  * la vue close, avec ses lignes et ses erreurs.
  */
-function doneCountStates(count, { tab = 'dashboard', missions = [], errors = [] } = {}) {
+function doneCountStates(count, { tab = 'missions', missions = [], errors = [] } = {}) {
   return [
     EMPTY_BAR,
-    dashboardView(DASH_MISSIONS),
+    openView(DASH_MISSIONS),
     tab,
     '',
     { ...EMPTY_BAR.filters },
@@ -6480,7 +5789,7 @@ function lecteurDeDone(effects) {
 test('l’onglet Done porte le compte lu au montage, sans ouvrir ses lignes', () => {
   // Le compte publié s'affiche sur la barre, l'onglet resté fermé.
   const deux = monter(doneCountStates(2), memorySession())
-  assert.equal(findAll(deux, 'DashboardView').length, 1, 'l’onglet Done reste fermé')
+  assert.equal(findAll(deux, 'MissionsView').length, 1, 'l’onglet Done reste fermé')
   assert.equal(pastilleDone(deux), '2')
 
   // Zéro est un compte prouvé : il s'affiche, il ne s'efface pas.
@@ -6630,7 +5939,7 @@ function lecteurDeCompte(effects) {
   return null
 }
 
-test('le compte est lu au montage, sur Dashboard comme sur Missions, et jamais le scan', async () => {
+test('le compte est lu au montage, sur chaque onglet, et jamais le scan', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
@@ -6643,9 +5952,9 @@ test('le compte est lu au montage, sur Dashboard comme sur Missions, et jamais l
     // La lecture n'attend pas l'onglet Repositories : c'est tout l'objet de la
     // pastille. Sur les deux onglets du tracker, le compte part une fois, et le
     // scan — qui coûte deux appels git par dépôt — pas du tout.
-    for (const onglet of ['dashboard', 'missions']) {
+    for (const onglet of ['missions', 'done', 'repositories']) {
       appels.length = 0
-      const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': onglet }))
+      const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': onglet }))
       api.apply(ctx)
       registered.main({})
       const montage = effects.find((effect) => String(effect.fn).includes('loadRepositoryCount()') && String(effect.fn).includes('loadDoneCount()'))
@@ -7485,54 +6794,6 @@ test('les onglets du volet basculent, et un autre dépôt ramène à Details', (
  * Un serveur de test : la suppression et l'envoi répondent par la file donnée,
  * le relevé d'usage par un succès vide. Les appels sont gardés avec leur corps.
  */
-test('should open the row session with the real helper and write the pin from the queue', async () => {
-  const prompts = []
-  const appels = []
-  const vrai = globalThis.fetch
-  globalThis.fetch = async (url, init = {}) => {
-    appels.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null })
-    return { ok: true, status: 200, json: async () => ({}) }
-  }
-  try {
-    // Given the panel on its dashboard, one ready mission.
-    const services = {
-      getService: (name) => (name === 'uiWorkspace'
-        ? { startSession: (id, options) => prompts.push(options?.prompt) }
-        : null),
-    }
-    const { api, ctx, registered } = charger(
-      undefined,
-      [EMPTY_BAR, dashboardView([{ ...MISSION, state: 'ready' }]), 'dashboard'],
-      memorySession(),
-    )
-    api.apply(ctx)
-    const dash = renderTree(findAll(registered.main({ services }), 'DashboardView')[0])
-
-    // When the row session opens, the real helper captures the mission prompt.
-    await findAll(dash, 'button').find((node) => textOf(node) === 'Start session').props.onClick()
-    assert.equal(prompts.length, 1)
-    assert.match(prompts[0], /Étape en cours : exécution/)
-    assert.match(prompts[0], /Garde-fou : tu ne merges jamais la PR/)
-    // A draft is written, nothing is sent: no send route was posted.
-    assert.equal(appels.some((appel) => /send|message/.test(appel.url)), false)
-
-    // When the row pin is clicked, the local file receives the flag.
-    await findAll(dash, 'button').find((node) => textOf(node) === 'Pin').props.onClick()
-    const pin = appels.find((appel) => appel.url === 'missions/api/pin')
-    assert.deepEqual(pin.body, { key: 'MIS-42', pinned: true })
-    assert.deepEqual(
-      appels
-        .filter((appel) => appel.url === 'missions/api/usage')
-        .filter((appel) => ['mission.action', 'mission.pin'].includes(appel.body?.element))
-        .map((appel) => appel.body),
-      [{ element: 'mission.action', detail: 'pin:dashboard' }, { element: 'mission.pin', detail: 'pin' }],
-      'la ligne compte son action et son épingle',
-    )
-  } finally {
-    globalThis.fetch = vrai
-  }
-})
-
 test('should keep the repository drawer sections Details, Worktrees and History', () => {
   const repository = REPO_SCAN.repositories[1]
   const worktree = { ...REPO_SCAN.repositories[2], name: 'missions-gh20', main: { name: 'missions', path: repository.path } }
@@ -8112,7 +7373,7 @@ function monterSection(section) {
     undefined,
     [
       EMPTY_BAR,
-      dashboardView(DASH_MISSIONS),
+      openView(DASH_MISSIONS),
       'settings',
       '',
       { ...EMPTY_BAR.filters },
@@ -8125,8 +7386,7 @@ function monterSection(section) {
       { ...EMPTY_BAR.filters, state: ['done'] },
       0,
       section,
-      { loading: true, data: null, error: null },
-      null,
+        null,
     ],
     memorySession({ 'missions.tab': section }),
   )
@@ -8145,7 +7405,7 @@ function monterUsage(releve = USAGE_LOADED, selected = null) {
     undefined,
     [
       EMPTY_BAR,
-      dashboardView(DASH_MISSIONS),
+      openView(DASH_MISSIONS),
       'settings',
       '',
       { ...EMPTY_BAR.filters },
@@ -8160,9 +7420,7 @@ function monterUsage(releve = USAGE_LOADED, selected = null) {
       null,
       // Le quatorzième état est la section de Settings, restaurée avec l'onglet.
       'usage',
-      // Le quinzième est le résumé du Dashboard, lu à l'ouverture du sien.
-      { loading: true, data: null, error: null },
-      // L'index des checklists de l'arbre, avant celui de `UsageTab`.
+          // L'index des checklists de l'arbre, avant celui de `UsageTab`.
       null,
       // Le tiroir de création, fermé : `UsageTab` vient après.
       false,
@@ -8170,8 +7428,6 @@ function monterUsage(releve = USAGE_LOADED, selected = null) {
       // sans nombre avant sa route : `UsageTab` vient après.
       null,
       null,
-      // La file du Dashboard : segment, épic, note, épingle en cours.
-      null, null, null, null,
       { loading: false, usage: releve, error: null },
     ],
     memorySession({ 'missions.tab': 'usage' }),
@@ -8215,10 +7471,7 @@ test('chaque geste du registre est émis par un endroit du panneau, et rien d’
   }
 
   const covered = (id) => staticIds.includes(id) || Object.keys(families).some((family) => id.startsWith(`${family}.`))
-  // `dashboard.view-all` left the panel with the queue: its tally stays in the
-  // registry so an old file still reads, but no gesture emits it any more.
-  const historical = new Set(['dashboard.view-all'])
-  const orphans = USAGE_ELEMENTS.map((element) => element.id).filter((id) => !covered(id) && !historical.has(id))
+  const orphans = USAGE_ELEMENTS.map((element) => element.id).filter((id) => !covered(id))
   assert.deepEqual(orphans, [])
 })
 
@@ -8241,7 +7494,6 @@ test('l’onglet Usage lit le relevé une fois, et ne monte pas la liste', async
   try {
     const { tree, effects } = monterUsage()
     assert.equal(findAll(tree, 'MissionsView').length, 0, 'la liste ne se monte pas sous Usage')
-    assert.equal(findAll(tree, 'DashboardView').length, 0)
 
     // L'onglet arme un seul effet : la lecture du relevé, et rien d'autre.
     const avant = effects.length
@@ -8278,10 +7530,10 @@ test('le relevé se lit comme un rapport : gestes rangés, verdicts, jamais util
   // Le détail retenu s'affiche, les jamais utilisés se comptent, et le geste
   // retiré garde son compte dans une section à part.
   assert.match(texte, /in-review ×4/)
-  assert.match(texte, /Never used \(63\)/)
+  assert.match(texte, /Never used \(61\)/)
   assert.match(texte, /Retired/)
   assert.match(texte, /old.gesture/)
-  assert.match(texte, /Dashboard tab/)
+  assert.match(texte, /Missions tab/)
 })
 
 test('un relevé absent, vide ou corrompu ne se confondent pas', () => {
@@ -8294,7 +7546,7 @@ test('un relevé absent, vide ou corrompu ne se confondent pas', () => {
   // porte n'est pas franchie — donc une recommandation serait un mensonge.
   const zero = monterUsage({ version: 1, startedAt: USAGE_AGO(2), elements: {} })
   assert.match(textOf(zero.inner), /0 gestures counted/)
-  assert.match(textOf(zero.inner), /Never used \(66\)/)
+  assert.match(textOf(zero.inner), /Never used \(64\)/)
   assert.match(textOf(zero.inner), /No verdict yet: the tally needs 7 days and 20 gestures/)
 
   // Un fichier illisible se dit corrompu, il ne se fait pas passer pour vide.
@@ -8310,7 +7562,7 @@ test('chaque geste compte une fois, et un relevé qui échoue ne casse aucun cli
     return { ok: true, json: async () => USAGE_LOADED }
   }
   try {
-    const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession())
+    const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
     api.apply(ctx)
     const tree = registered.main({})
     const bouton = findAll(tree, 'button').find((node) => node.props.id === 'missions-tab-settings')
@@ -8327,7 +7579,7 @@ test('chaque geste compte une fois, et un relevé qui échoue ne casse aucun cli
   // Le relevé tombe : le geste qu'il comptait se fait quand même.
   globalThis.fetch = () => { throw new Error('offline') }
   try {
-    const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession())
+    const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
     api.apply(ctx)
     const tree = registered.main({})
     const bouton = findAll(tree, 'button').find((node) => node.props.id === 'missions-tab-settings')
@@ -8346,7 +7598,7 @@ test('la recherche se compte quand on la quitte, pas à chaque frappe', () => {
     return { ok: true, json: async () => ({}) }
   }
   try {
-    const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'missions' }))
+    const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'missions' }))
     api.apply(ctx)
     const tree = registered.main({})
     const view = renderTree(findAll(tree, 'MissionsView')[0])
@@ -8380,7 +7632,7 @@ test('le montage et le tick de rafraîchissement ne comptent rien', async () => 
     return { ok: true, json: async () => ({ missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' }) }
   }
   try {
-    const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'missions' }))
+    const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'missions' }))
     api.apply(ctx)
     registered.main({})
     // Les effets du panneau joués comme React les jouerait au montage.
@@ -8495,36 +7747,24 @@ function cliquerCaseFiltre(brut, queue, label, index = 0) {
 test('chaque onglet de la barre compte son geste, sauf celui déjà ouvert', () => {
   const spy = espionUsage()
   try {
-    const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession())
+    const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
     api.apply(ctx)
     const tree = registered.main({})
     const onglets = findAll(tree, 'button').filter((node) => node.props.className === 'missions-tab')
-    assert.equal(onglets.length, 6, 'six onglets : dashboard, missions, done, tasks, repositories, settings')
+    assert.equal(onglets.length, 5, 'cinq onglets : missions, done, tasks, repositories, settings')
 
     // L'onglet où l'on est déjà ne compte rien : un geste, pas un état.
-    const courant = onglets.find((node) => node.props.id === 'missions-tab-dashboard')
+    const courant = onglets.find((node) => node.props.id === 'missions-tab-missions')
     courant.props.onClick()
     spy.aucunGeste('cliquer l’onglet déjà ouvert ne compte rien')
 
     for (const onglet of onglets) {
       const id = onglet.props.id.replace('missions-tab-', '')
-      if (id === 'dashboard') continue
+      if (id === 'missions') continue
       onglet.props.onClick()
       // Settings compte la section qu'il ouvre : le registre garde `tab.usage`.
       spy.geste(id === 'settings' ? 'tab.usage' : `tab.${id}`)
     }
-
-    // Depuis un autre onglet, le dashboard se compte aussi.
-    const { api: api2, ctx: ctx2, registered: registered2 } = charger(
-      undefined,
-      [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions'],
-      memorySession(),
-    )
-    api2.apply(ctx2)
-    findAll(registered2.main({}), 'button')
-      .find((node) => node.props.id === 'missions-tab-dashboard')
-      .props.onClick()
-    spy.geste('tab.dashboard')
   } finally {
     spy.restore()
   }
@@ -8543,7 +7783,7 @@ test('chaque filtre de la barre compte un seul POST, avec son détail', () => {
       undefined,
       [
         EMPTY_BAR,
-        dashboardView(missions),
+        openView(missions),
         'missions',
         '',
         { ...EMPTY_BAR.filters, type: 'bug' },
@@ -8609,7 +7849,7 @@ test('thème, recherche, rafraîchissement, reprise et ouverture de mission comp
   try {
     const { api, ctx, registered } = charger(
       undefined,
-      [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions'],
+      [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'],
       memorySession(),
     )
     api.apply(ctx)
@@ -8654,7 +7894,7 @@ test('une liste en échec offre une reprise qui compte le geste, dans les deux o
       const etats = onglet === 'missions'
         ? [EMPTY_BAR, echec(DASH_MISSIONS), 'missions']
         : [
-            EMPTY_BAR, dashboardView(DASH_MISSIONS), 'done', '', { ...EMPTY_BAR.filters }, null, 'default', null,
+            EMPTY_BAR, openView(DASH_MISSIONS), 'done', '', { ...EMPTY_BAR.filters }, null, 'default', null,
             EMPTY_BAR, echec([]), '',
           ]
       const { api, ctx, registered } = charger(undefined, etats, memorySession())
@@ -8678,7 +7918,7 @@ test('sans `fetch`, le panneau ne compte rien et le geste passe quand même', ()
   // pas casser le panneau.
   delete globalThis.fetch
   try {
-    const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession())
+    const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
     api.apply(ctx)
     const tree = registered.main({})
     const onglet = findAll(tree, 'button').find((node) => node.props.id === 'missions-tab-settings')
@@ -8699,8 +7939,6 @@ function monterVoletAvec(mission, etatsVolet = []) {
     'default', null, EMPTY_BAR, vide, '', { ...EMPTY_BAR.filters, state: ['done'] }, null,
     // La section de Settings, restaurée avec l'onglet : le volet vient après.
     'usage',
-    // Le résumé du Dashboard, avant le volet comme dans le panneau.
-    { loading: true, data: null, error: null },
     // L'index des checklists de l'arbre, avant le volet comme dans le panneau.
     null,
     // Le tiroir de création, fermé : la vue de l'arbre puis le volet viennent après.
@@ -8710,7 +7948,7 @@ function monterVoletAvec(mission, etatsVolet = []) {
     null,
   ]
   // La vue de l'arbre consomme son état (le curseur) avant le volet.
-  const { api, ctx, registered, setters, queue, resetHooks } = charger(undefined, [...panneau, null, null, null, null, null, ...etatsVolet], memorySession())
+  const { api, ctx, registered, setters, queue, resetHooks } = charger(undefined, [...panneau, null, ...etatsVolet], memorySession())
   api.apply(ctx)
   const rendu = registered.main({})
   const vue = findAll(rendu, 'MissionsView')[0]
@@ -8724,7 +7962,7 @@ function monterVoletAvec(mission, etatsVolet = []) {
   const rerendre = () => {
     resetHooks()
     queue.length = 0
-    queue.push(...panneau, null, null, null, null, null, ...etatsVolet)
+    queue.push(...panneau, null, ...etatsVolet)
     const next = registered.main({})
     // The tree view consumes its cursor state before the drawer, as at mount.
     const vue = findAll(next, 'MissionsView')[0]
@@ -8885,7 +8123,7 @@ test('chaque geste du graphe de workflows compte un seul POST', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   try {
     const monterGraphe = (chosen = null, arc = null) => {
-      const { api, ctx, registered, queue } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'workflows' }))
+      const { api, ctx, registered, queue } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'workflows' }))
       api.apply(ctx)
       const vue = findAll(registered.main({}), 'WorkflowsView')[0]
       assert.ok(vue, 'l’onglet Workflows est monté')
@@ -8944,27 +8182,6 @@ test('chaque geste du graphe de workflows compte un seul POST', async () => {
     spy.restore()
   }
 })
-
-test('should count a queue opening as a dashboard gesture', () => {
-  const spy = espionUsage()
-  try {
-    // Given the panel mounted on its dashboard, with one mission in the queue.
-    const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, dashboardView([{ ...MISSION, state: 'ready' }]), 'dashboard'], memorySession())
-    api.apply(ctx)
-    const dash = renderTree(findAll(registered.main({}), 'DashboardView')[0])
-
-    // When the row opens the mission.
-    const ligne = findAll(dash, 'button').find((node) => node.props.className === 'missions-queue-open')
-    assert.ok(ligne, 'une ligne de mission est rendue')
-    ligne.props.onClick()
-
-    // Then the opening is counted with its source.
-    spy.geste('mission.open', 'dashboard')
-  } finally {
-    spy.restore()
-  }
-})
-
 function monterVoletArchive(mission = { ...MISSION, state: 'done', updatedAt: MISSION.updated }) {
   return monterVolet(mission)
 }
@@ -9196,7 +8413,7 @@ function montrerWorkflows(workflows, options = {}) {
   const active = activeFlow ?? workflows.find((workflow) => workflow.workflow === options.step) ?? workflows[0]
   const activeKey = activeFlow ? `action-flow:${activeFlow.flow}` : active.workflow
   const activeModel = activeFlow ? actionFlowModelOf(activeFlow) : modelOf(active)
-  const { api, ctx, registered, queue, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'workflows' }))
+  const { api, ctx, registered, queue, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'workflows' }))
   api.apply(ctx)
   const vue = findAll(registered.main({}), 'WorkflowsView')[0]
   assert.ok(vue, 'l’onglet Workflows est monté')
@@ -9581,7 +8798,7 @@ function reglesDeTheme() {
 
 const MANGA_CLAIR = '.missions-panel[data-skin="paper"][data-theme="manga"]'
 const MANGA_SOMBRE = ':root[data-ds-dark-theme] .missions-panel[data-skin="paper"][data-theme="manga"]'
-const CLASSES_PARTAGEES = ['missions-card', 'missions-row', 'missions-toolbar', 'missions-tabs', 'missions-tab-count', 'missions-drawer-tabs']
+const CLASSES_PARTAGEES = ['missions-card', 'missions-rowitem', 'missions-toolbar', 'missions-tabs', 'missions-tab-count', 'missions-drawer-tabs']
 const SEUILS_CONTRASTE = [7, 4.5, 4.5]
 
 function arbreTheme(theme, session = {}, vue = { loading: false, missions: [MISSION], errors: [], workspaceId: 'w', workspaceRoot: '/w' }, initial = [EMPTY_BAR, vue]) {
@@ -9595,7 +8812,7 @@ function renduTheme(theme, session = {}, vue) {
 }
 
 function themeDuStockage(storage) {
-  const { api, ctx, registered } = charger(storage, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession())
+  const { api, ctx, registered } = charger(storage, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
   api.apply(ctx)
   const panneau = findAll(registered.main({}), 'div').find((node) => node.props.className === 'missions-panel')
   assert.ok(panneau, 'le panneau est monté')
@@ -9624,7 +8841,7 @@ test('le thème illustré est unique et sa peau reste partagée', () => {
     assert.match(SOURCE, new RegExp(`\\.missions-panel\\[data-skin="paper"\\] \\.${classe}[ ,{]`), `${classe} absente de la peau`)
     assert.doesNotMatch(SOURCE, new RegExp(`\\[data-theme="manga"\\] \\.${classe}\\b`), `${classe} dupliquée par thème`)
   }
-  assert.doesNotMatch(SOURCE, /\[data-skin="paper"\]\[data-theme="manga"\] \.missions-(card|row|group|toolbar|tabs|tab-count|drawer-tabs)\b/)
+  assert.doesNotMatch(SOURCE, /\[data-skin="paper"\]\[data-theme="manga"\] \.missions-(card|group|toolbar|tabs|tab-count|drawer-tabs)\b/)
 })
 
 test('la palette Naruto garde les textes lisibles, clair comme sombre', () => {
@@ -9975,7 +9192,7 @@ test('la source ne garde aucune trace du thème Noël', () => {
 
 test('le sélecteur de thème propose Default puis Naruto', () => {
   // Given
-  const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions'])
+  const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'])
   api.apply(ctx)
   const themeSelect = findAll(registered.main({}), 'ThemeSelect')[0]
   assert.ok(themeSelect, 'le sélecteur de thème est monté')
@@ -10006,7 +9223,7 @@ test('THEMES déclare les deux thèmes dans l’ordre', () => {
 test('un thème noel stocké retombe sur Default, sélecteur compris', () => {
   // Given un stockage qui garde encore l'identifiant du thème supprimé
   const stockage = { getItem: () => 'noel', setItem: () => {} }
-  const { api, ctx, registered } = charger(stockage, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession())
+  const { api, ctx, registered } = charger(stockage, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
   api.apply(ctx)
   const tree = registered.main({})
 
@@ -10060,7 +9277,7 @@ test('changer de thème écrit missions.theme et compte le geste', () => {
   // Given
   const ecritures = []
   const stockage = { getItem: () => 'manga', setItem: (cle, valeur) => ecritures.push([cle, valeur]) }
-  const { api, ctx, registered, setters } = charger(stockage, [EMPTY_BAR, dashboardView(DASH_MISSIONS)], memorySession())
+  const { api, ctx, registered, setters } = charger(stockage, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
   api.apply(ctx)
   const select = findAll(renderTree(findAll(registered.main({}), 'ThemeSelect')[0]), 'select')
     .find((node) => node.props['aria-label'] === 'Theme')
@@ -10135,12 +9352,9 @@ function monterDone({ query = '', filters = {}, checklists = null, selected = nu
     { ...EMPTY_BAR.filters, ...filters, state: ['done'] },
     null,
     'usage',
-    { loading: true, data: null, error: null },
     checklists,
     null,
     null,
-    // La file du Dashboard : segment, épic, note, épingle en cours.
-    null, null, null, null,
   ]
   const harness = charger(undefined, etats, memorySession())
   harness.api.apply(harness.ctx)
@@ -10179,7 +9393,7 @@ function fauxFetchLot(reponse) {
 
 test('le bouton de lot n’existe qu’en Done et compte les lignes affichées', () => {
   // La liste ouverte ne reçoit pas la prop : aucun bouton de lot.
-  const ouvert = renderTree(monter([EMPTY_BAR, dashboardView(DASH_MISSIONS.filter((mission) => mission.state !== 'done')), 'missions']))
+  const ouvert = renderTree(monter([EMPTY_BAR, openView(DASH_MISSIONS.filter((mission) => mission.state !== 'done')), 'missions']))
   assert.equal(boutonLot(ouvert), null, 'la liste ouverte ne porte pas le geste de lot')
 
   // Done le porte, compté sur les lignes de l'arbre : trois done, la
@@ -10483,7 +9697,6 @@ test('un lot d’une seule archivée ne referme pas le volet d’une autre missi
   }
 })
 
-
 test('la carte et la tête du détail portent la pastille Local, et seulement pour un local', () => {
   const local = montrerWorkflows([workflowEntry({ local: true })], { tab: 'infos' })
   const carte = findAll(local.rendered, 'button').find((node) => /missions-card--pick/.test(node.props.className ?? ''))
@@ -10585,14 +9798,11 @@ function monterArbre({ query = '', filters = {}, checklists = ARBRE_CHECKLISTS, 
     { ...EMPTY_BAR.filters, state: ['done'] },
     null,
     'usage',
-    { loading: true, data: null, error: null },
     checklists,
     // La couche d'infobulle, éteinte au repos.
     null,
     // Le curseur de l'arbre, seul état de la vue.
     null,
-    // La file du Dashboard : segment, épic, note, épingle en cours.
-    null, null, null, null,
   ]
   const harness = charger(undefined, etats, memorySession())
   harness.api.apply(harness.ctx)
@@ -11396,7 +10606,7 @@ test('ouvrir une mission monte sa fiche dans le volet de l’onglet, sans second
 
 test('au repos, l’onglet Missions monte sa liste et son volet vide', () => {
   // Given l'onglet Missions monté sans sélection.
-  const tree = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions'])
+  const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions'])
 
   // Then la liste est seule à porter des lignes, la fiche ne se monte pas, et
   // le volet vide reprend la place du volet de Done (MIS-11).
@@ -11520,14 +10730,11 @@ function etatsCreation({ title = '', description = '', epic = '', options = CREA
     { ...EMPTY_BAR.filters, state: ['done'] },
     null,
     'usage',
-    { loading: true, data: null, error: null },
     null,
     true,
     // La couche d'infobulle, éteinte au repos, puis la pastille de Tasks.
     null,
     null,
-    // La file du Dashboard : segment, épic, note, épingle en cours.
-    null, null, null, null,
     // Le tiroir : options lues, board et dépôt choisis, puis le formulaire.
     options,
     null,
@@ -11576,7 +10783,7 @@ function monterCreation(reglages = {}) {
 }
 
 test('le bouton « Create a mission » vit dans la barre des Missions seulement', () => {
-  const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions'])
+  const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'])
   api.apply(ctx)
   const vue = findAll(registered.main({}), 'MissionsView')[0]
   assert.ok(vue, 'la vue Missions est montée')
@@ -11590,7 +10797,7 @@ test('le bouton « Create a mission » vit dans la barre des Missions seulement'
   bouton.props.onClick()
   assert.deepEqual(clique, ['new'])
 
-  // Done et le Dashboard ne passent pas la prop : aucune vue ne crée par accident.
+  // Done ne passe pas la prop : aucune vue ne crée une mission par accident.
   const sans = renderTree({ ...vue, props: { ...vue.props, onNew: null } })
   assert.equal(findAll(sans, 'button').some((node) => node.props['aria-label'] === 'Create a mission'), false)
   assert.equal((SOURCE.match(/onNew: /g) ?? []).length, 1, 'un seul onglet passe le geste')
@@ -11837,14 +11044,14 @@ function declencheurFactice({
 
 /** Le panneau monté sur la liste, prêt à recevoir ses événements. */
 function panneauPourInfobulle() {
-  const charge = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions', '', { ...EMPTY_BAR.filters }])
+  const charge = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions', '', { ...EMPTY_BAR.filters }])
   charge.api.apply(charge.ctx)
   return { ...charge, panneau: charge.registered.main({}) }
 }
 
 test('une seule infobulle, montée à la racine du panneau et éteinte au repos', () => {
   // Given le panneau monté sur la liste, rien de survolé
-  const tree = monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions', '', { ...EMPTY_BAR.filters }])
+  const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions', '', { ...EMPTY_BAR.filters }])
 
   // When on cherche la couche d'infobulle
   const couches = findAll(tree, 'div').filter((node) => node.props.role === 'tooltip')
@@ -11865,7 +11072,7 @@ test('une seule infobulle, montée à la racine du panneau et éteinte au repos'
 test('chaque bouton à icône seule, dans tous les volets, est nommé par un data-tip', () => {
   // Given les huit arbres qui portent un bouton sans texte visible
   const arbres = [
-    monter([EMPTY_BAR, dashboardView(DASH_MISSIONS), 'missions', '', { ...EMPTY_BAR.filters }]),
+    monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions', '', { ...EMPTY_BAR.filters }]),
     monterVolet({ ...MISSION, state: 'in-review', translations: TRANSLATIONS, updatedAt: MISSION.updated }).tree,
     monterVolet({ ...MISSION, url: null, updatedAt: MISSION.updated }).tree,
     monterVoletCloture().tree,
@@ -12352,7 +11559,7 @@ function tachesStates(view, {
 } = {}) {
   return [
     EMPTY_BAR,
-    { ...dashboardView(DASH_MISSIONS), workspaceId, workspaceRoot },
+    { ...openView(DASH_MISSIONS), workspaceId, workspaceRoot },
     'tasks',
     '',
     { ...EMPTY_BAR.filters },
@@ -12365,13 +11572,10 @@ function tachesStates(view, {
     { ...EMPTY_BAR.filters, state: ['done'] },
     null,
     'usage',
-    { loading: true, data: null, error: null },
     null,
     false,
     null,
     count,
-    // La file du Dashboard : segment, épic, note, épingle en cours, avant la vue.
-    null, null, null, null,
     view,
     query,
     selectedId,
@@ -12453,7 +11657,6 @@ test('l’onglet Tasks monte ses deux colonnes et son volet vide', () => {
   // Then la vue remplace le corps du panneau, aucun volet de mission ne double
   assert.equal(findAll(tree, 'TasksView').length, 1)
   assert.equal(findAll(tree, 'MissionsView').length, 0)
-  assert.equal(findAll(tree, 'DashboardView').length, 0)
   assert.equal(findAll(tree, 'aside').length, 0, 'le volet de mission n’est pas monté')
   const onglet = ongletDe(tree, 'tasks')
   assert.equal(onglet.props['aria-selected'], 'true')
@@ -12913,7 +12116,7 @@ test('la pastille des tâches publie le compte ouvert au montage, jamais un zér
       appels.push(String(url))
       return fetchAvec({ count: 2, errors: [] })(url)
     }
-    const { api, ctx, registered, effects, setters } = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], memorySession())
+    const { api, ctx, registered, effects, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'], memorySession())
     api.apply(ctx)
     registered.main({})
     const montage = effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
@@ -12929,7 +12132,7 @@ test('la pastille des tâches publie le compte ouvert au montage, jamais un zér
 
     // Given un store illisible, la même lecture porte ses erreurs
     globalThis.fetch = fetchAvec({ count: 0, errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }] })
-    const casse = charger(undefined, [EMPTY_BAR, dashboardView(DASH_MISSIONS), 'dashboard'], memorySession())
+    const casse = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'], memorySession())
     casse.api.apply(casse.ctx)
     casse.registered.main({})
     const lecture = casse.effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
