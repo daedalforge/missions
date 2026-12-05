@@ -2,10 +2,10 @@
 
 | Page | Rôle |
 | --- | --- |
-| `playbook/cadrage.md` | cadrage |
-| `playbook/execution.md` | exécution |
-| `playbook/revue.md` | revue |
-| `playbook/cloture.md` | clôture |
+| `playbook/framing.md` | framing |
+| `playbook/execution.md` | execution |
+| `playbook/review.md` | review |
+| `playbook/closure.md` | closure |
 | `playbook/workspace.md` | workspace |
 | `playbook/clienthub.md` | dépôt clienthub |
 
@@ -13,9 +13,9 @@
 
 | Étape | Page |
 | --- | --- |
-| cadrage | `playbook/cadrage.md` |
-| exécution | `playbook/execution.md` |
-| revue | `playbook/revue.md` |
-| clôture | `playbook/cloture.md` |
+| framing | `playbook/framing.md` |
+| execution | `playbook/execution.md` |
+| review | `playbook/review.md` |
+| closure | `playbook/closure.md` |
 
 La page `playbook/workspace.md` porte les gestes hors parcours.

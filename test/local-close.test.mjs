@@ -45,7 +45,7 @@ const PROJECT = {
 }
 
 function issue({ labels = ['ready-for-prod'], state = 'open' } = {}) {
-  return { number: 42, title: 'Cloturer proprement le local', state, labels: labels.map((name) => ({ name })) }
+  return { number: 42, title: 'Closurer proprement le local', state, labels: labels.map((name) => ({ name })) }
 }
 
 function pull({ base = 'main', merged = '2026-11-12T10:00:00Z', number = 7 } = {}) {
@@ -144,7 +144,7 @@ function planTable(overrides = {}) {
 
 const PROOF = {
   state: 'ready-for-prod',
-  issue: { number: 42, title: 'Cloturer proprement le local', state: 'open' },
+  issue: { number: 42, title: 'Closurer proprement le local', state: 'open' },
   pull: {
     number: 7,
     url: 'https://github.com/daedalforge/missions/pull/7',
@@ -449,7 +449,7 @@ test('closeLocal runs the writes in order, then rewrites machete and journal', a
 
   const journal = await readFile(journalPath, 'utf8')
   assert.match(journal, /^# Journal — MIS-42/)
-  assert.match(journal, /## 2026-11-12 — Clôture/)
+  assert.match(journal, /## 2026-11-12 — Closure/)
   assert.match(journal, /PR : #7/)
   assert.match(journal, /`feat\/mis-42` supprimée/)
   assert.match(journal, /`main` \(`bbbbbbb`\)/)
@@ -463,7 +463,7 @@ test('closeLocal runs the writes in order, then rewrites machete and journal', a
 test('closeLocal appends to an existing journal without rewriting it', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'missions-close-'))
   const journalPath = join(dir, 'journal.md')
-  const before = '# Journal — MIS-42\n\n## 2026-11-01 — Cadrage\n\n- fait\n'
+  const before = '# Journal — MIS-42\n\n## 2026-11-01 — Framing\n\n- fait\n'
   await writeFile(journalPath, before)
 
   const { run } = createRun({
@@ -491,7 +491,7 @@ test('closeLocal appends to an existing journal without rewriting it', async () 
   )
   const after = await readFile(journalPath, 'utf8')
   assert.ok(after.startsWith(before))
-  assert.equal(after.match(/^## .* — Clôture$/gm).length, 1)
+  assert.equal(after.match(/^## .* — Closure$/gm).length, 1)
 })
 
 test('closeLocal refetches and refuses when the merge proof left the base', async () => {
@@ -552,7 +552,7 @@ test('journalSection names the proof and the gestures', () => {
     machetePresent: true,
     date: '2026-11-12',
   })
-  assert.match(section, /^## 2026-11-12 — Clôture/)
+  assert.match(section, /^## 2026-11-12 — Closure/)
   assert.match(section, /merge commit `ccccccc`/)
   assert.match(section, /Worktrees retirés : `\/wt\/mis-42`/)
   assert.match(section, /aucun processus `git machete` lancé/)

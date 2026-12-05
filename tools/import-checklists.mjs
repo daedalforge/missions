@@ -18,7 +18,7 @@ import { CHECKLIST_FILE } from '../lib/checklist.js'
  * dossier, donc pas afficher la checklist.
  *
  * Idempotent : un `checklist.md` déjà présent n'est jamais écrasé, seul un
- * dossier interrompu est complété. L'outil ne sert qu'une fois par workspace,
+ * dossier interrompu est complété. L'tool ne sert qu'une fois par workspace,
  * mais il est versionné pour que la migration soit rejouable et vérifiable.
  *
  *   node tools/import-checklists.mjs <ancien-dossier> [--to <missions-dir>] [clé…]

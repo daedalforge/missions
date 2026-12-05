@@ -1,4 +1,4 @@
-# Exécution
+# Execution
 
 Entrée : ready → Sortie : in-review
 

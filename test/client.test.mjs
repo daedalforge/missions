@@ -238,14 +238,14 @@ test('le prompt de session reprend la branche et la base déclarées', () => {
 test('le prompt de session interdit le merge et l’écriture sur main', () => {
   assert.match(SOURCE, /Garde-fou : tu ne merges jamais la PR/)
   assert.match(SOURCE, /tu n'écris jamais sur main/)
-  assert.match(SOURCE, /les gestes du demandeur/)
+  assert.match(SOURCE, /les gestes du requester/)
 })
 
 test('le prompt de session nomme l’étape en cours, pas la chaîne entière', () => {
   assert.match(SOURCE, /const step = missionStep\(mission\)/)
   assert.match(SOURCE, /Étape en cours : \$\{step\} \(statut \$\{mission\.state\}\)/)
   assert.match(SOURCE, /Chaque étape se joue dans une nouvelle session/)
-  // La chaîne complète invitait une session à courir plusieurs étapes.
+  // La chaîne complète invitait une session à courir plusieurs steps.
   assert.doesNotMatch(SOURCE, /Suis le workflow du workspace/)
 })
 
@@ -326,12 +326,12 @@ function itemDeMore(tree, label) {
 test('should render the feedback, the blind review and the validation in review', () => {
   const { tree } = monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated })
   const remontees = boutonRemontees(tree)
-  assert.ok(remontees, 'le bouton des remontées doit être rendu en revue')
+  assert.ok(remontees, 'le bouton des remontées doit être rendu en review')
 
-  // La validation des collègues est le geste de la revue : c'est elle le
+  // La validation des collègues est le geste de la review : c'est elle le
   // primaire, nommé, et le dernier de la barre.
   const validation = boutonValidation(tree)
-  assert.ok(validation, 'le bouton « PR validated » doit être rendu en revue')
+  assert.ok(validation, 'le bouton « PR validated » doit être rendu en review')
   assert.equal(validation.props.className, 'missions-action missions-action--primary')
   assert.equal(validation.props.disabled, false)
   assert.equal(infobulleDe(tree, validation), 'PR validated')
@@ -350,13 +350,13 @@ test('should render the feedback, the blind review and the validation in review'
   const iValidation = boutons.findIndex((node) => nomDuGeste(node) === 'PR validated')
   assert.equal(blindIndex, iRemontees + 1, 'the blind review follows the feedback')
   assert.equal(iValidation, boutons.length - 1, 'la validation est le dernier geste')
-  // Le découpage est un geste rare : il a rejoint le menu More, pas la rangée.
+  // Le splitting est un geste rare : il a rejoint le menu More, pas la rangée.
   assert.equal(boutons.some((node) => nomDuGeste(node) === 'Split into several PRs'), false)
-  // La session du pas n'a plus de sens : la revue est faite par les collègues.
-  assert.equal(boutonSession(tree), null, 'aucune session d’étape en revue')
+  // La session du pas n'a plus de sens : la review est faite par les collègues.
+  assert.equal(boutonSession(tree), null, 'aucune session d’étape en review')
 })
 
-test('hors revue, le volet ne rend pas « PR validated » et garde la session d’étape', () => {
+test('hors review, le volet ne rend pas « PR validated » et garde la session d’étape', () => {
   for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod']) {
     const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
     assert.equal(boutonValidation(tree), null, `aucune validation pour ${state}`)
@@ -369,7 +369,7 @@ test('hors revue, le volet ne rend pas « PR validated » et garde la session d�
   assert.ok(findAll(done, 'button').find((node) => nomDuGeste(node) === 'Archive'), 'l’archive est le geste de done')
 })
 
-test('hors revue, le volet ne rend pas le bouton des remontées', () => {
+test('hors review, le volet ne rend pas le bouton des remontées', () => {
   for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod', 'done', 'blocked', null]) {
     const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
     assert.equal(boutonRemontees(tree), null, `aucun bouton des remontées pour ${state}`)
@@ -419,7 +419,7 @@ test('should not render “Blind review” outside review', () => {
 })
 
 test('should disarm the blind review with the session lock', () => {
-  // Given une mission en revue dont un champ déclaré manque, ou dont les
+  // Given une mission en review dont un champ déclaré manque, ou dont les
   // états se contredisent
   const cases = [
     [{ project: null }, 'repository is not declared, choose it below or in the mission folder'],
@@ -446,7 +446,7 @@ test('should disarm the blind review with the session lock', () => {
 })
 
 test('should open the named session with the blind prompt on click, without sending', async () => {
-  // Given une mission en revue qui déclare son dépôt, sa branche et sa base
+  // Given une mission en review qui déclare son dépôt, sa branche et sa base
   const mission = {
     ...MISSION,
     state: 'in-review',
@@ -459,12 +459,12 @@ test('should open the named session with the blind prompt on click, without send
   try {
     const { tree } = monterVolet(mission, { services, workspaceId: 'w' })
 
-    // When le demandeur clique sur la revue à l'aveugle
+    // When le requester clique sur la review à l'aveugle
     await blindReviewButton(tree).props.onClick()
 
     // Then la session naît dans le workspace, se nomme, puis s'ouvre
     assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
-    assert.deepEqual(appels.renamed, ['MIS-42 · revue aveugle'])
+    assert.deepEqual(appels.renamed, ['MIS-42 · review aveugle'])
     assert.deepEqual(appels.opened, ['s-nouvelle'])
     assert.deepEqual(appels.ordre, ['rename', 'open'], 'the name lands before the session opens')
     assert.deepEqual(appels.startSession, [], 'the named path is the only gesture')
@@ -506,13 +506,13 @@ test('le clic sur les remontées ouvre une session avec le prompt dédié', asyn
   assert.match(prompt, /gh issue view 42 -R daedalforge\/missions --json [^\n]*comments/)
   assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
   assert.match(prompt, /Branche : fix\/mis-42 ; base : main\./)
-  // La PR se retrouve par la branche ; revues et fils se lisent en ligne.
+  // La PR se retrouve par la branche ; reviews et fils se lisent en ligne.
   assert.match(prompt, /gh pr list --head fix\/mis-42 --state all/)
   assert.match(prompt, /pulls\/<n>\/comments/)
   // Le tri, les cinq temps et la porte : rien ne part avant validation.
   assert.match(prompt, /corriger \/ changer le ticket \/ répondre \/ hors périmètre/)
   assert.match(prompt, /une remontée par ligne — fichier:ligne/)
-  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur/)
+  assert.match(prompt, /arrête-toi et attends la validation explicite du requester/)
   assert.match(prompt, /Après la validation seulement, et pour les lignes validées seules/)
   assert.match(prompt, /un commit par sujet \(`<CLÉ>: <impératif>`\)/)
   assert.doesNotMatch(prompt, /corrige sur la branche et pousse/)
@@ -523,10 +523,10 @@ test('le clic sur les remontées ouvre une session avec le prompt dédié', asyn
   assert.match(prompt, /tu ne touches pas aux labels/)
   assert.match(prompt, /tu ne fermes pas le ticket/)
   // Ce n'est pas le brief de l'étape : les deux prompts ne se confondent pas.
-  assert.doesNotMatch(prompt, /Tu ne fais que la revue/)
+  assert.doesNotMatch(prompt, /Tu ne fais que la review/)
 })
 
-test('« PR validated » ouvre une session avec le prompt de revue, sans relire le diff', async () => {
+test('« PR validated » ouvre une session avec le prompt de review, sans relire le diff', async () => {
   const captures = []
   const services = {
     getService: (name) =>
@@ -543,21 +543,21 @@ test('« PR validated » ouvre une session avec le prompt de revue, sans relire 
   await bouton.props.onClick()
 
   assert.equal(captures.length, 1)
-  assert.match(captures[0], /Étape en cours : revue \(statut in-review\)\./)
-  assert.match(captures[0], /Tu ne fais que la revue/)
-  assert.match(captures[0], /la revue du diff est celle de tes collègues/)
+  assert.match(captures[0], /Étape en cours : review \(statut in-review\)\./)
+  assert.match(captures[0], /Tu ne fais que la review/)
+  assert.match(captures[0], /la review du diff est celle de tes collègues/)
   assert.match(captures[0], /constates leur validation sur la PR/)
   assert.match(captures[0], /chaque critère d’acceptation porte sa preuve/)
   assert.match(captures[0], /poses le label ready-for-prod/)
   assert.match(captures[0], /sans validation des collègues/)
-  assert.match(captures[0], /Playbook à lire : playbook\/revue\.md/)
+  assert.match(captures[0], /Playbook à lire : playbook\/review\.md/)
   assert.doesNotMatch(captures[0], /Dépôt du projet/)
   // La relecture du diff n'est plus le geste : le brief d'hier ne revient pas.
   assert.doesNotMatch(captures[0], /chaque critère avec sa preuve, le diff/)
   assert.doesNotMatch(captures[0], /tu approuves/)
 })
 
-test('hors revue, le bouton de session garde le prompt d’hier', async () => {
+test('hors review, le bouton de session garde le prompt d’hier', async () => {
   const captures = []
   const services = {
     getService: (name) =>
@@ -574,8 +574,8 @@ test('hors revue, le bouton de session garde le prompt d’hier', async () => {
   await bouton.props.onClick()
 
   assert.equal(captures.length, 1)
-  assert.match(captures[0], /Étape en cours : exécution \(statut ready\)\./)
-  assert.match(captures[0], /Tu ne fais que l’exécution/)
+  assert.match(captures[0], /Étape en cours : execution \(statut ready\)\./)
+  assert.match(captures[0], /Tu ne fais que l’execution/)
 })
 
 test('un clic sur Start a session n’écrit aucune note et ne crée qu’une session', async () => {
@@ -694,25 +694,25 @@ test('le volet crée la session, la nomme, puis ouvre son brouillon', async () =
   // La session naît dans le workspace de la mission, et son nom se pose avant
   // qu'elle soit publiée : la barre latérale ne la montre jamais sans titre.
   assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
-  assert.deepEqual(appels.renamed, ['MIS-42 · exécution'])
+  assert.deepEqual(appels.renamed, ['MIS-42 · execution'])
   assert.deepEqual(appels.opened, ['s-nouvelle'])
   // startSession crée et ouvre d'un coup, sans rendre d'identité : il ne peut
   // pas nommer, il reste donc le repli d'un shell sans contrôleur de session.
   assert.deepEqual(appels.startSession, [])
   // Le prompt reste un brouillon : il part dans le composeur, rien n'est envoyé.
   assert.equal(appels.prompted.length, 1)
-  assert.match(appels.prompted[0], /Étape en cours : exécution \(statut ready\)\./)
+  assert.match(appels.prompted[0], /Étape en cours : execution \(statut ready\)\./)
 })
 
 test('chaque geste du volet nomme sa session', async () => {
   const cas = [
-    ['la session d’étape', { state: 'ready' }, (rendu) => boutonSession(rendu.tree), 'MIS-42 · exécution'],
-    ['la revue validée', { state: 'in-review' }, (rendu) => boutonValidation(rendu.tree), 'MIS-42 · revue'],
+    ['la session d’étape', { state: 'ready' }, (rendu) => boutonSession(rendu.tree), 'MIS-42 · execution'],
+    ['la review validée', { state: 'in-review' }, (rendu) => boutonValidation(rendu.tree), 'MIS-42 · review'],
     ['les remontées', { state: 'in-review' }, (rendu) => boutonRemontees(rendu.tree), 'MIS-42 · remontées'],
     ['la validation de la mission', { state: 'ready' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Validate the mission'), 'MIS-42 · validation'],
-    ['the blind review', { state: 'in-review' }, (rendu) => blindReviewButton(rendu.tree), 'MIS-42 · revue aveugle'],
+    ['the blind review', { state: 'in-review' }, (rendu) => blindReviewButton(rendu.tree), 'MIS-42 · review aveugle'],
     ['la session libre', { state: 'ready' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Start a free session'), 'MIS-42 · question'],
-    ['le découpage en PR', { state: 'in-review' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Split into several PRs'), 'MIS-42 · découpage'],
+    ['le splitting en PR', { state: 'in-review' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Split into several PRs'), 'MIS-42 · splitting'],
   ]
 
   for (const [geste, patch, trouver, titre] of cas) {
@@ -741,12 +741,12 @@ test('un renommage refusé ne retire ni le brouillon ni la session', async () =>
 
   // Le shell refuse le titre ; le geste reste entier : brouillon posé, session
   // ouverte. Un nom n'est pas une condition pour travailler.
-  assert.deepEqual(appels.renamed, ['MIS-42 · exécution'])
+  assert.deepEqual(appels.renamed, ['MIS-42 · execution'])
   assert.equal(appels.prompted.length, 1)
   assert.deepEqual(appels.opened, ['s-nouvelle'])
 })
 
-test('le prompt n’est plus construit en ligne dans le gabarit du volet', async () => {
+test('le prompt n’est plus construit en ligne dans le template du volet', async () => {
   const template = await readFile(new URL('../src/client.template.js', import.meta.url), 'utf8')
 
   // Le volet appelle les helpers : la chaîne du prompt vit dans lib/view.js.
@@ -766,7 +766,7 @@ test('le prompt n’est plus construit en ligne dans le gabarit du volet', async
   assert.match(SOURCE, /function freeSessionPrompt\(mission = \{\}\)/)
   assert.match(SOURCE, /const FREE_BRIEF =/)
   // La session de validation suit le même chemin : prompt dans lib/view.js, bouton
-  // dans le gabarit, et le libellé du geste.
+  // dans le template, et le libellé du geste.
   assert.match(template, /const validationPrompt = validationSessionPrompt\(mission\)/)
   assert.match(SOURCE, /function validationSessionPrompt\(mission = \{\}\)/)
   assert.match(SOURCE, /const VALIDATION_BRIEF =/)
@@ -808,7 +808,7 @@ test('should name the mission bar by state, with a text primary and a More menu'
   assert.equal(textOf(primary), 'PR validated')
   assert.match(primary.props.className, /missions-action--primary/)
   assert.equal(findAll(primary, 'svg').length, 0, 'le primaire est un bouton texte')
-  assert.equal(boutonSession(tree), null, 'la revue remplace la session d’étape par sa validation')
+  assert.equal(boutonSession(tree), null, 'la review remplace la session d’étape par sa validation')
 })
 
 test('should put every rare mission gesture in More, named and described', () => {
@@ -866,7 +866,7 @@ test('should render the ship session as the primary and the checkout danger in M
 
 test('should name the in-progress step session after the execution step', () => {
   const { tree } = monterVolet({ ...MISSION, state: 'in-progress', updatedAt: MISSION.updated })
-  assert.equal(nomDuGeste(boutonSession(tree)), 'Start a session — exécution')
+  assert.equal(nomDuGeste(boutonSession(tree)), 'Start a session — execution')
 })
 
 test('should open the step session from the primary with the mission prompt', async () => {
@@ -877,7 +877,7 @@ test('should open the step session from the primary with the mission prompt', as
   await boutonSession(tree).props.onClick()
 
   assert.equal(captures.length, 1)
-  assert.match(captures[0].prompt, /Étape en cours : exécution/)
+  assert.match(captures[0].prompt, /Étape en cours : execution/)
   assert.match(captures[0].prompt, /Garde-fou : tu ne merges jamais la PR/)
 })
 
@@ -906,7 +906,7 @@ test('should open the rare sessions from More, never from the bar', async () => 
   assert.equal(captures.length, 3)
   assert.match(captures[0].prompt, /validation du besoin/)
   assert.match(captures[0].prompt, /MIS-42/)
-  assert.match(captures[1].prompt, /découpe|découpage/i)
+  assert.match(captures[1].prompt, /découpe|splitting/i)
   assert.match(captures[2].prompt, /session libre|question/i)
 })
 
@@ -1090,11 +1090,11 @@ test('should create, name, prefill and open the mission session', async () => {
   // Then the session is created in the mission workspace, named before it is
   // opened, and the prompt is only drafted.
   assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
-  assert.deepEqual(appels.renamed, ['MIS-42 · exécution'])
+  assert.deepEqual(appels.renamed, ['MIS-42 · execution'])
   assert.deepEqual(appels.opened, ['s-nouvelle'])
   assert.deepEqual(appels.ordre, ['rename', 'open'])
   assert.equal(appels.prompted.length, 1)
-  assert.match(appels.prompted[0], /Étape en cours : exécution \(statut ready\)\./)
+  assert.match(appels.prompted[0], /Étape en cours : execution \(statut ready\)\./)
   assert.deepEqual(appels.startSession, [], 'le contrôleur nommant remplace startSession')
 })
 
@@ -1111,7 +1111,7 @@ test('should keep the draft and the session when the rename is refused', async (
   // When the session opens, the gesture stays whole: draft set, session opened.
   await boutonSession(tree).props.onClick()
 
-  assert.deepEqual(appels.renamed, ['MIS-42 · exécution'])
+  assert.deepEqual(appels.renamed, ['MIS-42 · execution'])
   assert.equal(appels.prompted.length, 1)
   assert.deepEqual(appels.opened, ['s-nouvelle'])
 })
@@ -1235,8 +1235,8 @@ test('should open the review session from PR validated, with its prompt and its 
 
   // Then the primary creates the review session, named for the step it plays.
   assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
-  assert.deepEqual(appels.renamed, ['MIS-42 · revue'])
-  assert.match(appels.prompted[0], /Étape en cours : revue \(statut in-review\)\./)
+  assert.deepEqual(appels.renamed, ['MIS-42 · review'])
+  assert.match(appels.prompted[0], /Étape en cours : review \(statut in-review\)\./)
   assert.deepEqual(appels.opened, ['s-nouvelle'])
   assert.deepEqual(appels.ordre, ['rename', 'open'])
 })
@@ -1245,7 +1245,7 @@ test('should name each rare gesture session', async () => {
   const cas = [
     ['ready', 'Validate the mission', 'MIS-42 · validation'],
     ['ready', 'Start a free session', 'MIS-42 · question'],
-    ['in-review', 'Split into several PRs', 'MIS-42 · découpage'],
+    ['in-review', 'Split into several PRs', 'MIS-42 · splitting'],
   ]
   for (const [state, label, name] of cas) {
     const { services, appels } = servicesQuiNomment()
@@ -1380,7 +1380,7 @@ test('le volet lit le journal de mission, sans dépendance de rendu', () => {
   // le chemin et la date.
   assert.match(SOURCE, /className: 'missions-journal-meta' \}/)
   assert.match(SOURCE, /className: 'missions-journal-text', tabIndex: 0 \}, journal\.source/)
-  assert.match(SOURCE, /No journal yet — it is written at cadrage\./)
+  assert.match(SOURCE, /No journal yet — it is written at framing\./)
   assert.match(SOURCE, /mission\.folder \? `\$\{MISSIONS_REPO\}\/\$\{mission\.folder\}\/journal\.md`/)
   assert.match(SOURCE, /Journal de mission : \$\{journalPath\}/)
   // Le journal n'est pas dans la liste : le volet le demande à l'ouverture.
@@ -1810,7 +1810,7 @@ test('chaque carte porte un repère de priorité qui se lit sans la couleur', ()
   assert.ok(SOURCE.includes('.missions-prio .prio-bar, .missions-prio .prio-mark { fill: currentColor; }'))
 })
 test('la carte d’un workflow est un bouton natif, actif et pressé', () => {
-  const { rendered, setters } = montrerWorkflows([workflowEntry(), statutsEntry()])
+  const { rendered, setters } = montrerWorkflows([workflowEntry(), statusesEntry()])
   const cartes = findAll(rendered, 'button').filter((node) => /missions-card--pick/.test(node.props.className ?? ''))
   assert.equal(cartes.length, 2)
   assert.equal(cartes[0].type, 'button')
@@ -1821,7 +1821,7 @@ test('la carte d’un workflow est un bouton natif, actif et pressé', () => {
   assert.equal(cartes[1].props['aria-pressed'], false)
   // Le contrat de la carte active survit sur le pick : le clic choisit l'étape.
   cartes[1].props.onClick()
-  assert.ok(setters.includes('statuts'), 'le clic du pick change l’étape choisie')
+  assert.ok(setters.includes('statuses'), 'le clic du pick change l’étape choisie')
 })
 
 test('les deux listes qui gardent une carte passent par la même coque', () => {
@@ -1832,7 +1832,7 @@ test('les deux listes qui gardent une carte passent par la même coque', () => {
   assert.equal((SOURCE.match(/h\(Card, \{/g) ?? []).length, 2, 'les deux types de la liste Workflows passent par Card')
 
   // Workflows : les deux cartes de choix, boutons natifs.
-  const { rendered } = montrerWorkflows([workflowEntry(), statutsEntry()])
+  const { rendered } = montrerWorkflows([workflowEntry(), statusesEntry()])
   const picks = findAll(rendered, 'button').filter((node) => /missions-card--pick/.test(node.props.className ?? ''))
   assert.equal(picks.length, 2, 'les cartes de workflow passent par Card')
 
@@ -1845,7 +1845,7 @@ test('les deux listes qui gardent une carte passent par la même coque', () => {
 test('les panneaux statiques ne sont pas des cartes', () => {
   // Workflows : le dock et ses panneaux sont des surfaces de lecture, pas des
   // cartes — ils gardent leur propre cadre et ne portent aucune classe de carte.
-  const { rendered } = montrerWorkflows([workflowEntry(), statutsEntry()])
+  const { rendered } = montrerWorkflows([workflowEntry(), statusesEntry()])
   const panels = findAll(rendered, 'div').filter((node) => /^(wf-panel|wf-card|wf-panel-head)( |$)/.test(node.props.className ?? ''))
   assert.ok(panels.length > 0, 'les panneaux Workflows sont rendus')
   for (const panel of panels) assert.doesNotMatch(panel.props.className, /missions-card/)
@@ -1934,7 +1934,7 @@ test('le montage lit l’ouvert et les trois comptes ; Done paie sa lecture, le 
 
 test('un refresh garde la vue montée : le châssis et le loader, jamais un écran vide', () => {
   // L'état de départ reproduit un clic sur Refresh : des missions déjà là et un
-  // chargement en cours. La liste survit — la barre d'outils avec elle — et le
+  // chargement en cours. La liste survit — la barre d'tools avec elle — et le
   // corps porte le loader.
   const view = { loading: true, missions: [MISSION], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, view, 'missions'])
@@ -1947,7 +1947,7 @@ test('un refresh garde la vue montée : le châssis et le loader, jamais un écr
   assert.equal(findAll(panel, 'PanelLoader').length, 0, 'le panneau ne remplace plus la vue par un loader')
 
   const tree = renderTree({ ...list, props: { ...list.props } })
-  // Le corps porte le loader, la barre d'outils reste au-dessus : la recherche
+  // Le corps porte le loader, la barre d'tools reste au-dessus : la recherche
   // et la commande ne disparaissent pas sous la main.
   const loader = findAll(tree, 'div').filter((node) => node.props.className === 'missions-loader')
   assert.equal(loader.length, 1)
@@ -1968,7 +1968,7 @@ test('un refresh garde la vue montée : le châssis et le loader, jamais un écr
   // Le bouton-icône est là, désactivé et annoncé occupé, mais sans texte : le
   // nom accessible porte tout le libellé.
   const button = findAll(toolbar[0], 'button').find((node) => node.props.className === 'missions-icon-btn')
-  assert.ok(button, 'le bouton-icône vit dans la barre d’outils')
+  assert.ok(button, 'le bouton-icône vit dans la barre d’tools')
   assert.equal(button.props['aria-label'], 'Refresh')
   assert.equal(button.props['data-tip'], 'Refresh')
   assert.equal(button.props.title, undefined, 'plus de title natif')
@@ -2149,7 +2149,7 @@ test('le sceau se tamponne des deux côtés, sauf en mouvement réduit', () => {
   assert.equal(Math.round((Math.max(...echelles) - 1) * 100), 32, 'l’amplitude est de 32 %')
   assert.doesNotMatch(frames, /rotate\(360deg\)/, 'le sceau ne tourne pas en continu')
   // Aucun palier : les deux tampons s'enchaînent sans temps mort (retour du
-  // demandeur du 14/11/2026), et la boucle se referme sans saut.
+  // requester du 14/11/2026), et la boucle se referme sans saut.
   const images = [...frames.matchAll(/([\d.]+)%(?:\s*,\s*([\d.]+)%)?\s*\{([^}]*)\}/g)]
     .map((match) => ({ pourcentages: [match[1], match[2]].filter(Boolean), transform: match[3].trim() }))
   assert.ok(images.length >= 7, 'la boucle est décrite par ses images clés')
@@ -2356,7 +2356,7 @@ function workflowStateValues(draft, patch = {}) {
       loading: false,
       error: null,
       workflows: [draft],
-      writers: ['demandeur', 'session', 'outil'],
+      writers: ['requester', 'session', 'tool'],
       states: ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod', 'done'],
     },
     step: draft.workflow,
@@ -2370,7 +2370,7 @@ function workflowStateValues(draft, patch = {}) {
     selectedArc: null,
     tab: 'infos',
     creating: false,
-    form: { title: '', description: '', kind: 'etape', local: false },
+    form: { title: '', description: '', kind: 'step', local: false },
     formErrors: {},
     creatingBusy: false,
     exitText: (draft.exit ?? []).join(', '),
@@ -2381,7 +2381,7 @@ function workflowStateValues(draft, patch = {}) {
 /** L'état du panneau ouvert sur le graphe, pour les tests qui cliquent un nœud. */
 function workflowStates(draft, chosen = null) {
   return workflowStateValues(draft, {
-    view: { loading: false, error: null, workflows: [draft], writers: ['demandeur', 'session', 'outil'], states: [] },
+    view: { loading: false, error: null, workflows: [draft], writers: ['requester', 'session', 'tool'], states: [] },
     step: 'review',
     chosen,
     tab: 'graphe',
@@ -3005,7 +3005,7 @@ test('l’éditeur demande le parcours au serveur et garde l’étape ouverte', 
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url, options) => {
     appels.push({ url, options })
-    return { json: async () => ({ workflows: [], writers: ['demandeur', 'session', 'outil'], states: ['to-refine'] }) }
+    return { json: async () => ({ workflows: [], writers: ['requester', 'session', 'tool'], states: ['to-refine'] }) }
   }
   try {
     const session = memorySession({ 'missions.tab': 'workflows', 'missions.workflow-step': 'review' })
@@ -3077,18 +3077,18 @@ test('la carte dit la description, à défaut le résumé', () => {
 test('Informations montre la clé et le document, jamais en champ de saisie', () => {
   const { rendered } = montrerWorkflows([workflowEntry()], { tab: 'infos' })
   const codes = findAll(rendered, 'code').map(textOf)
-  assert.ok(codes.includes('cadrage'), 'la clé se lit')
-  assert.ok(codes.includes('workflows/cadrage.md'), 'le document se lit')
+  assert.ok(codes.includes('framing'), 'la clé se lit')
+  assert.ok(codes.includes('workflows/framing.md'), 'le document se lit')
   const valeurs = findAll(rendered, 'input').map((node) => node.props.value)
-  assert.equal(valeurs.includes('cadrage'), false, 'la clé ne s’édite pas')
-  assert.equal(valeurs.includes('workflows/cadrage.md'), false, 'le document ne s’édite pas')
+  assert.equal(valeurs.includes('framing'), false, 'la clé ne s’édite pas')
+  assert.equal(valeurs.includes('workflows/framing.md'), false, 'le document ne s’édite pas')
   assert.match(textOf(rendered), /déduisent du titre/, 'le panneau dit d’où ils viennent')
 })
 
 test('un brouillon sale refuse d’ouvrir la création', () => {
   const { rendered, setters } = montrerWorkflows([workflowEntry()], {
     tab: 'infos',
-    draft: { ...modelOf(workflowEntry()), title: 'Cadrage retouché' },
+    draft: { ...modelOf(workflowEntry()), title: 'Framing retouché' },
   })
   findAll(rendered, 'button').find((node) => textOf(node) === 'Nouveau workflow').props.onClick()
   assert.equal(setters.some((value) => value?.kind === 'error' && /d’abord/.test(value.message)), true, 'le panneau demande d’enregistrer ou d’annuler')
@@ -3116,7 +3116,7 @@ test('le losange du choix se dessine, montre les conditions entières et ouvre l
   const vue = findAll(tree, 'WorkflowsView')[0]
   assert.ok(vue, 'l’onglet Workflows est monté')
 
-  // Premier rendu : le vrai graphe de la revue, sans sélection.
+  // Premier rendu : le vrai graphe de la review, sans sélection.
   queue.push(...workflowStates(review))
   const graph = renderTree(vue)
   const diamonds = findAll(graph, 'polygon').filter((node) => /wf-node--decision/.test(node.props.className ?? ''))
@@ -3301,9 +3301,9 @@ test('la création envoie le titre, la description et le type, jamais la clé', 
     const avant = setters.length
     champs[0].props.onChange({ target: { value: 'Incidents' } })
     description.props.onChange({ target: { value: 'Les incidents du workspace' } })
-    findAll(formulaire, 'select')[0].props.onChange({ target: { value: 'statuts' } })
+    findAll(formulaire, 'select')[0].props.onChange({ target: { value: 'statuses' } })
     // Chaque frappe pose le formulaire puis ses erreurs : le formulaire d'abord.
-    const vide = { title: '', description: '', kind: 'etape' }
+    const vide = { title: '', description: '', kind: 'step' }
     const misesAJour = setters.slice(avant).filter((value) => typeof value === 'function')
     const formulaires = [0, 2, 4].map((index) => misesAJour[index](vide))
     assert.equal(formulaires.length, 3, 'chaque champ écrit le formulaire')
@@ -3312,7 +3312,7 @@ test('la création envoie le titre, la description et le type, jamais la clé', 
     reset()
     queue.push(...workflowPanelStates(review, {
       creating: true,
-      form: { title: 'Incidents', description: 'Les incidents du workspace', kind: 'statuts' },
+      form: { title: 'Incidents', description: 'Les incidents du workspace', kind: 'statuses' },
     }))
     inner = renderTree(vue)
     findAll(inner, 'form')[0].props.onSubmit({ preventDefault() {} })
@@ -3325,7 +3325,7 @@ test('la création envoie le titre, la description et le type, jamais la clé', 
     assert.deepEqual(JSON.parse(envoi.options.body), {
       title: 'Incidents',
       description: 'Les incidents du workspace',
-      kind: 'statuts',
+      kind: 'statuses',
       local: false,
     }, 'la clé et le document se déduisent du titre : ils ne partent pas')
   } finally {
@@ -3582,8 +3582,8 @@ test('la liste place une mission bloquée après sa bloqueuse, même épinglée'
 })
 
 test('la mission bloquée reste dans la liste, à sa place de bloquée', () => {
-  // Given une mission en revue bloquée par la seule étiquette, la plus
-  // ancienne de la liste, et une mission en revue saine plus récente.
+  // Given une mission en review bloquée par la seule étiquette, la plus
+  // ancienne de la liste, et une mission en review saine plus récente.
   const liste = [
     { ...MISSION, key: 'MIS-81', title: 'Bloquée', state: 'in-review', priority: 'urgent', blocked: true, blockedByLabel: true, blockers: [], updatedAt: '2026-09-01T00:00:00Z' },
     { ...MISSION, key: 'MIS-82', title: 'Saine', state: 'in-review', priority: 'low', blocked: false, blockers: [], updatedAt: '2026-10-01T00:00:00Z' },
@@ -4671,19 +4671,19 @@ const PLAYBOOK_SECTIONS = [
 // `exists`, `stateLine` — `name` n'en fait pas partie, le client ne doit pas
 // en dépendre.
 const PLAYBOOK_VIEW_PAGES = [
-  { page: 'cadrage', file: 'playbook/cadrage.md', step: 'cadrage', title: 'Cadrage — la fiche du dépôt', lines: 12, exists: true, stateLine: { entry: 'to-refine', exit: 'ready' } },
-  { page: 'execution', file: 'playbook/execution.md', step: 'exécution', title: 'Exécution — les gestes', lines: 200, exists: true, stateLine: { entry: 'ready', exit: 'in-review' } },
-  { page: 'revue', file: 'playbook/revue.md', step: 'revue', title: 'Revue — la vérification', lines: 30, exists: true, stateLine: { entry: 'in-review', exit: 'ready-for-prod' } },
-  { page: 'cloture', file: 'playbook/cloture.md', step: 'clôture', title: 'Clôture — la sortie', lines: 20, exists: true, stateLine: { entry: 'ready-for-prod', exit: 'done' } },
+  { page: 'framing', file: 'playbook/framing.md', step: 'framing', title: 'Framing — la fiche du dépôt', lines: 12, exists: true, stateLine: { entry: 'to-refine', exit: 'ready' } },
+  { page: 'execution', file: 'playbook/execution.md', step: 'execution', title: 'Execution — les gestes', lines: 200, exists: true, stateLine: { entry: 'ready', exit: 'in-review' } },
+  { page: 'review', file: 'playbook/review.md', step: 'review', title: 'Review — la vérification', lines: 30, exists: true, stateLine: { entry: 'in-review', exit: 'ready-for-prod' } },
+  { page: 'closure', file: 'playbook/closure.md', step: 'closure', title: 'Closure — la sortie', lines: 20, exists: true, stateLine: { entry: 'ready-for-prod', exit: 'done' } },
   { page: 'workspace', file: 'playbook/workspace.md', step: null, title: 'Workspace — la fiche du dépôt', lines: 18, exists: true, stateLine: { entry: null, exit: null } },
 ]
 
-/** La page lue pour l'exécution : texte, HTML rendu et gate de l'hôte. */
+/** La page lue pour l'execution : texte, HTML rendu et gate de l'hôte. */
 const PLAYBOOK_DOC = {
   page: 'execution',
   file: 'playbook/execution.md',
-  step: 'exécution',
-  title: 'Exécution — les gestes',
+  step: 'execution',
+  title: 'Execution — les gestes',
   lines: 200,
   exists: true,
   text: '## Avant d’agir\n',
@@ -4712,7 +4712,7 @@ const PLAYBOOK_WORKSPACE_DOC = {
 /** Les onze hooks de `PlaybookView`, dans l'ordre de leur déclaration. */
 const PLAYBOOK_HOOKS = ['view', 'chosen', 'doc', 'draft', 'baseline', 'mode', 'status', 'pageError', 'saving', 'pending', 'attempt']
 
-/** L'état de `PlaybookView`, par défaut sur la page d'exécution, en lecture. */
+/** L'état de `PlaybookView`, par défaut sur la page d'execution, en lecture. */
 function playbookStates(patch = {}) {
   const base = {
     view: { loading: false, error: null, pages: PLAYBOOK_VIEW_PAGES },
@@ -4752,14 +4752,14 @@ function chipsOf(tree) {
 const tick = () => new Promise((resolve) => setImmediate(resolve))
 
 test('la section Playbook montre le parcours, le contrat et le gate de la page', () => {
-  // Given la section ouverte sur l’exécution, la page à son plafond.
+  // Given la section ouverte sur l’execution, la page à son plafond.
   const { tree } = monterPlaybook(playbookStates())
 
-  // When / Then le rail porte les quatre étapes puis la page transversale.
+  // When / Then le rail porte les quatre steps puis la page transversale.
   const steps = findAll(tree, 'button').filter((node) => node.props.className === 'pb-step')
-  assert.equal(steps.length, 5, 'quatre étapes et le workspace')
+  assert.equal(steps.length, 5, 'quatre steps et le workspace')
   assert.match(textOf(steps[0]), /01/)
-  assert.match(textOf(steps[0]), /Cadrage — la fiche du dépôt/)
+  assert.match(textOf(steps[0]), /Framing — la fiche du dépôt/)
   assert.match(textOf(steps[0]), /to-refine → ready/)
   assert.match(textOf(steps[0]), /12 l\./)
   assert.match(textOf(steps[1]), /02/)
@@ -4768,14 +4768,14 @@ test('la section Playbook montre le parcours, le contrat et le gate de la page',
   assert.match(textOf(steps[3]), /ready-for-prod → done/)
   assert.match(textOf(steps[4]), /§/)
   assert.match(textOf(steps[4]), /Workspace — la fiche du dépôt/)
-  assert.match(textOf(steps[4]), /toutes les étapes/)
+  assert.match(textOf(steps[4]), /toutes les steps/)
   assert.match(textOf(tree), /Transversal/)
   assert.equal(steps[1].props['aria-current'], 'true', 'l’étape de la page est courante')
   assert.equal(steps[0].props['aria-current'], 'false')
 
   // Then l’en-tête dit l’étape, le titre, le fichier et le compte de lignes.
   assert.match(textOf(tree), /Étape 2 sur 4 · Playbook/)
-  assert.match(textOf(tree), /Exécution — les gestes/)
+  assert.match(textOf(tree), /Execution — les gestes/)
   assert.match(textOf(tree), /playbook\/execution\.md/)
   assert.match(textOf(tree), /200 lignes/)
 
@@ -4934,7 +4934,7 @@ test('Enregistrer envoie le texte et la version lues, puis met à jour le gate',
   const enregistre = {
     ...PLAYBOOK_DOC,
     lines: 201,
-    title: 'Exécution — les gestes',
+    title: 'Execution — les gestes',
     html: '<h2 id="autres"><span class="pb-doc-num">01</span>Avant d’agir</h2><p>retouche</p>',
     mtimeMs: 9999,
   }
@@ -4944,7 +4944,7 @@ test('Enregistrer envoie le texte et la version lues, puis met à jour le gate',
     return { ok: true, json: async () => enregistre }
   }
   try {
-    // Given l’exécution en Écrire, une ligne ajoutée.
+    // Given l’execution en Écrire, une ligne ajoutée.
     const retouche = '## Avant d’agir\n\nretouche\n'
     const { tree, setters } = monterPlaybook(playbookStates({ mode: 'write', draft: retouche }))
     assert.match(textOf(tree), /Brouillon non enregistré/)
@@ -5029,7 +5029,7 @@ test('⌘S en mode Écrire enregistre comme le bouton', async () => {
 })
 
 test('un brouillon non enregistré bloque le changement de page et le retour en lecture', () => {
-  // Given l’exécution en Écrire, une ligne ajoutée.
+  // Given l’execution en Écrire, une ligne ajoutée.
   const brouillon = '## Avant d’agir\n\nbrouillon local\n'
   const { tree, setters } = monterPlaybook(playbookStates({ mode: 'write', draft: brouillon }))
   const steps = findAll(tree, 'button').filter((node) => node.props.className === 'pb-step')
@@ -5093,36 +5093,36 @@ test('un brouillon non enregistré bloque le changement de page et le retour en 
 
 test('une page inconnue retombe sur la première, jamais sur un éditeur vide', () => {
   // Given une session qui range une page que la liste ne porte plus.
-  const cadrage = {
+  const framing = {
     ...PLAYBOOK_DOC,
-    page: 'cadrage',
-    file: 'playbook/cadrage.md',
-    step: 'cadrage',
-    title: 'Cadrage — la fiche du dépôt',
+    page: 'framing',
+    file: 'playbook/framing.md',
+    step: 'framing',
+    title: 'Framing — la fiche du dépôt',
     lines: 12,
-    text: '# Cadrage\n',
-    html: '<h1>Cadrage</h1>',
+    text: '# Framing\n',
+    html: '<h1>Framing</h1>',
     stateLine: { ok: true, entry: 'to-refine', exit: 'ready' },
-    document: { path: 'workflows/cadrage.md', ok: true },
+    document: { path: 'workflows/framing.md', ok: true },
   }
   const { tree } = monterPlaybook(playbookStates({
     chosen: 'archive',
-    doc: cadrage,
-    draft: cadrage.text,
-    baseline: cadrage.text,
+    doc: framing,
+    draft: framing.text,
+    baseline: framing.text,
   }))
 
   // Then la première page est ouverte, avec son en-tête.
   const steps = findAll(tree, 'button').filter((node) => node.props.className === 'pb-step')
   assert.equal(steps[0].props['aria-current'], 'true')
   assert.match(textOf(tree), /Étape 1 sur 4 · Playbook/)
-  assert.match(textOf(tree), /playbook\/cadrage\.md/)
+  assert.match(textOf(tree), /playbook\/framing\.md/)
   assert.match(textOf(tree), /12 lignes/)
 })
 
 test('une page absente du disque se lit « fichier absent » dans le rail', () => {
-  // Given la liste où la revue est absente, mais l’exécution est ouverte.
-  const pages = PLAYBOOK_VIEW_PAGES.map((entry) => (entry.page === 'revue'
+  // Given la liste où la review est absente, mais l’execution est ouverte.
+  const pages = PLAYBOOK_VIEW_PAGES.map((entry) => (entry.page === 'review'
     ? { ...entry, exists: false, lines: 0, stateLine: { entry: null, exit: null } }
     : entry))
   const { tree } = monterPlaybook(playbookStates({ view: { loading: false, error: null, pages } }))
@@ -5131,12 +5131,12 @@ test('une page absente du disque se lit « fichier absent » dans le rail', () =
   const steps = findAll(tree, 'button').filter((node) => String(node.props.className).startsWith('pb-step'))
   assert.match(steps[2].props.className, /pb-step--missing/)
   assert.match(textOf(steps[2]), /fichier absent/)
-  assert.doesNotMatch(textOf(steps[2]), /toutes les étapes/)
+  assert.doesNotMatch(textOf(steps[2]), /toutes les steps/)
   assert.doesNotMatch(textOf(steps[2]), /ready →/)
 })
 
 test('la page ouverte se range dans la session sous missions.playbook-page', () => {
-  // Given la section ouverte sur l’exécution.
+  // Given la section ouverte sur l’execution.
   const { propres, session } = monterPlaybook(playbookStates())
 
   // When l’effet de session s’exécute.
@@ -5170,7 +5170,7 @@ test('l’éditeur demande les cinq pages, puis la page choisie, au serveur', as
     // Then la liste est demandée, puis le texte de la page retenue.
     assert.equal(appels[0], 'missions/api/playbooks')
     assert.match(appels[1], /^missions\/api\/playbooks\/page\?page=/)
-    assert.match(appels[1], /cadrage/)
+    assert.match(appels[1], /framing/)
   } finally {
     globalThis.fetch = vraiFetch
   }
@@ -5207,10 +5207,10 @@ test('une page illisible montre le refus du serveur et propose une page lisible'
     assert.doesNotMatch(textOf(rendu.tree), /Chargement de la page…/)
 
     // Then la première page lisible s’ouvre d’un clic.
-    const retour = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'Ouvrir « cadrage »')
+    const retour = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'Ouvrir « framing »')
     assert.ok(retour, 'une page illisible propose une page lisible')
     retour.props.onClick()
-    assert.ok(rendu.setters.includes('cadrage'), 'le clic ouvre la page proposée')
+    assert.ok(rendu.setters.includes('framing'), 'le clic ouvre la page proposée')
   } finally {
     globalThis.fetch = vraiFetch
   }
@@ -5221,7 +5221,7 @@ test('un refus du serveur s’affiche avec sa cause et n’écrit rien', async (
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: 'page invalid', errors: [manque] }) })
   try {
-    // Given l’exécution en Écrire, une section retirée.
+    // Given l’execution en Écrire, une section retirée.
     const { tree, setters } = monterPlaybook(playbookStates({ mode: 'write', draft: 'court\n' }))
 
     // When Enregistrer envoie le brouillon fautif.
@@ -5253,7 +5253,7 @@ test('un conflit de version nomme le fichier changé et garde le brouillon', asy
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: conflit }) })
   try {
-    // Given l’exécution en Écrire, une ligne ajoutée, la version de la lecture.
+    // Given l’execution en Écrire, une ligne ajoutée, la version de la lecture.
     const brouillon = '## Avant d’agir\n\nretouche locale\n'
     const { tree, setters } = monterPlaybook(playbookStates({ mode: 'write', draft: brouillon }))
 
@@ -5451,7 +5451,7 @@ test('l’onglet Repositories porte son compte, et une pastille en attente avant
   // Un compte prouvé ne porte pas de loader.
   assert.equal(pastilleEnAttente(onglet(avec, 'repositories')), undefined)
 
-  // Aucune réponse encore : la pastille est là, à sa place dans le gabarit du
+  // Aucune réponse encore : la pastille est là, à sa place dans le template du
   // chiffre, et porte le dessin de rafraîchissement du thème au lieu d'un 0 que
   // rien ne prouve.
   const avant = panneau([EMPTY_BAR, vueSansReponse()])
@@ -6078,7 +6078,7 @@ test('un premier échec du compte laisse la pastille en attente, sans zéro ni b
   }
 })
 
-test('la pastille en attente prend le gabarit du chiffre et tourne', () => {
+test('la pastille en attente prend le template du chiffre et tourne', () => {
   // Même pastille que le chiffre — la classe du compte — et la hauteur de son
   // interligne : la barre ne saute pas quand le nombre arrive.
   assert.match(regle('.missions-tab-count'), /min-width: 18px/)
@@ -7176,25 +7176,25 @@ test('le bouton des conflits compte « repository.resolve », un seul POST', asy
   }
 })
 
-function monterVoletCloture(mission = { ...MISSION, state: 'ready-for-prod', updatedAt: MISSION.updated }) {
+function monterVoletClosure(mission = { ...MISSION, state: 'ready-for-prod', updatedAt: MISSION.updated }) {
   return monterVolet(mission)
 }
 
-function boutonCloture(tree) {
+function boutonClosure(tree) {
   return findAll(tree, 'button').find((node) => /close the local checkout/i.test(nomDuGeste(node))) ?? null
 }
 
 test('should offer the local checkout only in ready-for-prod, as a More danger', () => {
   // Given every state but ready-for-prod.
   for (const state of ['to-refine', 'ready', 'in-progress', 'in-review', 'done', 'blocked', null]) {
-    const rendu = monterVoletCloture({ ...MISSION, state, updatedAt: MISSION.updated })
+    const rendu = monterVoletClosure({ ...MISSION, state, updatedAt: MISSION.updated })
     const more = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'More')
     if (more === undefined) continue
-    assert.equal(itemDeMore(ouvrirMore(rendu), 'Close the local checkout'), null, `aucune clôture en ${state}`)
+    assert.equal(itemDeMore(ouvrirMore(rendu), 'Close the local checkout'), null, `aucune closure en ${state}`)
   }
 
   // Then ready-for-prod carries it in More, marked as a danger.
-  const rendu = monterVoletCloture()
+  const rendu = monterVoletClosure()
   const item = itemDeMore(ouvrirMore(rendu), 'Close the local checkout')
   assert.ok(item)
   assert.match(item.props.className, /missions-menu-item--danger/)
@@ -7202,7 +7202,7 @@ test('should offer the local checkout only in ready-for-prod, as a More danger',
   assert.equal(findAll(rendu.tree, 'button').some((node) => /close the local checkout/i.test(nomDuGeste(node))), false)
 
   // And the session lock disarms it instead of hiding it.
-  const sans = monterVoletCloture({ ...MISSION, state: 'ready-for-prod', branch: null, updatedAt: MISSION.updated })
+  const sans = monterVoletClosure({ ...MISSION, state: 'ready-for-prod', branch: null, updatedAt: MISSION.updated })
   assert.equal(itemDeMore(ouvrirMore(sans), 'Close the local checkout').props.disabled, true)
 })
 
@@ -8028,9 +8028,9 @@ test('should count the block, the declaration, the sessions and the feedback onc
     spy.geste('mission.declare')
 
     // In review, the primary validates and the secondary reads the remarks.
-    const revue = monterVoletAvec({ ...MISSION, state: 'in-review' })
-    const validation = boutonValidation(revue.inner)
-    const remontees = boutonRemontees(revue.inner)
+    const review = monterVoletAvec({ ...MISSION, state: 'in-review' })
+    const validation = boutonValidation(review.inner)
+    const remontees = boutonRemontees(review.inner)
     assert.ok(validation)
     assert.ok(remontees)
     await validation.props.onClick().catch(() => {})
@@ -8055,13 +8055,13 @@ test('should count the local checkout once, on the modal confirm', async () => {
     const rendu = monterVoletAvec({ ...MISSION, state: 'ready-for-prod' })
     const ouvert = ouvrirMore({ tree: rendu.inner, rerendre: () => rendu.rerendre().inner })
     const fermer = itemDeMore(ouvert, 'Close the local checkout')
-    assert.ok(fermer, 'le geste de clôture est rendu en ready-for-prod')
+    assert.ok(fermer, 'le geste de closure est rendu en ready-for-prod')
     fermer.props.onClick()
     spy.geste('mission.action.more', 'close-checkout')
 
     const avec = rendu.rerendre()
     const dialog = findAll(avec.inner, 'div').find((node) => node.props.className === 'missions-confirm')
-    assert.ok(dialog, 'la clôture ouvre sa modale')
+    assert.ok(dialog, 'la closure ouvre sa modale')
     await findAll(dialog, 'button').find((node) => textOf(node) === 'Close the checkout').props.onClick()
     spy.gestes([['mission.action', 'close-checkout'], ['mission.close-checkout', undefined]])
   } finally {
@@ -8167,7 +8167,7 @@ test('chaque geste du graphe de workflows compte un seul POST', async () => {
       }
       if (libre) break
     }
-    assert.ok(libre, 'le modèle de revue a un couple libre pour un nouvel arc')
+    assert.ok(libre, 'le modèle de review a un couple libre pour un nouvel arc')
     bouton(monterGraphe(null, { ...libre, when: '' }), 'Ajouter l’arc').props.onClick()
     spy.geste('workflow.arc.add')
 
@@ -8310,10 +8310,10 @@ const WORKFLOW_STATES = ['to-refine', 'ready', 'in-progress', 'in-review', 'read
 /** Une entrée de la liste, telle que la route la rend. */
 function workflowEntry(over = {}) {
   return {
-    workflow: 'cadrage',
-    kind: 'etape',
-    title: 'Cadrage',
-    document: 'workflows/cadrage.md',
+    workflow: 'framing',
+    kind: 'step',
+    title: 'Framing',
+    document: 'workflows/framing.md',
     summary: 'Comprendre le ticket.',
     entry: 'to-refine',
     exit: ['ready'],
@@ -8330,8 +8330,8 @@ function workflowEntry(over = {}) {
     headings: ["Ce qu'on fait"],
     errors: [],
     orphanSections: [],
-    file: 'workflows/model/cadrage.yml',
-    text: 'workflow: cadrage',
+    file: 'workflows/model/framing.yml',
+    text: 'workflow: framing',
     ...over,
   }
 }
@@ -8340,14 +8340,14 @@ function workflowEntry(over = {}) {
 function actionFlowEntry(over = {}) {
   return {
     kind: 'action-flow',
-    flow: 'decoupage',
-    title: 'Découper une PR trop grosse',
+    flow: 'splitting',
+    title: 'Split une PR trop grosse',
     description: 'Transformer une PR trop grosse en plusieurs PR empilées.',
     workflow: 'review',
-    action: 'decouper',
+    action: 'split',
     section: 'Quand la PR est trop grosse',
     writer: 'session',
-    entry: ['la PR est trop grosse pour une revue sérieuse', 'la mission tient en une paire'],
+    entry: ['la PR est trop grosse pour une review sérieuse', 'la mission tient en une paire'],
     steps: [
       'Retrouver la PR',
       'Lire les commits',
@@ -8358,51 +8358,51 @@ function actionFlowEntry(over = {}) {
       'Écrire branches:',
       'Consigner au journal',
     ],
-    gate: 'le demandeur a confirmé le découpage',
+    gate: 'le requester a confirmé le splitting',
     forbidden: ['merger une PR', 'fermer une PR ou le ticket', 'poser un libellé', 'approuver une PR', 'écrire sur main', 'force-push', 'créer un commit nouveau'],
     proof: 'la liste branches écrite par la route',
     counts: { entry: 2, steps: 8, forbidden: 7 },
     local: false,
-    file: 'workflows/model/actions/decoupage.yml',
+    file: 'workflows/model/actions/splitting.yml',
     errors: [],
     ...over,
   }
 }
 
-/** Le workflow des statuts, l'autre genre de modèle. */
-function statutsEntry() {
+/** Le workflow des statuses, l'autre genre de modèle. */
+function statusesEntry() {
   return {
-    workflow: 'statuts',
-    kind: 'statuts',
-    title: 'Statuts des missions',
-    document: 'workflows/statuts.md',
+    workflow: 'statuses',
+    kind: 'statuses',
+    title: 'Statuses des missions',
+    document: 'workflows/statuses.md',
     summary: 'Les six états canoniques et les huit transitions qui les relient.',
     entry: 'to-refine',
     exit: ['done'],
     nodes: [
       { id: 'to-refine', label: 'À cadrer', description: 'Rien n’est décidé.', tracker: 'statut natif Backlog' },
-      { id: 'ready', label: 'Prête', description: 'Le cadrage est validé.', tracker: 'statut natif Todo' },
+      { id: 'ready', label: 'Prête', description: 'Le framing est validé.', tracker: 'statut natif Todo' },
       { id: 'in-progress', label: 'En cours', description: 'La branche est poussée.', tracker: 'statut natif In progress' },
-      { id: 'in-review', label: 'En revue', description: 'La PR est ouverte.', tracker: 'statut natif In review' },
+      { id: 'in-review', label: 'En review', description: 'La PR est ouverte.', tracker: 'statut natif In review' },
       { id: 'ready-for-prod', label: 'Prête à partir', description: 'La PR est approuvée.', tracker: 'label ready-for-prod' },
       { id: 'done', label: 'Terminée', description: 'Merge fait.', tracker: 'statut natif Done ou issue fermée' },
     ],
     edges: [
-      { from: 'to-refine', to: 'ready', when: 'cadrage validé', writer: 'session' },
+      { from: 'to-refine', to: 'ready', when: 'framing validé', writer: 'session' },
       { from: 'ready', to: 'in-progress', when: 'branche poussée', writer: 'session' },
       { from: 'in-progress', to: 'in-review', when: 'PR ouverte et complète', writer: 'session' },
-      { from: 'in-progress', to: 'to-refine', when: 'cadrage faux', writer: 'demandeur' },
-      { from: 'in-review', to: 'ready-for-prod', when: 'revue approuvée', writer: 'session' },
-      { from: 'in-review', to: 'in-progress', when: 'changements demandés', writer: 'demandeur' },
-      { from: 'in-review', to: 'to-refine', when: 'diff hors périmètre', writer: 'demandeur' },
-      { from: 'ready-for-prod', to: 'done', when: 'merge et ticket fermé', writer: 'demandeur' },
+      { from: 'in-progress', to: 'to-refine', when: 'framing faux', writer: 'requester' },
+      { from: 'in-review', to: 'ready-for-prod', when: 'review approuvée', writer: 'session' },
+      { from: 'in-review', to: 'in-progress', when: 'changements demandés', writer: 'requester' },
+      { from: 'in-review', to: 'to-refine', when: 'diff hors périmètre', writer: 'requester' },
+      { from: 'ready-for-prod', to: 'done', when: 'merge et ticket fermé', writer: 'requester' },
     ],
     counts: { nodes: 6, edges: 8 },
     headings: [],
     errors: [],
     orphanSections: [],
-    file: 'workflows/model/statuts.yml',
-    text: 'workflow: statuts',
+    file: 'workflows/model/statuses.yml',
+    text: 'workflow: statuses',
   }
 }
 
@@ -8420,13 +8420,13 @@ function montrerWorkflows(workflows, options = {}) {
   const model = options.draft ?? activeModel
   queue.push(...WORKFLOW_HOOKS.map((name) => {
     if (name in options) return options[name]
-    if (name === 'view') return { loading: false, error: null, workflows, actionFlows, writers: ['demandeur', 'session', 'outil'], states: WORKFLOW_STATES }
+    if (name === 'view') return { loading: false, error: null, workflows, actionFlows, writers: ['requester', 'session', 'tool'], states: WORKFLOW_STATES }
     if (name === 'step') return options.step ?? activeKey
     if (name === 'draft') return model
     if (name === 'baseline') return activeModel
     if (name === 'exitText') return (model.exit ?? []).join(', ')
     if (name === 'tab') return options.tab ?? 'graphe'
-    if (name === 'form') return { title: '', description: '', kind: 'etape' }
+    if (name === 'form') return { title: '', description: '', kind: 'step' }
     if (name === 'arc') return { from: '', to: '', when: '' }
     if (name === 'status' || name === 'chosen' || name === 'selectedArc') return null
     return false
@@ -8435,15 +8435,15 @@ function montrerWorkflows(workflows, options = {}) {
 }
 
 test('la liste des workflows montre genre, résumé, compteurs et entrée → sorties', () => {
-  const { rendered, setters } = montrerWorkflows([workflowEntry(), statutsEntry()])
+  const { rendered, setters } = montrerWorkflows([workflowEntry(), statusesEntry()])
 
   const cartes = findAll(rendered, 'button').filter((node) => /missions-card--pick/.test(node.props.className ?? ''))
   assert.equal(cartes.length, 2)
-  assert.deepEqual(cartes.map((carte) => carte.props['data-workflow']), ['cadrage', 'statuts'])
-  assert.equal(cartes[0].props['data-kind'], 'etape')
-  assert.equal(cartes[1].props['data-kind'], 'statuts')
-  assert.match(textOf(cartes[0]), /Cadrage/)
-  assert.match(textOf(cartes[0]), /étapes/)
+  assert.deepEqual(cartes.map((carte) => carte.props['data-workflow']), ['framing', 'statuses'])
+  assert.equal(cartes[0].props['data-kind'], 'step')
+  assert.equal(cartes[1].props['data-kind'], 'statuses')
+  assert.match(textOf(cartes[0]), /Framing/)
+  assert.match(textOf(cartes[0]), /steps/)
   assert.match(textOf(cartes[0]), /Comprendre le ticket/)
   assert.match(textOf(cartes[0]), /2 gestes · 3 arcs/)
   assert.match(textOf(cartes[1]), /6 états · 8 événements/)
@@ -8451,11 +8451,11 @@ test('la liste des workflows montre genre, résumé, compteurs et entrée → so
   assert.match(textOf(cartes[1]), /done/)
 
   cartes[1].props.onClick()
-  assert.equal(setters.at(-1), 'statuts', 'le clic choisit le workflow')
+  assert.equal(setters.at(-1), 'statuses', 'le clic choisit le workflow')
 })
 
-test('le workflow des statuts dessine six états, huit événements et sa légende', () => {
-  const { rendered } = montrerWorkflows([workflowEntry(), statutsEntry()], { step: 'statuts' })
+test('le workflow des statuses dessine six états, huit événements et sa légende', () => {
+  const { rendered } = montrerWorkflows([workflowEntry(), statusesEntry()], { step: 'statuses' })
 
   const nodes = findAll(rendered, 'g').filter((node) => node.props['data-node'])
   assert.deepEqual(nodes.map((node) => node.props['data-node']), WORKFLOW_STATES)
@@ -8472,17 +8472,17 @@ test('le workflow des statuts dessine six états, huit événements et sa légen
   assert.match(textOf(table), /statut natif Done ou issue fermée/)
 })
 
-test('un état de statuts se modifie par son libellé et sa description, le reste est en lecture seule', () => {
-  const { rendered, setters } = montrerWorkflows([statutsEntry()], { step: 'statuts', chosen: 'in-review' })
+test('un état de statuses se modifie par son libellé et sa description, le reste est en lecture seule', () => {
+  const { rendered, setters } = montrerWorkflows([statusesEntry()], { step: 'statuses', chosen: 'in-review' })
 
   const titres = findAll(rendered, 'div').filter((node) => node.props.className === 'wf-card-title')
   assert.equal(textOf(titres[0]), 'État')
   const champs = findAll(rendered, 'input')
-  const libelle = champs.find((input) => input.props.value === 'En revue')
+  const libelle = champs.find((input) => input.props.value === 'En review')
   assert.ok(libelle, 'le libellé de l’état est un champ')
   libelle.props.onChange({ target: { value: 'En relecture' } })
   const miseAJour = setters.at(-2)
-  const draft = typeof miseAJour === 'function' ? miseAJour(modelOf(statutsEntry())) : miseAJour
+  const draft = typeof miseAJour === 'function' ? miseAJour(modelOf(statusesEntry())) : miseAJour
   assert.equal(draft.nodes.find((node) => node.id === 'in-review').label, 'En relecture')
   const description = findAll(rendered, 'textarea').find((node) => node.props.value === 'La PR est ouverte.')
   assert.ok(description, 'la description est un champ')
@@ -8495,8 +8495,8 @@ test('un état de statuts se modifie par son libellé et sa description, le rest
 })
 
 test('un événement montre départ et arrivée en lecture seule et s’édite par ses quatre champs', () => {
-  const { rendered, setters } = montrerWorkflows([statutsEntry()], {
-    step: 'statuts',
+  const { rendered, setters } = montrerWorkflows([statusesEntry()], {
+    step: 'statuses',
     selectedArc: { from: 'in-review', to: 'in-progress' },
   })
 
@@ -8506,11 +8506,11 @@ test('un événement montre départ et arrivée en lecture seule et s’édite p
   assert.match(textOf(rendered), /Versin-progress/)
   assert.match(textOf(rendered), /changements demandés/)
   const quand = findAll(rendered, 'input').find((input) => input.props.value === 'changements demandés')
-  quand.props.onChange({ target: { value: 'la revue demande un correctif' } })
+  quand.props.onChange({ target: { value: 'la review demande un correctif' } })
   const miseAJour = setters.at(-2)
-  const draft = typeof miseAJour === 'function' ? miseAJour(modelOf(statutsEntry())) : miseAJour
-  assert.equal(draft.edges.find((edge) => edge.from === 'in-review' && edge.to === 'in-progress').when, 'la revue demande un correctif')
-  const ecrivain = findAll(rendered, 'select').find((select) => select.props.value === 'demandeur')
+  const draft = typeof miseAJour === 'function' ? miseAJour(modelOf(statusesEntry())) : miseAJour
+  assert.equal(draft.edges.find((edge) => edge.from === 'in-review' && edge.to === 'in-progress').when, 'la review demande un correctif')
+  const ecrivain = findAll(rendered, 'select').find((select) => select.props.value === 'requester')
   assert.ok(ecrivain, 'l’écrivain de l’arc est un select')
   assert.match(textOf(rendered), /lecture seule/)
 })
@@ -8520,18 +8520,18 @@ test('Enregistrer envoie le brouillon entier à la route du modèle', async () =
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url, options) => {
     appels.push({ url: String(url), options })
-    return { ok: true, json: async () => ({ workflow: 'statuts', file: 'workflows/model/statuts.yml', entry: statutsEntry() }) }
+    return { ok: true, json: async () => ({ workflow: 'statuses', file: 'workflows/model/statuses.yml', entry: statusesEntry() }) }
   }
   try {
-    const { rendered } = montrerWorkflows([statutsEntry()], { step: 'statuts' })
+    const { rendered } = montrerWorkflows([statusesEntry()], { step: 'statuses' })
     findAll(rendered, 'button').find((node) => textOf(node).trim() === 'Enregistrer').props.onClick()
     await new Promise((done) => setTimeout(done, 0))
     const envois = appels.filter((appel) => String(appel.url).includes('workflows/model'))
     assert.equal(envois.length, 1)
     assert.equal(envois[0].url, 'missions/api/workflows/model')
     const body = JSON.parse(envois[0].options.body)
-    assert.equal(body.workflow, 'statuts')
-    assert.equal(body.model.kind, 'statuts')
+    assert.equal(body.workflow, 'statuses')
+    assert.equal(body.model.kind, 'statuses')
     assert.equal(body.model.nodes.length, 6)
     assert.equal(body.model.edges.length, 8)
   } finally {
@@ -8544,11 +8544,11 @@ test('Annuler rend le brouillon au fichier lu, sans rien poster', async () => {
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (...args) => { appels.push(args); return { ok: true, json: async () => ({}) } }
   try {
-    const { rendered, setters } = montrerWorkflows([statutsEntry()], { step: 'statuts', chosen: 'done' })
+    const { rendered, setters } = montrerWorkflows([statusesEntry()], { step: 'statuses', chosen: 'done' })
     const annuler = findAll(rendered, 'button').find((node) => textOf(node).trim() === 'Annuler')
     assert.ok(annuler, 'Annuler est rendu')
     annuler.props.onClick()
-    const draft = setters.findLast((value) => value && typeof value === 'object' && value.workflow === 'statuts')
+    const draft = setters.findLast((value) => value && typeof value === 'object' && value.workflow === 'statuses')
     assert.equal(draft.nodes.find((node) => node.id === 'done').label, 'Terminée')
     assert.equal(appels.length, 0, 'Annuler n’écrit rien')
   } finally {
@@ -8558,37 +8558,37 @@ test('Annuler rend le brouillon au fichier lu, sans rien poster', async () => {
 
 test('un action flow est une entrée de la liste, avec son badge et son lien', () => {
   // Given : un workflow homonyme du flow, et le flow de découpe.
-  const { rendered, setters } = montrerWorkflows([workflowEntry({ workflow: 'decoupage', title: 'Découpage' })], {
+  const { rendered, setters } = montrerWorkflows([workflowEntry({ workflow: 'splitting', title: 'Splitting' })], {
     actionFlows: [actionFlowEntry()],
-    step: 'action-flow:decoupage',
+    step: 'action-flow:splitting',
   })
 
   // Then : les deux entrées partagent la liste, le flow porte son badge et son lien.
   const cartes = findAll(rendered, 'button').filter((node) => /missions-card--pick/.test(node.props.className ?? ''))
   assert.equal(cartes.length, 2, 'les workflows puis les flows, une seule liste')
-  const flow = cartes.find((node) => node.props['data-flow'] === 'decoupage')
+  const flow = cartes.find((node) => node.props['data-flow'] === 'splitting')
   assert.ok(flow, 'le flow a sa carte')
   assert.equal(flow.props['data-kind'], 'action-flow')
   assert.equal(flow.props['aria-pressed'], true, 'la carte du flow ouvert est pressée')
   assert.match(textOf(flow), /Action flow/)
   assert.match(textOf(flow), /review/)
-  assert.match(textOf(flow), /decouper/)
-  assert.match(textOf(flow), /8 étapes/)
-  const workflow = cartes.find((node) => node.props['data-workflow'] === 'decoupage')
+  assert.match(textOf(flow), /split/)
+  assert.match(textOf(flow), /8 steps/)
+  const workflow = cartes.find((node) => node.props['data-workflow'] === 'splitting')
   assert.ok(workflow, 'le workflow homonyme garde sa carte')
   assert.equal(workflow.props['aria-pressed'], false, 'le flow ouvert ne presse pas le workflow homonyme')
 
   // When / Then : le clic choisit la clé de son type, flow préfixé.
   workflow.props.onClick()
-  assert.equal(setters.at(-1), 'decoupage')
+  assert.equal(setters.at(-1), 'splitting')
   flow.props.onClick()
-  assert.equal(setters.at(-1), 'action-flow:decoupage', 'la clé préfixée distingue un flow homonyme')
+  assert.equal(setters.at(-1), 'action-flow:splitting', 'la clé préfixée distingue un flow homonyme')
 })
 
 test('la fiche d’un action flow porte Informations et Procédure, et sa procédure se lit en listes', () => {
   const { rendered } = montrerWorkflows([workflowEntry()], {
     actionFlows: [actionFlowEntry()],
-    step: 'action-flow:decoupage',
+    step: 'action-flow:splitting',
     tab: 'procedure',
   })
 
@@ -8597,7 +8597,7 @@ test('la fiche d’un action flow porte Informations et Procédure, et sa procé
   assert.equal(onglets[1].props['aria-selected'], 'true')
 
   const text = textOf(rendered)
-  for (const rubrique of ['Conditions d’entrée', 'Étapes', 'Gate', 'Interdits', 'Preuve de sortie']) {
+  for (const rubrique of ['Conditions d’entrée', 'Steps', 'Gate', 'Interdits', 'Preuve de sortie']) {
     assert.match(text, new RegExp(rubrique), rubrique)
   }
   assert.match(text, /lecture seule/)
@@ -8613,33 +8613,33 @@ test('la fiche d’un action flow porte Informations et Procédure, et sa procé
 test('les informations d’un flow éditent le titre et montrent le lien en lecture seule', () => {
   const { rendered, setters } = montrerWorkflows([workflowEntry()], {
     actionFlows: [actionFlowEntry()],
-    step: 'action-flow:decoupage',
+    step: 'action-flow:splitting',
     tab: 'infos',
   })
 
   const champs = findAll(rendered, 'input')
   assert.equal(champs.some((node) => node.props.value === 'review'), false, 'le workflow ne s’édite pas')
-  assert.equal(champs.some((node) => node.props.value === 'decouper'), false, 'l’action ne s’édite pas')
+  assert.equal(champs.some((node) => node.props.value === 'split'), false, 'l’action ne s’édite pas')
   const codes = findAll(rendered, 'code').map(textOf)
-  for (const valeur of ['decoupage', 'review', 'decouper', 'Quand la PR est trop grosse', 'session']) {
+  for (const valeur of ['splitting', 'review', 'split', 'Quand la PR est trop grosse', 'session']) {
     assert.ok(codes.includes(valeur), valeur)
   }
 
-  const titre = champs.find((node) => node.props.value === 'Découper une PR trop grosse')
+  const titre = champs.find((node) => node.props.value === 'Split une PR trop grosse')
   assert.ok(titre, 'le titre s’édite')
-  titre.props.onChange({ target: { value: 'Découper autrement' } })
+  titre.props.onChange({ target: { value: 'Split autrement' } })
   const draft = setters
     .filter((value) => typeof value === 'function')
     .map((update) => update(actionFlowModelOf(actionFlowEntry())))
     .findLast((value) => value?.kind === 'action-flow')
-  assert.equal(draft.title, 'Découper autrement')
+  assert.equal(draft.title, 'Split autrement')
 })
 
-test('les étapes d’un flow s’ajoutent, se suppriment et se réordonnent', () => {
+test('les steps d’un flow s’ajoutent, se suppriment et se réordonnent', () => {
   const base = actionFlowModelOf(actionFlowEntry())
   const { rendered, setters } = montrerWorkflows([workflowEntry()], {
     actionFlows: [actionFlowEntry()],
-    step: 'action-flow:decoupage',
+    step: 'action-flow:splitting',
     tab: 'procedure',
   })
   const dernierBrouillon = () => {
@@ -8656,7 +8656,7 @@ test('les étapes d’un flow s’ajoutent, se suppriment et se réordonnent', (
   }
 
   findAll(rendered, 'button').find((node) => node.props['aria-label'] === 'Descendre l’étape 1').props.onClick()
-  assert.deepEqual(dernierBrouillon().steps.slice(0, 2), ['Lire les commits', 'Retrouver la PR'], 'descendre échange deux étapes')
+  assert.deepEqual(dernierBrouillon().steps.slice(0, 2), ['Lire les commits', 'Retrouver la PR'], 'descendre échange deux steps')
 
   findAll(rendered, 'button').find((node) => textOf(node) === 'Ajouter une étape').props.onClick()
   assert.equal(dernierBrouillon().steps.length, 9)
@@ -8670,15 +8670,15 @@ test('les étapes d’un flow s’ajoutent, se suppriment et se réordonnent', (
 test('Enregistrer poste un action flow sur sa route et met la liste à jour', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
-  const relu = actionFlowEntry({ title: 'Découper autrement', steps: ['Lire les commits', 'Retrouver la PR'], gate: 'bornes confirmées' })
+  const relu = actionFlowEntry({ title: 'Split autrement', steps: ['Lire les commits', 'Retrouver la PR'], gate: 'bornes confirmées' })
   globalThis.fetch = async (url, options) => {
     appels.push({ url: String(url), options })
-    return { ok: true, json: async () => ({ flow: 'decoupage', file: 'workflows/model/actions/decoupage.yml', local: false, entry: relu }) }
+    return { ok: true, json: async () => ({ flow: 'splitting', file: 'workflows/model/actions/splitting.yml', local: false, entry: relu }) }
   }
   try {
     const { rendered, setters } = montrerWorkflows([workflowEntry()], {
       actionFlows: [actionFlowEntry()],
-      step: 'action-flow:decoupage',
+      step: 'action-flow:splitting',
       tab: 'procedure',
       draft: actionFlowModelOf(relu),
     })
@@ -8690,7 +8690,7 @@ test('Enregistrer poste un action flow sur sa route et met la liste à jour', as
     assert.equal(envois.length, 1)
     assert.equal(envois[0].url, 'missions/api/action-flows/model')
     const body = JSON.parse(envois[0].options.body)
-    assert.equal(body.flow, 'decoupage')
+    assert.equal(body.flow, 'splitting')
     assert.equal(body.model.kind, 'action-flow')
     assert.deepEqual(body.model.steps.slice(0, 2), ['Lire les commits', 'Retrouver la PR'])
     assert.equal(body.model.gate, 'bornes confirmées')
@@ -8700,7 +8700,7 @@ test('Enregistrer poste un action flow sur sa route et met la liste à jour', as
       .filter((value) => typeof value === 'function')
       .map((update) => update({ workflows: [workflowEntry()], actionFlows: [actionFlowEntry()], writers: [], states: [] }))
       .filter((value) => value && Array.isArray(value.actionFlows))
-    assert.ok(vues.some((vue) => vue.actionFlows[0].title === 'Découper autrement'), 'la liste relit l’entrée enregistrée')
+    assert.ok(vues.some((vue) => vue.actionFlows[0].title === 'Split autrement'), 'la liste relit l’entrée enregistrée')
   } finally {
     globalThis.fetch = vraiFetch
   }
@@ -8713,7 +8713,7 @@ test('Annuler rend le flow au fichier lu, sans rien poster', async () => {
   try {
     const { rendered, setters } = montrerWorkflows([workflowEntry()], {
       actionFlows: [actionFlowEntry()],
-      step: 'action-flow:decoupage',
+      step: 'action-flow:splitting',
       tab: 'procedure',
       draft: actionFlowModelOf(actionFlowEntry({ title: 'Brouillon', steps: ['une seule étape'] })),
     })
@@ -8723,7 +8723,7 @@ test('Annuler rend le flow au fichier lu, sans rien poster', async () => {
     const draft = setters
       .map((value) => (typeof value === 'function' ? value(base) : value))
       .findLast((value) => value?.kind === 'action-flow')
-    assert.equal(draft.title, 'Découper une PR trop grosse')
+    assert.equal(draft.title, 'Split une PR trop grosse')
     assert.equal(draft.steps.length, 8)
     assert.equal(appels.length, 0, 'Annuler n’écrit rien')
   } finally {
@@ -8963,7 +8963,7 @@ test('le thème sombre filtre le cadre, bordure comprise', () => {
   assert.match(sombre[0], /body\[data-ds-dark-theme\]/)
 })
 
-test('la dérive de la caméra dure quatorze secondes, avec sa réserve de cadrage', () => {
+test('la dérive de la caméra dure quatorze secondes, avec sa réserve de framing', () => {
   // Given le bundle construit et son bloc de thème
   // When la règle de la photo et le keyframes de la dérive sont extraits
   const photo = regleDePeau(PHOTO_HERO)
@@ -9144,7 +9144,7 @@ test('le mouvement réduit coupe les quatre animations du bandeau', () => {
   // When les sélecteurs coupés sont lus
   const bloc = SOURCE.slice(at, SOURCE.indexOf('\n}', at))
 
-  // Then la photo revient au cadrage d'origine, sans zoom ni dérive
+  // Then la photo revient au framing d'origine, sans zoom ni dérive
   assert.match(bloc, /{ animation: none; transform: none; }/)
 
   // Then la brume, la lumière et les poussières s'arrêtent aussi
@@ -10312,7 +10312,7 @@ test('les actions passent avant les missions et se déclenchent au clavier', () 
 })
 
 test('au repos, la bande compte les missions du portefeuille', () => {
-  // Given la fixture de douze missions, une prête et deux en revue.
+  // Given la fixture de douze missions, une prête et deux en review.
   const { arbre } = monterArbre()
 
   // When la vue rend la bande, sans requête ni filtre.
@@ -10348,7 +10348,7 @@ test('une mission trouvée par sa checklist compte dans la bande', () => {
   // When la requête ne correspond qu'à cette ligne de checklist.
   const bande = bandOf(arbre({}, { query: 'session' }))
 
-  // Then sa mission, en revue, entre dans la bande.
+  // Then sa mission, en review, entre dans la bande.
   assert.deepEqual(bande, [
     ['ready', '0'],
     ['in progress', '0'],
@@ -11075,7 +11075,7 @@ test('chaque bouton à icône seule, dans tous les volets, est nommé par un dat
     monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions', '', { ...EMPTY_BAR.filters }]),
     monterVolet({ ...MISSION, state: 'in-review', translations: TRANSLATIONS, updatedAt: MISSION.updated }).tree,
     monterVolet({ ...MISSION, url: null, updatedAt: MISSION.updated }).tree,
-    monterVoletCloture().tree,
+    monterVoletClosure().tree,
     monterVoletArchive().tree,
     monterCreation({}).inner,
     montrerRepositories(scanReady(REPO_SCAN), null, memorySession(WORKTREES_SHOWN)).inner,
@@ -11134,7 +11134,7 @@ test('should say why a mission gesture is disarmed, on its title and its note', 
   assert.equal(session.props.disabled, true)
   assert.equal(session.props.title, 'branch is not declared, set it below or in the mission folder')
   assert.equal(session.props['aria-describedby'], 'missions-session-blocked')
-  assert.equal(nomDuGeste(session), 'Start a session — exécution', 'le nom accessible ne bouge pas')
+  assert.equal(nomDuGeste(session), 'Start a session — execution', 'le nom accessible ne bouge pas')
 
   // A mission without a tracker link simply has no tracker item in More.
   const sansTracker = monterVolet({ ...MISSION, url: null, updatedAt: MISSION.updated })
@@ -11464,7 +11464,7 @@ test('should disarm the split with the session lock and open its prompt from Mor
 
   assert.equal(captures.length, 1)
   assert.match(captures[0], /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
-  assert.match(captures[0], /Étape en cours : revue \(statut in-review\)\./)
+  assert.match(captures[0], /Étape en cours : review \(statut in-review\)\./)
   assert.match(captures[0], /Tu ne fais que la découpe de la PR/)
   assert.match(captures[0], /Branche : fix\/mis-42 ; base : main\./)
 })

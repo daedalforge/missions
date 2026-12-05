@@ -1,8 +1,8 @@
-# Gabarit de mission
+# Template de mission
 
 À recopier dans le tracker lors de la création du ticket. Les sections sont
 identiques sur Jira et sur GitHub ; ne pas recopier dans la description les
-champs natifs de l'outil (type, statut, assigné, sprint, labels, milestone).
+champs natifs de l'tool (type, statut, assigné, sprint, labels, milestone).
 
 ---
 
@@ -35,7 +35,7 @@ précise. Un critère qu'on ne peut pas vérifier n'est pas un critère.
 La taille retenue, posée sur le ticket : `1`, `2`, `3`, `5`, `8` ou `13`. Elle se
 lit sur la fiche — un libellé `sp:N` sur GitHub, le champ de story points du
 projet sur Jira — et ne s'édite pas dans le panneau. Une ré-estimation reprend
-le cadrage : l'exécution ne touche pas à la taille.
+le framing : l'execution ne touche pas à la taille.
 
 ## Contraintes et risques
 

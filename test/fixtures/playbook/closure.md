@@ -1,8 +1,8 @@
-# Clôture
+# Closure
 
 Entrée : ready-for-prod → Sortie : done
 
-Document : workflows/cloture.md
+Document : workflows/closure.md
 
 ## Avant d'agir
 - Vérifier le ticket et la branche.
@@ -21,7 +21,7 @@ Document : workflows/cloture.md
 - Règle de l’étape.
 
 ## La fiche du dépôt
-| Dépôt | Ce que la clôture constate |
+| Dépôt | Ce que la closure constate |
 | --- | --- |
-| `missions` | PR mergée par le demandeur, ticket fermé par `Closes #N`, branche distante supprimée |
-| `manager` | PR mergée, ticket Jira passé en `Released` par le demandeur, branche supprimée |
+| `missions` | PR mergée par le requester, ticket fermé par `Closes #N`, branche distante supprimée |
+| `manager` | PR mergée, ticket Jira passé en `Released` par le requester, branche supprimée |

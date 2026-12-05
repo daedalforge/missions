@@ -83,7 +83,7 @@ if (tracker.tracker !== 'github') {
   process.exit(1)
 }
 if (role === 'state' && !tracker.statuses) {
-  console.error(`field: ${tracker.id} ne déclare pas de statuts natifs (statuses) dans projects.yml`)
+  console.error(`field: ${tracker.id} ne déclare pas de statuses natifs (statuses) dans projects.yml`)
   process.exit(1)
 }
 if (role !== 'state' && !tracker.fields?.[role]) {

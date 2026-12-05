@@ -2,9 +2,9 @@
 
 Un fichier par workflow, dans `workflows/model/`. Les workflows gardés hors du
 dépôt vivent dans `workflows/local/model/` : même format, autre dossier (voir
-« Workflows locaux »). Les quatre étapes de la
-méthode s'appellent `cadrage.yml`, `execution.yml`, `review.yml` et `cloture.yml`
-; le parcours des statuts s'appelle `statuts.yml`. Tout autre fichier `.yml` du
+« Workflows locaux »). Les quatre steps de la
+méthode s'appellent `framing.yml`, `execution.yml`, `review.yml` et `closure.yml`
+; le parcours des statuses s'appelle `statuses.yml`. Tout autre fichier `.yml` du
 dossier est un workflow de plus ; la liste du panneau est le dossier. Le
 sous-dossier `actions/` ne contient pas des workflows mais les **action flows**
 (voir plus bas) : `loadWorkflows` ne lit que les `*.yml` du dossier, donc il les
@@ -18,12 +18,12 @@ pas.
 
 ## Deux genres
 
-`kind` vaut `etape` ou `statuts`. Absent, il vaut `etape` : les quatre modèles
+`kind` vaut `step` ou `statuses`. Absent, il vaut `step` : les quatre modèles
 d'étape n'ont pas eu à être réécrits.
 
 - Un workflow **d'étape** a des **gestes** : chaque nœud cite la section du
   document où le geste est décrit, et un écrivain.
-- Un workflow de **statuts** a des **états** : chaque nœud est un état canonique
+- Un workflow de **statuses** a des **états** : chaque nœud est un état canonique
   de `missions/projects.yml`, avec son libellé lisible, sa description et la
   projection du tracker. Il n'a ni section ni écrivain — un état n'est pas un
   geste. Ses six nœuds se lisent une fois chacun, dans l'ordre du vocabulaire,
@@ -32,10 +32,10 @@ d'étape n'ont pas eu à être réécrits.
 ## Ce que contient un fichier d'étape
 
 ```yaml
-workflow: cadrage            # le nom de l'étape, égal au nom du fichier
-title: Cadrage               # ce que le panneau affiche
+workflow: framing            # le nom de l'étape, égal au nom du fichier
+title: Framing               # ce que le panneau affiche
 description: Lire le ticket # facultatif : 280 caractères au plus
-document: workflows/cadrage.md
+document: workflows/framing.md
 entry: to-refine             # l'état d'où l'étape part
 exit:
   - ready                    # les états où l'étape peut s'arrêter
@@ -59,15 +59,15 @@ le YAML l'écrit alors en bloc (`|-`) et le panneau l'édite dans un `textarea` 
 trois lignes. C'est elle que la carte de la liste affiche, sur deux lignes au
 plus ; sans elle, la carte montre `summary`, le premier paragraphe du document.
 
-`writer` vaut `demandeur`, `session` ou `outil`.
+`writer` vaut `requester`, `session` ou `tool`.
 
-## Ce que contient un fichier de statuts
+## Ce que contient un fichier de statuses
 
 ```yaml
-workflow: statuts
-kind: statuts
-title: Statuts des missions
-document: workflows/statuts.md
+workflow: statuses
+kind: statuses
+title: Statuses des missions
+document: workflows/statuses.md
 entry: to-refine
 exit:
   - done
@@ -79,13 +79,13 @@ nodes:                       # les six états canoniques, une fois chacun
 edges:                       # les événements, d'un état au suivant
   - from: to-refine
     to: ready
-    when: cadrage validé
+    when: framing validé
     writer: session
     artifact: statut natif Todo
-    gate: neuf cases du cadrage cochées et accord du demandeur
+    gate: neuf cases du framing cochées et accord du requester
 ```
 
-Un arc de statuts porte, en plus de `from`, `to` et `when`, les trois champs
+Un arc de statuses porte, en plus de `from`, `to` et `when`, les trois champs
 facultatifs `writer`, `artifact` et `gate`. Le panneau les édite ; un modèle
 d'étape qui les porte reste valide, et le panneau les y affiche aussi.
 
@@ -93,7 +93,7 @@ d'étape qui les porte reste valide, et le panneau les y affiche aussi.
 
 Un **workflow** est le cycle de vie : il possède les états. Une **action** est un
 nœud d'un workflow : elle ne possède pas d'état. Un **action flow** est la
-procédure d'une action — ses conditions d'entrée, ses étapes ordonnées, sa gate,
+procédure d'une action — ses conditions d'entrée, ses steps ordonnées, sa gate,
 ses interdits et sa preuve de sortie. Il ne vit pas tout seul : il cite le nœud
 qu'il documente.
 
@@ -106,8 +106,8 @@ modèles.
 | versionné | `workflows/model/actions/<clé>.yml` | un nœud de `workflows/model/<workflow>.yml` |
 | local | `workflows/local/model/actions/<clé>.yml` | un nœud local ou versionné |
 
-Le premier flow est `workflows/model/actions/decoupage.yml`, la procédure du
-nœud `decouper` de la revue (`section: Quand la PR est trop grosse`,
+Le premier flow est `workflows/model/actions/splitting.yml`, la procédure du
+nœud `split` de la review (`section: Quand la PR est trop grosse`,
 `writer: session`). Sa procédure est aussi écrite en prose dans
 `workflows/review.md` et dans le prompt de découpe (`SPLIT_BRIEF`) : le YAML en
 est la transcription structurée et éditable, le prompt reste la source exécutée
@@ -117,18 +117,18 @@ pour ce lot.
 
 ```yaml
 kind: action-flow              # le type, toujours écrit
-flow: decoupage                # la clé, égale au nom du fichier
-title: Découper une PR trop grosse
+flow: splitting                # la clé, égale au nom du fichier
+title: Split une PR trop grosse
 description: …                 # facultatif : 280 caractères au plus
 workflow: review               # un workflow qui existe
-action: decouper               # un nœud de ce workflow
+action: split               # un nœud de ce workflow
 section: Quand la PR est trop grosse   # la section du nœud, texte exact
 writer: session                # l'écrivain du nœud, texte exact
 entry:                         # les conditions d'entrée, au moins une
-  - la PR est trop grosse pour une revue sérieuse
-steps:                         # les étapes, dans l'ordre, sans doublon
+  - la PR est trop grosse pour une review sérieuse
+steps:                         # les steps, dans l'ordre, sans doublon
   - Retrouver la PR de la branche avec `gh pr list --head <branche> --state all`
-gate: le demandeur a confirmé le découpage
+gate: le requester a confirmé le splitting
 forbidden:                     # les gestes que la session ne fait pas
   - merger une PR
   - écrire sur `main`
@@ -145,12 +145,12 @@ qui dit son rangement.
 ## Éditer un action flow
 
 Dans l'onglet **Workflows**, un action flow est une entrée de la même liste
-qu'un workflow, avec le badge **Action flow** et le lien `review › decouper`. Sa
+qu'un workflow, avec le badge **Action flow** et le lien `review › split`. Sa
 fiche a deux onglets :
 
 - **Informations** : le titre, la description, et le lien (`flow`, `workflow`,
   `action`, `section`, `writer`) en lecture seule — il vient du nœud ;
-- **Procédure** : les conditions d'entrée, les étapes (ajout, suppression,
+- **Procédure** : les conditions d'entrée, les steps (ajout, suppression,
   ordre), la gate, les interdits et la preuve de sortie.
 
 **Enregistrer** poste le flow à `POST /missions/api/action-flows/model` ; le
@@ -163,17 +163,17 @@ flow s'ajoute par un commit, puis s'édite en place.
 Le fichier est validé à chaque écriture, et par `node tools/check-workflows.mjs`.
 
 - **Clés strictes** : une clé inconnue est refusée — une faute de frappe se voit
-  au lieu de se perdre. Un nœud de statuts qui porte `section` est une clé
+  au lieu de se perdre. Un nœud de statuses qui porte `section` est une clé
   inconnue.
 - **Ids** : pour une étape, slug (`a-z`, `0-9`, tirets), unique, distinct du nom
-  d'un état. Pour les statuts, l'id est un état canonique, unique.
+  d'un état. Pour les statuses, l'id est un état canonique, unique.
 - **États** : `entry` et `exit` viennent du vocabulaire canonique de
   `missions/projects.yml`. Un état inconnu est refusé.
-- **Six états** : le workflow de statuts les cite tous, une fois chacun, dans
+- **Six états** : le workflow de statuses les cite tous, une fois chacun, dans
   l'ordre du vocabulaire.
 - **Sections** : le `section` d'un geste doit être un titre du document de
   l'étape, texte exact. Un titre sans geste est une **section orpheline** — un
-  avertissement, pas une erreur. Les statuts n'ont pas de section.
+  avertissement, pas une erreur. Les statuses n'ont pas de section.
 - **Arcs** : `from` et `to` désignent un point connu ; pas de boucle sur soi,
   pas de double arc. Tout point doit être joignable depuis `entry`, et chaque
   `exit` joignable. Un graphe sans aucun arc est un brouillon valide : c'est ce
@@ -183,7 +183,7 @@ Le fichier est validé à chaque écriture, et par `node tools/check-workflows.m
 - **Action flows** : `flow` est unique entre les deux dossiers et égal au nom du
   fichier ; le couple `(workflow, action)` est unique ; `workflow` existe et
   `action` est un nœud de ce workflow ; `section` et `writer` sont ceux du nœud,
-  texte exact ; les étapes ne se répètent pas ; une clé inconnue est refusée.
+  texte exact ; les steps ne se répètent pas ; une clé inconnue est refusée.
   Un flow orphelin (workflow ou action inconnus, section ou écrivain divergents,
   gate vide) est refusé avec son fichier et son champ.
 
@@ -191,13 +191,13 @@ Le fichier est validé à chaque écriture, et par `node tools/check-workflows.m
 
 Le panneau le fait par le bouton **Nouveau workflow**, dans l'onglet
 **Informations** du panneau de droite : **trois champs seulement**, le titre, la
-description et le genre (`Étapes` ou `Statuts`). Tout le reste est dérivé du
+description et le genre (`Steps` ou `Statuses`). Tout le reste est dérivé du
 titre ou posé par défaut, et n'est jamais ressaisi.
 
 - **La clé** est le titre replié en slug : accents retirés, casse basse, tout ce
   qui n'est pas une lettre ou un chiffre devient un tiret, 80 caractères au
   plus. `Déjà vu !` donne `deja-vu` ; un titre sans lettre ni chiffre est
-  refusé (`cle-invalide`).
+  refusé (`invalid-key`).
 - **Le document** est `workflows/<clé>.md`, ou `workflows/local/<clé>.md`
   quand le workflow est local.
 - **Le rangement** se choisit avec le switch **Versionné**, coché par défaut.
@@ -207,11 +207,11 @@ titre ou posé par défaut, et n'est jamais ressaisi.
 - **L'entrée** vaut `to-refine`, **les sorties** valent `[done]`. La validation
   reste stricte : un état inconnu est refusé comme avant.
 - **Le document** naît avec un squelette : `# <titre>\n\n## Ce qu'on fait\n`
-  pour un parcours d'étapes — la section que le premier geste citera — et
-  `# <titre>\n` pour un vocabulaire de statuts.
+  pour un parcours d'steps — la section que le premier geste citera — et
+  `# <titre>\n` pour un vocabulaire de statuses.
 - **Une collision** est refusée, jamais suffixée : si `workflows/model/<clé>.yml`
-  ou `workflows/<clé>.md` existe déjà, la création rend 400 (`cle-double` ou
-  `document-double`) et n'écrit rien.
+  ou `workflows/<clé>.md` existe déjà, la création rend 400 (`duplicate-key` ou
+  `duplicate-document`) et n'écrit rien.
 
 Le formulaire de création n'envoie que `{ title, description, kind }`. La route
 accepte encore `workflow`, `document`, `entry` et `exit` quand un appel direct
@@ -263,7 +263,7 @@ Règles du rangement :
 
 - le `document` d'un modèle local reste sous `workflows/local/` ; celui d'un
   modèle versionné reste sous `workflows/` — hors de son dossier, il est refusé
-  (`document-hors-dossier`) ;
+  (`document-outside-folder`) ;
 - une clé n'existe que dans un dossier à la fois : la création et le
   déplacement refusent une clé ou un document déjà pris par l'autre dossier ;
 - le déplacement est un seul geste : le serveur valide, écrit la cible, puis

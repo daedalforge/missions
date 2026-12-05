@@ -1,6 +1,6 @@
-workflow: cadrage
-title: Cadrage
-document: workflows/cadrage.md
+workflow: framing
+title: Framing
+document: workflows/framing.md
 entry: to-refine
 exit:
   - ready
@@ -28,8 +28,8 @@ nodes:
     writer: session
     artifact: la fiche du ticket, avec 2 à 4 scénarios et le scénario de chaque critère
     gate: la fiche nomme 2 à 4 scénarios, et chaque critère cite le sien
-  - id: decouper
-    label: Découper si le travail dépasse une mission
+  - id: split
+    label: Split si le travail dépasse une mission
     section: Ce qu'on fait
     writer: session
     condition: le travail dépasse une mission
@@ -38,7 +38,7 @@ nodes:
     label: Proposer un plan
     section: Ce qu'on fait
     writer: session
-    artifact: le plan d'exécution, dans l'ordre
+    artifact: le plan d'execution, dans l'ordre
   - id: estimer-points
     label: Estimer les points
     section: Ce qu'on fait
@@ -48,7 +48,7 @@ nodes:
   - id: declarer-branche
     label: Déclarer la branche et sa base
     section: Ce qu'on fait
-    writer: demandeur
+    writer: requester
     artifact: missions/<dossier>/mission.yml
   - id: ouvrir-journal
     label: Ouvrir le journal de mission
@@ -65,11 +65,11 @@ nodes:
     section: Condition de sortie — la mission est « prête »
     writer: session
     gate: les dix cases sont cochées
-  - id: valider-cadrage
-    label: Faire valider le cadrage
+  - id: valider-framing
+    label: Faire valider le framing
     section: Sur le tracker
-    writer: demandeur
-    gate: le demandeur a répondu explicitement
+    writer: requester
+    gate: le requester a répondu explicitement
   - id: passer-ready
     label: Passer le ticket à prête
     section: Sur le tracker
@@ -89,11 +89,11 @@ edges:
   - from: regarder-terrain
     to: ecrire-fiche
   - from: ecrire-fiche
-    to: decouper
+    to: split
     when: le travail dépasse une mission
-  - from: decouper
+  - from: split
     to: ecrire-fiche
-    when: chaque nouveau ticket repart au cadrage
+    when: chaque nouveau ticket repart au framing
   - from: ecrire-fiche
     to: proposer-plan
   - from: proposer-plan
@@ -110,10 +110,10 @@ edges:
     to: ecrire-fiche
     when: une case n'est pas cochée
   - from: verifier-sortie
-    to: valider-cadrage
+    to: valider-framing
     when: les dix cases sont cochées
-  - from: valider-cadrage
+  - from: valider-framing
     to: passer-ready
-    when: le demandeur a validé
+    when: le requester a validé
   - from: passer-ready
     to: ready

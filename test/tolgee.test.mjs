@@ -62,7 +62,7 @@ test('seuls les fichiers livrés comptent : ni test, ni Cypress', () => {
   assert.equal(isShippedFile('src/account.cy.ts'), false)
 })
 
-test('les appels t() livrent la clé et la ligne, jamais un gabarit', () => {
+test('les appels t() livrent la clé et la ligne, jamais un template', () => {
   const text = ["const a = t('account.title')", "const b = t(\"account.save\")", 'const c = t(`dynamic.${key}`)'].join('\n')
   const calls = extractCalls(text)
 

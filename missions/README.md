@@ -83,7 +83,7 @@ champ en cause : la board vient de la clé de mission, jamais du dépôt.
 
 ## États
 
-Six états, dans cet ordre : **à cadrer**, **prête**, **en cours**, **en revue**,
+Six états, dans cet ordre : **à cadrer**, **prête**, **en cours**, **en review**,
 **prête à partir**, **terminée**. Ils sont décrits dans
 [`../workflows/README.md`](../workflows/README.md), qui porte aussi leur
 correspondance Jira et GitHub.
@@ -92,7 +92,7 @@ Un ticket ne saute pas d'état : chaque transition a une condition de sortie
 écrite dans la page de l'étape correspondante.
 
 Dans le panneau, les groupes sont rangés par attention — **en cours**, **en
-revue**, **prête**, **à cadrer**, **prête à partir** — et non dans l'ordre du
+review**, **prête**, **à cadrer**, **prête à partir** — et non dans l'ordre du
 workflow ; le filtre de statut, lui, garde l'ordre du workflow.
 
 ## Où vit quoi
@@ -106,7 +106,7 @@ workflow ; le filtre de statut, lui, garde l'ordre du workflow.
 | Checklist de mission (gestes à vérifier) | `missions/<dossier>/checklist.md` | Non — local, ignoré par git |
 | Dossier archivé | `missions/archives/<dossier>/` | Non — local, ignoré par git |
 | Branche et commits | Dépôt du projet | Selon le projet |
-| Preuves de clôture | Commentaire du ticket | Non |
+| Preuves de closure | Commentaire du ticket | Non |
 | Méthode (ce document, workflows) | Ce dépôt | Oui |
 
 Sur GitHub, pas de board GitHub Projects : la liste des issues suffit. Une
@@ -134,7 +134,7 @@ branch: feat/mis-41
 base: main
 ```
 
-Une mission découpée à la revue déclare une **liste ordonnée de paires**,
+Une mission découpée à la review déclare une **liste ordonnée de paires**,
 `branches:`, à la place de `branch`/`base` — les deux formes ne se mélangent
 pas :
 
@@ -151,7 +151,7 @@ branches:
 ```
 
 La première paire donne la **base de mission** (`main` ci-dessus) : c'est elle
-que la clôture lit comme base de référence, et chaque partie s'empile sur la
+que la closure lit comme base de référence, et chaque partie s'empile sur la
 précédente. La branche d'origine reste la dernière partie ; `mission.branch`
 et `mission.base` valent la première paire pour le code qui n'a pas besoin de
 la liste.
@@ -187,23 +187,23 @@ la liste.
 - **Une déclaration sans mission affichée n'est pas une erreur** : une mission
   fermée ou assignée à quelqu'un d'autre garde son dossier sans apparaître dans
   le panneau.
-- **Le dossier se crée au cadrage**, quand la fiche est validée ; la branche
-  elle-même ne s'ouvre qu'à l'exécution, depuis `base`.
+- **Le dossier se crée au framing**, quand la fiche est validée ; la branche
+  elle-même ne s'ouvre qu'à l'execution, depuis `base`.
 
 **Le worktree de la mission** : la branche ne s'ouvre jamais dans le clone.
-Chaque exécution travaille dans `~/projects/<clone>-<CLÉ>` — un enfant direct
+Chaque execution travaille dans `~/projects/<clone>-<CLÉ>` — un enfant direct
 de `~/projects`, dérivé du clone et de la clé — et le clone reste sur sa base,
 réservé aux tests manuels avant validation. Le panneau nomme ce chemin dans le
-prompt d'exécution, dans celui des remontées de PR, dans celui de la session
+prompt d'execution, dans celui des remontées de PR, dans celui de la session
 libre, dans celui de la validation et dans celui de la découpe ; `missions/<dossier>/` et `playbook/`
 restent dans le clone, que le panneau lit. Une mission découpée garde le même
 worktree : il reste sur la branche d'origine, qui est la dernière partie de la
 pile.
 
-### Découper une PR en plusieurs (revue)
+### Split une PR en plusieurs (review)
 
-Une PR trop grosse pour la revue peut être découpée en plusieurs PR empilées,
-mais **seulement à l'étape revue** : le bouton « Split into several PRs » du
+Une PR trop grosse pour la review peut être découpée en plusieurs PR empilées,
+mais **seulement à l'étape review** : le bouton « Split into several PRs » du
 volet, désactivé par le même blocker que la session, ouvre une session dédiée
 sur `splitSessionPrompt(mission)`. Il n'apparaît que pour une mission à une
 paire et disparaît une fois la liste déclarée.
@@ -219,22 +219,22 @@ la partie précédente — elle reste la PR de la dernière partie ; elle écrit
 liste `branches:` **par la route** (`POST missions/api/branches`) et
 consigne la découpe au journal. Elle ne merge pas, ne ferme rien, ne pose aucun
 label, n'approuve pas et n'écrit pas sur `main` : le merge et la fermeture
-restent les gestes du demandeur.
+restent les gestes du requester.
 
-La revue lit alors **chaque PR** ; `ready-for-prod` n'est posé que si chacune
-est validée, et un refus nomme celle qui manque. Les remontées de revue
+La review lit alors **chaque PR** ; `ready-for-prod` n'est posé que si chacune
+est validée, et un refus nomme celle qui manque. Les remontées de review
 rassemblent les remarques, corrigent la branche concernée sans rien publier,
-soumettent leur liste au demandeur et n'écrivent — commit, push, réponses —
+soumettent leur liste au requester et n'écrivent — commit, push, réponses —
 qu'après sa validation ; elles ne mergent pas et ne résolvent aucun fil.
 
-### Valider une mission (de ready à la revue)
+### Valider une mission (de ready à la review)
 
 Le volet porte un bouton **Validate the mission** sur une mission **cadrée**,
 de `ready` à `in-review` (`ready`, `in-progress` ou `in-review`), d'une board
 GitHub ou Jira : le clic ouvre une session dédiée sur
 `validationSessionPrompt(mission)`, qui ne joue aucune étape et ne déplace pas
 le ticket. Le bouton n'apparaît qu'à cette fenêtre : ni avant (`to-refine`), ni
-après la revue (`ready-for-prod`, `done`).
+après la review (`ready-for-prod`, `done`).
 
 La session relit **le ticket seul** — titre, métadonnées, description et
 commentaires — au CLI sur GitHub, par la route de l'hôte sur Jira, le jeton
@@ -251,7 +251,7 @@ La session présente une liste numérotée — un constat par ligne, avec sa nat
 sa gravité, sa preuve (citation du ticket, métadonnée, commentaire), la
 correction proposée et le geste attendu — ou « aucun constat », preuves de
 lecture à l'appui, et **s'arrête**. Aucune ligne ne s'applique avant la
-validation explicite du demandeur, ligne par ligne : une ligne refusée reste
+validation explicite du requester, ligne par ligne : une ligne refusée reste
 dehors, la liste se re-présente avec ce qui reste. Après l'accord seulement, et
 pour les lignes validées seules, elle corrige le corps du ticket par le geste du
 tracker (`gh issue edit --body-file` sur GitHub,
@@ -260,7 +260,7 @@ correction ciblée par ligne validée, dans l'ADF —, et poste un commentaire d
 qui enregistre la validation. Elle ne touche ni au code, ni à un commit, ni à un
 push, ni à une PR ; elle ne déplace ni le statut, ni les labels, ni la priorité,
 les points, le jalon ou l'assigné ; elle n'écrit ni journal ni checklist. La
-fusion et la fermeture restent les gestes du demandeur.
+fusion et la fermeture restent les gestes du requester.
 
 Sur Jira, la session lit le ticket par `/missions/api/ticket` et écrit par
 `/missions/api/ticket/body` et `/missions/api/ticket/comment` : le jeton reste
@@ -268,13 +268,13 @@ chez l'hôte, la session ne le voit jamais. Une correction exige l'`updated` lu
 juste avant (409 si le ticket a changé) et un passage exact trouvé une seule
 fois (422 sinon) — jamais une réécriture complète.
 
-### Relire à l'aveugle (en revue)
+### Relire à l'aveugle (en review)
 
-Le volet porte un bouton **Blind review** sur une mission **en revue**
+Le volet porte un bouton **Blind review** sur une mission **en review**
 (`in-review`), l'état où elle a une PR à relire : le clic ouvre une session
 dédiée sur `blindReviewPrompt(mission)`, qui ne joue aucune étape et ne déplace
 pas le ticket. Le bouton est absent avant (`to-refine`, `ready`, `in-progress`),
-après la revue (`ready-for-prod`, `done`) et sur un état inconnu ; il reste rendu mais désarmé quand le verrou de session refuse (dépôt,
+après la review (`ready-for-prod`, `done`) et sur un état inconnu ; il reste rendu mais désarmé quand le verrou de session refuse (dépôt,
 branche ou base manquante, conflit d'états), avec le même message dans
 l'infobulle, `aria-describedby="missions-session-blocked"` et la note
 `Session blocked:` sous le volet.
@@ -295,21 +295,21 @@ n'est pas un constat, et « aucun constat » reste une réponse valable, preuves
 lecture à l'appui.
 
 Le verdict s'écrit **au journal et à la checklist seuls** — section
-`Revue à l'aveugle — <date>`, bloc de preuves (verdict, PR et tête lue, pages
+`Review à l'aveugle — <date>`, bloc de preuves (verdict, PR et tête lue, pages
 lues, constats, contrôles exécutés) — : la session n'écrit ni code, ni commit,
 ni push, ni review ou commentaire de PR, ni corps ou commentaire de ticket, ni
 label, statut ou champ, elle ne merge pas et n'écrit pas sur `main`. Sans PR,
 elle le dit et s'arrête sans écrire ; sur une mission découpée, elle lit chaque
 PR de la pile ; si le worktree de mission manque ou n'est pas sur la branche,
 elle le dit et s'arrête sans écrire. Le bouton rejoue une lecture : il ne
-remplace ni la revue `in-review`, qui constate la validation des collègues et
-pose `ready-for-prod`, ni l'exécution, et ne pose aucun état.
+remplace ni la review `in-review`, qui constate la validation des collègues et
+pose `ready-for-prod`, ni l'execution, et ne pose aucun état.
 
 **Depuis le panneau** : le volet de détail se lit en trois onglets —
 **Details** (propriétés et champs ci-dessous), **Journal** et **Checklist** —
 et les actions restent en pied de volet, sous les onglets. Elles tiennent en une
 seule rangée d'icônes — ouvrir le ticket, valider la mission, vérifier les
-remontées d'une PR, relire le diff à l'aveugle, découper la PR en plusieurs,
+remontées d'une PR, relire le diff à l'aveugle, split la PR en plusieurs,
 démarrer une session libre, fermer le checkout local, archiver une mission
 terminée, démarrer la session de l'étape — et
 chaque bouton porte son nom dans
@@ -356,7 +356,7 @@ Poser les points remplace : le champ `Story point` porte un nombre, l'écrire
 
 **Jamais versionné** : `missions/*/` est ignoré par git. Une déclaration reste
 locale au poste — elle n'est ni commitée, ni poussée, ni partagée. Un clone neuf
-part donc sans déclaration : on les repose depuis le panneau au premier cadrage.
+part donc sans déclaration : on les repose depuis le panneau au premier framing.
 Le panneau n'écrit que ce fichier, le versionnement n'est pas son affaire.
 
 ### Fermer le checkout local
@@ -364,7 +364,7 @@ Le panneau n'écrit que ce fichier, le versionnement n'est pas son affaire.
 Quand la mission est en `ready-for-prod` et que sa PR est mergée, le volet
 propose **« Close the local checkout »**. C'est le seul geste du panneau qui
 supprime une branche ; il ne remplace ni le merge ni la fermeture du ticket,
-qui restent ceux du demandeur.
+qui restent ceux du requester.
 
 - **Il vérifie avant d'agir.** L'hôte relit l'issue (encore en
   `ready-for-prod`, sans conflit d'état) et les PR de la branche : il faut
@@ -388,7 +388,7 @@ qui restent ceux du demandeur.
   `merge --ff-only origin/<base>` ; `git branch -D` sur chaque branche de la
   liste ; les lignes sont retirées de `.git/machete` à la main, en une seule
   réécriture (enfants remontés, annotations conservées, aucun processus
-  `git machete`) ; une section `## <date> — Clôture` est ajoutée au journal,
+  `git machete`) ; une section `## <date> — Closure` est ajoutée au journal,
   avec une ligne `- PR :` et une ligne `- Branche :` par paire.
 - **Ce qu'il ne fait pas.** Aucun écrit tracker, aucune branche distante, aucun
   `main` touché. Chaque refus (pas de clone, état, PR, base, commit, worktree
@@ -399,7 +399,7 @@ qui restent ceux du demandeur.
 
 Une mission `done` peut être rangée depuis le volet, onglet **Done** :
 l'icône **« Archive »**, en tête de la rangée du pied, déplace son dossier sous
-`missions/archives/<dossier>/`. Comme la clôture locale, elle se confirme en
+`missions/archives/<dossier>/`. Comme la closure locale, elle se confirme en
 deux clics : le premier l'arme — coche, fond plein, nom « Confirm — archive the
 mission » — le second envoie. Sous le pied, la note d'une mission `done` nomme
 ce geste (« This mission is done: no session. Archive moves the folder to
@@ -446,15 +446,15 @@ Chaque mission tient son récit dans `missions/<dossier>/journal.md`, à côté 
 l'intention de faire.
 
 - **Il ne remplace pas la fiche.** L'état, les décisions opposables et les
-  preuves de clôture restent dans le ticket. Le journal est le carnet de bord
+  preuves de closure restent dans le ticket. Le journal est le carnet de bord
   local ; un clone neuf ne le porte pas.
 - **Forme.** Un titre `# Journal — <clé>`, puis une section par étape :
-  `## <date> — Cadrage`, `— Exécution`, `— Revue`, `— Clôture`. On ajoute, on ne
+  `## <date> — Framing`, `— Execution`, `— Review`, `— Closure`. On ajoute, on ne
   réécrit pas.
-- **Quand.** Ouvert au cadrage (demande verbatim, lectures, état relevé,
+- **Quand.** Ouvert au framing (demande verbatim, lectures, état relevé,
   hypothèses, points ouverts, plan), puis complété à chaque étape : changements
-  et preuves à l'exécution, décision et critères vérifiés à la revue, merge et
-  suites à la clôture.
+  et preuves à l'execution, décision et critères vérifiés à la review, merge et
+  suites à la closure.
 - **Qui.** L'agent de la session écrit ; le panneau lit. Le volet l'affiche
   dans l'onglet **Journal**, en texte, avec sa date, sur la hauteur restante
   du volet, et ne le modifie pas.
@@ -465,19 +465,19 @@ l'intention de faire.
 
 Chaque mission tient sa feuille de vérification dans
 `missions/<dossier>/checklist.md`, à côté de `mission.yml` : les gestes concrets
-à exécuter et leur preuve, cochés au fil de l'exécution. Elle ne remplace pas
+à exécuter et leur preuve, cochés au fil de l'execution. Elle ne remplace pas
 les critères d'acceptation, qui restent dans le ticket ; elle dit comment on les
 vérifie.
 
 - **Forme.** Du markdown : un titre `# Checklist — <clé>`, puis une section par
-  étape ou par thème (`## Cadrage`, `## Exécution`…), et un geste par case :
+  étape ou par thème (`## Framing`, `## Execution`…), et un geste par case :
   `- [ ]` à faire, `- [x]` fait, la preuve sur la même ligne
   (`— *test* : npm test`, `— *relevé* : …`). Le marqueur `- [~]` de l'ancien
   système reste lu comme « non exercé ». Les checklists reprises de l'ancien
   système gardent leur titre d'origine (`# Checklist manuelle — SLV-114`) : la
-  forme ci-dessus est celle des checklists écrites par l'agent au cadrage.
-- **Quand.** Ouverte au cadrage avec les gestes du plan, cochée à l'exécution au
-  fur et à mesure, revue avec les preuves de la PR, soldée à la clôture : une
+  forme ci-dessus est celle des checklists écrites par l'agent au framing.
+- **Quand.** Ouverte au framing avec les gestes du plan, cochée à l'execution au
+  fur et à mesure, review avec les preuves de la PR, soldée à la closure : une
   case restée ouverte est une suite nommée, pas un oubli.
 - **Qui.** L'agent écrit, le panneau lit : le volet l'affiche dans l'onglet
   **Checklist** — compteur `cochées/total`, sections et cases, sur la hauteur
@@ -491,7 +491,7 @@ vérifie.
 
 `projects.yml` déclare deux choses séparées : les **trackers** (les boards :
 référence, accès, `map`) et les **projets** (les dépôts du poste : `repo`,
-`translations`). Le gabarit versionné est
+`translations`). Le template versionné est
 [`projects.example.yml`](projects.example.yml).
 
 La board d'une mission vient de sa clé : c'est la référence du tracker qui la
@@ -507,11 +507,11 @@ qui reçoit l'issue, et le dépôt (Repository) qui la travaillera ; le
 `mission.yml` du dossier est écrit dans la foulée. Tant qu'aucun dépôt n'est
 déclaré, « No repository » s'affiche et « Start a session » reste fermé.
 
-## Gabarit
+## Template
 
 La fiche d'une mission se crée dans le tracker à partir de
-[`gabarit-mission.md`](gabarit-mission.md). Les sections sont les mêmes pour
-Jira et GitHub ; seuls les champs natifs de l'outil (statut, assigné, sprint)
+[`mission-template.md`](mission-template.md). Les sections sont les mêmes pour
+Jira et GitHub ; seuls les champs natifs de l'tool (statut, assigné, sprint)
 diffèrent et ne sont pas dupliqués dans la description. La section
 `## Estimation` ne recopie pas le calcul : elle dit la taille retenue, celle que
 le tracker porte déjà.
@@ -519,7 +519,7 @@ le tracker porte déjà.
 ## Epics
 
 Un epic groupe des missions autour d'un même objectif. Ce n'est pas une mission :
-il ne suit pas le parcours cadrage → revue, il ne porte ni branche ni PR, et il
+il ne suit pas le parcours framing → review, il ne porte ni branche ni PR, et il
 n'occupe pas de ticket.
 
 | Tracker | Forme de l'epic |
@@ -537,16 +537,16 @@ n'y a pas d'engagement de date : un epic est thématique, pas calendaire.
 Une issue porte **un type** natif, **un état** porté par son statut natif, et
 **un label** pour le sixième état. Le type dit la nature du travail — `Bug` ou
 `Feature` sur GitHub, `Bug`, `Story` ou `Task` sur Jira —, l'état dit où en est
-la mission. Les deux sont indépendants : une story peut être en revue, un bug
+la mission. Les deux sont indépendants : une story peut être en review, un bug
 peut être prêt.
 
 | Statut ou label | Rôle |
 |---|---|
-| statut `Backlog` | cadrage non fait ou à refaire |
-| statut `Todo` | cadrage validé, prête à exécuter |
-| statut `In progress` | branche ouverte, exécution en cours |
-| statut `In review` | PR ouverte, en attente de revue |
-| label `ready-for-prod` | revue faite, en attente de livraison |
+| statut `Backlog` | framing non fait ou à refaire |
+| statut `Todo` | framing validé, prête à exécuter |
+| statut `In progress` | branche ouverte, execution en cours |
+| statut `In review` | PR ouverte, en attente de review |
+| label `ready-for-prod` | review faite, en attente de livraison |
 | statut `Done` (ou issue fermée) | terminée |
 | `Priority` = `Urgent` · `High` · `Medium` · `Low` | priorité, une seule par issue |
 | `Story point` = `0.5` · `1` · `2` · `3` · `5` · `8` · `13` | story points, une seule valeur par issue |
@@ -610,7 +610,7 @@ tracker qu'une traduction a lieu.
 
 Cette traduction est une donnée, pas une convention : chaque projet la déclare
 dans `projects.yml` (copie locale). Sur GitHub, les cinq états de parcours sont
-portés par les **statuts natifs** que déclare le bloc `statuses` (`Backlog`,
+portés par les **statuses natifs** que déclare le bloc `statuses` (`Backlog`,
 `Todo`, `In progress`, `In review`, `Done`) ; le sixième, `ready-for-prod`,
 reste un **label** déclaré dans `map.states`, et `blocked` échappe à la table :
 il ne se traduit pas, se pose tel quel sur le ticket. La priorité et
@@ -625,15 +625,15 @@ naît « à cadrer ».
 est un nombre, pas un mot du workflow. C'est l'hôte qui l'écrit — champ
 `Story point` sur GitHub, `story_points_field` du projet sur Jira — et il refuse
 d'écrire quand la déclaration ne donne pas de forme native. Le panneau ne
-l'édite jamais : elle se pose au cadrage.
+l'édite jamais : elle se pose au framing.
 
-| Canonique | GitHub (`missions`) | Jira (exemple à trois statuts) |
+| Canonique | GitHub (`missions`) | Jira (exemple à trois statuses) |
 |---|---|---|
 | `to-refine` | statut natif `Backlog` | `To Do` |
 | `ready` | statut natif `Todo` | `To Do` + libellé `ready` |
 | `in-progress` | statut natif `In progress` | `In Progress` |
 | `in-review` | statut natif `In review` | `In Review` |
-| `ready-for-prod` | label `ready-for-prod` | `Ready for prod`, ou les statuts de déploiement du projet (`Local Testing`, `Staging Test`) |
+| `ready-for-prod` | label `ready-for-prod` | `Ready for prod`, ou les statuses de déploiement du projet (`Local Testing`, `Staging Test`) |
 | `done` | statut natif `Done` ou fermeture de l'issue | `Released` ou `Done` (selon le projet) |
 | `bug` | type d'issue `Bug` | type `Bug` |
 | `story` | type d'issue `Feature` | type `Story`, `Task` |

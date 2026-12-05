@@ -34,7 +34,7 @@ test('un dossier sans journal rend la forme vide', async (t) => {
 })
 
 test('le journal est lu tel quel, avec sa date', async (t) => {
-  const source = '# Journal — MIS-69\n\n## 2026-11-11 — Cadrage\n\nDemande et lectures.\n'
+  const source = '# Journal — MIS-69\n\n## 2026-11-11 — Framing\n\nDemande et lectures.\n'
   const dir = await fixtures(t, { 'MIS-69/journal.md': source })
 
   const journal = await readJournal(dir, 'MIS-69')

@@ -471,14 +471,14 @@ test('une transition écrit le statut natif, sans champ d’état ni label', asy
 })
 
 test('le label ready-for-prod prime sur le statut, se pose sans le changer et se retire ensuite', async () => {
-  // Given une mission en revue, PR approuvée
+  // Given une mission en review, PR approuvée
   const { fetchImpl, calls } = fakeFetch({
     rest: {
       'GET https://api.github.com/repos/daedalforge/config/issues/7': { node_id: 'I_7', number: 7 },
     },
   })
 
-  // When la session de revue pose ready-for-prod
+  // When la session de review pose ready-for-prod
   const posed = await setState(PROJECT, 'CFG-7', { state: 'ready-for-prod', fetchImpl })
 
   // Then le label est posé, le statut n'est pas touché
@@ -505,7 +505,7 @@ test('le label ready-for-prod prime sur le statut, se pose sans le changer et se
   const [mission] = await list(PROJECT, { fetchImpl: read })
   assert.equal(mission.state, 'ready-for-prod')
 
-  // When une autre transition la passe en revue, le label est retiré et le
+  // When une autre transition la passe en review, le label est retiré et le
   // statut écrit
   calls.length = 0
   const moved = await setState(PROJECT, 'CFG-7', { state: 'in-review', fetchImpl })

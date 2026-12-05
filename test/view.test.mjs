@@ -273,7 +273,7 @@ test('le filtre de statut isole un groupe et distingue unknown', () => {
   assert.deepEqual(filterMissions(withUnknown, { state: 'ready' }).map((m) => m.key), ['a#3'])
 })
 
-test('les statuts proposés suivent l’ordre du workflow, unknown en dernier', () => {
+test('les statuses proposés suivent l’ordre du workflow, unknown en dernier', () => {
   assert.deepEqual(stateOptions(MISSIONS), ['to-refine', 'ready', 'in-review'])
   const withMore = [
     ...MISSIONS,
@@ -970,7 +970,7 @@ test('une session exige un dépôt, un état unique, une branche et une base dé
 })
 
 test('une session libre ne se ferme que sur done, jamais sur un champ manquant', () => {
-  // Une session libre n'exécute rien : elle s'ouvre en cadrage, avant la
+  // Une session libre n'exécute rien : elle s'ouvre en framing, avant la
   // branche, et un conflit d'états ne la concerne pas.
   for (const state of ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod']) {
     assert.equal(freeSessionBlocker({ state }), null, `session libre ouverte pour ${state}`)
@@ -990,12 +990,12 @@ test('une session libre ne se ferme que sur done, jamais sur un champ manquant',
 })
 
 test('chaque statut nomme l’étape de son workflow, et done n’en a pas', () => {
-  assert.equal(missionStep({ state: 'to-refine' }), 'cadrage')
-  assert.equal(missionStep({ state: 'ready' }), 'exécution')
-  // La revue renvoie en in-progress : c'est encore l'exécution qu'on reprend.
-  assert.equal(missionStep({ state: 'in-progress' }), 'exécution')
-  assert.equal(missionStep({ state: 'in-review' }), 'revue')
-  assert.equal(missionStep({ state: 'ready-for-prod' }), 'clôture')
+  assert.equal(missionStep({ state: 'to-refine' }), 'framing')
+  assert.equal(missionStep({ state: 'ready' }), 'execution')
+  // La review renvoie en in-progress : c'est encore l'execution qu'on reprend.
+  assert.equal(missionStep({ state: 'in-progress' }), 'execution')
+  assert.equal(missionStep({ state: 'in-review' }), 'review')
+  assert.equal(missionStep({ state: 'ready-for-prod' }), 'closure')
   assert.equal(missionStep({ state: 'done' }), null)
   // Un statut hors des six états ne joue aucune étape : la session relit le ticket.
   assert.equal(missionStep({ state: 'blocked' }), null)
@@ -1026,9 +1026,9 @@ test('la checklist se lit en blocs : titres, cases et texte', () => {
   const source = [
     '# Checklist — MIS-70',
     '',
-    '## Cadrage',
+    '## Framing',
     '',
-    '- [x] Le cadrage est validé. — *commentaire* : #issuecomment-1',
+    '- [x] Le framing est validé. — *commentaire* : #issuecomment-1',
     '- [ ] La branche est ouverte.',
     '- [~] Le rendu visuel a été joué.',
     '',
@@ -1041,7 +1041,7 @@ test('la checklist se lit en blocs : titres, cases et texte', () => {
   assert.deepEqual(blocks.map((block) => block.type), [
     'heading', 'heading', 'item', 'item', 'item', 'text', 'bullet',
   ])
-  assert.deepEqual(blocks[2], { type: 'item', state: 'checked', text: 'Le cadrage est validé. — *commentaire* : #issuecomment-1' })
+  assert.deepEqual(blocks[2], { type: 'item', state: 'checked', text: 'Le framing est validé. — *commentaire* : #issuecomment-1' })
   assert.equal(blocks[3].state, 'open')
   assert.equal(blocks[4].state, 'partial')
   assert.equal(blocks[0].level, 1)
@@ -1341,8 +1341,8 @@ test('l’échelle des points est celle du panneau, la demi-pointe comprise', ()
 })
 // Le modèle de référence : quatre colonnes, un aller simple et un retour.
 const MODELE = {
-  workflow: 'cadrage',
-  title: 'Cadrage',
+  workflow: 'framing',
+  title: 'Framing',
   entry: 'to-refine',
   exit: ['ready'],
   nodes: [
@@ -1509,9 +1509,9 @@ test('la géométrie reste déterministe d’un calcul à l’autre', async () =
   }
 })
 
-test('sur cadrage, les deux retours vers la fiche tiennent sur deux lignes', async () => {
+test('sur framing, les deux retours vers la fiche tiennent sur deux lignes', async () => {
   const { workflows } = await loadWorkflows(MODELS_DIR, { states: [] })
-  const model = workflows.find((item) => item.workflow === 'cadrage')
+  const model = workflows.find((item) => item.workflow === 'framing')
   const graph = layoutWorkflow(model)
   const target = graph.boxes.find((box) => box.id === 'ecrire-fiche')
   const backs = graph.links.filter((link) => link.back && link.to === 'ecrire-fiche' && link.when)
@@ -1519,7 +1519,7 @@ test('sur cadrage, les deux retours vers la fiche tiennent sur deux lignes', asy
   assert.equal(backs.length, 2)
   assert.deepEqual(
     backs.map((link) => link.when).sort(),
-    ['chaque nouveau ticket repart au cadrage', 'une case n\'est pas cochée'].sort(),
+    ['chaque nouveau ticket repart au framing', 'une case n\'est pas cochée'].sort(),
     'les deux conditions sont affichées en entier',
   )
   // Le premier retour garde la ligne de bf9e191 ; le second descend d'une ligne
@@ -1577,7 +1577,7 @@ test('trois branches empilent leurs conditions sans se recouvrir', () => {
   assert.ok(below > Math.max(...rectangles.map((rect) => rect.bottom)))
 })
 
-test('la revue porte un losange sur chaque geste qui tranche', async () => {
+test('la review porte un losange sur chaque geste qui tranche', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const graph = layoutWorkflow(review)
   const deciding = graph.decisions.map((item) => item.id).sort()
@@ -1607,65 +1607,65 @@ test('une condition d’arc se met à jour sur place, un arc neuf s’ajoute', (
 })
 
 test('l’étape ouverte se garde comme l’onglet, et retombe sur la première', () => {
-  const steps = ['cadrage', 'execution', 'review', 'cloture']
+  const steps = ['framing', 'execution', 'review', 'closure']
   const memoire = () => {
     const map = new Map()
     return { map, getItem: (key) => (map.has(key) ? map.get(key) : null), setItem: (key, value) => map.set(key, String(value)), removeItem: (key) => map.delete(key) }
   }
 
   const session = memoire()
-  assert.equal(readStep(session, steps), 'cadrage', 'une session neuve ouvre la première étape')
+  assert.equal(readStep(session, steps), 'framing', 'une session neuve ouvre la première étape')
   writeStep(session, 'review', steps)
   assert.equal(session.map.get('missions.workflow-step'), 'review')
   assert.equal(readStep(session, steps), 'review', 'l’étape survit à un remontage')
-  writeStep(session, 'cadrage', steps)
+  writeStep(session, 'framing', steps)
   assert.equal(session.map.has('missions.workflow-step'), false, 'la première étape ne laisse pas de clé')
   writeStep(session, 'archive', steps)
   assert.equal(session.map.has('missions.workflow-step'), false, 'une étape que le panneau ne rend pas ne s’écrit pas')
-  assert.equal(readStep(session, steps), 'cadrage')
-  assert.equal(readStep(null, steps), 'cadrage')
+  assert.equal(readStep(session, steps), 'framing')
+  assert.equal(readStep(null, steps), 'framing')
 })
 
 test('la page du playbook se garde comme l’étape, et retombe sur la première', () => {
-  const pages = ['cadrage', 'execution', 'review', 'cloture', 'workspace']
+  const pages = ['framing', 'execution', 'review', 'closure', 'workspace']
   const memoire = () => {
     const map = new Map()
     return { map, getItem: (key) => (map.has(key) ? map.get(key) : null), setItem: (key, value) => map.set(key, String(value)), removeItem: (key) => map.delete(key) }
   }
 
   const session = memoire()
-  assert.equal(readPlaybookPage(session, pages), 'cadrage', 'une session neuve ouvre la première page')
+  assert.equal(readPlaybookPage(session, pages), 'framing', 'une session neuve ouvre la première page')
   writePlaybookPage(session, 'workspace', pages)
   assert.equal(session.map.get(PLAYBOOK_PAGE_KEY), 'workspace')
   assert.equal(readPlaybookPage(session, pages), 'workspace', 'la page survit à un remontage')
-  writePlaybookPage(session, 'cadrage', pages)
+  writePlaybookPage(session, 'framing', pages)
   assert.equal(session.map.has(PLAYBOOK_PAGE_KEY), false, 'la première page ne laisse pas de clé')
 
   // Une page que la liste ne porte plus ne rouvre pas un éditeur vide : la
   // première page reprend la main, et l'écriture ne garde pas la valeur morte.
   session.setItem(PLAYBOOK_PAGE_KEY, 'archive')
-  assert.equal(readPlaybookPage(session, pages), 'cadrage')
+  assert.equal(readPlaybookPage(session, pages), 'framing')
   writePlaybookPage(session, 'archive', pages)
   assert.equal(session.map.has(PLAYBOOK_PAGE_KEY), false)
 
   // Un stockage absent, en panne, ou une liste vide ne lèvent pas.
-  assert.equal(readPlaybookPage(null, pages), 'cadrage')
+  assert.equal(readPlaybookPage(null, pages), 'framing')
   assert.equal(readPlaybookPage(session, []), null)
   const enPanne = {
     getItem: () => { throw new Error('blocked') },
     setItem: () => { throw new Error('quota') },
     removeItem: () => { throw new Error('blocked') },
   }
-  assert.equal(readPlaybookPage(enPanne, pages), 'cadrage')
+  assert.equal(readPlaybookPage(enPanne, pages), 'framing')
   assert.doesNotThrow(() => writePlaybookPage(enPanne, 'review', pages))
   assert.doesNotThrow(() => writePlaybookPage(null, 'review', pages))
 })
 
 test('modelOf ne renvoie que le modèle, jamais les champs d’affichage du serveur', () => {
   const entree = {
-    workflow: 'cadrage',
-    title: 'Cadrage',
-    document: 'workflows/cadrage.md',
+    workflow: 'framing',
+    title: 'Framing',
+    document: 'workflows/framing.md',
     entry: 'to-refine',
     exit: ['ready'],
     nodes: [{ id: 'lire', label: 'Lire', section: 'Ce qu’on fait', writer: 'session' }],
@@ -1673,8 +1673,8 @@ test('modelOf ne renvoie que le modèle, jamais les champs d’affichage du serv
     errors: [{ field: 'nodes', code: 'x', message: 'y' }],
     orphanSections: ['Sur le tracker'],
     headings: [{ level: 2, text: 'Ce qu’on fait' }],
-    file: 'workflows/model/cadrage.yml',
-    text: 'workflow: cadrage',
+    file: 'workflows/model/framing.yml',
+    text: 'workflow: framing',
   }
   const modele = modelOf(entree)
   assert.deepEqual(Object.keys(modele), ['workflow', 'title', 'document', 'entry', 'exit', 'nodes', 'edges'])
@@ -1930,14 +1930,14 @@ test('le prompt de session est la chaîne d’hier, au caractère près', () => 
     'Travaille sur la mission MIS-42 — Reload onglet mission.\n\n' +
     "Lis d'abord le ticket avec le CLI, jamais sa page HTML (tronquée) :\n" +
     'gh issue view 42 -R daedalforge/missions --json number,title,state,body,labels,milestone,assignees,comments\n' +
-    "Étape en cours : exécution (statut in-progress). Tu ne fais que l’exécution : pars de la fiche du cadrage lue sur le ticket — critères d’acceptation et plan — puis ouvre la branche depuis la base, travaille par petits commits, lance les tests ciblés de ton changement pendant la session et la suite complète une seule fois avant la PR, ouvre la PR vers la base avec `Closes #N`, tiens le journal et la checklist à jour ; la revue interne à l'aveugle du diff se rejoue sans nombre de passages maximal : chaque refus renvoie aux correctifs puis à une relecture neuve, et elle s’arrête quand la relecture valide ; si un constat revient à l’identique, consigne au ticket et au journal le constat résiduel — constat, critère visé, preuve manquante — et termine en in-review ; si un choix manque, retiens l’interprétation la moins risquée et consigne-la au ticket et au journal, puis poursuis ; si elle valide, le ticket passe en in-review et tu t’arrêtes.\n\n" +
+    "Étape en cours : execution (statut in-progress). Tu ne fais que l’execution : pars de la fiche du framing lue sur le ticket — critères d’acceptation et plan — puis ouvre la branche depuis la base, travaille par petits commits, lance les tests ciblés de ton changement pendant la session et la suite complète une seule fois avant la PR, ouvre la PR vers la base avec `Closes #N`, tiens le journal et la checklist à jour ; la review interne à l'aveugle du diff se rejoue sans nombre de passages maximal : chaque refus renvoie aux correctifs puis à une relecture neuve, et elle s’arrête quand la relecture valide ; si un constat revient à l’identique, consigne au ticket et au journal le constat résiduel — constat, critère visé, preuve manquante — et termine en in-review ; si un choix manque, retiens l’interprétation la moins risquée et consigne-la au ticket et au journal, puis poursuis ; si elle valide, le ticket passe en in-review et tu t’arrêtes.\n\n" +
     "Chaque étape se joue dans une nouvelle session : à la fin de celle-ci, arrête-toi ; l'étape suivante sera une nouvelle session.\n\n" +
     'Branche : fix/mis-42 ; base : main.\n' +
     'Worktree de mission : ~/projects/missions-MIS-42 — le clone ~/projects/missions garde sa base, réservé aux tests manuels.\n\n' +
     'Playbook à lire : playbook/execution.md.\n\n' +
     'Journal de mission : missions/MIS-42/journal.md — tiens-le à jour à chaque étape.\n\n' +
     'Checklist de mission : missions/MIS-42/checklist.md — coche chaque point avec sa preuve.\n\n' +
-    "Garde-fou : tu ne merges jamais la PR et tu n'écris jamais sur main — le merge et la fermeture du ticket sont les gestes du demandeur, même s'il te le demande."
+    "Garde-fou : tu ne merges jamais la PR et tu n'écris jamais sur main — le merge et la fermeture du ticket sont les gestes du requester, même s'il te le demande."
 
   assert.equal(missionSessionPrompt(TEMOIN), attendu)
   assert.doesNotMatch(missionSessionPrompt(TEMOIN), /Dépôt du projet/)
@@ -1956,10 +1956,10 @@ test('le worktree de la mission dérive du clone et de la clé', () => {
   assert.equal(missionWorktree({ ...TEMOIN, base: null }), null)
 })
 
-test('le prompt d’exécution nomme le worktree de la mission, les autres étapes non', () => {
+test('le prompt d’execution nomme le worktree de la mission, les autres steps non', () => {
   // Given une mission déclarée avec son clone, sa branche et sa base
-  // When le prompt de session est composé pour l'exécution
-  // Then les deux états de l'exécution nomment le worktree et le clone gardé sur sa base
+  // When le prompt de session est composé pour l'execution
+  // Then les deux états de l'execution nomment le worktree et le clone gardé sur sa base
   for (const state of ['ready', 'in-progress']) {
     const prompt = missionSessionPrompt({ ...TEMOIN, state })
     assert.match(
@@ -1968,13 +1968,13 @@ test('le prompt d’exécution nomme le worktree de la mission, les autres étap
     )
   }
 
-  // Then cadrage, revue et clôture n'en portent aucun
+  // Then framing, review et closure n'en portent aucun
   for (const state of ['to-refine', 'in-review', 'ready-for-prod']) {
     assert.doesNotMatch(missionSessionPrompt({ ...TEMOIN, state }), /Worktree de mission/)
   }
 })
 
-test('les remontées de revue et la session libre nomment le même worktree', () => {
+test('les remontées de review et la session libre nomment le même worktree', () => {
   // Given une mission dont la branche vit dans un worktree, quel que soit l'état
   // When les prompts des remontées et de la session libre sont composés
   // Then les deux nomment le worktree et le clone qui garde sa base
@@ -2000,21 +2000,21 @@ test('les remontées de revue et la session libre nomment le même worktree', ()
   assert.doesNotMatch(freeSessionPrompt({ ...TEMOIN, repo: null }), /Worktree de mission/)
 })
 
-test('le brief de revue constate la validation des collègues, mot pour mot', () => {
-  // La revue n'est plus la relecture du diff : ce brief est celui des
-  // collègues, et il est épinglé comme celui de l'exécution.
+test('le brief de review constate la validation des collègues, mot pour mot', () => {
+  // La review n'est plus la relecture du diff : ce brief est celui des
+  // collègues, et il est épinglé comme celui de l'execution.
   assert.equal(
-    STEP_BRIEFS.revue,
-    'Tu ne fais que la revue : la revue du diff est celle de tes collègues et a eu lieu en exécution ; tu constates leur validation sur la PR (`gh pr view --json reviewDecision,reviews`), tu vérifies que chaque critère d’acceptation porte sa preuve, que le périmètre et les tests tiennent, que le journal et la checklist sont à jour, tu écris la décision datée dans le ticket, tu poses le label ready-for-prod et tu t’arrêtes ; sans validation des collègues, tu nommes ce qui manque et tu ne déplaces pas les labels.',
+    STEP_BRIEFS.review,
+    'Tu ne fais que la review : la review du diff est celle de tes collègues et a eu lieu en execution ; tu constates leur validation sur la PR (`gh pr view --json reviewDecision,reviews`), tu vérifies que chaque critère d’acceptation porte sa preuve, que le périmètre et les tests tiennent, que le journal et la checklist sont à jour, tu écris la décision datée dans le ticket, tu poses le label ready-for-prod et tu t’arrêtes ; sans validation des collègues, tu nommes ce qui manque et tu ne déplaces pas les labels.',
   )
 
   const prompt = missionSessionPrompt({ ...TEMOIN, state: 'in-review' })
-  assert.match(prompt, /Étape en cours : revue \(statut in-review\)\. Tu ne fais que la revue : la revue du diff est celle de tes collègues/)
+  assert.match(prompt, /Étape en cours : review \(statut in-review\)\. Tu ne fais que la review : la review du diff est celle de tes collègues/)
   assert.match(prompt, /constates leur validation sur la PR/)
   assert.match(prompt, /chaque critère d’acceptation porte sa preuve/)
   assert.match(prompt, /tu poses le label ready-for-prod/)
   assert.match(prompt, /sans validation des collègues, tu nommes ce qui manque et tu ne déplaces pas les labels/)
-  assert.match(prompt, /Playbook à lire : playbook\/revue\.md\./)
+  assert.match(prompt, /Playbook à lire : playbook\/review\.md\./)
   assert.match(prompt, /Journal de mission : missions\/MIS-42\/journal\.md/)
   assert.match(prompt, /Checklist de mission : missions\/MIS-42\/checklist\.md/)
   assert.match(prompt, /tu ne merges jamais la PR/)
@@ -2027,11 +2027,11 @@ test('chaque état nomme la page de playbook de son étape', () => {
   // La correspondance est épinglée ici, indépendamment de lib/view.js : une
   // table retournée doit casser ce test, pas le traverser.
   const PAGE_BY_STATE = {
-    'to-refine': 'playbook/cadrage.md',
+    'to-refine': 'playbook/framing.md',
     ready: 'playbook/execution.md',
     'in-progress': 'playbook/execution.md',
-    'in-review': 'playbook/revue.md',
-    'ready-for-prod': 'playbook/cloture.md',
+    'in-review': 'playbook/review.md',
+    'ready-for-prod': 'playbook/closure.md',
   }
   for (const [state, page] of Object.entries(PAGE_BY_STATE)) {
     const prompt = missionSessionPrompt({ ...TEMOIN, state })
@@ -2046,7 +2046,7 @@ test('la session libre et les remontées nomment la page workspace', () => {
 
 test('le prompt des remontées rassemble, corrige, liste et ne publie qu’après validation', () => {
   // Given la mission témoin et son brief des remontées
-  assert.match(FEEDBACK_BRIEF, /<branche>/, 'le brief porte le gabarit de branche')
+  assert.match(FEEDBACK_BRIEF, /<branche>/, 'le brief porte le template de branche')
 
   // When le prompt des remontées est composé
   const prompt = feedbackSessionPrompt(TEMOIN)
@@ -2057,7 +2057,7 @@ test('le prompt des remontées rassemble, corrige, liste et ne publie qu’aprè
   assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
   assert.match(prompt, /Branche : fix\/mis-42 ; base : main\./)
   // Then les quatre familles de remontées sont rassemblées, commandes comprises
-  assert.match(prompt, /revues et commentaires de la PR/)
+  assert.match(prompt, /reviews et commentaires de la PR/)
   assert.match(prompt, /fils de discussion en ligne/)
   assert.match(prompt, /gh api repos\/<owner>\/<repo>\/pulls\/<n>\/comments/)
   assert.match(prompt, /CodeRabbit/)
@@ -2084,7 +2084,7 @@ test('le prompt des remontées rassemble, corrige, liste et ne publie qu’aprè
     prompt,
     /4\. Présente la liste numérotée, une remontée par ligne[^.]*constat, source, solution proposée, geste attendu/,
   )
-  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur/)
+  assert.match(prompt, /arrête-toi et attends la validation explicite du requester/)
   assert.match(
     prompt,
     /5\. Après la validation seulement[^.]*un commit par sujet \(`<CLÉ>: <impératif>`\), le push sur la branche, une réponse dans chaque fil/,
@@ -2104,9 +2104,9 @@ test('une remontée refusée ne part ni en commit, ni en push, ni en réponse', 
   // Given le brief des remontées et sa porte de validation
   const prompt = feedbackSessionPrompt(TEMOIN)
 
-  // When la liste est présentée au demandeur
+  // When la liste est présentée au requester
   // Then la session s'arrête et n'agit qu'à sa validation explicite
-  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur/)
+  assert.match(prompt, /arrête-toi et attends la validation explicite du requester/)
   assert.match(prompt, /ligne par ligne/)
   assert.match(prompt, /tu ne reprends, dans cette même session, qu’à sa validation/)
   // Then aucune ligne ne part avant qu'il l'ait validée
@@ -2201,7 +2201,7 @@ test('le prompt de session libre ouvre les écritures de la mission, ferme le wo
   // Le garde-fou de mission : ni merge, ni écriture sur main.
   assert.match(prompt, /Tu ne merges jamais la PR/)
   assert.match(prompt, /tu n’écris jamais sur main/)
-  assert.match(prompt, /le merge et la fermeture du ticket sont les gestes du demandeur/)
+  assert.match(prompt, /le merge et la fermeture du ticket sont les gestes du requester/)
   // La sortie de la session : répondre, puis s'arrêter.
   assert.match(prompt, /Réponds à la question écrite à la suite de ce message/)
   assert.match(prompt, /Tu réponds, puis tu t’arrêtes\./)
@@ -2225,14 +2225,14 @@ test('sans dossier, le prompt libre omet journal et checklist', () => {
 
 test('should read the ticket, the PR and the diff, then write the verdict to the journal and the checklist', () => {
   // Given la mission témoin, avec son clone, sa branche, sa base et son dossier
-  // When le prompt de revue à l'aveugle est composé
+  // When le prompt de review à l'aveugle est composé
   const prompt = blindReviewPrompt(TEMOIN)
 
   // Then l'identité est posée, sans étape : la session ne joue pas le workflow
   assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
   assert.doesNotMatch(prompt, /Étape en cours/)
-  // Then la lecture ne remplace ni la revue ni l'exécution, et ne pose aucun état
-  assert.match(prompt, /Cette lecture ne remplace ni la revue in-review ni l’exécution, et ne pose aucun état\./)
+  // Then la lecture ne remplace ni la review ni l'execution, et ne pose aucun état
+  assert.match(prompt, /Cette lecture ne remplace ni la review in-review ni l’execution, et ne pose aucun état\./)
   // Then le ticket se lit au CLI, jamais sa page HTML
   assert.match(
     prompt,
@@ -2277,7 +2277,7 @@ test('should read the ticket, the PR and the diff, then write the verdict to the
   assert.doesNotMatch(beforeVerdict, /missions\/MIS-42\/(journal|checklist)\.md/)
   // Then la seule écriture est la section datée du journal et le bloc de la
   // checklist, avec leurs preuves
-  assert.match(prompt, /Revue à l’aveugle — <date>/)
+  assert.match(prompt, /Review à l’aveugle — <date>/)
   assert.match(prompt, /journal `~\/projects\/missions\/missions\/MIS-42\/journal\.md`/)
   assert.match(prompt, /checklist `~\/projects\/missions\/missions\/MIS-42\/checklist\.md`/)
   assert.match(prompt, /verdict, PR et tête lue, pages lues, constats, contrôles exécutés/)
@@ -2327,7 +2327,7 @@ test('should write the journal and read the playbook in the missions clone for a
 
 test('should stop without writing when no PR exists', () => {
   // Given la mission témoin, avec sa branche et son worktree
-  // When le prompt de revue à l'aveugle est composé
+  // When le prompt de review à l'aveugle est composé
   const prompt = blindReviewPrompt(TEMOIN)
 
   // Then sans PR, la session le dit et s'arrête sans écrire
@@ -2341,7 +2341,7 @@ test('should stop without writing when no PR exists', () => {
 
 test('should read every PR of a split mission', () => {
   // Given une mission découpée en trois PR empilées
-  // When le prompt de revue à l'aveugle est composé
+  // When le prompt de review à l'aveugle est composé
   const prompt = blindReviewPrompt({
     ...TEMOIN,
     branches: [
@@ -2435,7 +2435,7 @@ test('la validation éprouve le besoin et exige sa preuve', () => {
   assert.doesNotMatch(prompt, /le code cité existe-t-il/)
   assert.doesNotMatch(prompt, /L’approche est-elle faisable/)
   assert.doesNotMatch(prompt, /file:line/)
-  assert.doesNotMatch(prompt, /Qu’est-ce qui bloquerait l’exécution/)
+  assert.doesNotMatch(prompt, /Qu’est-ce qui bloquerait l’execution/)
 })
 
 test('la validation juge le fond, jamais la forme', () => {
@@ -2445,7 +2445,7 @@ test('la validation juge le fond, jamais la forme', () => {
   assert.match(prompt, /Un ticket écrit autrement mais complet n’est pas un constat/)
   assert.match(prompt, /un ticket conforme mais qui se contredit en est un/)
   assert.match(prompt, /Aucun constat ne porte sur la forme seule — titres, ordre des sections, puces\./)
-  assert.doesNotMatch(prompt, /gabarit-mission/)
+  assert.doesNotMatch(prompt, /mission-template/)
 })
 
 test('la validation rend une liste numérotée et classée, ou « aucun constat » avec ses preuves', () => {
@@ -2483,7 +2483,7 @@ test('la validation attend l’accord, ligne par ligne, avant toute écriture', 
   const prompt = validationSessionPrompt(TEMOIN)
 
   // Then la session s'arrête après la liste et attend l'accord explicite
-  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur, ligne par ligne/)
+  assert.match(prompt, /arrête-toi et attends la validation explicite du requester, ligne par ligne/)
   // Then une ligne non validée ne s'applique pas, une ligne refusée reste dehors
   assert.match(prompt, /aucune ligne ne s’applique avant qu’il l’ait validée/)
   assert.match(prompt, /une ligne refusée reste dehors/)
@@ -2519,7 +2519,7 @@ test('la validation d’une mission Jira lit et écrit par les routes du panneau
   assert.match(prompt, /--data-binary @-/)
   // Then la promesse est la même : rien avant l'accord, seules les lignes
   // validées, aucun code ni état, aucun fichier local
-  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur, ligne par ligne/)
+  assert.match(prompt, /arrête-toi et attends la validation explicite du requester, ligne par ligne/)
   assert.match(prompt, /Aucun code touché, aucun commit, aucun push, aucune PR/)
   assert.doesNotMatch(prompt, /Journal de mission|Checklist de mission|Dépôt du projet/)
   assert.ok(prompt.endsWith(VALIDATION_BRIEF), 'le prompt finit par le brief de validation')
@@ -2545,14 +2545,14 @@ test('seules les lignes validées écrivent le ticket et le commentaire', () => 
   // labels ou champ du ticket, ni journal ou checklist
   assert.match(prompt, /Aucun code touché, aucun commit, aucun push, aucune PR/)
   assert.match(prompt, /aucun label, aucun statut, aucun champ du ticket déplacé/)
-  assert.match(prompt, /la fusion et la fermeture restent les gestes du demandeur/)
+  assert.match(prompt, /la fusion et la fermeture restent les gestes du requester/)
   assert.doesNotMatch(prompt, /Journal de mission|Checklist de mission|section de validation au journal/)
 })
 
 test('le prompt des conflits nomme le chemin, la branche, le geste et le garde-fou', () => {
   const depot = { name: 'missions', path: '/Users/moi/projects/missions', branch: 'feat/mis-163' }
   // La chaîne est pinnée au caractère près, comme celle du prompt de session :
-  // elle est écrite une fois ici, pas recopiée dans le gabarit client.
+  // elle est écrite une fois ici, pas recopiée dans le template client.
   const attendu = [
     'Travaille sur les conflits du dépôt missions — résous ceux de sa branche courante.',
     '',
@@ -2563,7 +2563,7 @@ test('le prompt des conflits nomme le chemin, la branche, le geste et le garde-f
     '',
     'Sinon, résous chaque conflit en gardant l’intention des deux côtés, sans écraser le travail en cours et sans `--ours` ni `--theirs`, marque les fichiers résolus (`git add`) et termine l’opération commencée. Tu ne lances ni `git merge --abort`, ni `git rebase --abort`, ni `git stash` sans le demander.',
     '',
-    'Garde-fou : tu ne merges jamais la PR et tu n’écris jamais sur main — le merge et la fermeture du ticket sont les gestes du demandeur, même s’il te le demande.',
+    'Garde-fou : tu ne merges jamais la PR et tu n’écris jamais sur main — le merge et la fermeture du ticket sont les gestes du requester, même s’il te le demande.',
     '',
     'Quand la branche est propre, résume ce que tu as résolu et arrête-toi.',
   ].join('\n')
@@ -2584,7 +2584,7 @@ test('le prompt d’une tâche porte ses informations, son absence de ticket, et
     done: false,
   }
   // La chaîne est pinnée au caractère près : elle est écrite une fois ici, pas
-  // recopiée dans le gabarit client.
+  // recopiée dans le template client.
   const attendu = [
     'Travaille sur la tâche personnelle « Relancer le comptable ».',
     '',
@@ -2598,7 +2598,7 @@ test('le prompt d’une tâche porte ses informations, son absence de ticket, et
     '',
     'Cette tâche n’a ni ticket ni mission : elle vit dans `missions/tasks.yml`, sur ce poste seulement. Le panneau seul écrit ce fichier — ne l’écris pas, et n’écris rien vers un tracker.',
     '',
-    'Garde-fou : tu ne merges jamais la PR et tu n’écris jamais sur main — le merge et la fermeture du ticket sont les gestes du demandeur, même s’il te le demande.',
+    'Garde-fou : tu ne merges jamais la PR et tu n’écris jamais sur main — le merge et la fermeture du ticket sont les gestes du requester, même s’il te le demande.',
   ].join('\n')
 
   assert.equal(taskSessionPrompt(task), attendu)
@@ -2661,7 +2661,7 @@ test('sans dépôt nommé, le prompt des conflits ne laisse pas de trou dans la 
 test('le prompt du squash nomme le chemin, la branche, la mission et le garde-fou', () => {
   const depot = { name: 'missions', path: '/Users/moi/projects/missions', branch: 'feat/mis-165' }
   // La chaîne est pinnée au caractère près, comme celle du prompt de session :
-  // elle est écrite une fois ici, pas recopiée dans le gabarit client.
+  // elle est écrite une fois ici, pas recopiée dans le template client.
   const attendu = [
     'Travaille sur la remise en un seul commit du dépôt missions — replie sa branche courante sur sa base.',
     '',
@@ -2687,7 +2687,7 @@ test('le prompt du squash nomme le chemin, la branche, la mission et le garde-fo
     '- mets à jour le journal de mission, la checklist et le corps de la PR (avec `Closes #N`) ;',
     '- `git push --force-with-lease=<branche>:<ancienne tête>` — une seule fois, sur cette branche seulement. Si la tête distante a bougé, si la branche n’est pas réductible ou si elle n’a déjà qu’un seul commit au-dessus de la base, arrête-toi et dis-le sans toucher à l’historique.',
     '',
-    'Garde-fou : tu ne merges jamais la PR et tu n’écris jamais sur main — le merge et la fermeture du ticket sont les gestes du demandeur, même s’il te le demande. Tu ne touches ni aux labels, ni au statut du ticket, ni à une autre branche, et tu ne demandes pas de revue.',
+    'Garde-fou : tu ne merges jamais la PR et tu n’écris jamais sur main — le merge et la fermeture du ticket sont les gestes du requester, même s’il te le demande. Tu ne touches ni aux labels, ni au statut du ticket, ni à une autre branche, et tu ne demandes pas de review.',
     '',
     'Quand c’est fait, résume le commit obtenu et arrête-toi.',
   ].join('\n')
@@ -2963,32 +2963,32 @@ test('le rapport est total : un relevé absent, sale ou cassé parle quand même
   assert.equal(USAGE_MAX_VALUES >= 5, true)
 })
 const STATUTS = {
-  workflow: 'statuts',
-  kind: 'statuts',
-  title: 'Statuts des missions',
+  workflow: 'statuses',
+  kind: 'statuses',
+  title: 'Statuses des missions',
   entry: 'to-refine',
   exit: ['done'],
   nodes: [
     { id: 'to-refine', label: 'À cadrer' },
     { id: 'ready', label: 'Prête' },
     { id: 'in-progress', label: 'En cours' },
-    { id: 'in-review', label: 'En revue' },
+    { id: 'in-review', label: 'En review' },
     { id: 'ready-for-prod', label: 'Prête à partir' },
     { id: 'done', label: 'Terminée' },
   ],
   edges: [
-    { from: 'to-refine', to: 'ready', when: 'cadrage validé' },
+    { from: 'to-refine', to: 'ready', when: 'framing validé' },
     { from: 'ready', to: 'in-progress', when: 'branche poussée' },
     { from: 'in-progress', to: 'in-review', when: 'PR ouverte et complète' },
-    { from: 'in-progress', to: 'to-refine', when: 'cadrage faux' },
-    { from: 'in-review', to: 'ready-for-prod', when: 'revue approuvée' },
+    { from: 'in-progress', to: 'to-refine', when: 'framing faux' },
+    { from: 'in-review', to: 'ready-for-prod', when: 'review approuvée' },
     { from: 'in-review', to: 'in-progress', when: 'changements demandés' },
     { from: 'in-review', to: 'to-refine', when: 'diff hors périmètre' },
     { from: 'ready-for-prod', to: 'done', when: 'merge et ticket fermé' },
   ],
 }
 
-test('les six états d’un workflow de statuts se dessinent dans l’ordre du parcours', () => {
+test('les six états d’un workflow de statuses se dessinent dans l’ordre du parcours', () => {
   const graph = layoutWorkflow(STATUTS)
 
   assert.deepEqual(graph.boxes.map((box) => [box.id, box.kind, box.level]), [
@@ -3004,7 +3004,7 @@ test('les six états d’un workflow de statuts se dessinent dans l’ordre du p
   assert.deepEqual(graph.decisions, [], 'un état n’a pas de losange de décision')
 })
 
-test('les huit transitions d’un workflow de statuts sont des arcs, les retours en pointillé', () => {
+test('les huit transitions d’un workflow de statuses sont des arcs, les retours en pointillé', () => {
   const graph = layoutWorkflow(STATUTS)
 
   assert.equal(graph.links.length, 8)
@@ -3025,7 +3025,7 @@ test('les huit transitions d’un workflow de statuts sont des arcs, les retours
   assert.ok(graph.width > right)
 })
 
-test('un workflow de statuts neuf se dessine en échelle, un état par rangée', () => {
+test('un workflow de statuses neuf se dessine en échelle, un état par rangée', () => {
   const graph = layoutWorkflow({ ...STATUTS, edges: [] })
 
   assert.deepEqual(graph.boxes.map((box) => box.id), STATUTS.nodes.map((node) => node.id))
@@ -3033,7 +3033,7 @@ test('un workflow de statuts neuf se dessine en échelle, un état par rangée',
   assert.deepEqual(graph.links, [])
 })
 
-test('endPoints d’un workflow de statuts énumère les six états une fois, sans doublon', () => {
+test('endPoints d’un workflow de statuses énumère les six états une fois, sans doublon', () => {
   const points = endPoints(STATUTS)
 
   assert.deepEqual(points, STATUTS.nodes.map((node) => ({ id: node.id, kind: 'etat' })))
@@ -3051,7 +3051,7 @@ test('epicParts rend la clé courte et le titre que les trackers composent', () 
   // Given la valeur composée que posent GitHub et Jira
   const epic = 'MIS-2 · Missions v1'
 
-  // When le découpage la lit
+  // When le splitting la lit
   const parts = epicParts(epic)
 
   // Then la clé et le titre sont deux textes, chacun une fois
@@ -3062,7 +3062,7 @@ test('epicParts découpe au premier séparateur et garde le reste du titre entie
   // Given un titre qui contient lui-même le séparateur
   const epic = 'SO-483 · Ouvrir · la réservation'
 
-  // When le découpage le lit
+  // When le splitting le lit
   const parts = epicParts(epic)
 
   // Then le titre garde son séparateur interne
@@ -3073,7 +3073,7 @@ test('epicParts rend la valeur seule comme clé quand elle n’a pas de séparat
   // Given un epic Jira sans summary
   const epic = 'SO-483'
 
-  // When le découpage le lit
+  // When le splitting le lit
   const parts = epicParts(epic)
 
   // Then il n’y a pas de titre à côté de la clé
@@ -3084,7 +3084,7 @@ test('epicParts ne rend ni clé ni titre pour une valeur vide', () => {
   // Given une valeur absente, vide ou sans texte
   const vides = ['', '   ', null, undefined, 42]
 
-  // When le découpage les lit
+  // When le splitting les lit
   const parts = vides.map((epic) => epicParts(epic))
 
   // Then aucun des deux textes n’est rendu
@@ -3264,7 +3264,7 @@ test('« declare » ne rend aucune mission et deux actions, avant tout le reste'
   assert.equal(outlineFamily(result, actions.length), 'action')
   assert.equal(outlineCount(result, { esc: true, actions: actions.length }), '0 of 3 · 2 actions · esc')
 
-  // Au repos, aucune action : elles ne sont pas une barre d'outils.
+  // Au repos, aucune action : elles ne sont pas une barre d'tools.
   assert.deepEqual(matchActions(OUTLINE_ACTIONS, ''), [])
 })
 
@@ -3353,7 +3353,7 @@ test('l’infobulle est ramenée dans la boîte du panneau, à droite comme à g
 
 const DECOUPEE = {
   key: 'MIS-90',
-  title: 'Découper la PR de la mission',
+  title: 'Split la PR de la mission',
   url: 'https://github.com/daedalforge/missions/issues/90',
   state: 'in-review',
   branch: 'fix/mis-90-p1',
@@ -3393,7 +3393,7 @@ test('une mission découpée nomme chaque paire, la PR de chaque remontée et ga
     /Branches : fix\/mis-90-p1 sur main, fix\/mis-90-p2 sur fix\/mis-90-p1, fix\/mis-90 sur fix\/mis-90-p2\./,
   )
   assert.match(prompt, /La mission est découpée en 3 PR empilées/)
-  assert.match(prompt, /la revue ne pose ready-for-prod que si chacune est validée, en nommant celle qui manque/)
+  assert.match(prompt, /la review ne pose ready-for-prod que si chacune est validée, en nommant celle qui manque/)
   const feedback = feedbackSessionPrompt(DECOUPEE)
   assert.match(feedback, /découpée en 3 PR empilées/)
   assert.match(feedback, /retrouve les PR de la pile/)
@@ -3404,7 +3404,7 @@ test('une mission découpée nomme chaque paire, la PR de chaque remontée et ga
   assert.match(feedback, /sur la branche de la PR concernée — sans commit, sans push/)
   // Le push de chaque branche attend la validation de ses lignes.
   assert.match(feedback, /le push de chaque branche concernée une fois ses lignes validées/)
-  assert.match(feedback, /arrête-toi et attends la validation explicite du demandeur/)
+  assert.match(feedback, /arrête-toi et attends la validation explicite du requester/)
   assert.doesNotMatch(feedback, /le push sur la branche/)
   // Une mission à une paire garde les fragments et la même porte.
   const monofeedback = feedbackSessionPrompt({ ...DECOUPEE, branches: undefined })
@@ -3412,7 +3412,7 @@ test('une mission découpée nomme chaque paire, la PR de chaque remontée et ga
   assert.match(monofeedback, /sur la branche — sans commit, sans push/)
   assert.match(monofeedback, /une remontée par ligne — fichier:ligne/)
   assert.match(monofeedback, /le push sur la branche, une réponse dans chaque fil/)
-  assert.match(monofeedback, /arrête-toi et attends la validation explicite du demandeur/)
+  assert.match(monofeedback, /arrête-toi et attends la validation explicite du requester/)
   assert.doesNotMatch(monofeedback, /PR et branche, fichier:ligne/)
   assert.doesNotMatch(monofeedback, /le push de chaque branche concernée/)
   // Une mission à une paire ne gagne aucune note : son brief reste tel quel.
@@ -3426,7 +3426,7 @@ test('le prompt de découpe nomme la mission, ses paires et les gestes permis', 
   assert.match(prompt, /Branches : fix\/mis-90-p1 sur main/)
   assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
   assert.match(prompt, /Worktree de mission : ~\/projects\/missions-MIS-90/)
-  assert.match(prompt, /propose un découpage en parties/)
+  assert.match(prompt, /propose un splitting en parties/)
   assert.match(prompt, /attends une confirmation explicite/)
   assert.match(prompt, /sans commit nouveau et sans force-push/)
   assert.match(prompt, /ouvre une PR pour chaque partie précédente/)

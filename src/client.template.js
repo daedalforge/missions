@@ -293,9 +293,9 @@ window.__ModuleLoader__.load({
     }
   // L'ordre de la méthode, connu avant que le serveur ait répondu : il valide
   // l'étape que la session a laissée ouverte.
-  const WORKFLOW_STEPS = ['cadrage', 'execution', 'review', 'cloture']
-  const WORKFLOW_KIND_LABELS = { etape: 'étapes', statuts: 'statuts' }
-  const WORKFLOW_FORM = { title: '', description: '', kind: 'etape', local: false }
+  const WORKFLOW_STEPS = ['framing', 'execution', 'review', 'closure']
+  const WORKFLOW_KIND_LABELS = { step: 'steps', statuses: 'statuses' }
+  const WORKFLOW_FORM = { title: '', description: '', kind: 'step', local: false }
   // Un action flow n'est ni un genre de workflow ni un cinquième modèle : la
   // clé de session le préfixe pour qu'un flow et un workflow homonymes ne se
   // confondent pas à la réouverture du panneau.
@@ -2896,7 +2896,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }, [onClose, moreOpen, confirmArchive, confirmClose, mission.state, blocker, pinnedNow])
 
       // The free session plays no step: only `done` closes it, and its button
-      // stays live in cadrage, before the branch exists.
+      // stays live in framing, before the branch exists.
       const freeBlocker = freeSessionBlocker(mission)
       const step = missionStep(mission)
       // The step session names its step; the ship step is the one the requester
@@ -3004,7 +3004,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }
       const startBlindReviewSession = () => {
         track('mission.blind-review')
-        return openSession(blindPrompt, sessionName('revue aveugle'))
+        return openSession(blindPrompt, sessionName('review aveugle'))
       }
       // Same gesture again, with the prompt that plays no step and writes
       // nothing: a question, not work on the ticket.
@@ -3020,7 +3020,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // requester gesture.
       const startSplitSession = () => {
         track('mission.split-session')
-        return openSession(splitPrompt, sessionName('découpage'))
+        return openSession(splitPrompt, sessionName('splitting'))
       }
 
       // The rare gestures, named, each with the description of what it plays.
@@ -3603,7 +3603,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             : journal.exists
               ? h('pre', { className: 'missions-journal-text', tabIndex: 0 }, journal.source)
               : h('p', { className: 'missions-journal-hint' }, journal.folder
-                  ? 'No journal yet — it is written at cadrage.'
+                  ? 'No journal yet — it is written at framing.'
                   : 'No mission folder yet — declare a branch to create it.'),
       )
 
@@ -3622,9 +3622,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             : checklist.exists
               ? checklistView.blocks.length > 0
                 ? h(ChecklistBlocks, { blocks: checklistView.blocks })
-                : h('p', { className: 'missions-checklist-hint' }, 'Empty checklist — it is filled at cadrage.')
+                : h('p', { className: 'missions-checklist-hint' }, 'Empty checklist — it is filled at framing.')
               : h('p', { className: 'missions-checklist-hint' }, checklist.folder
-                  ? 'No checklist yet — it is written at cadrage.'
+                  ? 'No checklist yet — it is written at framing.'
                   : 'No mission folder yet — declare a branch to create it.'),
       )
 
@@ -4436,7 +4436,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       React.useEffect(() => { load() }, [load])
 
       // L'entrée ouverte suit la session, comme l'onglet : fermer le panneau
-      // sur la revue le rouvre sur la revue. Une clé que le dossier ne porte
+      // sur la review le rouvre sur la review. Une clé que le dossier ne porte
       // plus retombe sur la première entrée de la liste. La même liste porte
       // les workflows puis les action flows ; le préfixe de la clé dit lequel.
       const entry = view.workflows.find((item) => item.workflow === step) ?? view.workflows[0] ?? null
@@ -4522,7 +4522,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setStatus(null)
       }
 
-      // Les listes d'un action flow (conditions, étapes, interdits) s'éditent
+      // Les listes d'un action flow (conditions, steps, interdits) s'éditent
       // ligne par ligne : chaque geste remplace la liste, jamais un élément en
       // place, pour que le brouillon reste comparable au fichier lu.
       const patchFlowList = (field, index, value) => {
@@ -4569,7 +4569,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }
 
       const addGesture = () => {
-        if (!draft || draft.kind === 'statuts') return
+        if (!draft || draft.kind === 'statuses') return
         track('workflow.gesture.add')
         const id = nextGestureId(draft)
         const heading = entry?.headings?.[0] ?? ''
@@ -4800,8 +4800,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         h('label', { className: 'wf-field' },
           h('span', null, 'Type'),
           h('select', { value: form.kind, onChange: (event) => updateForm('kind', event.target.value) },
-            h('option', { value: 'etape' }, 'Étapes'),
-            h('option', { value: 'statuts' }, 'Statuts'),
+            h('option', { value: 'step' }, 'Steps'),
+            h('option', { value: 'statuses' }, 'Statuses'),
           ),
           formErrors.kind ? h('p', { className: 'wf-error', role: 'alert' }, formErrors.kind) : null,
         ),
@@ -4854,7 +4854,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       }
 
       const isFlow = draft.kind === ACTION_FLOW_KIND
-      const statuts = draft.kind === 'statuts'
+      const statuses = draft.kind === 'statuses'
       const selectedKey = isFlow ? actionFlowKey(draft.flow) : entry.workflow
       const prop = (label, value) => h('p', { className: 'wf-prop' }, h('span', null, label), h('code', null, value ?? '—'))
       const panelTab = (name, label) => h('button', {
@@ -4878,10 +4878,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         ),
       )
 
-      const counts = (workflow) => (workflow.kind === 'statuts'
+      const counts = (workflow) => (workflow.kind === 'statuses'
         ? `${workflow.counts?.nodes ?? workflow.nodes.length} états · ${workflow.counts?.edges ?? workflow.edges.length} événements`
         : `${workflow.counts?.nodes ?? workflow.nodes.length} gestes · ${workflow.counts?.edges ?? workflow.edges.length} arcs`)
-      const flowCounts = (item) => `${item.counts?.entry ?? item.entry.length} conditions · ${item.counts?.steps ?? item.steps.length} étapes · ${item.counts?.forbidden ?? item.forbidden.length} interdits`
+      const flowCounts = (item) => `${item.counts?.entry ?? item.entry.length} conditions · ${item.counts?.steps ?? item.steps.length} steps · ${item.counts?.forbidden ?? item.forbidden.length} interdits`
 
       // Une seule liste : les workflows d'abord, les action flows ensuite. Le
       // badge dit le type, le lien dit le nœud que le flow documente.
@@ -4958,7 +4958,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           selected.local ? h('span', { className: 'wf-pick-local' }, 'Local') : null,
           isFlow
             ? h('span', { className: 'wf-pick-kind' }, ACTION_FLOW_LABEL)
-            : statuts ? h('span', { className: 'wf-pick-kind' }, WORKFLOW_KIND_LABELS.statuts) : null,
+            : statuses ? h('span', { className: 'wf-pick-kind' }, WORKFLOW_KIND_LABELS.statuses) : null,
         ),
       )
 
@@ -5023,7 +5023,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           h('div', { className: 'wf-panel-head' },
             h('div', null,
               h('h3', { className: 'wf-card-title' }, 'Procédure'),
-              h('p', { className: 'wf-note' }, 'Les conditions d’entrée, les étapes dans l’ordre, la gate, les interdits et la preuve de sortie.'),
+              h('p', { className: 'wf-note' }, 'Les conditions d’entrée, les steps dans l’ordre, la gate, les interdits et la preuve de sortie.'),
             ),
             dirty ? h('span', { className: 'wf-pick-kind' }, 'brouillon non enregistré') : null,
           ),
@@ -5035,7 +5035,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             ),
           ),
           h('div', { className: 'wf-field' },
-            h('span', null, 'Étapes'),
+            h('span', null, 'Steps'),
             (draft.steps ?? []).map((step, index) => flowRow('steps', index, 'Étape', [
               h('button', { key: 'up', type: 'button', className: 'missions-btn', 'aria-label': `Monter l’étape ${index + 1}`, disabled: index === 0, onClick: () => moveFlowStep(index, -1) }, '↑'),
               h('button', { key: 'down', type: 'button', className: 'missions-btn', 'aria-label': `Descendre l’étape ${index + 1}`, disabled: index === (draft.steps ?? []).length - 1, onClick: () => moveFlowStep(index, 1) }, '↓'),
@@ -5157,7 +5157,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           graph.boxes.length === 0
             ? h('div', { className: 'wf-empty' },
                 h('p', { className: 'wf-note' }, 'Graphe vide'),
-                h('p', { className: 'wf-note' }, statuts
+                h('p', { className: 'wf-note' }, statuses
                   ? 'Aucun événement : ajoute un arc entre deux états pour relier le parcours.'
                   : 'Aucun geste : ajoute le premier point du parcours.'),
               )
@@ -5167,7 +5167,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 width: graph.width,
                 height: graph.height,
                 role: 'img',
-                'aria-label': statuts
+                'aria-label': statuses
                   ? `${entry.title} — ${graph.boxes.length} états, ${graph.links.length} événements`
                   : `${entry.title} — ${graph.boxes.length} gestes, ${graph.links.length} arcs`,
               },
@@ -5241,7 +5241,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 }),
               ),
         ),
-        statuts
+        statuses
           ? h('div', { className: 'wf-legend', 'aria-label': 'Légende' },
               h('span', { className: 'wf-swatch wf-swatch--etat' }), 'état',
               h('span', { className: 'wf-swatch wf-swatch--initial' }), 'initial',
@@ -5254,10 +5254,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const side = h('div', { className: 'wf-side' },
         chosenNode
           ? h('div', { className: 'wf-card' },
-              h('div', { className: 'wf-card-title' }, statuts ? 'État' : 'Geste'),
+              h('div', { className: 'wf-card-title' }, statuses ? 'État' : 'Geste'),
               h('p', { className: 'wf-note' }, chosenNode.id),
               h('label', { className: 'wf-field' }, h('span', null, 'Libellé'), h('input', { value: chosenNode.label ?? '', onChange: (event) => patchNode('label', event.target.value) })),
-              statuts
+              statuses
                 ? h('label', { className: 'wf-field' }, h('span', null, 'Description'), h('textarea', { rows: 3, value: chosenNode.description ?? '', onChange: (event) => patchNode('description', event.target.value) }))
                 : h('div', null,
                     h('label', { className: 'wf-field' }, h('span', null, 'Section du document'), h('select', { value: chosenNode.section ?? '', onChange: (event) => patchNode('section', event.target.value) }, sectionChoices.map((text) => h('option', { key: text, value: text }, text || '—')))),
@@ -5269,12 +5269,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               h('div', { className: 'wf-props' },
                 prop('Identifiant', chosenNode.id),
                 prop('Rôle', roleOf(chosenNode.id)),
-                statuts ? prop('Tracker', chosenNode.tracker) : null,
+                statuses ? prop('Tracker', chosenNode.tracker) : null,
               ),
-              h('p', { className: 'wf-note' }, statuts
+              h('p', { className: 'wf-note' }, statuses
                 ? 'Identifiant, rôle et tracker sont en lecture seule : ils viennent du vocabulaire du workspace.'
                 : `Entrants : ${incoming(chosenNode.id).map((edge) => edge.from).join(', ') || '—'} · Sortants : ${outgoing(chosenNode.id).map((edge) => edge.to).join(', ') || '—'}`),
-              statuts
+              statuses
                 ? null
                 : h('div', { className: 'wf-actions' }, h('button', { type: 'button', className: 'missions-btn', onClick: removeGesture }, 'Supprimer le geste')),
             )
@@ -5299,12 +5299,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               )
             : h('div', { className: 'wf-card' },
                 h('div', { className: 'wf-card-title' }, 'Graphe'),
-                h('p', { className: 'wf-note' }, statuts ? 'Clique un état ou un événement pour ouvrir son détail.' : 'Clique un geste ou un arc pour ouvrir son détail.'),
+                h('p', { className: 'wf-note' }, statuses ? 'Clique un état ou un événement pour ouvrir son détail.' : 'Clique un geste ou un arc pour ouvrir son détail.'),
                 h('p', { className: 'wf-note' }, `Écrivains : ${view.writers.join(', ') || '—'}`),
-                h('p', { className: 'wf-note' }, statuts
+                h('p', { className: 'wf-note' }, statuses
                   ? `${draft.nodes.length} états · ${draft.edges.length} événements`
                   : `${draft.nodes.length} gestes · ${draft.edges.length} arcs`),
-                statuts
+                statuses
                   ? h('div', null,
                       h('div', { className: 'wf-card-title' }, 'Mapping tracker'),
                       h('table', { className: 'wf-map-table' },
@@ -5316,9 +5316,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               ),
 
         h('div', { className: 'wf-card' },
-          h('div', { className: 'wf-card-title' }, statuts ? 'Événements' : 'Arcs'),
+          h('div', { className: 'wf-card-title' }, statuses ? 'Événements' : 'Arcs'),
           draft.edges.length === 0
-            ? h('p', { className: 'wf-note' }, statuts ? 'Aucun événement.' : 'Aucun arc.')
+            ? h('p', { className: 'wf-note' }, statuses ? 'Aucun événement.' : 'Aucun arc.')
             : h('div', null, draft.edges.map((edge) => h('div', {
                 key: `${edge.from}→${edge.to}`,
                 className: 'wf-arc',
@@ -5567,7 +5567,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         if (entry.exists === false) return 'fichier absent'
         const entryState = entry.stateLine?.entry
         const exitState = entry.stateLine?.exit
-        if (!entryState && !exitState) return 'toutes les étapes'
+        if (!entryState && !exitState) return 'toutes les steps'
         return `${entryState ?? '—'} → ${exitState ?? '—'}`
       }
 
@@ -5664,7 +5664,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 : null,
               stepPage ? h('span', { className: 'pb-sep' }, '·') : null,
               h('span', null,
-                stepPage ? 'Document de l’étape ' : 'Page transversale, lue à toutes les étapes',
+                stepPage ? 'Document de l’étape ' : 'Page transversale, lue à toutes les steps',
                 stepPage ? h('code', null, doc.document?.path ?? '—') : null,
               ),
             ),

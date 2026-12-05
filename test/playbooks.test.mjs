@@ -54,13 +54,13 @@ test('la liste décrit les cinq pages dans l’ordre du parcours', async (t) => 
   const pages = await listPlaybooks(dir)
 
   // Then
-  assert.deepEqual(pages.map((page) => page.page), ['cadrage', 'execution', 'revue', 'cloture', 'workspace'])
-  assert.deepEqual(pages.map((page) => page.step), ['cadrage', 'exécution', 'revue', 'clôture', null])
+  assert.deepEqual(pages.map((page) => page.page), ['framing', 'execution', 'review', 'closure', 'workspace'])
+  assert.deepEqual(pages.map((page) => page.step), ['framing', 'execution', 'review', 'closure', null])
   assert.deepEqual(pages.map((page) => page.file), [
-    'playbook/cadrage.md',
+    'playbook/framing.md',
     'playbook/execution.md',
-    'playbook/revue.md',
-    'playbook/cloture.md',
+    'playbook/review.md',
+    'playbook/closure.md',
     'playbook/workspace.md',
   ])
   const states = pages.map((page) => page.stateLine)
@@ -83,16 +83,16 @@ test('la liste décrit les cinq pages dans l’ordre du parcours', async (t) => 
 test('une page absente du disque garde sa place avec exists: false', async (t) => {
   // Given
   const { dir } = await fixture(t)
-  await rm(join(dir, 'revue.md'))
+  await rm(join(dir, 'review.md'))
 
   // When
   const pages = await listPlaybooks(dir)
 
   // Then
-  const revue = pages.find((page) => page.page === 'revue')
-  assert.equal(revue.exists, false)
-  assert.equal(revue.title, null)
-  assert.equal(revue.lines, 0)
+  const review = pages.find((page) => page.page === 'review')
+  assert.equal(review.exists, false)
+  assert.equal(review.title, null)
+  assert.equal(review.lines, 0)
 })
 
 test('la projection du gate lit une page d’étape sans la juger', async (t) => {
@@ -153,8 +153,8 @@ test('la lecture rend le texte du fichier et sa version', async (t) => {
   // Then
   assert.equal(page.text, expected)
   assert.equal(page.file, 'playbook/execution.md')
-  assert.equal(page.step, 'exécution')
-  assert.match(page.title, /^Exécution/)
+  assert.equal(page.step, 'execution')
+  assert.match(page.title, /^Execution/)
   assert.equal(page.mtimeMs, (await stat(join(dir, 'execution.md'))).mtimeMs)
   assert.equal(page.maxLines, 200)
   assert.equal(page.sections.length, SECTIONS.length)
@@ -184,12 +184,12 @@ test('une page inconnue, l’index et une traversée sont refusés en 400', asyn
 test('une page absente du disque est refusée en 404', async (t) => {
   // Given
   const { dir } = await fixture(t)
-  await rm(join(dir, 'cloture.md'))
+  await rm(join(dir, 'closure.md'))
 
   // When / Then
-  await assert.rejects(readPlaybook(dir, 'cloture'), (error) => {
+  await assert.rejects(readPlaybook(dir, 'closure'), (error) => {
     assert.equal(error.status, 404)
-    assert.match(error.message, /playbook\/cloture\.md/)
+    assert.match(error.message, /playbook\/closure\.md/)
     return true
   })
 })
@@ -308,35 +308,35 @@ test('l’hôte refuse exactement ce que le CLI refuse sur la même page', async
 test('une version périmée répond 409 sans écrire', async (t) => {
   // Given
   const { dir } = await fixture(t)
-  const page = await readPlaybook(dir, 'revue')
-  const before = await fingerprint(dir, 'revue.md')
+  const page = await readPlaybook(dir, 'review')
+  const before = await fingerprint(dir, 'review.md')
 
   // When
   await assert.rejects(
-    savePlaybook(dir, { page: 'revue', text: `${page.text}\nAutre version.\n`, mtimeMs: page.mtimeMs - 1000 }),
+    savePlaybook(dir, { page: 'review', text: `${page.text}\nAutre version.\n`, mtimeMs: page.mtimeMs - 1000 }),
     (error) => {
       assert.ok(error instanceof PlaybookError)
       assert.equal(error.status, 409)
-      assert.match(error.message, /playbook\/revue\.md changed since it was read/)
+      assert.match(error.message, /playbook\/review\.md changed since it was read/)
       return true
     },
   )
 
   // Then
-  assert.deepEqual(await fingerprint(dir, 'revue.md'), before)
+  assert.deepEqual(await fingerprint(dir, 'review.md'), before)
 })
 
 test('un page hors liste ou un corps incomplet est refusé en 400', async (t) => {
   // Given
   const { dir } = await fixture(t)
-  const page = await readPlaybook(dir, 'cadrage')
+  const page = await readPlaybook(dir, 'framing')
 
   // When / Then
   for (const body of [
     { page: '../../etc/passwd', text: 'x', mtimeMs: page.mtimeMs },
     { page: 'README', text: 'x', mtimeMs: page.mtimeMs },
-    { page: 'cadrage', text: 42, mtimeMs: page.mtimeMs },
-    { page: 'cadrage', text: page.text },
+    { page: 'framing', text: 42, mtimeMs: page.mtimeMs },
+    { page: 'framing', text: page.text },
   ]) {
     await assert.rejects(savePlaybook(dir, body), (error) => {
       assert.ok(error instanceof PlaybookError)
@@ -349,17 +349,17 @@ test('un page hors liste ou un corps incomplet est refusé en 400', async (t) =>
 test('une page supprimée n’est jamais recréée par une sauvegarde', async (t) => {
   // Given
   const { dir } = await fixture(t)
-  const before = await readPlaybook(dir, 'cadrage')
-  await rm(join(dir, 'cadrage.md'))
+  const before = await readPlaybook(dir, 'framing')
+  await rm(join(dir, 'framing.md'))
 
   // When
-  await assert.rejects(savePlaybook(dir, { page: 'cadrage', text: before.text, mtimeMs: before.mtimeMs }), (error) => {
+  await assert.rejects(savePlaybook(dir, { page: 'framing', text: before.text, mtimeMs: before.mtimeMs }), (error) => {
     assert.equal(error.status, 404)
     return true
   })
 
   // Then
-  await assert.rejects(stat(join(dir, 'cadrage.md')), { code: 'ENOENT' })
+  await assert.rejects(stat(join(dir, 'framing.md')), { code: 'ENOENT' })
 })
 
 test('un dossier en lecture seule échoue sans laisser de .tmp ni d’autre page', async (t) => {
@@ -389,7 +389,7 @@ test('un dossier en lecture seule échoue sans laisser de .tmp ni d’autre page
 
 test('le périmètre est la constante dérivée du contrat des pages', async () => {
   // Given
-  const expected = ['cadrage', 'execution', 'revue', 'cloture', 'workspace']
+  const expected = ['framing', 'execution', 'review', 'closure', 'workspace']
 
   // When
   const pages = PLAYBOOK_PAGES.map((entry) => entry.page)

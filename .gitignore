@@ -2,7 +2,7 @@ node_modules/
 .DS_Store
 dist/
 missions/*/
-# Déclarations locales des projets : le gabarit est versionné, la déclaration
+# Déclarations locales des projets : le template est versionné, la déclaration
 # du poste ne l'est pas. Les épingles de la liste sont du même genre : une
 # préférence de lecture de ce poste, jamais partagée.
 missions/projects.yml
@@ -20,7 +20,7 @@ missions/tasks.yml
 # fichiers ne partent pas avec le clone.
 workflows/local/
 
-# Configuration Emacs propre au poste (MIS-135) : le gabarit et le script
+# Configuration Emacs propre au poste (MIS-135) : le template et le script
 # sont versionnés, le fichier du système et sa liste générée ne le sont pas.
 config/tools/emacs/system.yml
 config/tools/emacs/system-plugins.el

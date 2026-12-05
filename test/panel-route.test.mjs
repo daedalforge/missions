@@ -873,7 +873,7 @@ test('GET journal lit le fichier de la mission déclarée', async (t) => {
   const { dir, handler } = await mount(t)
   await mkdir(join(dir, 'missions', 'MIS-69'), { recursive: true })
   await writeFile(join(dir, 'missions', 'MIS-69', MISSION_FILE), 'key: MIS-69\nbranch: feat/mis-69\nbase: main\n')
-  await writeFile(join(dir, 'missions', 'MIS-69', 'journal.md'), '# Journal — MIS-69\n\n## 2026-11-11 — Cadrage\n')
+  await writeFile(join(dir, 'missions', 'MIS-69', 'journal.md'), '# Journal — MIS-69\n\n## 2026-11-11 — Framing\n')
 
   const response = await call(handler, { path: '/missions/api/journal?key=MIS-69' })
   assert.equal(response.status, 200)
@@ -881,7 +881,7 @@ test('GET journal lit le fichier de la mission déclarée', async (t) => {
   assert.equal(response.body.folder, 'MIS-69')
   assert.equal(response.body.path, 'MIS-69/journal.md')
   assert.equal(response.body.exists, true)
-  assert.equal(response.body.source, '# Journal — MIS-69\n\n## 2026-11-11 — Cadrage\n')
+  assert.equal(response.body.source, '# Journal — MIS-69\n\n## 2026-11-11 — Framing\n')
   assert.ok(response.body.mtimeMs > 0)
 })
 
@@ -1056,7 +1056,7 @@ async function copyWorkflows(dir) {
   await mkdir(join(dir, 'missions'), { recursive: true })
   await mkdir(join(dir, 'workflows', 'model'), { recursive: true })
   await writeFile(join(dir, 'missions', 'projects.yml'), await readFile(join(root, 'test', 'fixtures', 'projects.yml')))
-  for (const workflow of ['cadrage', 'execution', 'review', 'cloture']) {
+  for (const workflow of ['framing', 'execution', 'review', 'closure']) {
     await writeFile(join(dir, 'workflows', `${workflow}.md`), await readFile(join(root, 'workflows', `${workflow}.md`)))
     await writeFile(
       join(dir, 'workflows', 'model', `${workflow}.yml`),
@@ -1065,8 +1065,8 @@ async function copyWorkflows(dir) {
   }
   await mkdir(join(dir, 'workflows', 'model', 'actions'), { recursive: true })
   await writeFile(
-    join(dir, 'workflows', 'model', 'actions', 'decoupage.yml'),
-    await readFile(join(root, 'workflows', 'model', 'actions', 'decoupage.yml')),
+    join(dir, 'workflows', 'model', 'actions', 'splitting.yml'),
+    await readFile(join(root, 'workflows', 'model', 'actions', 'splitting.yml')),
   )
 }
 
@@ -1076,7 +1076,7 @@ function bareModel(entry) {
   return model
 }
 
-test('GET /workflows rend les quatre étapes et le vocabulaire', async (t) => {
+test('GET /workflows rend les quatre steps et le vocabulaire', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
@@ -1084,8 +1084,8 @@ test('GET /workflows rend les quatre étapes et le vocabulaire', async (t) => {
 
   assert.equal(response.status, 200)
   assert.equal(response.body.workflows.length, 4)
-  assert.deepEqual(response.body.workflows.map((entry) => entry.workflow), ['cadrage', 'execution', 'review', 'cloture'])
-  assert.deepEqual(response.body.writers, ['demandeur', 'session', 'outil'])
+  assert.deepEqual(response.body.workflows.map((entry) => entry.workflow), ['framing', 'execution', 'review', 'closure'])
+  assert.deepEqual(response.body.writers, ['requester', 'session', 'tool'])
   assert.ok(response.body.states.includes('ready'))
   for (const entry of response.body.workflows) {
     assert.deepEqual(entry.errors, [], entry.workflow)
@@ -1105,7 +1105,7 @@ test('sans projetsFile, GET /workflows liste les cinq modèles du paquet, marqu�
   // Then : les cinq modèles versionnés du paquet sont là, et rien d'autre ne l'est.
   assert.equal(response.status, 200)
   const versioned = response.body.workflows.filter((entry) => entry.local !== true)
-  assert.deepEqual(versioned.map((entry) => entry.workflow), ['cadrage', 'execution', 'review', 'cloture', 'statuts'])
+  assert.deepEqual(versioned.map((entry) => entry.workflow), ['framing', 'execution', 'review', 'closure', 'statuses'])
   for (const entry of versioned) {
     assert.equal(entry.local, false)
     assert.match(entry.file, /^workflows\/model\/[a-z-]+\.yml$/)
@@ -1125,30 +1125,30 @@ test('POST /workflows/model écrit un modèle valide', async (t) => {
   const model = bareModel(list.body.workflows[0])
   model.nodes[0].label = 'Lire le ticket, puis son contexte'
 
-  const saved = await call(handler, { method: 'POST', path: '/missions/api/workflows/model', body: { workflow: 'cadrage', model } })
+  const saved = await call(handler, { method: 'POST', path: '/missions/api/workflows/model', body: { workflow: 'framing', model } })
 
   assert.equal(saved.status, 200)
   assert.equal(saved.body.model.nodes[0].label, 'Lire le ticket, puis son contexte')
   assert.deepEqual(saved.body.errors, [])
-  const written = await readFile(join(dir, 'workflows', 'model', 'cadrage.yml'), 'utf8')
+  const written = await readFile(join(dir, 'workflows', 'model', 'framing.yml'), 'utf8')
   assert.match(written, /puis son contexte/)
 })
 
 test('POST /workflows/model refuse un modèle invalide et n’écrit rien', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
-  const before = await readFile(join(dir, 'workflows', 'model', 'cadrage.yml'), 'utf8')
+  const before = await readFile(join(dir, 'workflows', 'model', 'framing.yml'), 'utf8')
 
   const list = await call(handler, { path: '/missions/api/workflows' })
   const model = bareModel(list.body.workflows[0])
   model.entry = 'refined'
 
-  const refused = await call(handler, { method: 'POST', path: '/missions/api/workflows/model', body: { workflow: 'cadrage', model } })
+  const refused = await call(handler, { method: 'POST', path: '/missions/api/workflows/model', body: { workflow: 'framing', model } })
 
   assert.equal(refused.status, 400)
   assert.equal(refused.body.error, 'model invalid')
-  assert.equal(refused.body.errors[0].code, 'etat-inconnu')
-  assert.equal(await readFile(join(dir, 'workflows', 'model', 'cadrage.yml'), 'utf8'), before)
+  assert.equal(refused.body.errors[0].code, 'unknown-state')
+  assert.equal(await readFile(join(dir, 'workflows', 'model', 'framing.yml'), 'utf8'), before)
 })
 
 test('GET /workflows/model rend le YAML, un couple inconnu répond 400', async (t) => {
@@ -1184,14 +1184,14 @@ test('POST /workflows ne reçoit que le titre, la description et le type', async
     body: {
       title: 'Incidents',
       description: 'Les incidents du workspace.',
-      kind: 'etape',
+      kind: 'step',
     },
   })
 
   assert.equal(created.status, 201)
   assert.equal(created.body.workflow, 'incidents', 'la clé est le slug du titre')
   assert.equal(created.body.document, 'workflows/incidents.md', 'le document suit la clé')
-  assert.equal(created.body.entry.kind, 'etape')
+  assert.equal(created.body.entry.kind, 'step')
   assert.equal(created.body.entry.description, 'Les incidents du workspace.')
   assert.deepEqual(created.body.entry.nodes, [])
   assert.equal(await readFile(join(dir, 'workflows', 'incidents.md'), 'utf8'), '# Incidents\n\n## Ce qu\'on fait\n')
@@ -1202,35 +1202,35 @@ test('POST /workflows ne reçoit que le titre, la description et le type', async
   const again = await call(handler, {
     method: 'POST',
     path: '/missions/api/workflows',
-    body: { title: 'Incidents', kind: 'etape' },
+    body: { title: 'Incidents', kind: 'step' },
   })
   assert.equal(again.status, 400)
-  assert.equal(again.body.errors[0].code, 'cle-double')
+  assert.equal(again.body.errors[0].code, 'duplicate-key')
   assert.match(await readFile(join(dir, 'workflows', 'model', 'incidents.yml'), 'utf8'), /title: Incidents/)
 })
 
 test('POST /workflows refuse une clé, un document et une sortie invalides', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
-  const corps = { workflow: 'incidents', title: 'Incidents', kind: 'etape', document: 'workflows/incidents.md', entry: 'to-refine', exit: ['ready'] }
+  const corps = { workflow: 'incidents', title: 'Incidents', kind: 'step', document: 'workflows/incidents.md', entry: 'to-refine', exit: ['ready'] }
 
   const cle = await call(handler, { method: 'POST', path: '/missions/api/workflows', body: { ...corps, workflow: '../main' } })
   assert.equal(cle.status, 400)
   assert.equal(cle.body.errors[0].field, 'key')
-  assert.equal(cle.body.errors[0].code, 'cle-invalide')
+  assert.equal(cle.body.errors[0].code, 'invalid-key')
 
   const document = await call(handler, { method: 'POST', path: '/missions/api/workflows', body: { ...corps, document: '../incidents.md' } })
   assert.equal(document.status, 400)
-  assert.equal(document.body.errors[0].code, 'document-invalide')
+  assert.equal(document.body.errors[0].code, 'invalid-document')
 
   const sortie = await call(handler, { method: 'POST', path: '/missions/api/workflows', body: { ...corps, exit: ['shipped'] } })
   assert.equal(sortie.status, 400)
-  assert.equal(sortie.body.errors[0].code, 'etat-inconnu')
+  assert.equal(sortie.body.errors[0].code, 'unknown-state')
 
   assert.equal(await readFile(join(dir, 'workflows', 'model', 'incidents.yml'), 'utf8').catch(() => null), null, 'rien n’est écrit')
 })
 
-test('POST /workflows pré-remplit un workflow de statuts, et la liste le rend', async (t) => {
+test('POST /workflows pré-remplit un workflow de statuses, et la liste le rend', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
@@ -1238,24 +1238,24 @@ test('POST /workflows pré-remplit un workflow de statuts, et la liste le rend',
     method: 'POST',
     path: '/missions/api/workflows',
     body: {
-      workflow: 'statuts',
-      title: 'Statuts des missions',
-      kind: 'statuts',
-      document: 'workflows/statuts.md',
+      workflow: 'statuses',
+      title: 'Statuses des missions',
+      kind: 'statuses',
+      document: 'workflows/statuses.md',
       entry: 'to-refine',
       exit: ['done'],
     },
   })
   assert.equal(created.status, 201)
-  assert.equal(created.body.entry.kind, 'statuts')
+  assert.equal(created.body.entry.kind, 'statuses')
   assert.deepEqual(created.body.entry.nodes.map((node) => node.id), ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod', 'done'])
   assert.deepEqual(created.body.entry.edges, [])
-  assert.equal(await readFile(join(dir, 'workflows', 'statuts.md'), 'utf8'), '# Statuts des missions\n')
+  assert.equal(await readFile(join(dir, 'workflows', 'statuses.md'), 'utf8'), '# Statuses des missions\n')
 
   const list = await call(handler, { path: '/missions/api/workflows' })
   assert.equal(list.body.workflows.length, 5)
-  assert.deepEqual(list.body.workflows.map((entry) => entry.workflow), ['cadrage', 'execution', 'review', 'cloture', 'statuts'])
-  assert.equal(list.body.workflows.at(-1).kind, 'statuts')
+  assert.deepEqual(list.body.workflows.map((entry) => entry.workflow), ['framing', 'execution', 'review', 'closure', 'statuses'])
+  assert.equal(list.body.workflows.at(-1).kind, 'statuses')
   assert.deepEqual(list.body.workflows.at(-1).counts, { nodes: 6, edges: 0 })
 })
 
@@ -1269,12 +1269,12 @@ test('GET /workflows rend aussi les action flows, liés à leur nœud', async (t
   assert.equal(response.body.actionFlows.length, 1)
   const flow = response.body.actionFlows[0]
   assert.equal(flow.kind, 'action-flow')
-  assert.equal(flow.flow, 'decoupage')
+  assert.equal(flow.flow, 'splitting')
   assert.equal(flow.workflow, 'review')
-  assert.equal(flow.action, 'decouper')
+  assert.equal(flow.action, 'split')
   assert.equal(flow.section, 'Quand la PR est trop grosse')
   assert.equal(flow.writer, 'session')
-  assert.equal(flow.file, 'workflows/model/actions/decoupage.yml')
+  assert.equal(flow.file, 'workflows/model/actions/splitting.yml')
   assert.equal(flow.local, false)
   assert.deepEqual(flow.counts, { entry: 2, steps: 8, forbidden: 7 })
   assert.deepEqual(flow.errors, [])
@@ -1285,10 +1285,10 @@ test('GET /action-flows/model rend le YAML, un flow inconnu répond 400', async 
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
-  const response = await call(handler, { path: '/missions/api/action-flows/model?flow=decoupage' })
+  const response = await call(handler, { path: '/missions/api/action-flows/model?flow=splitting' })
   assert.equal(response.status, 200)
   assert.match(response.body.text, /^kind: action-flow/)
-  assert.equal(response.body.file, 'workflows/model/actions/decoupage.yml')
+  assert.equal(response.body.file, 'workflows/model/actions/splitting.yml')
   assert.equal(response.body.entry.steps.length, 8)
   assert.deepEqual(response.body.errors, [])
 
@@ -1304,29 +1304,29 @@ test('POST /action-flows/model enregistre un flow valide et relit le fichier', a
   await copyWorkflows(dir)
   const list = await call(handler, { path: '/missions/api/workflows' })
   const { errors, local, file, text, counts, ...model } = list.body.actionFlows[0]
-  model.title = 'Découper une PR trop grosse (relu)'
+  model.title = 'Split une PR trop grosse (relu)'
   model.steps = [model.steps[1], model.steps[0], ...model.steps.slice(2)]
-  model.gate = 'le demandeur a confirmé les bornes'
+  model.gate = 'le requester a confirmé les bornes'
 
   const saved = await call(handler, {
     method: 'POST',
     path: '/missions/api/action-flows/model',
-    body: { flow: 'decoupage', model },
+    body: { flow: 'splitting', model },
   })
 
   assert.equal(saved.status, 200)
-  assert.equal(saved.body.flow, 'decoupage')
-  assert.equal(saved.body.file, 'workflows/model/actions/decoupage.yml')
-  assert.equal(saved.body.entry.title, 'Découper une PR trop grosse (relu)')
-  assert.equal(saved.body.entry.gate, 'le demandeur a confirmé les bornes')
+  assert.equal(saved.body.flow, 'splitting')
+  assert.equal(saved.body.file, 'workflows/model/actions/splitting.yml')
+  assert.equal(saved.body.entry.title, 'Split une PR trop grosse (relu)')
+  assert.equal(saved.body.entry.gate, 'le requester a confirmé les bornes')
   assert.deepEqual(saved.body.entry.steps.slice(0, 2), [model.steps[0], model.steps[1]])
-  const written = parse(await readFile(join(dir, 'workflows', 'model', 'actions', 'decoupage.yml'), 'utf8'))
-  assert.equal(written.title, 'Découper une PR trop grosse (relu)')
+  const written = parse(await readFile(join(dir, 'workflows', 'model', 'actions', 'splitting.yml'), 'utf8'))
+  assert.equal(written.title, 'Split une PR trop grosse (relu)')
   assert.deepEqual(written.steps, model.steps)
-  assert.equal(written.gate, 'le demandeur a confirmé les bornes')
+  assert.equal(written.gate, 'le requester a confirmé les bornes')
 
   const listed = await call(handler, { path: '/missions/api/workflows' })
-  assert.equal(listed.body.actionFlows[0].title, 'Découper une PR trop grosse (relu)')
+  assert.equal(listed.body.actionFlows[0].title, 'Split une PR trop grosse (relu)')
 })
 
 test('POST /action-flows/model refuse chaque écart et n’écrit rien', async (t) => {
@@ -1334,23 +1334,23 @@ test('POST /action-flows/model refuse chaque écart et n’écrit rien', async (
   await copyWorkflows(dir)
   const list = await call(handler, { path: '/missions/api/workflows' })
   const { errors, local, file, text, counts, ...base } = list.body.actionFlows[0]
-  const fichier = join(dir, 'workflows', 'model', 'actions', 'decoupage.yml')
+  const fichier = join(dir, 'workflows', 'model', 'actions', 'splitting.yml')
   const avant = await readFile(fichier, 'utf8')
 
   const cas = [
-    ['une gate vide', { gate: '' }, 'gate', 'gate-manquant'],
-    ['un écrivain inconnu', { writer: 'robot' }, 'writer', 'ecrivain-inconnu'],
-    ['une action inconnue', { action: 'deployer' }, 'action', 'action-inconnue'],
-    ['une section divergente', { section: 'Ce qu’on constate' }, 'section', 'section-divergente'],
-    ['un flow différent du fichier', { flow: 'autre' }, 'flow', 'flux-different'],
-    ['des étapes en double', { steps: ['la même', 'la même'] }, 'steps[1]', 'etape-double'],
+    ['une gate vide', { gate: '' }, 'gate', 'missing-gate'],
+    ['un écrivain inconnu', { writer: 'robot' }, 'writer', 'unknown-writer'],
+    ['une action inconnue', { action: 'deployer' }, 'action', 'unknown-action'],
+    ['une section divergente', { section: 'Ce qu’on constate' }, 'section', 'divergent-section'],
+    ['un flow différent du fichier', { flow: 'autre' }, 'flow', 'different-flow'],
+    ['des steps en double', { steps: ['la même', 'la même'] }, 'steps[1]', 'duplicate-step'],
   ]
 
   for (const [nom, patch, field, code] of cas) {
     const refused = await call(handler, {
       method: 'POST',
       path: '/missions/api/action-flows/model',
-      body: { flow: 'decoupage', model: { ...base, ...patch } },
+      body: { flow: 'splitting', model: { ...base, ...patch } },
     })
     assert.equal(refused.status, 400, nom)
     assert.equal(refused.body.errors[0].field, field, nom)
@@ -1362,12 +1362,12 @@ test('POST /action-flows/model refuse chaque écart et n’écrit rien', async (
 test('POST /action-flows/model refuse un couple déjà pris en 409', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
-  await writeFile(join(dir, 'workflows', 'model', 'actions', 'decoupage-bis.yml'), [
+  await writeFile(join(dir, 'workflows', 'model', 'actions', 'splitting-bis.yml'), [
     'kind: action-flow',
-    'flow: decoupage-bis',
-    'title: Découpage bis',
+    'flow: splitting-bis',
+    'title: Splitting bis',
     'workflow: review',
-    'action: decouper',
+    'action: split',
     'section: Quand la PR est trop grosse',
     'writer: session',
     'entry:',
@@ -1380,20 +1380,20 @@ test('POST /action-flows/model refuse un couple déjà pris en 409', async (t) =
     'proof: une preuve',
     '',
   ].join('\n'), 'utf8')
-  const fichier = join(dir, 'workflows', 'model', 'actions', 'decoupage-bis.yml')
+  const fichier = join(dir, 'workflows', 'model', 'actions', 'splitting-bis.yml')
   const avant = await readFile(fichier, 'utf8')
 
   const refused = await call(handler, {
     method: 'POST',
     path: '/missions/api/action-flows/model',
     body: {
-      flow: 'decoupage-bis',
+      flow: 'splitting-bis',
       model: {
         kind: 'action-flow',
-        flow: 'decoupage-bis',
-        title: 'Découpage bis',
+        flow: 'splitting-bis',
+        title: 'Splitting bis',
         workflow: 'review',
-        action: 'decouper',
+        action: 'split',
         section: 'Quand la PR est trop grosse',
         writer: 'session',
         entry: ['une condition'],
@@ -1407,7 +1407,7 @@ test('POST /action-flows/model refuse un couple déjà pris en 409', async (t) =
 
   assert.equal(refused.status, 409)
   assert.equal(refused.body.error, 'action flow conflict')
-  assert.ok(refused.body.errors.some((error) => error.code === 'paire-double'))
+  assert.ok(refused.body.errors.some((error) => error.code === 'duplicate-pair'))
   assert.equal(await readFile(fichier, 'utf8'), avant)
 })
 
@@ -2051,7 +2051,7 @@ const ROUTE_STATUS = '# branch.head main\n# branch.ab +0 -0\n'
 const ROUTE_COMMIT = 'a1b2c3d\x1f1794468058\x1fMIS-116: ajoute l’onglet repositories'
 
 test('GET repositories rend une entrée par enfant direct, worktree compris', async (t) => {
-  // Le fixture du cadrage : 4 dossiers, 2 clones, 1 worktree, 1 non-git.
+  // Le fixture du framing : 4 dossiers, 2 clones, 1 worktree, 1 non-git.
   const root = await workspace(t, [
     { name: 'alpha' },
     { name: 'beta' },
@@ -2539,7 +2539,7 @@ test('les routes des dépôts refusent une requête non locale', async (t) => {
 })
 
 /**
- * La clôture locale : une clé en entrée, une preuve lue au tracker, des gestes
+ * La closure locale : une clé en entrée, une preuve lue au tracker, des gestes
  * git en sortie. Le faux runner enregistre tout : un refus ne doit lui avoir
  * envoyé aucun verbe d'écriture.
  */
@@ -2621,7 +2621,7 @@ function closeTracker({ labels = ['ready-for-prod'] } = {}) {
         },
       ])
     }
-    return trackerResponse({ number: 136, title: 'Cloturer proprement le local', state: 'open', labels: labels.map((name) => ({ name })) })
+    return trackerResponse({ number: 136, title: 'Closurer proprement le local', state: 'open', labels: labels.map((name) => ({ name })) })
   }
   return { fetchImpl, calls }
 }
@@ -2673,7 +2673,7 @@ test('POST local-close ferme le checkout après la preuve tracker', async (t) =>
   assert.equal(await readFile(join(repo, '.git', 'machete'), 'utf8'), 'main\n  fix/one\n')
   const journal = await readFile(join(dir, 'missions', 'MIS-136', 'journal.md'), 'utf8')
   assert.match(journal, /^# Journal — MIS-136/)
-  assert.match(journal, /## \d{4}-\d{2}-\d{2} — Clôture/)
+  assert.match(journal, /## \d{4}-\d{2}-\d{2} — Closure/)
   assert.match(journal, /PR : #7/)
 
   assert.equal(tracker.calls.length, 2, 'deux GET, aucun écrit tracker')
@@ -2711,7 +2711,7 @@ test('POST local-close prouve chaque paire d’une mission découpée et journal
     }
     return trackerResponse({
       number: 136,
-      title: 'Cloturer proprement le local',
+      title: 'Closurer proprement le local',
       state: 'open',
       labels: [{ name: 'ready-for-prod' }],
     })
@@ -2809,7 +2809,7 @@ test('POST local-close refuse en nommant la paire dont la PR n’est pas mergée
     }
     return trackerResponse({
       number: 136,
-      title: 'Cloturer proprement le local',
+      title: 'Closurer proprement le local',
       state: 'open',
       labels: [{ name: 'ready-for-prod' }],
     })
@@ -3797,8 +3797,8 @@ test('GET playbooks liste les cinq pages sans leur texte', async (t) => {
 
   // Then
   assert.equal(response.status, 200)
-  assert.deepEqual(response.body.pages.map((page) => page.page), ['cadrage', 'execution', 'revue', 'cloture', 'workspace'])
-  assert.deepEqual(response.body.pages.map((page) => page.step), ['cadrage', 'exécution', 'revue', 'clôture', null])
+  assert.deepEqual(response.body.pages.map((page) => page.page), ['framing', 'execution', 'review', 'closure', 'workspace'])
+  assert.deepEqual(response.body.pages.map((page) => page.step), ['framing', 'execution', 'review', 'closure', null])
   assert.deepEqual(response.body.pages.map((page) => page.stateLine), [
     { entry: 'to-refine', exit: 'ready' },
     { entry: 'ready', exit: 'in-review' },
@@ -3837,8 +3837,8 @@ test('GET playbooks/page rend le texte et sa version, 400 puis 404 sinon', async
   assert.equal(response.status, 200)
   assert.equal(response.body.text, expected)
   assert.equal(response.body.file, 'playbook/execution.md')
-  assert.equal(response.body.step, 'exécution')
-  assert.match(response.body.title, /^Exécution/)
+  assert.equal(response.body.step, 'execution')
+  assert.match(response.body.title, /^Execution/)
   assert.equal(response.body.mtimeMs, (await stat(join(dir, 'playbook', 'execution.md'))).mtimeMs)
   assert.equal(response.body.maxLines, 200)
   assert.equal(response.body.sections.length, 6)
@@ -3856,11 +3856,11 @@ test('GET playbooks/page rend le texte et sa version, 400 puis 404 sinon', async
   const index = await call(handler, { path: '/missions/api/playbooks/page?page=README' })
   assert.equal(index.status, 400)
 
-  await rm(join(dir, 'playbook', 'revue.md'))
-  const missing = await call(handler, { path: '/missions/api/playbooks/page?page=revue' })
+  await rm(join(dir, 'playbook', 'review.md'))
+  const missing = await call(handler, { path: '/missions/api/playbooks/page?page=review' })
   assert.equal(missing.status, 404)
 
-  const put = await call(handler, { method: 'PUT', path: '/missions/api/playbooks/page?page=revue' })
+  const put = await call(handler, { method: 'PUT', path: '/missions/api/playbooks/page?page=review' })
   assert.equal(put.status, 405)
   assert.equal(put.headers.allow, 'GET, POST')
 })
@@ -3869,48 +3869,48 @@ test('POST playbooks/page écrit une page valide et refuse une page fautive', as
   // Given
   const { dir, handler } = await mount(t)
   await playbookFixture(dir)
-  const read = await call(handler, { path: '/missions/api/playbooks/page?page=cadrage' })
+  const read = await call(handler, { path: '/missions/api/playbooks/page?page=framing' })
   const changed = `${read.body.text}\nUne ligne de plus.\n`
 
   // When
   const saved = await call(handler, {
     method: 'POST',
     path: '/missions/api/playbooks/page',
-    body: { page: 'cadrage', text: changed, mtimeMs: read.body.mtimeMs },
+    body: { page: 'framing', text: changed, mtimeMs: read.body.mtimeMs },
   })
 
   // Then
   assert.equal(saved.status, 200)
-  assert.equal(saved.body.file, 'playbook/cadrage.md')
+  assert.equal(saved.body.file, 'playbook/framing.md')
   assert.notEqual(saved.body.mtimeMs, read.body.mtimeMs)
-  assert.equal(saved.body.mtimeMs, (await stat(join(dir, 'playbook', 'cadrage.md'))).mtimeMs)
+  assert.equal(saved.body.mtimeMs, (await stat(join(dir, 'playbook', 'framing.md'))).mtimeMs)
   assert.equal(saved.body.maxLines, 200)
   assert.equal(saved.body.sections.length, 6)
   assert.deepEqual(saved.body.stateLine, { ok: true, entry: 'to-refine', exit: 'ready' })
-  assert.deepEqual(saved.body.document, { path: 'workflows/cadrage.md', ok: true })
+  assert.deepEqual(saved.body.document, { path: 'workflows/framing.md', ok: true })
   assert.match(saved.body.html, /<span class="pb-doc-num">01<\/span>/)
-  assert.equal(await readFile(join(dir, 'playbook', 'cadrage.md'), 'utf8'), changed)
+  assert.equal(await readFile(join(dir, 'playbook', 'framing.md'), 'utf8'), changed)
 
   // Une version périmée ne réécrit rien.
   const stale = await call(handler, {
     method: 'POST',
     path: '/missions/api/playbooks/page',
-    body: { page: 'cadrage', text: `${changed}Autre.\n`, mtimeMs: read.body.mtimeMs },
+    body: { page: 'framing', text: `${changed}Autre.\n`, mtimeMs: read.body.mtimeMs },
   })
   assert.equal(stale.status, 409)
-  assert.equal(await readFile(join(dir, 'playbook', 'cadrage.md'), 'utf8'), changed)
+  assert.equal(await readFile(join(dir, 'playbook', 'framing.md'), 'utf8'), changed)
 
   // Une page fautive revient avec les erreurs du CLI, sans toucher au fichier.
   const broken = read.body.text.replace('## Pièges observés', '## Pièges')
   const refused = await call(handler, {
     method: 'POST',
     path: '/missions/api/playbooks/page',
-    body: { page: 'cadrage', text: broken, mtimeMs: saved.body.mtimeMs },
+    body: { page: 'framing', text: broken, mtimeMs: saved.body.mtimeMs },
   })
   assert.equal(refused.status, 400)
   assert.match(refused.body.error, /page invalid/)
   assert.ok(refused.body.errors.some((error) => /section manquante/.test(error)))
-  assert.equal(await readFile(join(dir, 'playbook', 'cadrage.md'), 'utf8'), changed)
+  assert.equal(await readFile(join(dir, 'playbook', 'framing.md'), 'utf8'), changed)
 
   // L'index reste hors panneau, et aucune route ne crée de page.
   const readme = await call(handler, {
@@ -3934,7 +3934,7 @@ test('POST /workflows range la création locale sous workflows/local/ et la list
   const created = await call(handler, {
     method: 'POST',
     path: '/missions/api/workflows',
-    body: { title: 'Brouillon local', description: 'deux\nlignes', kind: 'etape', local: true },
+    body: { title: 'Brouillon local', description: 'deux\nlignes', kind: 'step', local: true },
   })
 
   assert.equal(created.status, 201)
@@ -3952,7 +3952,7 @@ test('POST /workflows range la création locale sous workflows/local/ et la list
   assert.equal(local.local, true)
   assert.equal(local.file, 'workflows/local/model/brouillon-local.yml')
   assert.equal(local.document, 'workflows/local/brouillon-local.md')
-  assert.ok(list.body.workflows.slice(0, 4).every((entry) => entry.local === false), 'les étapes restent versionnées')
+  assert.ok(list.body.workflows.slice(0, 4).every((entry) => entry.local === false), 'les steps restent versionnées')
 
   const read = await call(handler, { path: '/missions/api/workflows/model?workflow=brouillon-local' })
   assert.equal(read.status, 200)
@@ -3970,14 +3970,14 @@ test('POST /workflows refuse une description de 281 caractères sans rien écrir
   const refused = await call(handler, {
     method: 'POST',
     path: '/missions/api/workflows',
-    body: { title: 'Description trop longue', description: 'x'.repeat(281), kind: 'etape', local: true },
+    body: { title: 'Description trop longue', description: 'x'.repeat(281), kind: 'step', local: true },
   })
 
   // Then : le refus nomme la description, et rien n'est écrit dans les deux dossiers.
   assert.equal(refused.status, 400)
   assert.equal(refused.body.error, 'workflow invalid')
   assert.equal(refused.body.errors[0].field, 'description')
-  assert.equal(refused.body.errors[0].code, 'description-invalide')
+  assert.equal(refused.body.errors[0].code, 'invalid-description')
   assert.equal(await readFile(join(dir, 'workflows', 'local', 'model', 'description-trop-longue.yml'), 'utf8').catch(() => null), null)
   assert.equal(await readFile(join(dir, 'workflows', 'local', 'description-trop-longue.md'), 'utf8').catch(() => null), null)
   assert.equal(await readFile(join(dir, 'workflows', 'model', 'description-trop-longue.yml'), 'utf8').catch(() => null), null)
@@ -3992,45 +3992,45 @@ test('POST /workflows/model bascule un workflow local puis le ramène, en un ges
   const moved = await call(handler, {
     method: 'POST',
     path: '/missions/api/workflows/model',
-    body: { workflow: 'cadrage', model, local: true },
+    body: { workflow: 'framing', model, local: true },
   })
   assert.equal(moved.status, 200)
   assert.equal(moved.body.local, true)
-  assert.equal(moved.body.file, 'workflows/local/model/cadrage.yml')
+  assert.equal(moved.body.file, 'workflows/local/model/framing.yml')
   assert.equal(moved.body.entry.local, true)
-  assert.match(await readFile(join(dir, 'workflows', 'local', 'model', 'cadrage.yml'), 'utf8'), /document: workflows\/local\/cadrage\.md/)
-  assert.equal(await readFile(join(dir, 'workflows', 'model', 'cadrage.yml'), 'utf8').catch(() => null), null)
+  assert.match(await readFile(join(dir, 'workflows', 'local', 'model', 'framing.yml'), 'utf8'), /document: workflows\/local\/framing\.md/)
+  assert.equal(await readFile(join(dir, 'workflows', 'model', 'framing.yml'), 'utf8').catch(() => null), null)
 
   const back = await call(handler, {
     method: 'POST',
     path: '/missions/api/workflows/model',
-    body: { workflow: 'cadrage', model: moved.body.model, local: false },
+    body: { workflow: 'framing', model: moved.body.model, local: false },
   })
   assert.equal(back.status, 200)
   assert.equal(back.body.local, false)
-  assert.equal(back.body.file, 'workflows/model/cadrage.yml')
-  assert.equal(await readFile(join(dir, 'workflows', 'local', 'model', 'cadrage.yml'), 'utf8').catch(() => null), null)
+  assert.equal(back.body.file, 'workflows/model/framing.yml')
+  assert.equal(await readFile(join(dir, 'workflows', 'local', 'model', 'framing.yml'), 'utf8').catch(() => null), null)
 })
 
 test('un déplacement qui collisionne répond 409 sans toucher la source', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
   await mkdir(join(dir, 'workflows', 'local', 'model'), { recursive: true })
-  await writeFile(join(dir, 'workflows', 'local', 'model', 'cadrage.yml'), 'workflow: cadrage\n', 'utf8')
-  const source = await readFile(join(dir, 'workflows', 'model', 'cadrage.yml'), 'utf8')
+  await writeFile(join(dir, 'workflows', 'local', 'model', 'framing.yml'), 'workflow: framing\n', 'utf8')
+  const source = await readFile(join(dir, 'workflows', 'model', 'framing.yml'), 'utf8')
   const list = await call(handler, { path: '/missions/api/workflows' })
   const model = bareModel(list.body.workflows[0])
 
   const refused = await call(handler, {
     method: 'POST',
     path: '/missions/api/workflows/model',
-    body: { workflow: 'cadrage', model, local: true },
+    body: { workflow: 'framing', model, local: true },
   })
 
   assert.equal(refused.status, 409)
   assert.equal(refused.body.error, 'workflow conflict')
-  assert.equal(refused.body.errors[0].code, 'cle-double')
-  assert.equal(await readFile(join(dir, 'workflows', 'model', 'cadrage.yml'), 'utf8'), source, 'la source reste intacte')
+  assert.equal(refused.body.errors[0].code, 'duplicate-key')
+  assert.equal(await readFile(join(dir, 'workflows', 'model', 'framing.yml'), 'utf8'), source, 'la source reste intacte')
 })
 
 /**

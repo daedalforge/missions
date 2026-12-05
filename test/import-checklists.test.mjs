@@ -11,7 +11,7 @@ import { importChecklists } from '../tools/import-checklists.mjs'
  * `checklist.md`, contenu recopié tel quel, `mission.yml` réduit à la clé créé
  * quand le dossier n'en a pas.
  *
- * L'outil tourne une fois par workspace, mais son contrat se lit ici : jamais
+ * L'tool tourne une fois par workspace, mais son contrat se lit ici : jamais
  * d'écrasement, découverte des seuls dossiers qui portent une checklist.
  */
 async function fixtures(t, files) {

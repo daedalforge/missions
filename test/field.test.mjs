@@ -45,7 +45,7 @@ test('field.mjs nomme une clé et une valeur inconnues avant tout appel réseau'
 test('field.mjs refuse une board sans statut natif ni champ d’organisation', async () => {
   const state = await run('state', 'LAB-1', 'ready', '--projects', FIXTURE)
   assert.equal(state.code, 1)
-  assert.match(state.stderr, /ne déclare pas de statuts natifs \(statuses\)/)
+  assert.match(state.stderr, /ne déclare pas de statuses natifs \(statuses\)/)
 
   const priority = await run('priority', 'LAB-1', 'high', '--projects', FIXTURE)
   assert.equal(priority.code, 1)

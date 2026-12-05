@@ -1,5 +1,5 @@
 workflow: review
-title: Revue
+title: Review
 document: workflows/review.md
 entry: in-review
 exit:
@@ -13,12 +13,12 @@ nodes:
     writer: session
     artifact: la validation de chaque PR citée, verdict et date
     gate: le verdict des collègues est prouvé sur chaque PR, et une mission découpée nomme celle qui manque
-  - id: decouper
-    label: Découper une PR trop grosse
+  - id: split
+    label: Split une PR trop grosse
     section: Quand la PR est trop grosse
     writer: session
     artifact: la liste branches écrite par la route, les PR empilées ouvertes
-    gate: le demandeur a confirmé le découpage
+    gate: le requester a confirmé le splitting
   - id: constater-criteres
     label: Constater que chaque critère a son scénario
     section: Ce qu'on constate
@@ -30,7 +30,7 @@ nodes:
     section: Ce qu'on constate
     writer: session
     artifact: le périmètre vérifié, fichier par fichier
-    gate: la PR ne sort pas du périmètre du cadrage
+    gate: la PR ne sort pas du périmètre du framing
   - id: verifier-tests
     label: Vérifier les tests
     section: Ce qu'on constate
@@ -62,12 +62,12 @@ nodes:
   - id: reprendre
     label: Demander des changements
     section: Décisions possibles
-    writer: demandeur
+    writer: requester
     artifact: le statut natif In progress
-  - id: renvoyer-cadrage
-    label: Renvoyer au cadrage
+  - id: renvoyer-framing
+    label: Renvoyer au framing
     section: Décisions possibles
-    writer: demandeur
+    writer: requester
     artifact: le statut natif Backlog
   - id: enregistrer-validation
     label: Enregistrer la décision datée dans le ticket
@@ -91,9 +91,9 @@ edges:
   - from: in-review
     to: constater-validation
   - from: in-review
-    to: decouper
+    to: split
     when: la PR est trop grosse
-  - from: decouper
+  - from: split
     to: constater-validation
     when: la pile est ouverte
   - from: constater-validation
@@ -101,7 +101,7 @@ edges:
   - from: constater-criteres
     to: verifier-perimetre
   - from: verifier-perimetre
-    to: renvoyer-cadrage
+    to: renvoyer-framing
     when: la PR sort du périmètre
   - from: verifier-perimetre
     to: verifier-tests
@@ -120,7 +120,7 @@ edges:
     to: reprendre
     when: une preuve manque
   - from: decider
-    to: renvoyer-cadrage
+    to: renvoyer-framing
     when: un critère n'a pas de scénario
   - from: enregistrer-validation
     to: verifier-sortie
@@ -131,5 +131,5 @@ edges:
     to: ready-for-prod
   - from: reprendre
     to: in-progress
-  - from: renvoyer-cadrage
+  - from: renvoyer-framing
     to: to-refine

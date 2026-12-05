@@ -2,7 +2,7 @@
 
 L'épine dorsale du workspace tient en deux dossiers versionnés — ce qu'est une
 mission (`missions/`) et comment elle avance (`workflows/`) — plus un dossier
-local, `playbook/`, qui dit comment on la joue. Le code et les outils du plugin
+local, `playbook/`, qui dit comment on la joue. Le code et les tools du plugin
 s'y accrochent ; la configuration et le playbook restent sur le poste.
 
 ## Installation
@@ -42,7 +42,7 @@ ou il crée son ticket.
 ## Un seul type de mission, un seul workflow
 
 Il n'existe plus qu'un type de mission. Le parcours est le même pour toutes :
-**cadrage → exécution → revue → clôture**. Ce qui varie d'un projet à l'autre
+**framing → execution → review → closure**. Ce qui varie d'un projet à l'autre
 n'est pas le workflow mais le **tracker** : une mission d'un projet Jira s'ouvre
 sur Jira, une mission d'un projet GitHub s'ouvre sur GitHub. Le projet, son dépôt
 et son tracker sont déclarés sur chaque poste dans
@@ -53,11 +53,11 @@ une copie locale et ignorée par git de
 ## Les trois piliers
 
 - [`missions/`](missions/README.md) — la mission : son identité, ses états, où
-  elle vit, le gabarit qui la décrit, et le tableau des projets.
+  elle vit, le template qui la décrit, et le tableau des projets.
 - [`workflows/`](workflows/README.md) — le parcours : une page par étape, plus
   la table de correspondance entre états du workflow et états du tracker.
 - `playbook/` (local au poste, ignoré par git) — le mode d'emploi par étape :
-  la recette, les règles (code, revue, interdits) et la fiche du dépôt. Son
+  la recette, les règles (code, review, interdits) et la fiche du dépôt. Son
   contrat de lecture dit quelle page chaque étape lit ; le prompt de session
   nomme cette page, et la session la suit au lieu de redériver la recette. Ses
   pages sont propres à une équipe ou à une entreprise, donc elles ne sont pas
@@ -178,7 +178,7 @@ de la mission. Une mission bloquée ferme la liste : elle passe après toutes
 les missions actionnables, quels que soient sa priorité et ses points. Elle
 l'est par le label `blocked` — dont la raison reste un commentaire du ticket —
 ou par une dépendance Jira : un lien `Blocks` entrant vers une mission qui
-n'a pas encore atteint la revue. Entre missions bloquées, celle dont la raison
+n'a pas encore atteint la review. Entre missions bloquées, celle dont la raison
 nomme la clé d'une autre, ou qui porte cette clé en dépendance, attend que
 celle-ci passe d'abord ; la contrainte se propage, et un cycle garde l'ordre
 de base. La punaise d'une mission la fait passer devant toutes les autres,
@@ -221,8 +221,8 @@ son blocage et sa punaise restent ses seuls gestes ; surligner une action de
 déclaration la laisse telle quelle, et `Save branch` est le seul bouton qui
 l'écrit. Le pied du volet est une **barre d'action nommée**, réglée par l'état :
 un bouton texte **primaire** (`Start a session — <étape>`, `PR validated` en
-revue, `Start a session — ship` en `ready-for-prod`, `Archive` en `done`), un
-secondaire texte `Check feedback` en revue, la punaise `Pin` / `Unpin` dans
+review, `Start a session — ship` en `ready-for-prod`, `Archive` en `done`), un
+secondaire texte `Check feedback` en review, la punaise `Pin` / `Unpin` dans
 tous les états, et un menu **More** qui nomme et décrit les gestes rares :
 `Validate the mission`, `Tolgee import`, `Split into several PRs`, `Open on the
 tracker`, `Start a free session`, et le danger `Close the local checkout` en
@@ -249,8 +249,8 @@ lui-même et présente une liste numérotée de constats, chacun avec sa gravit�
 preuve et la correction proposée. Rien d'autre n'est lu : ni fichier local, ni
 journal, ni checklist, ni dépôt, ni branche, ni PR ; aucune vérification
 technique. Le bouton n'apparaît qu'à cette fenêtre : ni avant (`to-refine`), ni
-après la revue (`ready-for-prod`, `done`). La session s'arrête après la liste :
-aucune ligne ne s'applique avant l'accord explicite du demandeur, ligne par
+après la review (`ready-for-prod`, `done`). La session s'arrête après la liste :
+aucune ligne ne s'applique avant l'accord explicite du requester, ligne par
 ligne. Après l'accord seulement, et pour les lignes validées seules, elle
 corrige le corps du ticket (le reste préservé) et poste un commentaire daté ;
 sur Jira, chaque correction est ciblée dans l'ADF, le reste du corps gardant ses
@@ -259,11 +259,11 @@ push, ni à une PR, ni à l'état, aux labels ou aux champs, ni au journal ou à
 checklist. Aucun constat ne porte sur la forme seule : un ticket écrit autrement
 mais complet n'est pas un constat.
 
-Le pied du volet porte aussi **Blind review** quand la mission est **en revue**
+Le pied du volet porte aussi **Blind review** quand la mission est **en review**
 (`in-review`), l'état où elle a une PR à relire : le clic ouvre une session
 dédiée sur `blindReviewPrompt(mission)`, qui ne joue aucune étape et ne déplace
 pas le ticket. Le bouton est absent avant (`to-refine`, `ready`, `in-progress`),
-après la revue (`ready-for-prod`, `done`) et sur un état inconnu ; il reste rendu mais désarmé quand le verrou de session refuse (dépôt,
+après la review (`ready-for-prod`, `done`) et sur un état inconnu ; il reste rendu mais désarmé quand le verrou de session refuse (dépôt,
 branche ou base manquante, conflit d'états), avec le même message dans
 l'infobulle, `aria-describedby="missions-session-blocked"` et la note
 `Session blocked:` sous le volet. La session lit **le ticket au CLI**, retrouve
@@ -280,15 +280,15 @@ gravité (`bloquant` / `majeur` / `mineur`), sa preuve et la correction
 proposée ; un constat sans règle citée n'est pas un constat, et « aucun
 constat » reste une réponse valable, preuves de lecture à l'appui. Le verdict
 s'écrit **au journal et à la checklist seuls** — section
-`Revue à l'aveugle — <date>`, bloc de preuves (verdict, PR et tête lue, pages
+`Review à l'aveugle — <date>`, bloc de preuves (verdict, PR et tête lue, pages
 lues, constats, contrôles exécutés) — : la session n'écrit ni code, ni commit,
 ni push, ni review ou commentaire de PR, ni corps ou commentaire de ticket, ni
 label, statut ou champ, elle ne merge pas et n'écrit pas sur `main`. Sans PR,
 elle le dit et s'arrête sans écrire ; sur une mission découpée, elle lit chaque
 PR de la pile ; si le worktree de mission manque ou n'est pas sur la branche,
 elle le dit et s'arrête sans écrire. Ce geste rejoue une lecture : il ne
-remplace ni la revue `in-review` (qui constate la validation des collègues et
-pose `ready-for-prod`), ni l'exécution, et ne pose aucun état.
+remplace ni la review `in-review` (qui constate la validation des collègues et
+pose `ready-for-prod`), ni l'execution, et ne pose aucun état.
 
 Une ligne de mission fait 38 px et un filet sépare deux missions voisines,
 jamais avant la première ni après la dernière. Sous 900 px, le volet garde la
@@ -484,8 +484,8 @@ section ; une valeur inconnue retombe sur Missions.
 
 La section Playbook ouvre la page retenue par `missions.playbook-page` — la
 première tant que rien n'est rangé — et ne touche jamais l'index. Elle se lit
-comme un parcours : un rail de 208 px porte les quatre étapes **Cadrage**,
-**Exécution**, **Revue**, **Clôture**, chacune avec son état d'entrée → sortie
+comme un parcours : un rail de 208 px porte les quatre steps **Framing**,
+**Execution**, **Review**, **Closure**, chacune avec son état d'entrée → sortie
 et son compte de lignes, puis **Workspace** sous **Transversal** ; la page
 ouverte montre son sur-titre d'étape, son titre, `playbook/<page>.md` et son
 nombre de lignes, le contrat de lecture (pastilles `Entrée · …` →
@@ -536,7 +536,7 @@ jamais un geste.
 ## Conventions
 
 - **Le code est en anglais** : identifiants, chaînes, commentaires, messages
-  d'erreur, libellés d'interface. C'est la langue de l'outillage et des API
+  d'erreur, libellés d'interface. C'est la langue de l'toollage et des API
   qu'il appelle.
 - **La documentation est en français** : ce README, `missions/`, `workflows/`
   et les fiches de mission.
@@ -545,7 +545,7 @@ jamais un geste.
 
 ## Règles de lecture
 
-- Un document de workflow décrit **un geste**, pas un outil : les commandes
+- Un document de workflow décrit **un geste**, pas un tool : les commandes
   Jira et GitHub sont données côte à côte quand elles diffèrent.
 - Un critère d'acceptation sans preuve n'est pas un critère ; sans scénario, il
   n'en est pas un non plus : la fiche nomme 2 à 4 scénarios principaux en

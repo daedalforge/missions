@@ -105,7 +105,7 @@ async function main() {
     return
   }
   const steps = Object.keys(PLAYBOOK_STEP_FILES).length
-  console.log(`OK — ${present.length} pages, ${steps} étapes, ${SECTIONS.length} sections.`)
+  console.log(`OK — ${present.length} pages, ${steps} steps, ${SECTIONS.length} sections.`)
 }
 
 main().catch((error) => {

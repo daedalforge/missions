@@ -1,8 +1,8 @@
-# Cadrage
+# Framing
 
 Entrée : to-refine → Sortie : ready
 
-Document : workflows/cadrage.md
+Document : workflows/framing.md
 
 ## Avant d'agir
 - Vérifier le ticket et la branche.
@@ -21,8 +21,8 @@ Document : workflows/cadrage.md
 - Règle de l’étape.
 
 ## La fiche du dépôt
-| Dépôt | Ce que le cadrage en lit |
+| Dépôt | Ce que le framing en lit |
 | --- | --- |
-| `missions` | `AGENTS.md`, `playbook/`, `workflows/`, `test/`, le gabarit de mission |
+| `missions` | `AGENTS.md`, `playbook/`, `workflows/`, `test/`, le template de mission |
 | `manager` | `README.md`, `package.json`, `tsconfig`, `cypress/`, le design system |
 | `connect` | `README.md`, `composer.json`, `tests/`, `assets/` |

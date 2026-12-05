@@ -1,5 +1,5 @@
 workflow: execution
-title: Exécution
+title: Execution
 document: workflows/execution.md
 entry: ready
 exit:
@@ -46,36 +46,36 @@ nodes:
     section: Renseigner la PR
     writer: session
     gate: assignée, typée, liée au ticket, même milestone, sans label d'état
-  - id: revue-interne
+  - id: review-interne
     label: Faire relire le diff à l'aveugle
-    section: Revue interne à l'aveugle
+    section: Review interne à l'aveugle
     writer: session
     condition: la PR est renseignée
     artifact: le verdict et ses constats
   - id: corriger-constats
     label: Corriger les constats de la relecture
-    section: Revue interne à l'aveugle
+    section: Review interne à l'aveugle
     writer: session
     condition: la relecture refuse
     artifact: les correctifs poussés sur la branche
   - id: consigner-constat
     label: Consigner le constat résiduel
-    section: Revue interne à l'aveugle
+    section: Review interne à l'aveugle
     writer: session
     condition: un constat revient à l'identique
     artifact: le constat résiduel, le critère visé et la preuve manquante au ticket et au journal
-  - id: retour-cadrage
-    label: Renvoyer au cadrage
+  - id: retour-framing
+    label: Renvoyer au framing
     section: Règles de conduite
-    writer: demandeur
+    writer: requester
     condition: le périmètre change
   - id: verifier-sortie
     label: Vérifier la condition de sortie
-    section: Condition de sortie — la mission est « en revue »
+    section: Condition de sortie — la mission est « en review »
     writer: session
     gate: les neuf cases sont cochées
-  - id: passer-en-revue
-    label: Passer le ticket en revue
+  - id: passer-en-review
+    label: Passer le ticket en review
     section: Sur le tracker
     writer: session
     artifact: le statut natif In review sur le ticket
@@ -97,20 +97,20 @@ edges:
   - from: ouvrir-pr
     to: renseigner-pr
   - from: renseigner-pr
-    to: revue-interne
-  - from: revue-interne
+    to: review-interne
+  - from: review-interne
     to: corriger-constats
     when: la relecture refuse
-  - from: revue-interne
+  - from: review-interne
     to: consigner-constat
     when: un constat revient à l'identique
   - from: corriger-constats
-    to: revue-interne
+    to: review-interne
     when: les correctifs sont poussés
   - from: consigner-constat
     to: tenir-journal
     when: le constat résiduel est consigné
-  - from: revue-interne
+  - from: review-interne
     to: tenir-journal
     when: la relecture valide
   - from: tenir-journal
@@ -121,12 +121,12 @@ edges:
     to: tenir-journal
     when: une case n'est pas cochée
   - from: verifier-sortie
-    to: passer-en-revue
+    to: passer-en-review
     when: les neuf cases sont cochées
-  - from: passer-en-revue
+  - from: passer-en-review
     to: in-review
   - from: petits-commits
-    to: retour-cadrage
+    to: retour-framing
     when: le périmètre change
-  - from: retour-cadrage
+  - from: retour-framing
     to: to-refine

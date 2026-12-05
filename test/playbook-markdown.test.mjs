@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { renderPlaybookMarkdown } from '../lib/playbook-markdown.js'
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/playbook/', import.meta.url))
-const PAGES = ['cadrage.md', 'execution.md', 'revue.md', 'cloture.md', 'workspace.md']
+const PAGES = ['framing.md', 'execution.md', 'review.md', 'closure.md', 'workspace.md']
 
 async function fixture(name) {
   return readFile(new URL(`./fixtures/playbook/${name}`, import.meta.url), 'utf8')
@@ -46,8 +46,8 @@ test('le rendu porte listes, tableau, code, gras, italique, lien et citation', a
 })
 
 test('le rendu transforme une case à cocher en contrôle, jamais en crochets', async () => {
-  // Given la fixture de revue, qui porte la liste de contrôle réelle.
-  const source = await fixture('revue.md')
+  // Given la fixture de review, qui porte la liste de contrôle réelle.
+  const source = await fixture('review.md')
 
   // When
   const html = renderPlaybookMarkdown(source)
@@ -116,7 +116,7 @@ test('les cinq pages passent par le rendu sans laisser de markdown brut', async 
 
     // Then
     assert.doesNotMatch(html, /(^|\n)#{1,6} /, `${name} : aucun titre brut`)
-    assert.doesNotMatch(html, /```/, `${name} : aucune clôture de code brute`)
+    assert.doesNotMatch(html, /```/, `${name} : aucune closure de code brute`)
     assert.doesNotMatch(html, /\*\*/, `${name} : aucun gras brut`)
     assert.doesNotMatch(html, /\| ---/, `${name} : aucun séparateur de tableau brut`)
     const visible = html.replace(/<code>[\s\S]*?<\/code>/g, '')

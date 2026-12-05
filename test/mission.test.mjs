@@ -212,12 +212,12 @@ const WORKFLOW_NAMES = {
 const HOLDING_STATES = ['to-refine', 'ready', 'in-progress']
 const RELEASING_STATES = ['in-review', 'ready-for-prod', 'done']
 
-test('la revue sépare les états qui retiennent une mission de ceux qui la libèrent', () => {
-  // Given les six états du workflow et la frontière de la revue.
+test('la review sépare les états qui retiennent une mission de ceux qui la libèrent', () => {
+  // Given les six états du workflow et la frontière de la review.
 
   // When la frontière les lit un par un.
 
-  // Then les états d'avant la revue retiennent, les suivants libèrent, et un
+  // Then les états d'avant la review retiennent, les suivants libèrent, et un
   // état absent ou inconnu ne retient rien.
   assert.deepEqual(HOLDING_STATES.map(stateBeforeReview), [true, true, true])
   assert.deepEqual(RELEASING_STATES.map(stateBeforeReview), [false, false, false])
@@ -225,9 +225,9 @@ test('la revue sépare les états qui retiennent une mission de ceux qui la lib�
   assert.equal(stateBeforeReview('unknown'), false)
 })
 
-test('un lien entrant vers un état antérieur à la revue retient la mission', () => {
+test('un lien entrant vers un état antérieur à la review retient la mission', () => {
   // Given une mission in-progress, liée à une dépendance à raffiner et à une
-  // dépendance déjà en revue.
+  // dépendance déjà en review.
   const inverse = invertMap({ states: WORKFLOW_NAMES, types: {}, labels: {} })
   const mission = normalizeIssue({
     project: PROJECT,
@@ -235,12 +235,12 @@ test('un lien entrant vers un état antérieur à la revue retient la mission', 
     rawState: 'In Progress',
     rawBlockers: [
       { key: 'MIS-201', title: 'À raffiner', rawState: 'To Refine', url: 'https://jira.example/browse/MIS-201' },
-      { key: 'MIS-202', title: 'En revue', rawState: 'Code Review', url: 'https://jira.example/browse/MIS-202' },
+      { key: 'MIS-202', title: 'En review', rawState: 'Code Review', url: 'https://jira.example/browse/MIS-202' },
     ],
     inverse,
   })
 
-  // Then seule la dépendance d'avant la revue retient, et l'état de la
+  // Then seule la dépendance d'avant la review retient, et l'état de la
   // mission ne bouge pas.
   assert.deepEqual(mission.blockers, [{
     key: 'MIS-201',

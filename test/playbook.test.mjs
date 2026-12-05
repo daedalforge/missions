@@ -65,20 +65,20 @@ test('le contrat de lecture cite les pages de PLAYBOOK_STEP_FILES', async () => 
 test('une page indexée mais absente du disque échoue en la nommant', async (t) => {
   // Given
   const root = await fixture(t)
-  await rm(join(root, 'playbook', 'revue.md'))
+  await rm(join(root, 'playbook', 'review.md'))
 
   // When
   const result = await run(root)
 
   // Then
   assert.notEqual(result.code, 0)
-  assert.match(result.stderr, /playbook\/revue\.md/)
+  assert.match(result.stderr, /playbook\/review\.md/)
 })
 
 test('une page présente mais non indexée échoue en la nommant', async (t) => {
   // Given
   const root = await fixture(t)
-  await cp(join(root, 'playbook', 'cadrage.md'), join(root, 'playbook', 'bonus.md'))
+  await cp(join(root, 'playbook', 'framing.md'), join(root, 'playbook', 'bonus.md'))
 
   // When
   const result = await run(root)
@@ -114,7 +114,7 @@ test('une page de dépôt passe sans numéroter les quatorze interdits', async (
 
   // Then
   assert.equal(result.code, 0, result.stderr)
-  assert.match(result.stdout, /^OK — 6 pages, 4 étapes, 6 sections\./)
+  assert.match(result.stdout, /^OK — 6 pages, 4 steps, 6 sections\./)
 })
 
 test('une page de dépôt sans une section échoue en la nommant', async (t) => {
@@ -136,17 +136,17 @@ test('une page de dépôt sans une section échoue en la nommant', async (t) => 
 test('une page qui ne nomme pas son document workflows/ échoue en la nommant', async (t) => {
   // Given
   const root = await fixture(t)
-  const path = join(root, 'playbook', 'cadrage.md')
+  const path = join(root, 'playbook', 'framing.md')
   const source = await readFile(path, 'utf8')
-  await writeFile(path, source.split('workflows/cadrage.md').join('workflows/autre.md'))
+  await writeFile(path, source.split('workflows/framing.md').join('workflows/autre.md'))
 
   // When
   const result = await run(root)
 
   // Then
   assert.notEqual(result.code, 0)
-  assert.match(result.stderr, /playbook\/cadrage\.md/)
-  assert.match(result.stderr, /workflows\/cadrage\.md/)
+  assert.match(result.stderr, /playbook\/framing\.md/)
+  assert.match(result.stderr, /workflows\/framing\.md/)
 })
 
 test('un interdit retiré de workspace.md échoue en le nommant', async (t) => {

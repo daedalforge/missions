@@ -34,7 +34,7 @@ test('un dossier sans checklist rend la forme vide', async (t) => {
 })
 
 test('la checklist est lue telle quelle, avec sa date', async (t) => {
-  const source = '# Checklist — MIS-70\n\n## Exécution\n\n- [x] Les tests passent. — *test* : `npm test`\n- [ ] La PR est ouverte.\n'
+  const source = '# Checklist — MIS-70\n\n## Execution\n\n- [x] Les tests passent. — *test* : `npm test`\n- [ ] La PR est ouverte.\n'
   const dir = await fixtures(t, { 'MIS-70/checklist.md': source })
 
   const checklist = await readChecklist(dir, 'MIS-70')

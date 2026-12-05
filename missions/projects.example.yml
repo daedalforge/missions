@@ -1,4 +1,4 @@
-# Gabarit de déclaration des trackers et des projets.
+# Template de déclaration des trackers et des projets.
 #
 # Copiez ce fichier en `missions/projects.yml` — ignoré par git — puis adaptez
 # les deux sections à votre poste. Aucun tracker ni projet réel n'est versionné.
@@ -28,7 +28,7 @@
 #     par autre chose que le vocabulaire (fermeture de l'issue, par exemple) ;
 #   - quand le workflow du tracker a moins d'états que le canonique, on garde le
 #     statut le plus proche et on ajoute un libellé pour la nuance ;
-#   - quand il en a plus, la valeur peut être une liste : plusieurs statuts du
+#   - quand il en a plus, la valeur peut être une liste : plusieurs statuses du
 #     tracker disent le même état canonique. Un statut ne peut appartenir qu'à un
 #     seul état, et un statut absent de la table reste « inconnu » — jamais
 #     rabattu sur un voisin.
@@ -46,7 +46,7 @@
 #              vient du Trousseau (service `atlassian-token`) ou de
 #              JIRA_API_TOKEN, jamais de ce fichier
 #   github     owner et repo du dépôt distant (tracker: github)
-#   statuses   (GitHub) statuts natifs qui portent les cinq états de parcours,
+#   statuses   (GitHub) statuses natifs qui portent les cinq états de parcours,
 #              par état canonique : { to-refine: Backlog, ready: Todo,
 #              in-progress: In progress, in-review: In review, done: Done }.
 #              GitHub fait avancer le statut lui-même (assignation, PR liée,

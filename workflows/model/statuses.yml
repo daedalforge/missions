@@ -1,7 +1,7 @@
-workflow: statuts
-kind: statuts
-title: Statuts des missions
-document: workflows/statuts.md
+workflow: statuses
+kind: statuses
+title: Statuses des missions
+document: workflows/statuses.md
 entry: to-refine
 exit:
   - done
@@ -12,19 +12,19 @@ nodes:
     tracker: statut natif Backlog
   - id: ready
     label: Prête
-    description: 'Le cadrage est validé : périmètre, critères et plan.'
+    description: 'Le framing est validé : périmètre, critères et plan.'
     tracker: statut natif Todo
   - id: in-progress
     label: En cours
-    description: La branche est poussée ; l'exécution travaille.
+    description: La branche est poussée ; l'execution travaille.
     tracker: statut natif In progress
   - id: in-review
-    label: En revue
-    description: La PR est ouverte et les collègues l'ont relue ; la revue constate leur validation et l'enregistre. Une PR trop grosse peut être découpée en plusieurs PR empilées.
+    label: En review
+    description: La PR est ouverte et les collègues l'ont relue ; la review constate leur validation et l'enregistre. Une PR trop grosse peut être découpée en plusieurs PR empilées.
     tracker: statut natif In review
   - id: ready-for-prod
     label: Prête à partir
-    description: La PR est validée — ou chaque PR de la pile ; le demandeur livre.
+    description: La PR est validée — ou chaque PR de la pile ; le requester livre.
     tracker: label ready-for-prod
   - id: done
     label: Terminée
@@ -33,10 +33,10 @@ nodes:
 edges:
   - from: to-refine
     to: ready
-    when: cadrage validé
+    when: framing validé
     writer: session
     artifact: statut natif Todo
-    gate: neuf cases du cadrage cochées et accord du demandeur
+    gate: neuf cases du framing cochées et accord du requester
   - from: ready
     to: in-progress
     when: branche poussée
@@ -48,34 +48,34 @@ edges:
     when: PR ouverte et complète
     writer: session
     artifact: statut natif In review
-    gate: 'PR assignée, typée, milestone posée, Closes #N, revue interne à l''aveugle validée'
+    gate: 'PR assignée, typée, milestone posée, Closes #N, review interne à l''aveugle validée'
   - from: in-progress
     to: to-refine
-    when: cadrage faux
-    writer: demandeur
+    when: framing faux
+    writer: requester
     artifact: statut natif Backlog
-    gate: le cadrage ou le périmètre change
+    gate: le framing ou le périmètre change
   - from: in-review
     to: ready-for-prod
     when: validation des collègues constatée sur chaque PR
     writer: session
     artifact: label ready-for-prod
-    gate: cinq cases de sortie de revue cochées, chaque PR validée
+    gate: cinq cases de sortie de review cochées, chaque PR validée
   - from: in-review
     to: in-progress
     when: changements demandés
-    writer: demandeur
+    writer: requester
     artifact: statut natif In progress
     gate: une preuve manque
   - from: in-review
     to: to-refine
     when: diff hors périmètre
-    writer: demandeur
+    writer: requester
     artifact: statut natif Backlog
-    gate: le diff sort du cadrage, ou un critère n'a pas de scénario
+    gate: le diff sort du framing, ou un critère n'a pas de scénario
   - from: ready-for-prod
     to: done
     when: merge et ticket fermé
-    writer: demandeur
+    writer: requester
     artifact: issue fermée
     gate: chaque PR mergée et ticket fermé

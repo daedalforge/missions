@@ -179,8 +179,8 @@ test('les liens Blocks entrants retiennent la mission, pas les sortants', async 
   assert.equal(missions[0].blocked, true)
 })
 
-test('une dépendance en revue ou hors map ne retient pas la mission', async () => {
-  // Given deux liens entrants : l'un vers la revue, l'autre vers un statut
+test('une dépendance en review ou hors map ne retient pas la mission', async () => {
+  // Given deux liens entrants : l'un vers la review, l'autre vers un statut
   // que la map ne connaît pas.
   const fetchImpl = reading(async () => response({
     issues: [issue('EX-1', {

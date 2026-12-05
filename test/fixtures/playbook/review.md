@@ -1,4 +1,4 @@
-# Revue
+# Review
 
 Entrée : in-review → Sortie : ready-for-prod
 
@@ -26,9 +26,9 @@ Document : workflows/review.md
 ### Constats et décisions
 | Constat | Décision | Qui pose l'état |
 | --- | --- | --- |
-| Validation citée sur chaque PR, critères et scénarios complets, journal et checklist à jour | La revue est faite : ticket prêt à partir | La session, `ready-for-prod` |
-| Les collègues ont remonté des changements sur la PR | Retour en exécution : la session de remontées corrige sur la branche | Le demandeur, `in-progress` |
-| La PR sort du périmètre du cadrage, ou un critère n'a pas de scénario | Retour au cadrage, branche et PR ouvertes | Le demandeur, `to-refine` |
+| Validation citée sur chaque PR, critères et scénarios complets, journal et checklist à jour | La review est faite : ticket prêt à partir | La session, `ready-for-prod` |
+| Les collègues ont remonté des changements sur la PR | Retour en execution : la session de remontées corrige sur la branche | Le requester, `in-progress` |
+| La PR sort du périmètre du framing, ou un critère n'a pas de scénario | Retour au framing, branche et PR ouvertes | Le requester, `to-refine` |
 
 ## La fiche du dépôt
 - Dépôt : `example`.

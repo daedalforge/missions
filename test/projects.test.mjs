@@ -392,7 +392,7 @@ test('le lecteur de tracker porte le dépôt du projet', async () => {
   assert.equal(reader.map.states.ready, 'ready')
 })
 
-test("le gabarit d'exemple reste valide", async () => {
+test("le template d'exemple reste valide", async () => {
   const example = new URL('../missions/projects.example.yml', import.meta.url)
   const { trackers, projects } = await loadProjects(example)
   assert.equal(trackers.length, 1)
@@ -403,7 +403,7 @@ test("le gabarit d'exemple reste valide", async () => {
   assert.equal('tracker' in projects[0], false)
 })
 
-test('un fichier projects.yml absent explique où copier le gabarit', async () => {
+test('un fichier projects.yml absent explique où copier le template', async () => {
   const missing = new URL('./fixtures/projects-absent.yml', import.meta.url)
   await assert.rejects(() => loadProjects(missing), /copy missions\/projects\.example\.yml there/)
 })
@@ -442,7 +442,7 @@ test('le champ d’état n’est plus un rôle de déclaration', async () => {
   await assert.rejects(() => loadProjects(file), /unknown role "state"/)
 })
 
-test('les statuts natifs complètent la map et ne doublonnent pas une valeur', async () => {
+test('les statuses natifs complètent la map et ne doublonnent pas une valeur', async () => {
   const twice = await writeWorkspace([
     '  - id: cfg',
     '    reference: CFG',
@@ -471,7 +471,7 @@ test('les statuts natifs complètent la map et ne doublonnent pas une valeur', a
   await assert.rejects(() => loadProjects(reused), /maps "Ready for prod" to both/)
 })
 
-test('les statuts natifs restent une affaire de GitHub', async () => {
+test('les statuses natifs restent une affaire de GitHub', async () => {
   const jira = await writeWorkspace([
     '  - id: alp',
     '    reference: ALP',
