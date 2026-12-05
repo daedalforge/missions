@@ -1,27 +1,27 @@
 # Closure
 
-Entrée : ready-for-prod → Sortie : done
+Entry: ready-for-prod → Exit: done
 
-Document : workflows/closure.md
+Document: workflows/closure.md
 
-## Avant d'agir
-- Vérifier le ticket et la branche.
+## Before acting
+- Check the ticket and the branch.
 
-## Les gestes, dans l'ordre
+## The steps, in order
 - Premier geste.
 - Second geste.
 
-## Pièges observés
-- Piège connu.
+## Observed traps
+- Known trap.
 
-## Preuve de sortie
-- Preuve attendue.
+## Exit proof
+- Expected proof.
 
-## Les règles
-- Règle de l’étape.
+## The rules
+- Step rule.
 
-## La fiche du dépôt
-| Dépôt | Ce que la closure constate |
+## The repository sheet
+| Repository | What the closure records |
 | --- | --- |
-| `missions` | PR mergée par le requester, ticket fermé par `Closes #N`, branche distante supprimée |
-| `manager` | PR mergée, ticket Jira passé en `Released` par le requester, branche supprimée |
+| `missions` | PR merged by the requester, ticket closed by `Closes #N`, remote branch deleted |
+| `manager` | PR merged, Jira ticket moved to `Released` by the requester, branch deleted |

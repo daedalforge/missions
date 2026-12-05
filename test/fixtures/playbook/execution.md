@@ -1,130 +1,130 @@
 # Execution
 
-Entrée : ready → Sortie : in-review
+Entry: ready → Exit: in-review
 
-Document : workflows/execution.md
+Document: workflows/execution.md
 
-## Avant d'agir
-- Vérifier le ticket et la branche.
+## Before acting
+- Check the ticket and the branch.
 
-## Les gestes, dans l'ordre
-1. Premier geste.
-2. Second geste, qui cite [le document](../workflows/execution.md).
+## The steps, in order
+1. First step.
+2. Second step, which cites [the document](../workflows/execution.md).
 
 
-- Geste de remplissage 1.
-- Geste de remplissage 2.
-- Geste de remplissage 3.
-- Geste de remplissage 4.
-- Geste de remplissage 5.
-- Geste de remplissage 6.
-- Geste de remplissage 7.
-- Geste de remplissage 8.
-- Geste de remplissage 9.
-- Geste de remplissage 10.
-- Geste de remplissage 11.
-- Geste de remplissage 12.
-- Geste de remplissage 13.
-- Geste de remplissage 14.
-- Geste de remplissage 15.
-- Geste de remplissage 16.
-- Geste de remplissage 17.
-- Geste de remplissage 18.
-- Geste de remplissage 19.
-- Geste de remplissage 20.
-- Geste de remplissage 21.
-- Geste de remplissage 22.
-- Geste de remplissage 23.
-- Geste de remplissage 24.
-- Geste de remplissage 25.
-- Geste de remplissage 26.
-- Geste de remplissage 27.
-- Geste de remplissage 28.
-- Geste de remplissage 29.
-- Geste de remplissage 30.
-- Geste de remplissage 31.
-- Geste de remplissage 32.
-- Geste de remplissage 33.
-- Geste de remplissage 34.
-- Geste de remplissage 35.
-- Geste de remplissage 36.
-- Geste de remplissage 37.
-- Geste de remplissage 38.
-- Geste de remplissage 39.
-- Geste de remplissage 40.
-- Geste de remplissage 41.
-- Geste de remplissage 42.
-- Geste de remplissage 43.
-- Geste de remplissage 44.
-- Geste de remplissage 45.
-- Geste de remplissage 46.
-- Geste de remplissage 47.
-- Geste de remplissage 48.
-- Geste de remplissage 49.
-- Geste de remplissage 50.
-- Geste de remplissage 51.
-- Geste de remplissage 52.
-- Geste de remplissage 53.
-- Geste de remplissage 54.
-- Geste de remplissage 55.
-- Geste de remplissage 56.
-- Geste de remplissage 57.
-- Geste de remplissage 58.
-- Geste de remplissage 59.
-- Geste de remplissage 60.
-- Geste de remplissage 61.
-- Geste de remplissage 62.
-- Geste de remplissage 63.
-- Geste de remplissage 64.
-- Geste de remplissage 65.
-- Geste de remplissage 66.
-- Geste de remplissage 67.
-- Geste de remplissage 68.
-- Geste de remplissage 69.
-- Geste de remplissage 70.
-- Geste de remplissage 71.
-- Geste de remplissage 72.
-- Geste de remplissage 73.
-- Geste de remplissage 74.
-- Geste de remplissage 75.
-- Geste de remplissage 76.
-- Geste de remplissage 77.
-- Geste de remplissage 78.
-- Geste de remplissage 79.
-- Geste de remplissage 80.
-- Geste de remplissage 81.
-- Geste de remplissage 82.
-- Geste de remplissage 83.
-- Geste de remplissage 84.
-- Geste de remplissage 85.
-- Geste de remplissage 86.
-- Geste de remplissage 87.
-- Geste de remplissage 88.
-- Geste de remplissage 89.
-- Geste de remplissage 90.
+- Filler step 1.
+- Filler step 2.
+- Filler step 3.
+- Filler step 4.
+- Filler step 5.
+- Filler step 6.
+- Filler step 7.
+- Filler step 8.
+- Filler step 9.
+- Filler step 10.
+- Filler step 11.
+- Filler step 12.
+- Filler step 13.
+- Filler step 14.
+- Filler step 15.
+- Filler step 16.
+- Filler step 17.
+- Filler step 18.
+- Filler step 19.
+- Filler step 20.
+- Filler step 21.
+- Filler step 22.
+- Filler step 23.
+- Filler step 24.
+- Filler step 25.
+- Filler step 26.
+- Filler step 27.
+- Filler step 28.
+- Filler step 29.
+- Filler step 30.
+- Filler step 31.
+- Filler step 32.
+- Filler step 33.
+- Filler step 34.
+- Filler step 35.
+- Filler step 36.
+- Filler step 37.
+- Filler step 38.
+- Filler step 39.
+- Filler step 40.
+- Filler step 41.
+- Filler step 42.
+- Filler step 43.
+- Filler step 44.
+- Filler step 45.
+- Filler step 46.
+- Filler step 47.
+- Filler step 48.
+- Filler step 49.
+- Filler step 50.
+- Filler step 51.
+- Filler step 52.
+- Filler step 53.
+- Filler step 54.
+- Filler step 55.
+- Filler step 56.
+- Filler step 57.
+- Filler step 58.
+- Filler step 59.
+- Filler step 60.
+- Filler step 61.
+- Filler step 62.
+- Filler step 63.
+- Filler step 64.
+- Filler step 65.
+- Filler step 66.
+- Filler step 67.
+- Filler step 68.
+- Filler step 69.
+- Filler step 70.
+- Filler step 71.
+- Filler step 72.
+- Filler step 73.
+- Filler step 74.
+- Filler step 75.
+- Filler step 76.
+- Filler step 77.
+- Filler step 78.
+- Filler step 79.
+- Filler step 80.
+- Filler step 81.
+- Filler step 82.
+- Filler step 83.
+- Filler step 84.
+- Filler step 85.
+- Filler step 86.
+- Filler step 87.
+- Filler step 88.
+- Filler step 89.
+- Filler step 90.
 
-## Pièges observés
-- Piège connu, **en gras** et en *italique*.
+## Observed traps
+- Known trap, **in bold** and in *italic*.
 
-## Preuve de sortie
-- Preuve attendue, citée par [`workflows/execution.md`](../workflows/execution.md).
+## Exit proof
+- Expected proof, cited by [`workflows/execution.md`](../workflows/execution.md).
 
-## Les règles
-- Règle de l’étape.
+## The rules
+- Step rule.
 
 ### Conventions `manager` (React / TypeScript)
 
-- **Un composant ne retourne jamais `undefined`** : la condition qui l'écarte
-  se calcule chez le parent. *Raison : un trou passe inaperçu.*
+- **A component never returns `undefined`**: the condition that leaves it out
+  is computed at the parent. *Reason: a hole goes unnoticed.*
 
-## La fiche du dépôt
-| Dépôt | Commandes | Gates et pièges |
+## The repository sheet
+| Repository | Commands | Gates and traps |
 | --- | --- | --- |
-| `missions` | `npm test`, `node tools/build.mjs`, `node tools/check-workflows.mjs`, `node tools/check-playbook.mjs` | `lib/client.js` généré (diff vide après build) ; prompt épinglé au caractère près ; `node tools/check-playbook.mjs` quand le playbook change |
-| `manager` | `yarn install`, `yarn typescript` (`tsc --noEmit`), `yarn lint` | `yarn test` (Cypress component) reste à la CI ; `.env` préparé depuis `.env.local.dist` ; `yarn.lock` ne bouge qu'avec une dépendance ; textes par le paquet `@tolgee/react`, jamais le CLI |
-| `connect` | `composer install`, `APP_ENV=testing composer test:parallel` | les tests bornés de la fiche, avec `APP_ENV=testing` ; les tests existants ne portent pas de Given / When / Then, le code neuf suit la règle |
-| `clienthub` | `fvm flutter pub get`, `fvm flutter analyze --fatal-warnings`, `fvm flutter test` | `playbook/clienthub.md` : gates, pièges datés, écarts ; tests bornés ; SDK généré ; tokens du design system ; paquet `tolgee` |
-| `backend` | `composer install`, `composer test:unit`, `composer test:functional`, `composer phpstan:analyse`, `composer phpcs:analyse`, `composer phpmd:analyse` | tests ciblés et analyseurs ; la suite complète reste à la CI |
-| `core-service` | `symfony composer install`, `symfony composer test:db:setup`, `symfony php bin/phpunit`, `symfony composer test:db:drop` | base de test dédiée ; tests bornés de la fiche |
-| `marketplace-service` | `composer install`, `composer test:db:setup`, `php bin/phpunit <chemin>` (env `test`), `composer test:db:drop` | `test:all` et `test:coverage` restent à la CI ; base `_test` ; les snapshots `tests/Schema/*.json` ne se régénèrent ni ne se committent ; une migration Casbin pose et retire chaque règle isolément |
-| `ticketing-service` | `symfony composer install`, `symfony composer test:db:setup`, `symfony php bin/phpunit`, `symfony composer test:db:drop` | base de test dédiée ; tests bornés de la fiche |
+| `missions` | `npm test`, `node tools/build.mjs`, `node tools/check-workflows.mjs`, `node tools/check-playbook.mjs` | `lib/client.js` generated (empty diff after build); prompt pinned character by character; `node tools/check-playbook.mjs` when the playbook changes |
+| `manager` | `yarn install`, `yarn typescript` (`tsc --noEmit`), `yarn lint` | `yarn test` (Cypress component) stays in CI; `.env` prepared from `.env.local.dist`; `yarn.lock` only moves with a dependency; texts through the `@tolgee/react` package, never the CLI |
+| `connect` | `composer install`, `APP_ENV=testing composer test:parallel` | the bounded tests of the sheet, with `APP_ENV=testing`; existing tests carry no Given / When / Then, new code follows the rule |
+| `clienthub` | `fvm flutter pub get`, `fvm flutter analyze --fatal-warnings`, `fvm flutter test` | `playbook/clienthub.md`: gates, dated traps, gaps; bounded tests; generated SDK; design system tokens; `tolgee` package |
+| `backend` | `composer install`, `composer test:unit`, `composer test:functional`, `composer phpstan:analyse`, `composer phpcs:analyse`, `composer phpmd:analyse` | targeted tests and analysers; the full suite stays in CI |
+| `core-service` | `symfony composer install`, `symfony composer test:db:setup`, `symfony php bin/phpunit`, `symfony composer test:db:drop` | dedicated test database; bounded tests of the sheet |
+| `marketplace-service` | `composer install`, `composer test:db:setup`, `php bin/phpunit <path>` (env `test`), `composer test:db:drop` | `test:all` and `test:coverage` stay in CI; `_test` database; the `tests/Schema/*.json` snapshots are neither regenerated nor committed; a Casbin migration sets and removes each rule in isolation |
+| `ticketing-service` | `symfony composer install`, `symfony composer test:db:setup`, `symfony php bin/phpunit`, `symfony composer test:db:drop` | dedicated test database; bounded tests of the sheet |

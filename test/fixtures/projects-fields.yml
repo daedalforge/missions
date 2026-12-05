@@ -1,4 +1,4 @@
-# Fixture : une board GitHub au statut natif, une board restée aux labels.
+# Fixture: one GitHub board with a native status, one board still on labels.
 canonical:
   states: [to-refine, ready, in-progress, in-review, ready-for-prod, done]
   types: [bug, story]

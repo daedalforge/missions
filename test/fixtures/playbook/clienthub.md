@@ -1,25 +1,25 @@
 # clienthub
 
-Page de dépôt : les gates, les règles et les pièges de clienthub.
+Repository page: the gates, the rules and the traps of clienthub.
 
-## Avant d'agir
-- Lire la fiche du dépôt et le playbook source daté.
+## Before acting
+- Read the repository sheet and the dated source playbook.
 
-## Les gestes, dans l'ordre
+## The steps, in order
 1. `fvm use`
 2. `fvm flutter pub get`
 3. `fvm flutter analyze --fatal-warnings`
 4. `fvm flutter test`
 
-## Pièges observés
-- Un build sans `--flavor standard|flexo` échoue (2026-11-23).
+## Observed traps
+- A build without `--flavor standard|flexo` fails (2026-11-23).
 
-## Preuve de sortie
-- La CI `lint-n-test` est verte.
+## Exit proof
+- The `lint-n-test` CI is green.
 
-## Les règles
-- C03 : pas de `if` imbriqué.
-- T01 : voir échouer le test sans le correctif.
+## The rules
+- C03: no nested `if`.
+- T01: watch the test fail without the fix.
 
-## La fiche du dépôt
-- Dépôt : `clienthub`.
+## The repository sheet
+- Repository: `clienthub`.

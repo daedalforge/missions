@@ -1,21 +1,21 @@
 # Playbook (fixture)
 
-| Page | Rôle |
+| Page | Role |
 | --- | --- |
 | `playbook/framing.md` | framing |
 | `playbook/execution.md` | execution |
 | `playbook/review.md` | review |
 | `playbook/closure.md` | closure |
 | `playbook/workspace.md` | workspace |
-| `playbook/clienthub.md` | dépôt clienthub |
+| `playbook/clienthub.md` | clienthub repository |
 
-## Contrat de lecture
+## Reading contract
 
-| Étape | Page |
+| Step | Page |
 | --- | --- |
 | framing | `playbook/framing.md` |
 | execution | `playbook/execution.md` |
 | review | `playbook/review.md` |
 | closure | `playbook/closure.md` |
 
-La page `playbook/workspace.md` porte les gestes hors parcours.
+The `playbook/workspace.md` page carries the gestures outside the path.

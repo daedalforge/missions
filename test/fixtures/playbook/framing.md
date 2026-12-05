@@ -1,28 +1,28 @@
 # Framing
 
-Entrée : to-refine → Sortie : ready
+Entry: to-refine → Exit: ready
 
-Document : workflows/framing.md
+Document: workflows/framing.md
 
-## Avant d'agir
-- Vérifier le ticket et la branche.
+## Before acting
+- Check the ticket and the branch.
 
-## Les gestes, dans l'ordre
+## The steps, in order
 - Premier geste.
 - Second geste.
 
-## Pièges observés
-- Piège connu.
+## Observed traps
+- Known trap.
 
-## Preuve de sortie
-- Preuve attendue.
+## Exit proof
+- Expected proof.
 
-## Les règles
-- Règle de l’étape.
+## The rules
+- Step rule.
 
-## La fiche du dépôt
-| Dépôt | Ce que le framing en lit |
+## The repository sheet
+| Repository | What the framing reads from it |
 | --- | --- |
-| `missions` | `AGENTS.md`, `playbook/`, `workflows/`, `test/`, le template de mission |
-| `manager` | `README.md`, `package.json`, `tsconfig`, `cypress/`, le design system |
+| `missions` | `AGENTS.md`, `playbook/`, `workflows/`, `test/`, the mission template |
+| `manager` | `README.md`, `package.json`, `tsconfig`, `cypress/`, the design system |
 | `connect` | `README.md`, `composer.json`, `tests/`, `assets/` |

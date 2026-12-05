@@ -1,80 +1,81 @@
 # Framing
 
-Transformer un ticket vague en mission exécutable. C'est l'étape qui coûte le
-moins cher et qui évite le plus de travail perdu.
+Turning a vague ticket into an executable mission. It is the step that costs the
+least and avoids the most wasted work.
 
-## Ce qu'on fait
+## What we do
 
-1. **Lire le ticket** et son contexte : requester, projet, échéance s'il y en a.
-   Le type (`bug` ou `story`) est posé avec le ticket ; s'il est faux, on le
-   corrige ici, pas en cours d'execution.
-2. **Regarder le terrain** : le code concerné, les données, les tickets voisins.
-   Le framing se fait avec le dépôt ouvert, pas de mémoire.
-3. **Écrire la fiche** dans le tracker à partir de
-   [`../missions/mission-template.md`](../missions/mission-template.md) : contexte,
-   objectif, périmètre (dedans / dehors), critères d'acceptation, contraintes.
-   La fiche nomme 2 à 4 scénarios principaux en Given/When/Then, et chaque
-   critère d'acceptation désigne le scénario qui le prouve : un critère sans
-   scénario bloque le framing.
-4. **Split** si le travail dépasse une mission : plusieurs tickets, chacun avec
-   son objectif propre. Un ticket trop gros revient en framing.
-5. **Proposer un plan** : les steps d'execution, dans l'ordre, avec ce qui est
-   vérifiable à chacune.
-6. **Estimer les points** une fois le plan posé, avant de déclarer la branche :
-   la route de l'hôte (`POST missions/api/points`) pose la taille sur le ticket
-   avec la valeur native du projet, et retire les autres tailles de la famille.
-   L'échelle est `1, 2, 3, 5, 8, 13` ; une autre valeur, une clé inconnue ou un
-   projet sans forme native sont refusés avant le tracker, avec leur message.
-   Relire le ticket : une seule taille, celle que le volet montrera. L'échelle et
-   la forme native sont dans
-   [`../missions/README.md`](../missions/README.md#correspondance-avec-le-tracker),
-   la commande et la lecture d'un refus dans le playbook du framing.
-7. **Déclarer la branche et sa base** — directement dans le volet de détail du
-   panneau (champs « Branch » et « Base », bouton « Save »), ou à la main dans
-   `missions/<dossier>/mission.yml` (format dans
-   [`../missions/README.md`](../missions/README.md#branche-et-base)) : c'est ce
-   qui autorise la session d'execution. Le panneau crée le dossier de la
-   mission s'il manque ; le fichier reste local (ignoré par git), il n'est
-   jamais commité.
-8. **Ouvrir le journal de mission** dans `missions/<dossier>/journal.md` : la
-   demande verbatim, les lectures, l'état relevé, les hypothèses et les points
-   ouverts (forme dans
-   [`../missions/README.md`](../missions/README.md#journal-de-mission)).
-9. **Ouvrir la checklist de mission** dans `missions/<dossier>/checklist.md` :
-   un geste vérifiable par point du plan, avec la preuve attendue (forme dans
-   [`../missions/README.md`](../missions/README.md#checklist-de-mission)).
+1. **Read the ticket** and its context: requester, project, deadline if any. The
+   type (`bug` or `story`) is set with the ticket; if it is wrong, it is fixed
+   here, not during execution.
+2. **Survey the ground**: the code concerned, the data, the neighbouring
+   tickets. Framing is done with the repository open, not from memory.
+3. **Write the brief** in the tracker from
+   [`../missions/mission-template.md`](../missions/mission-template.md): context,
+   objective, scope (inside / outside), acceptance criteria, constraints. The
+   brief names 2 to 4 main scenarios in Given/When/Then, and each acceptance
+   criterion names the scenario that proves it: a criterion without a scenario
+   blocks framing.
+4. **Split** if the work exceeds one mission: several tickets, each with its own
+   objective. An oversized ticket comes back to framing.
+5. **Propose a plan**: the execution steps, in order, with what is verifiable at
+   each one.
+6. **Estimate the points** once the plan is set, before declaring the branch:
+   the host route (`POST missions/api/points`) sets the size on the ticket with
+   the project's native value, and removes the other sizes of the family. The
+   scale is `1, 2, 3, 5, 8, 13`; any other value, an unknown key or a project
+   without a native shape is refused before the tracker, with its message.
+   Re-read the ticket: a single size, the one the pane will show. The scale and
+   the native shape are in
+   [`../missions/README.md`](../missions/README.md#mapping-to-the-tracker),
+   the command and how to read a refusal in the framing playbook.
+7. **Declare the branch and its base** — directly in the panel's detail pane
+   ("Branch" and "Base" fields, "Save" button), or by hand in
+   `missions/<folder>/mission.yml` (format in
+   [`../missions/README.md`](../missions/README.md#branch-and-base)): this is
+   what authorises the execution session. The panel creates the mission folder
+   if it is missing; the file stays local (ignored by git), it is never
+   committed.
+8. **Open the mission journal** in `missions/<folder>/journal.md`: the request
+   verbatim, the readings, the observed state, the assumptions and the open
+   points (format in
+   [`../missions/README.md`](../missions/README.md#mission-journal)).
+9. **Open the mission checklist** in `missions/<folder>/checklist.md`: one
+   verifiable step per point of the plan, with the expected proof (format in
+   [`../missions/README.md`](../missions/README.md#mission-checklist)).
 
-## Condition de sortie — la mission est « prête »
+## Exit condition — the mission is "ready"
 
-- [ ] L'objectif tient en une phrase à l'infinitif.
-- [ ] Le périmètre dit explicitement ce qui est **dehors**.
-- [ ] Chaque critère d'acceptation est vérifiable par une commande, un test ou une
-      observation précise, et désigne le scénario qui le prouve ; la fiche nomme
-      2 à 4 scénarios principaux.
-- [ ] Aucun critère ne dépend d'une décision non tranchée.
-- [ ] Le plan d'execution est écrit et tient en quelques steps.
-- [ ] La branche et sa base sont déclarées dans `missions/<dossier>/mission.yml`.
-- [ ] Le journal est ouvert dans le dossier (demande, lectures, hypothèses, plan).
-- [ ] La checklist est ouverte : un geste vérifiable par point, avec sa preuve attendue.
-- [ ] L'estimation est posée sur le ticket : une seule taille de `1, 2, 3, 5, 8, 13`,
-      relue sur la fiche.
-- [ ] Le requester a validé — explicitement, dans le ticket.
+- [ ] The objective fits in one sentence in the infinitive.
+- [ ] The scope explicitly says what is **outside**.
+- [ ] Each acceptance criterion is verifiable by a command, a test or a precise
+      observation, and names the scenario that proves it; the brief names 2 to 4
+      main scenarios.
+- [ ] No criterion depends on an undecided decision.
+- [ ] The execution plan is written and fits in a few steps.
+- [ ] The branch and its base are declared in `missions/<folder>/mission.yml`.
+- [ ] The journal is open in the folder (request, readings, assumptions, plan).
+- [ ] The checklist is open: one verifiable step per point, with its expected
+      proof.
+- [ ] The estimate is set on the ticket: a single size from `1, 2, 3, 5, 8, 13`,
+      re-read on the brief.
+- [ ] The requester has validated — explicitly, in the ticket.
 
-## Signaux d'arrêt
+## Stop signals
 
-- Le ticket décrit une solution (« ajouter un bouton ») sans dire le problème :
-  revenir au contexte avant d'écrire des critères.
-- Deux objectifs indépendants dans le même ticket : split.
-- Un critère invérifiable (« l'interface doit être agréable ») : le transformer en
-  observation concrète ou le retirer.
-- Une dépendance externe non disponible : la nommer comme risque, ne pas la
-  supposer résolue.
+- The ticket describes a solution ("add a button") without stating the problem:
+  go back to the context before writing criteria.
+- Two independent objectives in the same ticket: split.
+- An unverifiable criterion ("the interface must be pleasant"): turn it into a
+  concrete observation or remove it.
+- An unavailable external dependency: name it as a risk, do not assume it is
+  resolved.
 
-## Sur le tracker
+## On the tracker
 
-| Geste | Jira | GitHub |
+| Step | Jira | GitHub |
 |---|---|---|
-| Créer la fiche | nouvelle issue, description = template | nouvelle issue, corps = template |
-| Poser les points | champ `story_points_field` du projet | champ `Story point` |
-| Passer à prête | statut To Do + label `prête` | statut natif `Todo` |
-| Valider | commentaire de validation du requester | commentaire de validation, ou pouce levé explicite |
+| Create the brief | new issue, description = template | new issue, body = template |
+| Set the points | project's `story_points_field` field | `Story point` field |
+| Move to ready | To Do status + `ready` label | native status `Todo` |
+| Validate | requester's validation comment | validation comment, or an explicit thumbs-up |

@@ -5,115 +5,115 @@ entry: to-refine
 exit:
   - ready
 nodes:
-  - id: lire-ticket
-    label: Lire le ticket et son contexte
-    section: Ce qu'on fait
+  - id: read-ticket
+    label: Read the ticket and its context
+    section: What we do
     writer: session
-    condition: le ticket est ouvert et lisible
-    artifact: les faits du ticket
-  - id: regarder-terrain
-    label: Regarder le terrain
-    section: Ce qu'on fait
+    condition: the ticket is open and readable
+    artifact: the facts of the ticket
+  - id: survey-context
+    label: Survey the ground
+    section: What we do
     writer: session
-    artifact: l'état du code, des données et des tickets voisins
-  - id: traiter-signaux
-    label: Traiter les signaux d'arrêt
-    section: Signaux d'arrêt
+    artifact: the state of the code, the data and the neighbouring tickets
+  - id: handle-stop-signals
+    label: Handle the stop signals
+    section: Stop signals
     writer: session
-    condition: un signal d'arrêt apparaît
-    gate: objectif unique, périmètre tenable, critère vérifiable, dépendance disponible
-  - id: ecrire-fiche
-    label: Écrire la fiche
-    section: Ce qu'on fait
+    condition: a stop signal appears
+    gate: single objective, tenable scope, verifiable criterion, available dependency
+  - id: write-brief
+    label: Write the brief
+    section: What we do
     writer: session
-    artifact: la fiche du ticket, avec 2 à 4 scénarios et le scénario de chaque critère
-    gate: la fiche nomme 2 à 4 scénarios, et chaque critère cite le sien
+    artifact: the ticket brief, with 2 to 4 scenarios and the scenario of each criterion
+    gate: the brief names 2 to 4 scenarios, and each criterion cites its own
   - id: split
-    label: Split si le travail dépasse une mission
-    section: Ce qu'on fait
+    label: Split if the work exceeds one mission
+    section: What we do
     writer: session
-    condition: le travail dépasse une mission
-    gate: un ticket par mission, chacun avec son objectif et sa sortie
-  - id: proposer-plan
-    label: Proposer un plan
-    section: Ce qu'on fait
+    condition: the work exceeds one mission
+    gate: one ticket per mission, each with its objective and its exit
+  - id: propose-plan
+    label: Propose a plan
+    section: What we do
     writer: session
-    artifact: le plan d'execution, dans l'ordre
-  - id: estimer-points
-    label: Estimer les points
-    section: Ce qu'on fait
+    artifact: the execution plan, in order
+  - id: estimate-points
+    label: Estimate the points
+    section: What we do
     writer: session
-    condition: le plan est posé
-    artifact: la taille native sur le ticket, une seule
-  - id: declarer-branche
-    label: Déclarer la branche et sa base
-    section: Ce qu'on fait
+    condition: the plan is set
+    artifact: the native size on the ticket, a single one
+  - id: declare-branch
+    label: Declare the branch and its base
+    section: What we do
     writer: requester
-    artifact: missions/<dossier>/mission.yml
-  - id: ouvrir-journal
-    label: Ouvrir le journal de mission
-    section: Ce qu'on fait
+    artifact: missions/<folder>/mission.yml
+  - id: open-journal
+    label: Open the mission journal
+    section: What we do
     writer: session
-    artifact: missions/<dossier>/journal.md
-  - id: ouvrir-checklist
-    label: Ouvrir la checklist de mission
-    section: Ce qu'on fait
+    artifact: missions/<folder>/journal.md
+  - id: open-checklist
+    label: Open the mission checklist
+    section: What we do
     writer: session
-    artifact: missions/<dossier>/checklist.md
-  - id: verifier-sortie
-    label: Vérifier la condition de sortie
-    section: Condition de sortie — la mission est « prête »
+    artifact: missions/<folder>/checklist.md
+  - id: check-exit
+    label: Check the exit condition
+    section: 'Exit condition — the mission is "ready"'
     writer: session
-    gate: les dix cases sont cochées
-  - id: valider-framing
-    label: Faire valider le framing
-    section: Sur le tracker
+    gate: the ten boxes are ticked
+  - id: validate-framing
+    label: Have the framing validated
+    section: On the tracker
     writer: requester
-    gate: le requester a répondu explicitement
-  - id: passer-ready
-    label: Passer le ticket à prête
-    section: Sur le tracker
+    gate: the requester answered explicitly
+  - id: move-to-ready
+    label: Move the ticket to ready
+    section: On the tracker
     writer: session
-    artifact: le statut natif Todo sur le ticket
+    artifact: the native Todo status on the ticket
 edges:
   - from: to-refine
-    to: lire-ticket
-  - from: lire-ticket
-    to: regarder-terrain
-  - from: regarder-terrain
-    to: traiter-signaux
-    when: un signal d'arrêt apparaît
-  - from: traiter-signaux
-    to: ecrire-fiche
-    when: le cadre tient, ou le ticket est reformulé
-  - from: regarder-terrain
-    to: ecrire-fiche
-  - from: ecrire-fiche
+    to: read-ticket
+  - from: read-ticket
+    to: survey-context
+  - from: survey-context
+    to: handle-stop-signals
+    when: a stop signal appears
+  - from: handle-stop-signals
+    to: write-brief
+    when: the frame holds, or the ticket is reworded
+  - from: survey-context
+    to: write-brief
+  - from: write-brief
     to: split
-    when: le travail dépasse une mission
+    when: the work exceeds one mission
   - from: split
-    to: ecrire-fiche
-    when: chaque nouveau ticket repart au framing
-  - from: ecrire-fiche
-    to: proposer-plan
-  - from: proposer-plan
-    to: estimer-points
-  - from: estimer-points
-    to: declarer-branche
-  - from: declarer-branche
-    to: ouvrir-journal
-  - from: ouvrir-journal
-    to: ouvrir-checklist
-  - from: ouvrir-checklist
-    to: verifier-sortie
-  - from: verifier-sortie
-    to: ecrire-fiche
-    when: une case n'est pas cochée
-  - from: verifier-sortie
-    to: valider-framing
-    when: les dix cases sont cochées
-  - from: valider-framing
-    to: passer-ready
-    when: le requester a validé
-  - from: passer-ready
+    to: write-brief
+    when: each new ticket starts over at framing
+  - from: write-brief
+    to: propose-plan
+  - from: propose-plan
+    to: estimate-points
+  - from: estimate-points
+    to: declare-branch
+  - from: declare-branch
+    to: open-journal
+  - from: open-journal
+    to: open-checklist
+  - from: open-checklist
+    to: check-exit
+  - from: check-exit
+    to: write-brief
+    when: a box is not ticked
+  - from: check-exit
+    to: validate-framing
+    when: the ten boxes are ticked
+  - from: validate-framing
+    to: move-to-ready
+    when: the requester validated
+  - from: move-to-ready
     to: ready

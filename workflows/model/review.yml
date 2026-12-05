@@ -7,129 +7,129 @@ exit:
   - in-progress
   - to-refine
 nodes:
-  - id: constater-validation
-    label: Constater la validation des collègues sur chaque PR
-    section: Ce qu'on constate
+  - id: record-validation
+    label: Record the colleagues' validation on each PR
+    section: What we record
     writer: session
-    artifact: la validation de chaque PR citée, verdict et date
-    gate: le verdict des collègues est prouvé sur chaque PR, et une mission découpée nomme celle qui manque
+    artifact: the validation of each cited PR, verdict and date
+    gate: the colleagues' verdict is proven on each PR, and a split mission names the one that is missing
   - id: split
-    label: Split une PR trop grosse
-    section: Quand la PR est trop grosse
+    label: Split a PR that is too big
+    section: When the PR is too big
     writer: session
-    artifact: la liste branches écrite par la route, les PR empilées ouvertes
-    gate: le requester a confirmé le splitting
-  - id: constater-criteres
-    label: Constater que chaque critère a son scénario
-    section: Ce qu'on constate
+    artifact: the branch list written by the route, the stacked PRs opened
+    gate: the requester confirmed the split
+  - id: record-criteria
+    label: Record that each criterion has its scenario
+    section: What we record
     writer: session
-    artifact: la liste des critères, chacun avec le scénario qui le couvre
-    gate: chaque critère d'acceptation cite le scénario qui le couvre
-  - id: verifier-perimetre
-    label: Vérifier le périmètre
-    section: Ce qu'on constate
+    artifact: the list of criteria, each with the scenario that covers it
+    gate: each acceptance criterion cites the scenario that covers it
+  - id: check-scope
+    label: Check the scope
+    section: What we record
     writer: session
-    artifact: le périmètre vérifié, fichier par fichier
-    gate: la PR ne sort pas du périmètre du framing
-  - id: verifier-tests
-    label: Vérifier les tests
-    section: Ce qu'on constate
+    artifact: the scope checked, file by file
+    gate: the PR stays within the framing scope
+  - id: check-tests
+    label: Check the tests
+    section: What we record
     writer: session
-    artifact: la suite verte, chaque scénario couvert ; aucun compte de tests
-    gate: les tests passent sur la tête de branche
-  - id: verifier-journal
-    label: Vérifier le journal
-    section: Ce qu'on constate
+    artifact: the suite green, each scenario covered; no test count
+    gate: the tests pass on the branch head
+  - id: check-journal
+    label: Check the journal
+    section: What we record
     writer: session
-    artifact: le journal relu, étape par étape
-    gate: le journal porte chaque étape avec sa preuve
-  - id: verifier-checklist
-    label: Vérifier la checklist
-    section: Ce qu'on constate
+    artifact: the journal reread, step by step
+    gate: the journal carries each step with its proof
+  - id: check-checklist
+    label: Check the checklist
+    section: What we record
     writer: session
-    artifact: la checklist relue, case par case
-    gate: chaque case cochée annonce une preuve retrouvée
-  - id: ecarter-motifs
-    label: Écarter ce qui n'est pas un motif de refus
-    section: Ce qui n'est pas un motif de refus
+    artifact: the checklist reread, box by box
+    gate: each ticked box announces a proof found again
+  - id: set-aside-grounds
+    label: Set aside what is not a ground for refusal
+    section: What is not a ground for refusal
     writer: session
-    artifact: la liste des remarques écartées, avec leur motif
-    gate: aucun refus ne porte sur le style ou le goût
-  - id: decider
-    label: Trancher
-    section: Décisions possibles
+    artifact: the list of set-aside remarks, with their ground
+    gate: no refusal bears on style or taste
+  - id: decide
+    label: Decide
+    section: Possible decisions
     writer: session
-  - id: reprendre
-    label: Demander des changements
-    section: Décisions possibles
+  - id: request-changes
+    label: Request changes
+    section: Possible decisions
     writer: requester
-    artifact: le statut natif In progress
-  - id: renvoyer-framing
-    label: Renvoyer au framing
-    section: Décisions possibles
+    artifact: the native In progress status
+  - id: back-to-framing
+    label: Send back to framing
+    section: Possible decisions
     writer: requester
-    artifact: le statut natif Backlog
-  - id: enregistrer-validation
-    label: Enregistrer la décision datée dans le ticket
-    section: Sur le tracker
+    artifact: the native Backlog status
+  - id: record-decision
+    label: Record the dated decision in the ticket
+    section: On the tracker
     writer: session
-    artifact: le commentaire daté, avec les preuves
-    gate: le commentaire est daté et cite le scénario et la preuve de chaque critère
-  - id: verifier-sortie
-    label: Vérifier la condition de sortie
-    section: Condition de sortie
+    artifact: the dated comment, with the proofs
+    gate: the comment is dated and cites the scenario and the proof of each criterion
+  - id: check-exit
+    label: Check the exit condition
+    section: Exit condition
     writer: session
-    artifact: la condition de sortie cochée, case par case
-    gate: les cinq cases de sortie sont cochées
-  - id: passer-prete-a-partir
-    label: Passer le ticket à prête à partir
-    section: Sur le tracker
+    artifact: the exit condition ticked, box by box
+    gate: the five exit boxes are ticked
+  - id: move-to-ready-for-prod
+    label: Move the ticket to ready for prod
+    section: On the tracker
     writer: session
-    artifact: le label ready-for-prod
-    gate: le ticket porte le label ready-for-prod, le statut natif reste In review, et chaque PR de la mission est validée
+    artifact: the ready-for-prod label
+    gate: the ticket carries the ready-for-prod label, the native status stays In review, and each PR of the mission is validated
 edges:
   - from: in-review
-    to: constater-validation
+    to: record-validation
   - from: in-review
     to: split
-    when: la PR est trop grosse
+    when: the PR is too big
   - from: split
-    to: constater-validation
-    when: la pile est ouverte
-  - from: constater-validation
-    to: constater-criteres
-  - from: constater-criteres
-    to: verifier-perimetre
-  - from: verifier-perimetre
-    to: renvoyer-framing
-    when: la PR sort du périmètre
-  - from: verifier-perimetre
-    to: verifier-tests
-  - from: verifier-tests
-    to: verifier-journal
-  - from: verifier-journal
-    to: verifier-checklist
-  - from: verifier-checklist
-    to: ecarter-motifs
-  - from: ecarter-motifs
-    to: decider
-  - from: decider
-    to: enregistrer-validation
-    when: tout est conforme
-  - from: decider
-    to: reprendre
-    when: une preuve manque
-  - from: decider
-    to: renvoyer-framing
-    when: un critère n'a pas de scénario
-  - from: enregistrer-validation
-    to: verifier-sortie
-  - from: verifier-sortie
-    to: passer-prete-a-partir
-    when: les cinq cases sont cochées
-  - from: passer-prete-a-partir
+    to: record-validation
+    when: the stack is open
+  - from: record-validation
+    to: record-criteria
+  - from: record-criteria
+    to: check-scope
+  - from: check-scope
+    to: back-to-framing
+    when: the PR leaves the scope
+  - from: check-scope
+    to: check-tests
+  - from: check-tests
+    to: check-journal
+  - from: check-journal
+    to: check-checklist
+  - from: check-checklist
+    to: set-aside-grounds
+  - from: set-aside-grounds
+    to: decide
+  - from: decide
+    to: record-decision
+    when: everything complies
+  - from: decide
+    to: request-changes
+    when: a proof is missing
+  - from: decide
+    to: back-to-framing
+    when: a criterion has no scenario
+  - from: record-decision
+    to: check-exit
+  - from: check-exit
+    to: move-to-ready-for-prod
+    when: the five boxes are ticked
+  - from: move-to-ready-for-prod
     to: ready-for-prod
-  - from: reprendre
+  - from: request-changes
     to: in-progress
-  - from: renvoyer-framing
+  - from: back-to-framing
     to: to-refine

@@ -1,48 +1,47 @@
-# Statuses des missions
+# Mission statuses
 
-Tout ticket de mission traverse les six états canoniques du workspace, et les
-huit événements ci-dessous le font passer de l'un à l'autre. Le tracker porte
-l'état ; le modèle `workflows/model/statuses.yml` est la vue éditable de cette
-page. Sur GitHub, l'état est le **statut natif** de l'issue, que GitHub fait
-avancer lui-même (assignation, PR liée, fermeture) ; `ready-for-prod` reste un
-**label**, faute de statut natif pour cette étape.
+Every mission ticket goes through the workspace's six canonical states, and the
+eight events below move it from one to another. The tracker carries the state;
+the `workflows/model/statuses.yml` model is the editable view of this page. On
+GitHub, the state is the issue's **native status**, which GitHub advances itself
+(assignment, linked PR, closure); `ready-for-prod` remains a **label**, for lack
+of a native status for that step.
 
-## Les six états
+## The six states
 
-| État | Libellé | Tracker (projet missions) |
+| State | Label | Tracker (missions project) |
 | --- | --- | --- |
-| `to-refine` | À cadrer | statut natif `Backlog` |
-| `ready` | Prête | statut natif `Todo` |
-| `in-progress` | En cours | statut natif `In progress` |
-| `in-review` | En review | statut natif `In review` |
-| `ready-for-prod` | Prête à partir | label `ready-for-prod` |
-| `done` | Terminée | statut natif `Done` ou issue fermée |
+| `to-refine` | To refine | native status `Backlog` |
+| `ready` | Ready | native status `Todo` |
+| `in-progress` | In progress | native status `In progress` |
+| `in-review` | In review | native status `In review` |
+| `ready-for-prod` | Ready for prod | label `ready-for-prod` |
+| `done` | Done | native status `Done` or issue closed |
 
-`to-refine` est l'état initial, `done` l'état terminal. Un ticket ne porte
-qu'un seul état à la fois.
+`to-refine` is the initial state, `done` the terminal state. A ticket carries
+only one state at a time.
 
-## Les huit événements
+## The eight events
 
-| De | Vers | Événement | Écrivain | Artefact | Porte |
+| From | To | Event | Writer | Artefact | Gate |
 | --- | --- | --- | --- | --- | --- |
-| `to-refine` | `ready` | framing validé | session | statut natif `Todo` | neuf cases du framing cochées et accord du requester |
-| `ready` | `in-progress` | branche poussée | session | statut natif `In progress` | la branche est poussée vers la base |
-| `in-progress` | `in-review` | PR ouverte et complète | session | statut natif `In review` | PR assignée, typée, milestone posée, `Closes #N`, review interne à l'aveugle validée |
-| `in-progress` | `to-refine` | framing faux | requester | statut natif `Backlog` | le framing ou le périmètre change |
-| `in-review` | `ready-for-prod` | validation des collègues constatée | session | label `ready-for-prod` | cinq cases de sortie de review cochées |
-| `in-review` | `in-progress` | changements demandés | requester | statut natif `In progress` | une preuve manque |
-| `in-review` | `to-refine` | diff hors périmètre | requester | statut natif `Backlog` | le diff sort du framing, ou un critère n'a pas de scénario |
-| `ready-for-prod` | `done` | merge et ticket fermé | requester | issue fermée | PR mergée et ticket fermé |
+| `to-refine` | `ready` | framing validated | session | native status `Todo` | nine framing boxes ticked and requester agreement |
+| `ready` | `in-progress` | branch pushed | session | native status `In progress` | the branch is pushed to the base |
+| `in-progress` | `in-review` | PR opened and complete | session | native status `In review` | PR assigned, typed, milestone set, `Closes #N`, internal blind review validated |
+| `in-progress` | `to-refine` | wrong framing | requester | native status `Backlog` | the framing or the scope changes |
+| `in-review` | `ready-for-prod` | colleagues' validation recorded | session | label `ready-for-prod` | five review exit boxes ticked |
+| `in-review` | `in-progress` | changes requested | requester | native status `In progress` | a proof is missing |
+| `in-review` | `to-refine` | out-of-scope diff | requester | native status `Backlog` | the diff leaves the framing, or a criterion has no scenario |
+| `ready-for-prod` | `done` | merge and ticket closed | requester | issue closed | PR merged and ticket closed |
 
-Les trois retours (`in-progress` → `to-refine`, `in-review` → `in-progress`,
-`in-review` → `to-refine`) sont les seuls arcs qui remontent le parcours ; le
-panneau les dessine en pointillé, par la droite.
+The three returns (`in-progress` → `to-refine`, `in-review` → `in-progress`,
+`in-review` → `to-refine`) are the only arcs that go back up the path; the panel
+draws them dashed, from the right.
 
-## Ce que le panneau édite
+## What the panel edits
 
-Les libellés et les descriptions des états s'éditent dans l'onglet Workflows ;
-les identifiants, les rôles et le mapping tracker restent en lecture seule. Les
-événements s'éditent de la même façon : le couple `from`/`to` est fixe, la
-condition, l'écrivain, l'artefact et la porte sont modifiables. Le vocabulaire
-des états vient de `missions/projects.yml` : un état inconnu, un doublon ou une
-boucle sont refusés avant l'écriture.
+State labels and descriptions are edited in the Workflows tab; identifiers,
+roles and the tracker mapping remain read-only. Events are edited the same way:
+the `from`/`to` pair is fixed, the condition, the writer, the artefact and the
+gate are editable. The state vocabulary comes from `missions/projects.yml`: an
+unknown state, a duplicate or a loop are refused before writing.

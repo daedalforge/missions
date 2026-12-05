@@ -1,120 +1,119 @@
 # Closure
 
-Terminer la mission proprement, à deux mains : la session prépare la livraison et
-s'arrête ; le requester merge, ferme le ticket et supprime la branche ; la session
-constate et solde le journal et la checklist.
+Finish the mission cleanly, with two pairs of hands: the session prepares the
+delivery and stops; the requester merges, closes the ticket and deletes the
+branch; the session records and settles the journal and the checklist.
 
-## Ce qu'on fait
+## What we do
 
-1. **(session) Préparer la livraison.** Vérifier que la PR est approuvée — ou,
-   pour une mission découpée, que **chaque** PR l'est — et que chaque critère
-   d'acceptation porte sa preuve contre le scénario qui le couvre, puis laisser
-   le ticket en `ready-for-prod` — c'est l'état d'entrée de cette étape. La
-   session s'arrête ici : elle ne merge pas, elle ne ferme pas le ticket, elle
-   ne supprime pas la branche.
-2. **(requester) Merger et livrer.** Merger la PR dans la branche principale
-   selon la méthode du projet (merge, squash ou rebase — le résultat doit rester
-   lisible), fermer le ticket en y déposant les preuves : critères cochés, lien
-   du merge, ce qui a changé pour l'utilisateur. Supprimer la branche, locale et
-   distante. Si c'était la dernière mission de son milestone, fermer le
-   milestone — GitHub ne le fait pas tout seul.
-3. **(session ou panneau) Constater et solder.** Sur le mot explicite du
-   requester, relire l'état sur le tracker : PR mergée, ticket fermé, branche
-   absente. Puis clore le journal (lien du merge, preuves après merge, suites),
-   solder la checklist et noter les suites. Aucun geste sur le tracker : il est
-   déjà à jour. Si le ticket est encore en `ready-for-prod`, le geste « Close the
-   local checkout » du volet ferme le checkout local en un coup, sur preuve que
-   le merge est bien sur la base — voir ci-dessous.
+1. **(session) Prepare the delivery.** Check that the PR is approved — or, for a
+   split mission, that **each** PR is — and that each acceptance criterion
+   carries its proof against the scenario that covers it, then leave the ticket
+   in `ready-for-prod` — that is the entry state of this step. The session stops
+   here: it does not merge, it does not close the ticket, it does not delete the
+   branch.
+2. **(requester) Merge and deliver.** Merge the PR into the main branch
+   according to the project's method (merge, squash or rebase — the result must
+   remain readable), close the ticket by depositing the proofs there: ticked
+   criteria, merge link, what changed for the user. Delete the branch, local and
+   remote. If it was the last mission of its milestone, close the milestone —
+   GitHub does not do it on its own.
+3. **(session or panel) Record and settle.** On the requester's explicit word,
+   re-read the state on the tracker: PR merged, ticket closed, branch absent.
+   Then close the journal (merge link, post-merge proofs, follow-ups), settle the
+   checklist and note the follow-ups. No step on the tracker: it is already up
+   to date. If the ticket is still in `ready-for-prod`, the pane's "Close the
+   local checkout" step closes the local checkout in one go, on proof that the
+   merge is indeed on the base — see below.
 
-**Closure locale — le geste du panneau.** Une fois la PR mergée et le ticket
-encore en `ready-for-prod`, le volet de la mission propose **« Close the local
-checkout »**. Le geste vérifie d'abord, sur le
-tracker, que le travail est livré ; il ne touche ensuite qu'à la machine :
+**Local closure — the panel step.** Once the PR is merged and the ticket still
+in `ready-for-prod`, the mission pane offers **"Close the local checkout"**. The
+step first checks, on the tracker, that the work is delivered; it then touches
+only the machine:
 
-1. **La preuve.** La route hôte lit l'issue (état `ready-for-prod`, pas de
-   conflit de labels) puis les PR dont la tête est la branche de mission. Il faut
-   une PR mergée, dont la base est la base déclarée, et dont le merge commit (ou
-   la tête) est ancêtre de `origin/<base>`. Comme le projet squash-merge, la
-   branche locale n'est jamais ancêtre de la base : la preuve part de `head.sha`
-   de la PR, et `git rev-list --first-parent <head.sha>..<branche>` doit être
-   vide ou ne contenir que des merges de synchronisation dont les autres parents
-   sont sur `origin/<base>`. Un `git fetch origin <base>` précède la seconde
-   vérification ; sans preuve, rien n'est supprimé.
+1. **The proof.** The host route reads the issue (`ready-for-prod` state, no
+   label conflict) then the PRs whose head is the mission branch. There must be
+   a merged PR, whose base is the declared base, and whose merge commit (or
+   head) is an ancestor of `origin/<base>`. Since the project squash-merges, the
+   local branch is never an ancestor of the base: the proof starts from the PR's
+   `head.sha`, and `git rev-list --first-parent <head.sha>..<branch>` must be
+   empty or contain only synchronisation merges whose other parents are on
+   `origin/<base>`. A `git fetch origin <base>` precedes the second check;
+   without proof, nothing is deleted.
 
-   Une mission découpée fait cette preuve **paire par paire** : chaque PR doit
-   être mergée vers la base de sa paire, et chaque merge commit ancêtre de
-   `origin/<base de mission>` (la base de la première paire). Un refus nomme la
-   paire (`MIS-90 (fix/mis-90-p2 sur fix/mis-90-p1): …`) et ne supprime rien.
-2. **Les worktrees.** `git worktree remove` sur chaque worktree qui porte une
-   branche de la mission, jamais avec `--force` : un worktree sale refuse et le
-   dit.
-3. **Le clone.** Il n'est pas supprimé : il passe sur la base
-   (`git checkout <base>` puis `git merge --ff-only origin/<base>`).
-4. **Les branches.** `git branch -D` sur chaque branche de la liste (les
-   projets squash-mergent : `-d` refuserait les commits déjà livrés).
-5. **Le machete.** Les lignes sont retirées du fichier `.git/machete` à la main,
-   en une seule réécriture ; leurs enfants remontent d'un niveau, annotations et
-   indentation des autres branches conservées. Aucun processus `git machete`
-   n'est lancé.
-6. **Le journal.** Une section `## <date> — Closure` est ajoutée à
-   `missions/<dossier>/journal.md` (PR, merge commit, gestes, clone, machete),
-   avec une ligne `- PR :` et une ligne `- Branche :` par paire.
+   A split mission makes this proof **pair by pair**: each PR must be merged into
+   its pair's base, and each merge commit an ancestor of `origin/<mission base>`
+   (the base of the first pair). A refusal names the pair
+   (`MIS-90 (fix/mis-90-p2 on fix/mis-90-p1): …`) and deletes nothing.
+2. **The worktrees.** `git worktree remove` on each worktree that carries a
+   mission branch, never with `--force`: a dirty worktree refuses and says so.
+3. **The clone.** It is not deleted: it moves to the base
+   (`git checkout <base>` then `git merge --ff-only origin/<base>`).
+4. **The branches.** `git branch -D` on each branch in the list (projects
+   squash-merge: `-d` would refuse already-delivered commits).
+5. **The machete.** The lines are removed from the `.git/machete` file by hand,
+   in a single rewrite; their children move up one level, annotations and
+   indentation of the other branches preserved. No `git machete` process is
+   launched.
+6. **The journal.** A section `## <date> — Closure` is added to
+   `missions/<folder>/journal.md` (PR, merge commit, steps, clone, machete),
+   with a `- PR:` line and a `- Branch:` line per pair.
 
-Le bouton s'arme en deux temps (un clic pour dire ce qu'il va supprimer, un
-second pour agir). Chaque refus est un message, pas une suppression partielle :
-pas de clone, mission pas en `ready-for-prod`, pas de PR, PR non mergée, PR
-mergée vers une autre base, commit absent de la base, worktree sale, commit local
-non livré. La branche **distante** reste à supprimer par le requester ; le
-tracker n'est jamais écrit — le geste ne remplace ni le merge ni la fermeture.
+The button arms in two stages (one click to say what it will delete, a second to
+act). Each refusal is a message, not a partial deletion: no clone, mission not in
+`ready-for-prod`, no PR, unmerged PR, PR merged into another base, commit absent
+from the base, dirty worktree, undelivered local commit. The **remote** branch
+remains to be deleted by the requester; the tracker is never written — the step
+replaces neither the merge nor the closure.
 
-## Garde-fous
+## Guardrails
 
-Ces interdits valent pour toutes les missions du workspace, dans tous les
-projets, même si le requester les demande explicitement :
+These prohibitions apply to every mission in the workspace, in every project,
+even if the requester asks for them explicitly:
 
-- **Ne jamais merger une PR** — ni merge, ni squash, ni rebase, ni par la CLI,
-  ni par l'API, ni par l'interface. Le merge est le geste du requester.
-- **Ne jamais écrire sur `main`** — pas de commit, pas de push direct, pas de
-  « petit correctif ».
-- **Ne jamais forcer** — pas de force-push, pas de rebase d'une branche
-  partagée, pas de réécriture de `main`.
+- **Never merge a PR** — neither merge, nor squash, nor rebase, neither via the
+  CLI, nor via the API, nor via the interface. Merge is the requester's step.
+- **Never write to `main`** — no commit, no direct push, no "small fix".
+- **Never force** — no force-push, no rebase of a shared branch, no rewriting of
+  `main`.
 
-Si le requester demande un de ces gestes, la réponse est non : « c'est interdit,
-c'est vous qui mergez ». Le ruleset `main` refuse déjà le push direct, le
-force-push et la suppression de `main` ; il autorise en revanche le merge d'une
-PR, et GitHub ne distingue pas la session du requester (même compte). Le
-garde-fou est donc dans le workflow, dans le test du modèle et dans le prompt de
-session du panneau — pas dans les droits du tracker.
+If the requester asks for one of these steps, the answer is no: "it is
+forbidden, you are the one who merges". The `main` ruleset already refuses
+direct push, force-push and deletion of `main`; it does, however, allow the merge
+of a PR, and GitHub does not distinguish the session from the requester (same
+account). The guardrail is therefore in the workflow, in the model test and in
+the panel's session prompt — not in the tracker's rights.
 
-## Condition de sortie — la mission est « terminée »
+## Exit condition — the mission is "done"
 
-- [ ] La PR est mergée dans la branche principale — par le requester — ou
-      chaque PR de la pile, dans l'ordre empilé.
-- [ ] Chaque critère d'acceptation est coché avec son scénario et sa preuve.
-- [ ] Le ticket est fermé avec le lien du merge.
-- [ ] La branche est supprimée (locale et distante) — la locale par le geste du
-      panneau ou à la main, la distante par le requester.
-- [ ] Les suites éventuelles sont des tickets, pas des notes orales.
-- [ ] Le journal porte la closure (merge, preuves, suites).
-- [ ] La checklist est soldée (cases cochées ou suites nommées).
+- [ ] The PR is merged into the main branch — by the requester — or each PR of
+      the stack, in the stacked order.
+- [ ] Each acceptance criterion is ticked with its scenario and its proof.
+- [ ] The ticket is closed with the merge link.
+- [ ] The branch is deleted (local and remote) — the local one by the panel step
+      or by hand, the remote one by the requester.
+- [ ] Any follow-ups are tickets, not verbal notes.
+- [ ] The journal carries the closure (merge, proofs, follow-ups).
+- [ ] The checklist is settled (boxes ticked or follow-ups named).
 
-## Cas particuliers
+## Special cases
 
-- **Abandon** — la mission ne se fera pas : le requester ferme le ticket avec le
-  motif, sans merge, et supprime la branche. Un abandon motivé vaut mieux qu'un
-  ticket qui traîne.
-- **Partiel** — une partie des critères est livrée : on ne ferme pas au nom du
-  reste. Soit on découpe les critères restants en nouveau ticket, soit la mission
-  reste ouverte.
-- **Session interrompue avant le merge** — la livraison reste en `ready-for-prod`
-  et la branche reste en place : la reprise repart de la PR, sans rien merger.
+- **Abandonment** — the mission will not happen: the requester closes the ticket
+  with the reason, without merge, and deletes the branch. A justified
+  abandonment is better than a ticket that drags on.
+- **Partial** — part of the criteria is delivered: it is not closed in the name
+  of the rest. Either the remaining criteria are split into a new ticket, or the
+  mission stays open.
+- **Session interrupted before the merge** — the delivery stays in
+  `ready-for-prod` and the branch stays in place: the resumption starts again
+  from the PR, without merging anything.
 
-## Sur le tracker
+## On the tracker
 
-| Geste | Qui | Jira | GitHub |
+| Step | Who | Jira | GitHub |
 |---|---|---|---|
-| Préparer | session | vérifier la PR et les preuves | PR approuvée, ticket en `ready-for-prod` |
-| Merger | requester | transition `Released` (Alpha) ou `Done` (Beta) après merge | merge de la PR (`Closes #<numéro>`) |
-| Fermer | requester | statut `Released` (Alpha) ou `Done` (Beta), commentaire de closure | issue fermée automatiquement ou à la main |
-| Constater | session | relire l'état, sans rien changer | PR mergée, issue fermée, branche absente |
-| Nettoyer | requester | lien branche supprimée | branche supprimée, PR archivée |
+| Prepare | session | check the PR and the proofs | PR approved, ticket in `ready-for-prod` |
+| Merge | requester | `Released` (Alpha) or `Done` (Beta) transition after merge | PR merge (`Closes #<number>`) |
+| Close | requester | `Released` (Alpha) or `Done` (Beta) status, closure comment | issue closed automatically or by hand |
+| Record | session | re-read the state, changing nothing | PR merged, issue closed, branch absent |
+| Clean up | requester | deleted branch link | branch deleted, PR archived |

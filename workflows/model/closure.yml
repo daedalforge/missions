@@ -5,100 +5,100 @@ entry: ready-for-prod
 exit:
   - done
 nodes:
-  - id: preparer-livraison
-    label: Préparer la livraison
-    section: Ce qu'on fait
+  - id: prepare-delivery
+    label: Prepare the delivery
+    section: What we do
     writer: session
-    gate: la PR est approuvée — ou chaque PR de la pile — et chaque critère cite le scénario qui le couvre
-    artifact: le ticket prêt à partir
-  - id: rendre-la-main
-    label: Rendre la main au requester
-    section: Garde-fous
+    gate: the PR is approved — or every PR of the stack — and each criterion cites the scenario that covers it
+    artifact: the ticket ready to ship
+  - id: hand-back
+    label: Hand back to the requester
+    section: Guardrails
     writer: session
-    gate: aucun merge, aucune écriture sur main, aucun force — même sur demande explicite
-  - id: merger
-    label: Merger les PR
-    section: Ce qu'on fait
+    gate: no merge, no write on main, no force — even on explicit request
+  - id: merge
+    label: Merge the PRs
+    section: What we do
     writer: requester
-    gate: la méthode du projet est suivie, et les PR empilées sont mergées dans l'ordre
-    artifact: le commit de merge
-  - id: fermer-ticket
-    label: Fermer le ticket avec les preuves
-    section: Sur le tracker
+    gate: the project method is followed, and the stacked PRs are merged in order
+    artifact: the merge commit
+  - id: close-ticket
+    label: Close the ticket with the proofs
+    section: On the tracker
     writer: requester
-    artifact: l'issue fermée avec le lien du merge
-  - id: supprimer-branche
-    label: Supprimer les branches
-    section: Ce qu'on fait
+    artifact: the issue closed with the merge link
+  - id: delete-branch
+    label: Delete the branches
+    section: What we do
     writer: requester
-  - id: fermer-epic
-    label: Fermer l'epic s'il est complet
-    section: Ce qu'on fait
+  - id: close-epic
+    label: Close the epic if it is complete
+    section: What we do
     writer: requester
-    condition: c'était la dernière mission de l'epic
-  - id: constater
-    label: Constater la livraison
-    section: Ce qu'on fait
+    condition: it was the last mission of the epic
+  - id: record-delivery
+    label: Record the delivery
+    section: What we do
     writer: session
-    condition: le requester a dit explicitement que c'est mergé
-    gate: chaque PR est mergée, le ticket fermé, les branches absentes
-  - id: clore-journal
-    label: Clore le journal
-    section: Ce qu'on fait
+    condition: the requester said explicitly that it is merged
+    gate: every PR merged, the ticket closed, the branches absent
+  - id: close-journal
+    label: Close the journal
+    section: What we do
     writer: session
-    artifact: la section de closure du journal
-  - id: solder-checklist
-    label: Solder la checklist
-    section: Ce qu'on fait
+    artifact: the closing section of the journal
+  - id: settle-checklist
+    label: Settle the checklist
+    section: What we do
     writer: session
-    gate: toutes les cases cochées, ou nommées comme suite
-  - id: noter-suites
-    label: Noter les suites
-    section: Ce qu'on fait
+    gate: every box ticked, or named as a follow-up
+  - id: note-follow-ups
+    label: Note the follow-ups
+    section: What we do
     writer: session
-  - id: verifier-sortie
-    label: Vérifier la condition de sortie
-    section: Condition de sortie — la mission est « terminée »
+  - id: check-exit
+    label: Check the exit condition
+    section: 'Exit condition — the mission is "done"'
     writer: session
-    gate: les sept cases sont cochées
-  - id: laisser-ouverte
-    label: Laisser la mission ouverte
-    section: Cas particuliers
+    gate: the seven boxes are ticked
+  - id: leave-open
+    label: Leave the mission open
+    section: Special cases
     writer: requester
-    condition: la mission est abandonnée ou partielle
-    gate: le motif est écrit dans le ticket
+    condition: the mission is abandoned or partial
+    gate: the reason is written in the ticket
 edges:
   - from: ready-for-prod
-    to: preparer-livraison
-  - from: preparer-livraison
-    to: rendre-la-main
-  - from: rendre-la-main
-    to: merger
-  - from: merger
-    to: fermer-ticket
-  - from: fermer-ticket
-    to: supprimer-branche
-  - from: supprimer-branche
-    to: fermer-epic
-  - from: fermer-epic
-    to: constater
-  - from: constater
-    to: clore-journal
-  - from: clore-journal
-    to: solder-checklist
-  - from: solder-checklist
-    to: noter-suites
-  - from: noter-suites
-    to: verifier-sortie
-  - from: verifier-sortie
+    to: prepare-delivery
+  - from: prepare-delivery
+    to: hand-back
+  - from: hand-back
+    to: merge
+  - from: merge
+    to: close-ticket
+  - from: close-ticket
+    to: delete-branch
+  - from: delete-branch
+    to: close-epic
+  - from: close-epic
+    to: record-delivery
+  - from: record-delivery
+    to: close-journal
+  - from: close-journal
+    to: settle-checklist
+  - from: settle-checklist
+    to: note-follow-ups
+  - from: note-follow-ups
+    to: check-exit
+  - from: check-exit
     to: done
-    when: les sept cases sont cochées
-  - from: verifier-sortie
-    to: clore-journal
-    when: une case n'est pas cochée
-  - from: rendre-la-main
-    to: laisser-ouverte
-    when: la mission est abandonnée ou partielle
-  - from: laisser-ouverte
+    when: the seven boxes are ticked
+  - from: check-exit
+    to: close-journal
+    when: a box is not ticked
+  - from: hand-back
+    to: leave-open
+    when: the mission is abandoned or partial
+  - from: leave-open
     to: done
-    when: le motif est écrit dans le ticket
+    when: the reason is written in the ticket

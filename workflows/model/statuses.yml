@@ -1,81 +1,81 @@
 workflow: statuses
 kind: statuses
-title: Statuses des missions
+title: Mission statuses
 document: workflows/statuses.md
 entry: to-refine
 exit:
   - done
 nodes:
   - id: to-refine
-    label: À cadrer
-    description: Le ticket est ouvert ; rien n'est encore décidé.
-    tracker: statut natif Backlog
+    label: To refine
+    description: The ticket is open; nothing is decided yet.
+    tracker: native status Backlog
   - id: ready
-    label: Prête
-    description: 'Le framing est validé : périmètre, critères et plan.'
-    tracker: statut natif Todo
+    label: Ready
+    description: 'The framing is validated: scope, criteria and plan.'
+    tracker: native status Todo
   - id: in-progress
-    label: En cours
-    description: La branche est poussée ; l'execution travaille.
-    tracker: statut natif In progress
+    label: In progress
+    description: The branch is pushed; the execution is working.
+    tracker: native status In progress
   - id: in-review
-    label: En review
-    description: La PR est ouverte et les collègues l'ont relue ; la review constate leur validation et l'enregistre. Une PR trop grosse peut être découpée en plusieurs PR empilées.
-    tracker: statut natif In review
+    label: In review
+    description: The PR is open and the colleagues have read it; the review records their validation. A PR that is too big can be split into several stacked PRs.
+    tracker: native status In review
   - id: ready-for-prod
-    label: Prête à partir
-    description: La PR est validée — ou chaque PR de la pile ; le requester livre.
+    label: Ready for prod
+    description: The PR is validated — or every PR of the stack; the requester delivers.
     tracker: label ready-for-prod
   - id: done
-    label: Terminée
-    description: 'Merge fait, ticket fermé, branches supprimées.'
-    tracker: statut natif Done ou issue fermée
+    label: Done
+    description: 'Merge done, ticket closed, branches deleted.'
+    tracker: native status Done or closed issue
 edges:
   - from: to-refine
     to: ready
-    when: framing validé
+    when: framing validated
     writer: session
-    artifact: statut natif Todo
-    gate: neuf cases du framing cochées et accord du requester
+    artifact: native status Todo
+    gate: nine framing boxes ticked and the requester's agreement
   - from: ready
     to: in-progress
-    when: branche poussée
+    when: branch pushed
     writer: session
-    artifact: statut natif In progress
-    gate: la branche est poussée vers la base
+    artifact: native status In progress
+    gate: the branch is pushed toward the base
   - from: in-progress
     to: in-review
-    when: PR ouverte et complète
+    when: PR open and complete
     writer: session
-    artifact: statut natif In review
-    gate: 'PR assignée, typée, milestone posée, Closes #N, review interne à l''aveugle validée'
+    artifact: native status In review
+    gate: 'PR assigned, typed, milestone set, Closes #N, internal blind review validated'
   - from: in-progress
     to: to-refine
-    when: framing faux
+    when: wrong framing
     writer: requester
-    artifact: statut natif Backlog
-    gate: le framing ou le périmètre change
+    artifact: native status Backlog
+    gate: the framing or the scope changes
   - from: in-review
     to: ready-for-prod
-    when: validation des collègues constatée sur chaque PR
+    when: colleagues' validation recorded on each PR
     writer: session
     artifact: label ready-for-prod
-    gate: cinq cases de sortie de review cochées, chaque PR validée
+    gate: five review exit boxes ticked, each PR validated
   - from: in-review
     to: in-progress
-    when: changements demandés
+    when: changes requested
     writer: requester
-    artifact: statut natif In progress
-    gate: une preuve manque
+    artifact: native status In progress
+    gate: a proof is missing
   - from: in-review
     to: to-refine
-    when: diff hors périmètre
+    when: diff outside the scope
     writer: requester
-    artifact: statut natif Backlog
-    gate: le diff sort du framing, ou un critère n'a pas de scénario
+    artifact: native status Backlog
+    gate: the diff leaves the framing, or a criterion has no scenario
   - from: ready-for-prod
     to: done
-    when: merge et ticket fermé
+    when: merge and ticket closed
     writer: requester
-    artifact: issue fermée
-    gate: chaque PR mergée et ticket fermé
+    artifact: issue closed
+    gate: each PR merged and ticket closed
