@@ -414,6 +414,10 @@ test('a statuses arc carries a condition, a writer, an artifact and a gate', () 
 
 test('the six states of the statuses model come from the workspace vocabulary', () => {
   assert.deepEqual(STATUS_STATES.map((state) => state.id), STATES)
+  assert.deepEqual(
+    STATUS_STATES.map((state) => state.label),
+    ['To refine', 'Ready', 'In progress', 'In review', 'Ready for prod', 'Done'],
+  )
   for (const state of STATUS_STATES) {
     assert.ok(state.label && state.description && state.tracker, state.id)
   }
