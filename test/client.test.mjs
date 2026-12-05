@@ -98,8 +98,11 @@ function charger(storage, initialStates = [], session = undefined) {
     Fragment: 'fragment',
     useState: (initial) => {
       const index = hookIndex++
+      // La file suit l'ordre des hooks, qu'un état ait été mis à jour ou non :
+      // sinon le premier setter décalerait tous les états suivants.
+      const queued = queue.length > 0 ? queue.shift() : (typeof initial === 'function' ? initial() : initial)
       return [
-        updates.has(index) ? updates.get(index) : (queue.length > 0 ? queue.shift() : (typeof initial === 'function' ? initial() : initial)),
+        updates.has(index) ? updates.get(index) : queued,
         (next) => { updates.set(index, next); setters.push(next) },
       ]
     },
@@ -1160,21 +1163,20 @@ test('should leave the folder when the second yes on ignored entries is refused'
     return { ok: false, status: 409, json: async () => ({ error: 'ignored entries', ignored: true, files: ['.env'] }) }
   }
   try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN))
-    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
-    itemWorktree(apres, 'Remove worktree').props.onClick()
+    const rendu = voletDepot(REPO_SCAN.repositories[2], { moreOpen: true })
+    itemMore(rendu.inner, 'Remove worktree').props.onClick()
     const avec = rendu.rerendre()
-    findAll(avec, 'button').find((node) => textOf(node) === 'Remove worktree').props.onClick()
+    findAll(avec.inner, 'button').find((node) => textOf(node) === 'Remove worktree').props.onClick()
     await nextTurn()
 
     // When the second modal's Cancel is clicked, nothing is removed.
     const second = rendu.rerendre()
-    const dialog = findAll(second, 'div').find((node) => node.props.className === 'missions-confirm')
+    const dialog = findAll(second.inner, 'div').find((node) => node.props.className === 'missions-confirm')
     findAll(dialog, 'button').find((node) => textOf(node) === 'Cancel').props.onClick()
     await nextTurn()
 
     const final = rendu.rerendre()
-    const banner = findAll(final, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture'))
+    const banner = findAll(final.inner, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture'))
     assert.match(textOf(banner), /Nothing was removed: missions-gh20 still holds ignored entry/)
     assert.equal(removes.filter((url) => url === 'missions/api/repositories/remove').length, 1, 'un seul POST de retrait, sans le second accord')
   } finally {
@@ -1326,11 +1328,8 @@ test('should disable Clean up while a worktree gesture runs, and close the drawe
   const vrai = globalThis.fetch
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ removed: true }) })
   try {
-    // Given a running gesture, the cleanup is closed like the row menus.
-    const running = charger(undefined, [
-      ...repositoriesStates(scanReady(CLEANUP_SCAN), null),
-      { name: 'clean-merged', state: 'running', message: 'Cleaning…' },
-    ], memorySession())
+    // Given a repository gesture running in the panel, the cleanup is closed.
+    const running = charger(undefined, repositoriesStates(scanReady(CLEANUP_SCAN), null, null, true), memorySession())
     running.api.apply(running.ctx)
     const inner = renderTree(findAll(running.registered.main({}), 'RepositoriesView')[0])
     const cleanup = findAll(inner, 'button').find((node) => textOf(node).startsWith('Clean up'))
@@ -4408,11 +4407,12 @@ const REPO_SCAN = {
 
 /**
  * Les états du panneau, dans l'ordre de ses hooks — dont ceux, propres, de
- * l'onglet Done et le compte de la pastille — puis celui que la vue de l'onglet
- * consomme au montage : `useState` les prend dans cet ordre. Le compte de la
- * pastille est inconnu (`null`) tant qu'un test ne l'a pas lu.
+ * l'onglet Done, le compte de la pastille, la révision du scan et le verrou des
+ * gestes — puis celui que la vue (ou le volet monté seul) consomme au montage :
+ * `useState` les prend dans cet ordre. Le compte de la pastille est inconnu
+ * (`null`) tant qu'un test ne l'a pas lu.
  */
-function repositoriesStates(view, repository = null, count = null) {
+function repositoriesStates(view, repository = null, count = null, busy = false) {
   return [
     EMPTY_BAR,
     openView(DASH_MISSIONS),
@@ -4439,7 +4439,9 @@ function repositoriesStates(view, repository = null, count = null) {
     // La pastille de Tasks, sans nombre avant sa première réponse : la vue des
     // dépôts vient après.
     null,
-    // ligne dont l'épingle s'écrit — quatre états du panneau, avant les vues.
+    // La révision du scan et le verrou d'un geste, partagés par la vue et le
+    // volet : deux états du panneau, puis la vue les consomme.
+    0, busy,
     view,
   ]
 }
@@ -6108,20 +6110,24 @@ test('la rangée d’onglets défile plutôt que de couper un libellé', () => {
   assert.doesNotMatch(SOURCE, /missions-tab-count--/)
 })
 
-/** Ouvre le menu d'un worktree et rend la liste après son état. */
-function ouvrirMenuWorktree(rendu, name) {
-  const bouton = findAll(rendu.inner, 'button').find((node) => node.props['aria-label'] === `Actions for the worktree ${name}`)
-  assert.ok(bouton, `le menu de ${name} est rendu`)
-  bouton.props.onClick()
-  return rendu.rerendre()
+/** Un bouton nommé du volet, par son libellé exact. */
+function boutonVolet(inner, label) {
+  return findAll(inner, 'button').find((node) => textOf(node) === label) ?? null
 }
 
-/** Un item du menu d'un worktree, par son libellé exact. */
-function itemWorktree(inner, label) {
+/** Un item de More dans le volet, par son libellé exact. */
+function itemMore(inner, label) {
   return findAll(inner, 'button').find((node) => (
     node.props.role === 'menuitem'
     && textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')) === label
   )) ?? null
+}
+
+/** La rangée d'actions du pied du volet. */
+function barreVolet(inner) {
+  const actions = findAll(inner, 'div').find((node) => node.props.className === 'missions-drawer-actions')
+  assert.ok(actions, 'la barre d’actions du volet est rendue')
+  return actions
 }
 
 /** Le nom des lignes de dépôt rendues, dans l'ordre. */
@@ -6198,154 +6204,249 @@ test('should count and filter the states of the displayed kind only', () => {
   assert.deepEqual(repositoryNames(filtered), ['missions-gh20'])
 })
 
-test('should name the three worktree actions in a menu, and give a clone none', () => {
-  const rendu = montrerRepositories(scanReady(REPO_SCAN))
-  const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
+test('should make each repository row a single opening button, with no gesture in the list', () => {
+  const { inner } = montrerRepositories(scanReady(REPO_SCAN))
 
-  // Then the menu names the three gestures; the destructive one is marked.
-  assert.deepEqual(
-    ['Push', 'Bring into main', 'Remove worktree'].map((label) => Boolean(itemWorktree(apres, label))),
-    [true, true, true],
-  )
-  assert.match(itemWorktree(apres, 'Remove worktree').props.className, /missions-menu-item--danger/)
-  // And a clone carries no menu at all.
-  assert.equal(findAll(apres, 'button').some((node) => node.props['aria-label'] === 'Actions for the worktree missions'), false)
+  // Then every row, clone or worktree, is one button that opens the drawer.
+  const rows = findAll(inner, 'button').filter((node) => node.props['data-repository'] !== undefined)
+  assert.deepEqual(rows.map((node) => node.props['data-repository']), ['missions', 'missions-gh20', 'zeta'])
+  for (const row of rows) {
+    assert.equal(typeof row.props.onClick, 'function')
+    assert.match(row.props['aria-label'], /^missions|^zeta/)
+  }
+
+  // And no row carries a menu, a menuitem, or one of the three gestures.
+  assert.equal(findAll(inner, 'button').some((node) => String(node.props['aria-label'] ?? '').startsWith('Actions for the worktree')), false)
+  assert.equal(findAll(inner, 'button').some((node) => node.props.role === 'menuitem'), false)
+  const labels = findAll(inner, 'button').map(textOf)
+  for (const gesture of ['Push', 'Bring into main', 'Remove worktree']) {
+    assert.equal(labels.includes(gesture), false, `${gesture} n’est plus dans la ligne`)
+  }
+  assert.doesNotMatch(SOURCE, /Actions for the worktree|missions-repo-menu|missions-menu--row/)
 })
 
-test('should confirm a worktree removal in a modal, then post once and reload', async () => {
+test('should name the three worktree gestures in the drawer, and none on a clone', () => {
+  const worktree = REPO_SCAN.repositories[2]
+
+  // Then the worktree's bar names Push and Bring into main, and More carries
+  // Remove worktree last, in danger.
+  const { inner } = voletDepot(worktree, { moreOpen: true })
+  const bar = barreVolet(inner)
+  assert.deepEqual(
+    findAll(bar, 'button').filter((node) => node.props.role !== 'menuitem').map(textOf),
+    ['Resolve conflicts', 'Push', 'Bring into main', 'More'],
+  )
+  const items = findAll(inner, 'button').filter((node) => node.props.role === 'menuitem')
+  const remove = itemMore(inner, 'Remove worktree')
+  assert.ok(remove, 'le retrait est dans More')
+  assert.match(remove.props.className, /missions-menu-item--danger/)
+  assert.equal(items.at(-1), remove, 'le retrait est le dernier item')
+
+  // And a clone carries none of the three.
+  const clone = voletDepot(REPO_SCAN.repositories[1], { moreOpen: true })
+  assert.equal(boutonVolet(clone.inner, 'Push'), null)
+  assert.equal(boutonVolet(clone.inner, 'Bring into main'), null)
+  assert.equal(itemMore(clone.inner, 'Remove worktree'), null)
+})
+
+test('should confirm a worktree removal once, then close the drawer and read the scan again', async () => {
   const spy = espionUsage()
   try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN))
-    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
-    itemWorktree(apres, 'Remove worktree').props.onClick()
+    const rendu = voletDepot(REPO_SCAN.repositories[2], { moreOpen: true })
+    itemMore(rendu.inner, 'Remove worktree').props.onClick()
 
     // Then the modal names the folder, the branch kept and the danger.
     const avec = rendu.rerendre()
-    const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+    const dialog = findAll(avec.inner, 'div').find((node) => node.props.className === 'missions-confirm')
     assert.ok(dialog)
     assert.match(textOf(dialog), /missions-gh20/)
     assert.match(textOf(dialog), /gh-20-hover/)
     assert.match(textOf(dialog), /branch gh-20-hover is kept/)
 
-    // When the modal confirms, one POST removes the folder and the list reloads.
+    // When the modal confirms, one POST removes the folder and the scan reloads.
     spy.appels.length = 0
-    const confirm = findAll(dialog, 'button').find((node) => textOf(node) === 'Remove worktree')
-    confirm.props.onClick()
+    findAll(dialog, 'button').find((node) => textOf(node) === 'Remove worktree').props.onClick()
     await nextTurn()
 
-    const post = spy.appels.find((appel) => appel.url === 'missions/api/repositories/remove')
-    assert.ok(post, 'la route de suppression est appelée')
-    assert.equal(post.method, 'POST')
-    assert.deepEqual(post.body, { name: 'missions-gh20' })
+    const posts = spy.appels.filter((appel) => appel.url === 'missions/api/repositories/remove')
+    assert.equal(posts.length, 1, 'un seul POST')
+    assert.equal(posts[0].method, 'POST')
+    assert.deepEqual(posts[0].body, { name: 'missions-gh20' })
     assert.deepEqual(
       spy.appels.filter((appel) => appel.url === 'missions/api/usage').map((appel) => appel.body),
       [{ element: 'repository.action', detail: 'remove' }, { element: 'repository.remove', detail: 'missions-gh20' }],
     )
+    // Then the drawer of the gone folder closes, and the panel bumps the scan.
+    assert.equal(rendu.rerendre().node, null, 'le volet du worktree supprimé se ferme')
     assert.ok(rendu.setters.some((value) => typeof value === 'function' && value(0) === 1), 'la liste est relue')
   } finally {
     spy.restore()
   }
 })
 
-test('should bring a worktree into main after one modal, then report a partial switch', async () => {
-  const spy = espionUsage()
+test('should bring a worktree into main after one modal, and keep a partial switch open', async () => {
+  const appels = []
+  const vrai = globalThis.fetch
+  globalThis.fetch = async (url, init = {}) => {
+    appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
+    if (String(url) === 'missions/api/usage') return { ok: true, status: 200, json: async () => ({}) }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ branch: 'gh-20-hover', main: { name: 'missions' }, removed: false, reason: 'held by git' }),
+    }
+  }
   try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN))
-    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
-    itemWorktree(apres, 'Bring into main').props.onClick()
+    const rendu = voletDepot(REPO_SCAN.repositories[2])
+    boutonVolet(rendu.inner, 'Bring into main').props.onClick()
 
     const avec = rendu.rerendre()
-    const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
+    const dialog = findAll(avec.inner, 'div').find((node) => node.props.className === 'missions-confirm')
     assert.ok(dialog)
     assert.match(textOf(dialog), /missions/)
     assert.match(textOf(dialog), /gh-20-hover/)
 
-    spy.appels.length = 0
-    spy.fetch = async (url) => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ branch: 'gh-20-hover', main: { name: 'missions' }, removed: false, reason: 'held by git' }),
-    })
+    appels.length = 0
     findAll(dialog, 'button').find((node) => textOf(node) === 'Bring into main').props.onClick()
     await nextTurn()
 
-    const post = spy.appels.find((appel) => appel.url === 'missions/api/repositories/adopt')
-    assert.ok(post, 'la route de bascule est appelée')
+    const posts = appels.filter((appel) => appel.url === 'missions/api/repositories/adopt')
+    assert.equal(posts.length, 1, 'un seul POST de bascule')
+    assert.deepEqual(posts[0].body, { name: 'missions-gh20' })
     assert.deepEqual(
-      spy.appels.filter((appel) => appel.url === 'missions/api/usage').map((appel) => appel.body),
+      appels.filter((appel) => appel.url === 'missions/api/usage').map((appel) => appel.body),
       [{ element: 'repository.action', detail: 'adopt' }, { element: 'repository.adopt', detail: 'missions-gh20' }],
     )
-  } finally {
-    spy.restore()
-  }
-})
 
-test('should ask a second yes before deleting ignored entries with the folder', async () => {
-  const spy = espionUsage()
-  const vrai = globalThis.fetch
-  let posts = 0
-  globalThis.fetch = async (url, init = {}) => {
-    if (String(url) === 'missions/api/usage') return { ok: true, status: 200, json: async () => ({}) }
-    posts += 1
-    spy.appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
-    if (posts === 1) return { ok: false, status: 409, json: async () => ({ error: 'ignored entries', ignored: true, files: ['.env'] }) }
-    return { ok: true, status: 200, json: async () => ({ removed: true }) }
-  }
-  try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN))
-    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
-    itemWorktree(apres, 'Remove worktree').props.onClick()
-    const avec = rendu.rerendre()
-    findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
-    findAll(avec, 'button').find((node) => textOf(node) === 'Remove worktree').props.onClick()
-    await nextTurn()
-
-    // Then a second yes names the ignored entry and sends acceptIgnored.
-    const second = rendu.rerendre()
-    const dialog = findAll(second, 'div').find((node) => node.props.className === 'missions-confirm')
-    assert.ok(dialog, 'le second oui a sa modale')
-    assert.match(textOf(dialog), /\.env/)
-    findAll(dialog, 'button').find((node) => textOf(node) === 'Remove them too').props.onClick()
-    await nextTurn()
-
-    const accepte = spy.appels.filter((appel) => appel.url === 'missions/api/repositories/remove')
-    assert.equal(accepte.at(-1).body.acceptIgnored, true)
+    // Then the partial switch keeps the drawer open with the host's reason,
+    // and the detail is read again with the scan.
+    const final = rendu.rerendre()
+    assert.ok(final.node, 'la bascule partielle garde le volet ouvert')
+    const banner = findAll(final.inner, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture is-partial'))
+    assert.ok(banner)
+    assert.match(textOf(banner), /held by git/)
+    const detailRead = rendu.effects.filter((effect) => Array.isArray(effect.deps)
+      && effect.deps.length === 2
+      && effect.deps[0] === 'missions-gh20').at(-1)
+    assert.ok(detailRead, 'le détail est relu')
+    assert.equal(typeof detailRead.deps[1], 'function', 'la relecture dépend de la révision du panneau')
+    assert.ok(rendu.setters.some((value) => typeof value === 'function' && value(0) === 1), 'la liste est relue')
   } finally {
     globalThis.fetch = vrai
   }
 })
 
-test('should push a worktree branch without a modal, and disarm main', async () => {
-  const spy = espionUsage()
+test('should close the drawer when the switch removes the worktree', async () => {
+  const appels = []
   const vrai = globalThis.fetch
+  globalThis.fetch = async (url, init = {}) => {
+    appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
+    if (String(url) === 'missions/api/usage') return { ok: true, status: 200, json: async () => ({}) }
+    return { ok: true, status: 200, json: async () => ({ branch: 'gh-20-hover', main: { name: 'missions' }, removed: true }) }
+  }
+  try {
+    const rendu = voletDepot(REPO_SCAN.repositories[2])
+    boutonVolet(rendu.inner, 'Bring into main').props.onClick()
+    const avec = rendu.rerendre()
+    const dialog = findAll(avec.inner, 'div').find((node) => node.props.className === 'missions-confirm')
+    findAll(dialog, 'button').find((node) => textOf(node) === 'Bring into main').props.onClick()
+    await nextTurn()
+
+    assert.equal(appels.filter((appel) => appel.url === 'missions/api/repositories/adopt').length, 1)
+    assert.equal(rendu.rerendre().node, null, 'la bascule complète ferme le volet')
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should ask a second yes before deleting ignored entries with the folder', async () => {
+  const vrai = globalThis.fetch
+  let posts = 0
+  const appels = []
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'missions/api/usage') return { ok: true, status: 200, json: async () => ({}) }
+    appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
+    posts += 1
+    if (posts === 1) return { ok: false, status: 409, json: async () => ({ error: 'ignored entries', ignored: true, files: ['.env'] }) }
+    return { ok: true, status: 200, json: async () => ({ removed: true }) }
+  }
+  try {
+    const rendu = voletDepot(REPO_SCAN.repositories[2], { moreOpen: true })
+    itemMore(rendu.inner, 'Remove worktree').props.onClick()
+    const avec = rendu.rerendre()
+    findAll(avec.inner, 'button').find((node) => textOf(node) === 'Remove worktree').props.onClick()
+    await nextTurn()
+
+    // Then a second yes names the ignored entry and sends acceptIgnored.
+    const second = rendu.rerendre()
+    const dialog = findAll(second.inner, 'div').find((node) => node.props.className === 'missions-confirm')
+    assert.ok(dialog, 'le second oui a sa modale')
+    assert.match(textOf(dialog), /\.env/)
+    findAll(dialog, 'button').find((node) => textOf(node) === 'Remove them too').props.onClick()
+    await nextTurn()
+
+    const accepte = appels.filter((appel) => appel.url === 'missions/api/repositories/remove')
+    assert.equal(accepte.length, 2, 'un seul POST de plus')
+    assert.equal(accepte.at(-1).body.acceptIgnored, true)
+    assert.equal(rendu.rerendre().node, null, 'le volet se ferme après le second oui')
+  } finally {
+    globalThis.fetch = vrai
+  }
+})
+
+test('should push a worktree branch from the drawer without a modal, and disarm main and a detached HEAD', async () => {
   const scan = {
     ...REPO_SCAN,
     repositories: [
       REPO_SCAN.repositories[0],
       REPO_SCAN.repositories[2],
       { ...REPO_SCAN.repositories[2], name: 'on-main', branch: 'main', upstream: 'origin/main' },
+      { ...REPO_SCAN.repositories[2], name: 'detached-one', branch: null, detached: true, upstream: null },
     ],
   }
+  const appels = []
+  const vrai = globalThis.fetch
   globalThis.fetch = async (url, init = {}) => {
-    spy.appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
+    appels.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null })
     return { ok: true, status: 200, json: async () => ({ pushed: true, branch: 'gh-20-hover', upstream: 'origin/gh-20-hover' }) }
   }
   try {
-    const rendu = montrerRepositories(scanReady(scan))
-    const apres = ouvrirMenuWorktree(rendu, 'on-main')
-    assert.equal(itemWorktree(apres, 'Push').props.disabled, true, 'main ne se pousse jamais')
-    const second = ouvrirMenuWorktree(rendu, 'missions-gh20')
-    itemWorktree(second, 'Push').props.onClick()
+    // Then main and a detached HEAD are disarmed with their reason in the title,
+    // and a click on a disarmed button sends nothing.
+    for (const [repository, reason] of [
+      [scan.repositories[2], /main is never pushed/],
+      [scan.repositories[3], /detached HEAD/],
+    ]) {
+      const rendu = voletDepot(repository)
+      const push = boutonVolet(rendu.inner, 'Push')
+      assert.equal(push.props.disabled, true)
+      assert.match(push.props.title, reason)
+      push.props.onClick()
+      await nextTurn()
+    }
+    assert.equal(appels.filter((appel) => appel.url === 'missions/api/repositories/push').length, 0)
+
+    // When an ordinary branch is pushed twice in one tick, one request leaves.
+    appels.length = 0
+    const rendu = voletDepot(scan.repositories[1])
+    const push = boutonVolet(rendu.inner, 'Push')
+    push.props.onClick()
+    push.props.onClick()
     await nextTurn()
 
-    const post = spy.appels.find((appel) => appel.url === 'missions/api/repositories/push')
-    assert.ok(post, 'la route de push est appelée')
-    assert.deepEqual(post.body, { name: 'missions-gh20' })
+    const posts = appels.filter((appel) => appel.url === 'missions/api/repositories/push')
+    assert.equal(posts.length, 1, 'un double clic ne produit qu’un POST')
+    assert.deepEqual(posts[0].body, { name: 'missions-gh20' })
     assert.deepEqual(
-      spy.appels.filter((appel) => appel.url === 'missions/api/usage').map((appel) => appel.body),
+      appels.filter((appel) => appel.url === 'missions/api/usage').map((appel) => appel.body),
       [{ element: 'repository.action', detail: 'push' }, { element: 'repository.push', detail: 'missions-gh20' }],
     )
-    assert.equal(spy.appels.some((appel) => String(appel.url).includes('confirm')), false)
+
+    // Then no modal opened, and the drawer says what git did.
+    const final = rendu.rerendre()
+    assert.equal(findAll(final.inner, 'div').some((node) => node.props.className === 'missions-confirm'), false)
+    const banner = findAll(final.inner, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture'))
+    assert.match(textOf(banner), /Pushed gh-20-hover to origin\/gh-20-hover\./)
   } finally {
     globalThis.fetch = vrai
   }
@@ -6415,20 +6516,20 @@ test('should keep a scan error and an empty root as their own banners', () => {
   assert.match(textOf(vide.inner), /No repository in the workspace root\./)
 })
 
-test('should keep the host refusal as the worktree banner, word for word', async () => {
+test('should keep the host refusal as the drawer banner, word for word', async () => {
   const vrai = globalThis.fetch
   globalThis.fetch = async () => ({ ok: false, status: 409, json: async () => ({ error: 'the worktree is dirty' }) })
   try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), REPO_SCAN.repositories[2])
-    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
-    itemWorktree(apres, 'Remove worktree').props.onClick()
+    const rendu = voletDepot(REPO_SCAN.repositories[2], { moreOpen: true })
+    itemMore(rendu.inner, 'Remove worktree').props.onClick()
     const avec = rendu.rerendre()
-    findAll(avec, 'button').find((node) => textOf(node) === 'Remove worktree').props.onClick()
+    findAll(avec.inner, 'button').find((node) => textOf(node) === 'Remove worktree').props.onClick()
     await nextTurn()
 
     // Then the banner carries the host's own sentence, and the drawer stays open.
     const final = rendu.rerendre()
-    const banner = findAll(final, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture is-error'))
+    assert.ok(final.node)
+    const banner = findAll(final.inner, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture is-error'))
     assert.ok(banner)
     assert.match(textOf(banner), /Not removed: the worktree is dirty/)
   } finally {
@@ -6436,7 +6537,7 @@ test('should keep the host refusal as the worktree banner, word for word', async
   }
 })
 
-test('should name each ending of a push in its banner', async () => {
+test('should name each ending of a push in the drawer banner', async () => {
   const vrai = globalThis.fetch
   const cases = [
     [{ pushed: false, upToDate: false, behind: 2 }, /Nothing to push: gh-20-hover is behind origin by 2 commits\./],
@@ -6446,12 +6547,11 @@ test('should name each ending of a push in its banner', async () => {
   try {
     for (const [body, expected] of cases) {
       globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => body })
-      const rendu = montrerRepositories(scanReady(REPO_SCAN), REPO_SCAN.repositories[2])
-      const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
-      itemWorktree(apres, 'Push').props.onClick()
+      const rendu = voletDepot(REPO_SCAN.repositories[2])
+      boutonVolet(rendu.inner, 'Push').props.onClick()
       await nextTurn()
       const final = rendu.rerendre()
-      const banner = findAll(final, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture'))
+      const banner = findAll(final.inner, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture'))
       assert.match(textOf(banner), expected)
     }
   } finally {
@@ -6462,11 +6562,10 @@ test('should name each ending of a push in its banner', async () => {
 test('should cancel a worktree removal without writing or counting it', () => {
   const spy = espionUsage()
   try {
-    const rendu = montrerRepositories(scanReady(REPO_SCAN), REPO_SCAN.repositories[2])
-    const apres = ouvrirMenuWorktree(rendu, 'missions-gh20')
-    itemWorktree(apres, 'Remove worktree').props.onClick()
+    const rendu = voletDepot(REPO_SCAN.repositories[2], { moreOpen: true })
+    itemMore(rendu.inner, 'Remove worktree').props.onClick()
     const avec = rendu.rerendre()
-    findAll(avec, 'button').find((node) => textOf(node) === 'Cancel').props.onClick()
+    findAll(avec.inner, 'button').find((node) => textOf(node) === 'Cancel').props.onClick()
 
     // Then the modal is gone, no POST left, and nothing was counted.
     spy.aucunGeste('annuler ne compte rien')
@@ -6476,20 +6575,31 @@ test('should cancel a worktree removal without writing or counting it', () => {
   }
 })
 
-test('should lock every row menu while a worktree gesture runs', () => {
-  const { api, ctx, registered } = charger(undefined, [
-    ...repositoriesStates(scanReady(REPO_SCAN), null),
-    { name: 'missions-gh20', state: 'running', message: 'Removing missions-gh20…' },
-  ], memorySession())
-  api.apply(ctx)
-  const inner = renderTree(findAll(registered.main({}), 'RepositoriesView')[0])
+test('should lock the whole repositories tab while a gesture runs', async () => {
+  // Given a gesture running in the panel: the drawer's other actions are out.
+  const { inner } = voletDepot(REPO_SCAN.repositories[2], { busy: true, moreOpen: true })
+  assert.equal(boutonConflits(inner).props.disabled, true)
+  assert.equal(boutonVolet(inner, 'Push').props.disabled, true)
+  assert.equal(boutonVolet(inner, 'Bring into main').props.disabled, true)
+  assert.equal(itemMore(inner, 'Squash the mission branch into one commit').props.disabled, true)
+  assert.equal(itemMore(inner, 'Remove worktree').props.disabled, true)
 
-  // Then both rows' menus are closed, and the active row is busy.
-  const menus = findAll(inner, 'button').filter((node) => String(node.props['aria-label'] ?? '').startsWith('Actions for the worktree'))
-  assert.ok(menus.length >= 1)
-  for (const menu of menus) assert.equal(menu.props.disabled, true)
-  const active = findAll(inner, 'li').find((node) => node.props.className === 'missions-repo-rowitem' && node.props['aria-busy'] === 'true')
-  assert.ok(active)
+  // And a click on a disarmed action sends nothing.
+  const spy = espionUsage()
+  try {
+    boutonVolet(inner, 'Push').props.onClick()
+    await nextTurn()
+    spy.aucunGeste('un geste désarmé n’émet rien')
+  } finally {
+    spy.restore()
+  }
+
+  // The tab's own cleanup is disabled by the same lock.
+  const { api, ctx, registered } = charger(undefined, repositoriesStates(scanReady(CLEANUP_SCAN), null, null, true), memorySession())
+  api.apply(ctx)
+  const view = renderTree(findAll(registered.main({}), 'RepositoriesView')[0])
+  const cleanup = findAll(view, 'button').find((node) => textOf(node).startsWith('Clean up'))
+  assert.equal(cleanup.props.disabled, true)
 })
 
 test('should close the open drawer when its worktree is removed', () => {
@@ -6876,30 +6986,47 @@ test('l’onglet Repositories a sa grille et ses deux thèmes', () => {
   // La colonne du dernier commit cède la première quand le panneau rétrécit.
   assert.match(SOURCE, /@media \(max-width: 860px\) \{\s+\.missions-repo-grid \{ grid-template-columns: [^}]+\}\s+\.missions-col-commit \{ display: none; \}/)
 
-  // Un seul menu tient la cellule d'actions : l'en-tête et le créneau des
-  // clones réservent sa largeur, et la peau papier l'habille.
-  assert.ok(regle('.missions-repo-headmain').includes('width: 29px'))
-  assert.ok(regle('.missions-repo-main-slot').includes('width: 29px'))
-  assert.match(regle('.missions-repo-menu'), /width: 27px/)
-  assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-repo-menu \{/)
+  // La ligne ne porte plus de menu : ni créneau réservé, ni bouton d'actions,
+  // ni menu vers le bas.
+  assert.equal(SOURCE.includes('missions-repo-headmain'), false)
+  assert.equal(SOURCE.includes('missions-repo-main-slot'), false)
+  assert.equal(SOURCE.includes('missions-repo-menu'), false)
+  assert.equal(SOURCE.includes('missions-menu--row'), false)
 })
 
 /** Le volet d'un dépôt, monté avec les services que le panneau lui passe. */
-function voletDepot(repository, { services = undefined, note = null, moreOpen = false, detail = undefined, section = 'details', worktrees = null } = {}) {
+function voletDepot(repository, { services = undefined, note = null, moreOpen = false, detail = undefined, section = 'details', worktrees = null, busy = false } = {}) {
   const state = detail ?? scanReady({ ...repository, remote: 'https://github.com/daedalforge/missions.git' })
-  const { api, ctx, registered, setters } = charger(
-    undefined,
-    [...repositoriesStates(state, repository), section, null, note, moreOpen, worktrees ?? { loading: false, data: null, error: null }],
-    memorySession(),
-  )
+  const states = [
+    ...repositoriesStates(state, repository, null, busy),
+    section, null, note, moreOpen, worktrees ?? { loading: false, data: null, error: null },
+  ]
+  const { api, ctx, registered, setters, effects, queue, resetHooks } = charger(undefined, states, memorySession())
   api.apply(ctx)
-  const tree = registered.main({})
-  const node = findAll(tree, 'RepositoryDrawer')[0]
-  assert.ok(node, 'le volet du dépôt choisi est monté')
+  const monter = () => {
+    const tree = registered.main({})
+    return { tree, node: findAll(tree, 'RepositoryDrawer')[0] ?? null }
+  }
+  const premier = monter()
+  assert.ok(premier.node, 'le volet du dépôt choisi est monté')
   // Le rendu réel passe `services` et `workspaceId` au volet : le test les
   // pose sur le même nœud.
-  const propose = services ? { ...node, props: { ...node.props, services, workspaceId: 'w' } } : node
-  return { inner: renderTree(propose), setters }
+  const propose = (node) => (services ? { ...node, props: { ...node.props, services, workspaceId: 'w' } } : node)
+  const inner = renderTree(propose(premier.node))
+  // Le même volet après un clic : les setters alimentent les états du panneau,
+  // et le volet se relit avec la révision et le verrou qu'ils viennent de poser.
+  const rerendre = () => {
+    resetHooks()
+    queue.length = 0
+    queue.push(...states)
+    const suivant = monter()
+    return {
+      tree: suivant.tree,
+      node: suivant.node,
+      inner: suivant.node === null ? null : renderTree(propose(suivant.node)),
+    }
+  }
+  return { tree: premier.tree, node: premier.node, inner, setters, effects, rerendre }
 }
 
 /**
@@ -7428,6 +7555,8 @@ function monterUsage(releve = USAGE_LOADED, selected = null) {
       // sans nombre avant sa route : `UsageTab` vient après.
       null,
       null,
+      // La révision du scan et le verrou des gestes, avant la vue.
+      0, false,
       { loading: false, usage: releve, error: null },
     ],
     memorySession({ 'missions.tab': 'usage' }),
@@ -7948,7 +8077,7 @@ function monterVoletAvec(mission, etatsVolet = []) {
     null,
   ]
   // La vue de l'arbre consomme son état (le curseur) avant le volet.
-  const { api, ctx, registered, setters, queue, resetHooks } = charger(undefined, [...panneau, null, ...etatsVolet], memorySession())
+  const { api, ctx, registered, setters, queue, resetHooks } = charger(undefined, [...panneau, 0, false, null, ...etatsVolet], memorySession())
   api.apply(ctx)
   const rendu = registered.main({})
   const vue = findAll(rendu, 'MissionsView')[0]
@@ -7962,7 +8091,7 @@ function monterVoletAvec(mission, etatsVolet = []) {
   const rerendre = () => {
     resetHooks()
     queue.length = 0
-    queue.push(...panneau, null, ...etatsVolet)
+    queue.push(...panneau, 0, false, null, ...etatsVolet)
     const next = registered.main({})
     // The tree view consumes its cursor state before the drawer, as at mount.
     const vue = findAll(next, 'MissionsView')[0]
@@ -9355,6 +9484,8 @@ function monterDone({ query = '', filters = {}, checklists = null, selected = nu
     checklists,
     null,
     null,
+    // La révision du scan et le verrou des gestes, après la pastille de Tasks.
+    null, 0, false,
   ]
   const harness = charger(undefined, etats, memorySession())
   harness.api.apply(harness.ctx)
@@ -9803,6 +9934,8 @@ function monterArbre({ query = '', filters = {}, checklists = ARBRE_CHECKLISTS, 
     null,
     // Le curseur de l'arbre, seul état de la vue.
     null,
+    // La révision du scan et le verrou des gestes, après la pastille de Tasks.
+    null, 0, false,
   ]
   const harness = charger(undefined, etats, memorySession())
   harness.api.apply(harness.ctx)
@@ -10735,6 +10868,8 @@ function etatsCreation({ title = '', description = '', epic = '', options = CREA
     // La couche d'infobulle, éteinte au repos, puis la pastille de Tasks.
     null,
     null,
+    // La révision du scan et le verrou des gestes, après la pastille de Tasks.
+    0, false,
     // Le tiroir : options lues, board et dépôt choisis, puis le formulaire.
     options,
     null,
@@ -11142,8 +11277,8 @@ test('should say why a mission gesture is disarmed, on its title and its note', 
   assert.equal(labels.includes('Open on the tracker'), false)
 })
 
-test('should say why a worktree action is closed, in its menu description', () => {
-  // Given a worktree on main: its push is refused.
+test('should say why a worktree action is closed, on its title', () => {
+  // Given a worktree on main: its push is refused, with the reason on the title.
   const scan = {
     ...REPO_SCAN,
     repositories: [
@@ -11151,12 +11286,11 @@ test('should say why a worktree action is closed, in its menu description', () =
       { ...REPO_SCAN.repositories[2], name: 'on-main', branch: 'main', upstream: 'origin/main' },
     ],
   }
-  const rendu = montrerRepositories(scanReady(scan))
-  const apres = ouvrirMenuWorktree(rendu, 'on-main')
-  const push = itemWorktree(apres, 'Push')
+  const rendu = voletDepot(scan.repositories[1])
+  const push = boutonVolet(rendu.inner, 'Push')
   assert.ok(push)
   assert.equal(push.props.disabled, true)
-  assert.match(textOf(push), /main is never pushed/)
+  assert.match(push.props.title, /main is never pushed/)
 
   // And a repository still loading keeps Squash visible, with its reason.
   const chargement = voletSquash(REPO_SCAN.repositories[1], { detail: { loading: true, data: null, error: null } }).inner
@@ -11576,6 +11710,8 @@ function tachesStates(view, {
     false,
     null,
     count,
+    // La révision du scan et le verrou des gestes, avant la vue.
+    0, false,
     view,
     query,
     selectedId,
