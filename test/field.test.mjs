@@ -21,7 +21,7 @@ async function run(...args) {
 test('field.mjs refuses an incomplete usage and explains the command', async () => {
   const result = await run()
   assert.equal(result.code, 2)
-  assert.match(result.stderr, /Usage : node tools\/field\.mjs/)
+  assert.match(result.stderr, /Usage: node tools\/field\.mjs/)
 })
 
 test('field.mjs names an unknown key and value before any network call', async () => {
