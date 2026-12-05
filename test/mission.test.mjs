@@ -262,7 +262,7 @@ test('dependencies are deduplicated, ordered and read through the map', () => {
     key: 'MIS-210',
     rawState: 'In Progress',
     rawBlockers: [
-      { key: 'MIS-212', title: 'Trois', rawState: 'In Progress', url: 'https://jira.example/browse/MIS-212' },
+      { key: 'MIS-212', title: 'Three', rawState: 'In Progress', url: 'https://jira.example/browse/MIS-212' },
       { key: 'MIS-211', title: 'Un', rawState: 'To Refine', url: 'https://jira.example/browse/MIS-211' },
       { key: 'MIS-211', title: 'Un', rawState: 'To Refine', url: 'https://jira.example/browse/MIS-211' },
       { key: 'MIS-213', title: 'Hors map', rawState: 'Unknown Status', url: 'https://jira.example/browse/MIS-213' },

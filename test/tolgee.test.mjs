@@ -126,7 +126,7 @@ test('CA4 — the key missing in de enters the file, the complete one and the ou
       'src/other.js': "t('other.key')",
     },
     locales: {
-      fr: { 'account.title': 'Mon compte', 'account.save': 'Enregistrer', 'other.key': 'Autre' },
+      fr: { 'account.title': 'My account', 'account.save': 'Save', 'other.key': 'Other' },
       en: { 'account.title': 'My account', 'account.save': 'Save', 'other.key': 'Other' },
       de: { 'account.save': 'Speichern', 'other.key': 'Andere' },
     },
@@ -138,7 +138,7 @@ test('CA4 — the key missing in de enters the file, the complete one and the ou
   assert.deepEqual(plan.keys, [
     {
       key: 'account.title',
-      value: 'Mon compte',
+      value: 'My account',
       missing: ['de'],
       occurrences: ['src/account.js:2'],
     },
@@ -249,8 +249,8 @@ test('missingKeys separates the importable keys from those to write in fr', () =
 test('CA3 — the XLIFF 1.2 carries source = target = fr, id = resname = key, note = occurrences', () => {
   const xliff = buildXliff({
     entries: [
-      { key: 'account.title', value: 'Mon compte', occurrences: ['src/account.js:12', 'src/layout.js:3'] },
-      { key: 'account.save', value: 'Enregistrer & <continuer>', occurrences: ['src/account.js:20'] },
+      { key: 'account.title', value: 'My account', occurrences: ['src/account.js:12', 'src/layout.js:3'] },
+      { key: 'account.save', value: 'Save & <continue>', occurrences: ['src/account.js:20'] },
     ],
     original: 'EX-1503',
   })
@@ -259,10 +259,10 @@ test('CA3 — the XLIFF 1.2 carries source = target = fr, id = resname = key, no
   assert.match(xliff, /<xliff xmlns="urn:oasis:names:tc:xliff:document:1\.2" version="1\.2">/)
   assert.match(xliff, /<file source-language="fr" target-language="fr" original="EX-1503" datatype="plaintext">/)
   assert.match(xliff, /<trans-unit id="account\.title" resname="account\.title">/)
-  assert.match(xliff, /<source>Mon compte<\/source>/)
-  assert.match(xliff, /<target>Mon compte<\/target>/)
+  assert.match(xliff, /<source>My account<\/source>/)
+  assert.match(xliff, /<target>My account<\/target>/)
   assert.match(xliff, /<note>src\/account\.js:12, src\/layout\.js:3<\/note>/)
-  assert.match(xliff, /<source>Enregistrer &amp; &lt;continuer&gt;<\/source>/)
+  assert.match(xliff, /<source>Save &amp; &lt;continue&gt;<\/source>/)
 })
 
 test('escapeXml escapes the five XML entities', () => {
@@ -295,7 +295,7 @@ test('a split mission diffs each pair and gathers the keys', async (t) => {
       'src/p2.js': "export const two = t('account.two')\n",
     },
     locales: {
-      fr: { 'account.one': 'Un', 'account.two': 'Deux' },
+      fr: { 'account.one': 'One', 'account.two': 'Two' },
       en: { 'account.one': 'One' },
       de: { 'account.two': 'Zwei' },
     },
@@ -337,7 +337,7 @@ test('a split mission diffs each pair and gathers the keys', async (t) => {
 test('a pair without a source file is a refusal that names the pair', async (t) => {
   const { root, run } = await fixture(t, {
     files: { 'src/p1.js': "t('account.one')" },
-    locales: { fr: { 'account.one': 'Un' }, en: { 'account.one': 'One' }, de: { 'account.one': 'Eins' } },
+    locales: { fr: { 'account.one': 'One' }, en: { 'account.one': 'One' }, de: { 'account.one': 'Eins' } },
     diff: 'src/p1.js\n',
   })
 

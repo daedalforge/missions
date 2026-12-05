@@ -74,11 +74,11 @@ test('a broken file is reported and read as empty', async (t) => {
 
 test('a file that is not a table, or a badly typed list, is reported', async (t) => {
   const dir = await fixtures(t, {
-    [`liste/${PINS_FILE}`]: '- MIS-14\n',
+    [`list/${PINS_FILE}`]: '- MIS-14\n',
     [`type/${PINS_FILE}`]: 'pinned: MIS-14\n',
   })
 
-  const table = await loadPins(join(dir, 'liste'))
+  const table = await loadPins(join(dir, 'list'))
   assert.equal(table.pinned.size, 0)
   assert.match(table.errors[0].message, /must be a mapping/)
 

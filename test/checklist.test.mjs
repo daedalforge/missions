@@ -44,7 +44,7 @@ test('the checklist reads as is, with its date', async (t) => {
 })
 
 test('the source is bounded to 200,000 characters', async (t) => {
-  const dir = await fixtures(t, { 'MIS-70/checklist.md': 'a'.repeat(CHECKLIST_LIMIT) + 'trop' })
+  const dir = await fixtures(t, { 'MIS-70/checklist.md': 'a'.repeat(CHECKLIST_LIMIT) + 'too long' })
 
   const checklist = await readChecklist(dir, 'MIS-70')
   assert.equal(checklist.exists, true)

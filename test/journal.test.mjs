@@ -44,7 +44,7 @@ test('the journal reads as is, with its date', async (t) => {
 })
 
 test('the source is bounded to 200,000 characters', async (t) => {
-  const dir = await fixtures(t, { 'MIS-69/journal.md': 'a'.repeat(JOURNAL_LIMIT) + 'trop' })
+  const dir = await fixtures(t, { 'MIS-69/journal.md': 'a'.repeat(JOURNAL_LIMIT) + 'too long' })
 
   const journal = await readJournal(dir, 'MIS-69')
   assert.equal(journal.exists, true)

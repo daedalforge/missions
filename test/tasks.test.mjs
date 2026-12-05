@@ -344,7 +344,7 @@ test('two simultaneous writes are not lost', async (t) => {
 test('an existing file keeps its comments and its other keys', async (t) => {
   const dir = await fixtures(t, {
     [TASKS_FILE]: `# Machine tasks — never versioned.
-# ma note
+# my note
 tasks: []
 note: to keep
 nextId: 1
@@ -356,7 +356,7 @@ nextId: 1
 
   // Then the comment and the foreign key are still there
   const text = await readFile(join(dir, TASKS_FILE), 'utf8')
-  assert.match(text, /# ma note/)
+  assert.match(text, /# my note/)
   assert.equal(parse(text).note, 'to keep')
 })
 

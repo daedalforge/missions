@@ -7508,7 +7508,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // then says the index is not there instead of claiming an empty checklist.
       const [checklistIndex, setChecklistIndex] = React.useState(null)
 
-      // The creation drawer, beside the fiche and never with it: the tab opens
+      // The creation drawer, beside the mission sheet and never with it: the tab opens
       // one or the other, and a tab switch closes what it cannot own.
       const [creating, setCreating] = React.useState(false)
 

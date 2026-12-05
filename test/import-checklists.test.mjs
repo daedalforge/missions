@@ -52,7 +52,7 @@ test('imports a checklist into the mission folder, without touching the content'
 })
 
 test('does not rewrite an already migrated checklist', async (t) => {
-  const source = await fixtures(t, { 'EX-539/checklist-manuelle.md': 'ancienne version\n' })
+  const source = await fixtures(t, { 'EX-539/checklist-manuelle.md': 'old version\n' })
   const dest = await fixtures(t, { 'EX-539/checklist.md': 'reworked version\n', 'EX-539/mission.yml': 'key: EX-539\nbranch: feat/ex-539\nbase: main\n' })
 
   const report = await importChecklists({ from: source, to: dest })
