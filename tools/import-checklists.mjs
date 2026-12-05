@@ -42,8 +42,8 @@ function declarationFor(key) {
 }
 
 /**
- * A key is a folder name, not a path: `..` or `/` would write outside the
- * `missions/` et sortirait de la migration.
+ * A key is a folder name, not a path: `..` or `/` would write outside
+ * `missions/`, which would leave the migration.
  */
 function assertKey(key) {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(String(key)) || String(key).includes('..')) {

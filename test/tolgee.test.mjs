@@ -76,15 +76,15 @@ test('the t() calls deliver the key and the line, never a template', () => {
 })
 
 test('a dotted key reads in a nested array, the flat key wins', () => {
-  const table = { account: { title: 'Compte', 'with.dot': 'plate' }, 'account.title': 'exact' }
+  const table = { account: { title: 'Account', 'with.dot': 'plate' }, 'account.title': 'exact' }
 
   assert.equal(lookup(table, 'account.title'), 'exact')
-  assert.equal(lookup({ account: { title: 'Compte' } }, 'account.title'), 'Compte')
+  assert.equal(lookup({ account: { title: 'Account' } }, 'account.title'), 'Account')
   assert.equal(lookup(table, 'account.missing'), undefined)
 })
 
 test('an absent, null or blank value is missing', () => {
-  assert.equal(isPresent('Compte'), true)
+  assert.equal(isPresent('Account'), true)
   assert.equal(isPresent(''), false)
   assert.equal(isPresent('   '), false)
   assert.equal(isPresent(undefined), false)

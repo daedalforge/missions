@@ -171,12 +171,12 @@ window.__ModuleLoader__.load({
       // Navigation is a separate service: creating a Session does not open it.
       // Try every surface that could take the user there, and say which one did.
       let openedBy = null
-      for (const nom of ['uiWorkspace', 'workspaceNavigation', 'navigation']) {
-        const surface = service(services, nom)
+      for (const name of ['uiWorkspace', 'workspaceNavigation', 'navigation']) {
+        const surface = service(services, name)
         if (surface && typeof surface.openSession === 'function') {
           try {
             surface.openSession(sessionId)
-            openedBy = `${nom}.openSession`
+            openedBy = `${name}.openSession`
             break
           } catch {
             // try the next surface
@@ -3563,7 +3563,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     h('ul', { className: 'missions-tolgee-list' },
                       tolgeeKeys.map((entry) => h('li', { key: entry.key, className: 'missions-tolgee-key' },
                         h('code', null, entry.key),
-                        h('span', { className: 'missions-tolgee-missing' }, `manque en ${entry.missing.join(', ')}`),
+                        h('span', { className: 'missions-tolgee-missing' }, `missing in ${entry.missing.join(', ')}`),
                       )),
                     ),
                   )
@@ -4451,7 +4451,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // The draft follows the chosen entry: the server response carries display
       // fields (`errors`, `headings`, `file`, `summary`) that the
       // file does not contain. Another model reopened starts again from
-      // Informations.
+      // Information.
       React.useEffect(() => {
         if (flow) {
           const model = actionFlowModelOf(flow)
@@ -4874,7 +4874,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const counts = (workflow) => (workflow.kind === 'statuses'
         ? `${workflow.counts?.nodes ?? workflow.nodes.length} states · ${workflow.counts?.edges ?? workflow.edges.length} events`
         : `${workflow.counts?.nodes ?? workflow.nodes.length} steps · ${workflow.counts?.edges ?? workflow.edges.length} arcs`)
-      const flowCounts = (item) => `${item.counts?.entry ?? item.entry.length} conditions · ${item.counts?.steps ?? item.steps.length} steps · ${item.counts?.forbidden ?? item.forbidden.length} interdits`
+      const flowCounts = (item) => `${item.counts?.entry ?? item.entry.length} conditions · ${item.counts?.steps ?? item.steps.length} steps · ${item.counts?.forbidden ?? item.forbidden.length} interdictions`
 
       // One list: the workflows first, the action flows next. The
       // badge says the kind, the link says the node the flow documents.
@@ -4977,7 +4977,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           h('button', { type: 'button', className: 'missions-btn', 'aria-label': `Remove ${label.toLowerCase()} ${index + 1}`, onClick: () => removeFlowItem(field, index) }, '\u00d7'),
         )
 
-        const flowInformations = h('div', { className: 'wf-panel' },
+        const flowInformation = h('div', { className: 'wf-panel' },
           h('div', { className: 'wf-panel-head' },
             h('div', null,
               h('h3', { className: 'wf-card-title' }, 'Information'),
@@ -5068,7 +5068,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               panelTab('infos', 'Information'),
               panelTab('procedure', 'Procedure'),
             ),
-            creating ? createPanel : (tab === 'infos' ? flowInformations : flowProcedure),
+            creating ? createPanel : (tab === 'infos' ? flowInformation : flowProcedure),
           ),
         )
       }
@@ -5091,7 +5091,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const outgoing = (id) => draft.edges.filter((edge) => edge.from === id)
       const entryChoices = view.states.includes(draft.entry) ? view.states : [draft.entry, ...view.states]
 
-      const informations = h('div', { className: 'wf-panel' },
+      const information = h('div', { className: 'wf-panel' },
         h('div', { className: 'wf-panel-head' },
           h('div', null,
             h('h3', { className: 'wf-card-title' }, 'Information'),
@@ -5266,7 +5266,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               ),
               h('p', { className: 'wf-note' }, statuses
                 ? 'Identifier, role and tracker are read-only: they come from the workspace vocabulary.'
-                : `Entrants : ${incoming(chosenNode.id).map((edge) => edge.from).join(', ') || '—'} · Outgoing: ${outgoing(chosenNode.id).map((edge) => edge.to).join(', ') || '—'}`),
+                : `Incoming: ${incoming(chosenNode.id).map((edge) => edge.from).join(', ') || '—'} · Outgoing: ${outgoing(chosenNode.id).map((edge) => edge.to).join(', ') || '—'}`),
               statuses
                 ? null
                 : h('div', { className: 'wf-actions' }, h('button', { type: 'button', className: 'missions-btn', onClick: removeGesture }, 'Delete the step')),
@@ -5341,7 +5341,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           panelTab('infos', 'Information'),
           panelTab('graph', 'Graph'),
         ),
-        tab === 'infos' ? (creating ? createPanel : informations) : side,
+        tab === 'infos' ? (creating ? createPanel : information) : side,
       )
 
       return h('div', { className: 'wf-view' },
@@ -5523,8 +5523,8 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               ...previous,
               pages: previous.pages.map((entry) => (entry.page === page.page ? { ...entry, ...data } : entry)),
             }))
-            const heure = savedAt(data.mtimeMs)
-            setStatus({ kind: 'ok', message: `Saved — ${data.file}${heure ? ` at ${heure}` : ''}` })
+            const time = savedAt(data.mtimeMs)
+            setStatus({ kind: 'ok', message: `Saved — ${data.file}${time ? ` at ${time}` : ''}` })
           })
           .catch((error) => setStatus({ kind: 'error', message: error?.message ?? 'save impossible' }))
           .finally(() => setSaving(false))
