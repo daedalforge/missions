@@ -440,13 +440,14 @@ scan. Quand aucune ligne ne répond, la liste le dit et un bouton efface la
 barre. Le choix ne vit que la session — `missions.repositories.filters` dans
 `sessionStorage` — et une barre vide n'y laisse aucune clé.
 
-Chaque ligne de worktree porte un menu **⋯** nommé (`Push`, `Bring into main`,
-`Remove worktree`) : l'envoi pousse sa branche vers son amont (**push**), la
-bascule ramène sa branche dans le checkout principal (**adopt**), la
-suppression retire son dossier et garde sa branche (**remove**, danger). Un
-clone ne porte aucun de ces gestes. Les deux gestes destructeurs ouvrent la
-modale du panneau, qui nomme le dossier, le chemin et la branche gardée ;
-`window.confirm` n'est plus employé. L'envoi part en un
+Chaque ligne de dépôt n'ouvre qu'une chose : le volet du dépôt. Un worktree y
+porte ses trois gestes — `Push` et `Bring into main` dans la barre d'actions,
+`Remove worktree` dans `More`, dernier et marqué danger — et un clone n'en
+porte aucun : l'envoi pousse sa branche vers son amont (**push**), la bascule
+ramène sa branche dans le checkout principal (**adopt**), la suppression
+retire son dossier et garde sa branche (**remove**). Les deux gestes
+destructeurs ouvrent la modale du panneau, qui nomme le dossier, le chemin et
+la branche gardée ; `window.confirm` n'est plus employé. L'envoi part en un
 clic, sans confirmation. Une branche sans amont part sur `origin` avec
 `--set-upstream` ; une branche qui a un amont part sous **bail** :
 `git push --force-with-lease` sur le remote et sur la ref que l'amont nomme,
@@ -457,15 +458,16 @@ Le bail ne fetch pas : si l'amont a bougé depuis le dernier fetch, git refuse
 l'envoi (« stale info ») ; si un fetch a rafraîchi la ref de suivi et que la
 branche a divergé, le bail passe et écrase ce que ce fetch a révélé. Une
 branche en retard seul ne pousse pas : l'hôte lit son amont mais ne lance
-aucun envoi, et le bandeau nomme le retard. Un arbre
+aucun envoi, et le volet nomme le retard. Un arbre
 sale se pousse : git n'envoie que les commits, le panneau ne commit ni ne
 stashe. Sur un worktree détaché, le bouton est désarmé : il n'y a pas de
 branche à envoyer. `adopt` et `remove`, eux, demandent confirmation puis un
 `POST` ; quand le dossier ne tient que des fichiers ignorés, l'hôte refuse une
-première fois et le second accord les emporte avec lui. Le bandeau au-dessus de
-la liste dit le résultat, la liste relit le scan, et le volet ouvert sur le
-checkout disparu se ferme. Un clone ne porte aucun des trois gestes : il n'a ni
-checkout principal, ni dossier à rendre, ni branche de worktree à envoyer.
+première fois et le second accord les emporte avec lui. Le volet dit le
+résultat, la liste relit le scan et, quand il reste ouvert, le volet relit son
+détail (amont, ahead/behind). Un geste à la fois dans l'onglet, `Clean up`
+compris. Un clone ne porte aucun des trois gestes : il n'a ni checkout
+principal, ni dossier à rendre, ni branche de worktree à envoyer.
 
 **Settings** range les trois vues qui ne lisent ni le tracker ni la liste des
 missions ouvertes : **Usage**, puis **Workflows**, puis **Playbook**, dans une
