@@ -421,31 +421,33 @@ answers, the list says so and a button clears the bar. The choice lives only in
 the session — `missions.repositories.filters` in `sessionStorage` — and an empty
 bar leaves no key there.
 
-Each worktree row carries a named **⋯** menu (`Push`, `Bring into main`,
-`Remove worktree`): push sends its branch to its upstream (**push**), the
-switch brings its branch back into the main checkout (**adopt**), removal
-deletes its folder and keeps its branch (**remove**, danger). A clone carries
-none of these actions. The two destructive actions open the panel modal, which
-names the folder, the path and the kept branch; `window.confirm` is no longer
-used. Push goes in one click, without confirmation. A branch without upstream
-goes to `origin` with `--set-upstream`; a branch that has an upstream goes under
-**lease**: `git push --force-with-lease` on the remote and on the ref the
-upstream names, so the remote ref is rewritten only if it is still the one the
-machine read. `main` is never pushed: a worktree on `main` has its button
-disarmed, and a branch whose upstream is `main` is refused before any action.
-The lease does not fetch: if the upstream has moved since the last fetch, git
-refuses the push ("stale info"); if a fetch has refreshed the tracking ref and
-the branch has diverged, the lease passes and overwrites what that fetch
-revealed. A branch that is only behind does not push: the host reads its upstream but
-launches no push, and the banner names the lag. A dirty tree pushes: git only
+Each repository row opens one thing only: the repository drawer. A worktree
+carries its three gestures there — `Push` and `Bring into main` in the actions
+bar, `Remove worktree` in `More`, last and marked danger — and a clone carries
+none: push sends its branch to its upstream (**push**), the switch brings its
+branch back into the main checkout (**adopt**), removal deletes its folder and
+keeps its branch (**remove**). The two destructive gestures open the panel
+modal, which names the folder, the path and the kept branch; `window.confirm` is
+no longer used. Push goes in one click, without confirmation. A branch without
+an upstream goes to `origin` with `--set-upstream`; a branch that has an
+upstream goes under **lease**: `git push --force-with-lease` on the remote and on
+the ref the upstream names, so the remote ref is rewritten only if it is still
+the one the machine read. `main` is never pushed: a worktree on `main` has its
+button disarmed, and a branch whose upstream is `main` is refused before any
+gesture. The lease does not fetch: if the upstream moved since the last fetch,
+git refuses the push ("stale info"); if a fetch refreshed the tracking ref and
+the branch diverged, the lease passes and overwrites what that fetch revealed. A
+branch that is only behind does not push: the host reads its upstream but
+launches no push, and the drawer names the lag. A dirty tree pushes: git only
 sends the commits, the panel neither commits nor stashes. On a detached
 worktree, the button is disarmed: there is no branch to send. `adopt` and
 `remove`, for their part, ask for confirmation then a `POST`; when the folder
 holds only ignored files, the host refuses a first time and the second agreement
-takes them with it. The banner above the list says the result, the list rereads
-the scan, and the pane open on the disappeared checkout closes. A clone carries
-none of the three actions: it has no main checkout, no folder to give back, no
-worktree branch to send.
+takes them with it. The drawer says the result, the list rereads the scan and,
+while it stays open, the drawer rereads its detail (upstream, ahead/behind). One
+gesture at a time in the tab, `Clean up` included. A clone carries none of the
+three gestures: it has no main checkout, no folder to give back, no worktree
+branch to send.
 
 **Settings** arranges the three views that read neither the tracker nor the open
 missions list: **Usage**, then **Workflows**, then **Playbook**, in a vertical

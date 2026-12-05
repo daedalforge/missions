@@ -836,9 +836,9 @@ window.__ModuleLoader__.load({
 .missions-segment:hover { border-color: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 22%, transparent); color: var(--dsw-alias-label-primary, #1f1f1f); }
 .missions-segment[aria-pressed="true"] { border-color: transparent; background: var(--dsw-alias-button-primary-fill, #1f1f1f); color: var(--dsw-alias-label-primary-foreground, #ffffff); font-weight: 600; }
 .missions-segment-count { min-width: 17px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); font-size: 10.5px; font-variant-numeric: tabular-nums; text-align: center; }
+/* A named gesture's menu opens upwards, from its trigger in the bar. */
 .missions-more { position: relative; display: inline-flex; }
 .missions-menu { position: absolute; z-index: 30; bottom: calc(100% + 6px); left: 0; min-width: 250px; max-width: 320px; padding: 4px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 9px; background: var(--dsw-alias-bg-layer-1, #ffffff); box-shadow: 0 14px 34px color-mix(in srgb, #000 18%, transparent); display: flex; flex-direction: column; }
-.missions-menu--row { top: calc(100% + 4px); right: 0; bottom: auto; left: auto; }
 .missions-menu-item { display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 7px 9px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .missions-menu-item:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 6%, transparent); }
 .missions-menu-item:focus-visible { outline: 2px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 45%, transparent); outline-offset: -2px; }
@@ -1010,11 +1010,9 @@ window.__ModuleLoader__.load({
 .missions-repo-head { display: flex; align-items: center; gap: 4px; padding: 0 0 7px; border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); color: var(--dsw-alias-label-tertiary, #7a7168); font-size: 9.5px; letter-spacing: .07em; text-transform: uppercase; }
 .missions-repo-headgrid { flex: 1 1 auto; min-width: 0; padding: 0 10px; }
 .missions-repo-headgrid > span:last-child { justify-self: end; }
-.missions-repo-headmain { flex: none; width: 29px; }
 .missions-repo-rowitem { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.07)); }
 .missions-repo-rowitem:last-child { border-bottom: 0; }
 .missions-repo { flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 10px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.missions-repo-main-slot { flex: none; width: 29px; }
 .missions-repo:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 5%, transparent); }
 .missions-repo:focus-visible { outline: 2px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f1f1f) 45%, transparent); outline-offset: -2px; }
 .missions-repo-name { display: flex; align-items: center; gap: 0; min-width: 0; font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; font-weight: 550; }
@@ -1029,11 +1027,6 @@ window.__ModuleLoader__.load({
 .missions-repos-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .missions-repos-headtools { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .missions-cleanup:disabled { opacity: .55; cursor: default; }
-.missions-repo-menu-anchor { position: relative; flex: none; display: inline-flex; align-items: center; }
-.missions-repo-menu { display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 27px; padding: 0; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 7px; background: transparent; color: var(--dsw-alias-label-secondary, #4a4a4a); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
-.missions-repo-menu:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); color: var(--dsw-alias-label-primary, #1f1f1f); }
-.missions-repo-menu:disabled { opacity: .55; cursor: default; }
-.missions-panel[data-skin="paper"] .missions-repo-menu { border: 1.5px solid var(--skin-ink); color: var(--skin-ink); border-radius: 6px; }
 .missions-confirm-paragraph { white-space: pre-line; }
 .missions-confirm-list { margin: 8px 0 0; padding-left: 18px; font-size: 11.5px; line-height: 1.5; }
 .missions-confirm-list code { font-family: var(--dsw-font-mono, ui-monospace, monospace); }
@@ -5728,48 +5721,60 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
     }
 
     /**
+     * One POST of the repositories routes: the worktree's name, and the second
+     * yes that takes its ignored entries with the folder.
+     */
+    async function postRepositoryGesture(url, name, acceptIgnored) {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify(acceptIgnored ? { name, acceptIgnored: true } : { name }),
+      })
+      const body = await response.json().catch(() => ({}))
+      return { response, body }
+    }
+
+    /** The host's ignored-entry refusal, said as the second question it is. */
+    function ignoredRefusal(name, body) {
+      const held = Array.isArray(body.files) && body.files.length ? ` (${body.files.join(', ')})` : ''
+      const noun = body.files?.length === 1 ? 'entry' : 'entries'
+      return {
+        noun,
+        question: `${name} also holds ignored ${noun}${held} that git deletes with the folder.\n\nRemove them with it?`,
+      }
+    }
+
+    /**
+     * What git did, in one sentence. A push has four honest endings — a send
+     * under a lease, a first send that set the upstream, nothing to send, and a
+     * branch behind the one it names — and the sentence says which one
+     * happened, never a patched `ahead`.
+     */
+    function pushedMessage(body, held, upstream) {
+      if (body.pushed !== false) {
+        return body.forced
+          ? `Pushed ${held} to ${upstream} (force-with-lease).`
+          : `Pushed ${held} to ${upstream}.`
+      }
+      if (body.upToDate === false) {
+        const commits = Number(body.behind) || 0
+        return `Nothing to push: ${held} is behind ${upstream} by ${commits} commit${commits === 1 ? '' : 's'}.`
+      }
+      return `Nothing to push: ${held} is up to date with ${upstream}.`
+    }
+
+    /**
      * One row of the repositories view: the clone's name, its branch, the
      * state of its working tree, and the commit it last moved on. The whole
-     * row is the button — the tab's job is to get a repository open, not to
-     * list it completely.
-     *
-     * A worktree carries one named menu at the end of the row: push its
-     * branch, bring it into the main checkout, remove the folder. The
-     * destructive item comes last, and the menu waits while a gesture runs.
+     * row is the button — the tab's job is to get a repository open, and the
+     * gestures of a checkout live in the drawer it opens.
      */
-    function RepositoryRow({ repository, now, onOpen, onPush, onAdopt, onRemove, menuOpen = false, onMenu = () => {}, busy = false, locked = false }) {
+    function RepositoryRow({ repository, now, onOpen }) {
       const state = repositoryState(repository)
       const branch = repositoryBranch(repository)
       const commit = repositoryCommit(repository)
       const age = repository.lastCommit ? relativeAge(repository.lastCommit.date, now) : ''
-      // `main` is the principal of a linked checkout: `{ name, path }`
-      // on a worktree, `null` on a clone. A name is only there when the
-      // principal is a row of this list — otherwise the switch has no target.
-      const main = repository.main ?? null
-      const mainName = main?.name ?? null
-      const mainPath = main?.path ?? null
-      // A checkout with no branch has nothing to send: the button stays there,
-      // disarmed, and its tooltip says why. The principal is not consulted —
-      // a push reads the worktree alone. `main` is refused as well: the send
-      // rewrites its branch's upstream under a lease, and the trunk is the one
-      // branch it must never write.
-      const hasBranch = !repository.detached && Boolean(repository.branch)
-      const upstream = repository.upstream ?? null
-      const pushesMain = repository.branch === PROTECTED_BRANCH
-      const pushTitle = !hasBranch
-        ? 'This worktree has a detached HEAD: there is no branch to push'
-        : pushesMain
-          ? `${PROTECTED_BRANCH} is never pushed: this worktree is on it`
-          : (upstream
-              ? `Push ${branch} to ${upstream} — force-with-lease, refused if it moved`
-              : `Push ${branch} to origin and set its upstream`)
-      // The title says what the click does, not just where the main checkout
-      // is: it moves a branch and removes this folder.
-      const switchTitle = mainPath
-        ? (mainName ? `Bring ${repository.name} into ${mainName} (${mainPath}) — the worktree folder is removed` : `outside the workspace root : ${mainPath}`)
-        : 'main worktree unknown'
-      const removeTitle = `Remove ${repository.name} (${branch}) — its branch is kept`
-      return h('li', { className: 'missions-repo-rowitem', 'aria-busy': busy ? 'true' : 'false' },
+      return h('li', { className: 'missions-repo-rowitem' },
         h('button', {
           type: 'button',
           className: 'missions-repo missions-repo-grid',
@@ -5792,63 +5797,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           h('span', { className: 'missions-repo-commit missions-col-commit' }, commit),
           h('span', { className: 'missions-repo-age' }, age),
         ),
-        repository.kind === 'worktree'
-          ? h('span', { className: 'missions-repo-menu-anchor' },
-              h('button', {
-                type: 'button',
-                className: 'missions-repo-menu',
-                'aria-haspopup': 'menu',
-                'aria-expanded': menuOpen ? 'true' : 'false',
-                'aria-label': `Actions for the worktree ${repository.name}`,
-                title: `Actions for the worktree ${repository.name}`,
-                disabled: locked,
-                onClick: () => onMenu(menuOpen ? null : repository.name),
-              }, '⋯'),
-              menuOpen
-                ? h('div', { className: 'missions-menu missions-menu--row', role: 'menu', 'aria-label': `Actions for ${repository.name}` },
-                    h('button', {
-                      type: 'button',
-                      role: 'menuitem',
-                      className: 'missions-menu-item',
-                      disabled: !hasBranch || pushesMain || locked,
-                      onClick: () => {
-                        onMenu(null)
-                        if (hasBranch && !pushesMain) onPush(repository)
-                      },
-                    },
-                      h('span', { className: 'missions-menu-label' }, 'Push'),
-                      h('span', { className: 'missions-menu-desc' }, pushTitle),
-                    ),
-                    h('button', {
-                      type: 'button',
-                      role: 'menuitem',
-                      className: 'missions-menu-item',
-                      disabled: !mainName || locked,
-                      onClick: () => {
-                        onMenu(null)
-                        if (mainName) onAdopt(repository)
-                      },
-                    },
-                      h('span', { className: 'missions-menu-label' }, 'Bring into main'),
-                      h('span', { className: 'missions-menu-desc' }, switchTitle),
-                    ),
-                    h('button', {
-                      type: 'button',
-                      role: 'menuitem',
-                      className: 'missions-menu-item missions-menu-item--danger',
-                      disabled: locked,
-                      onClick: () => {
-                        onMenu(null)
-                        onRemove(repository)
-                      },
-                    },
-                      h('span', { className: 'missions-menu-label' }, 'Remove worktree'),
-                      h('span', { className: 'missions-menu-desc' }, removeTitle),
-                    ),
-                  )
-                : null,
-            )
-          : h('span', { className: 'missions-repo-main-slot', 'aria-hidden': 'true' }),
       )
     }
 
@@ -5864,11 +5812,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
      * session storage: a view switch brings the choice back, the window
      * closing drops it.
      *
-     * It is the one tab that writes, and only through a worktree row's three
-     * buttons: one POST per gesture, then the workspace read again. The two
-     * checkout gestures ask first; the push destroys nothing and goes in one
-     * click. Reading it stays free — the scan is what the list costs, and it
-     * runs on every open.
+     * The tab writes only through the cleanup of the merged worktrees: the one
+     * worktree's three gestures live in the drawer a row opens. A gesture in
+     * the drawer, like the cleanup, bumps the panel's revision, which makes
+     * this scan read the workspace again — and every row only opens. Reading
+     * it stays free: the scan is what the list costs, and it runs on every
+     * open.
      *
      * The scan starts when the tab opens, not when the panel mounts: forty
      * clones are two git calls each, and a panel that scanned on every mount
@@ -5914,19 +5863,16 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       )
     }
 
-    function RepositoriesView({ theme, onOpen, onRemoved = () => {} }) {
+    function RepositoriesView({ theme, onOpen, onRemoved = () => {}, revision = 0, busy = false, onBegin = () => true, onEnd = () => {} }) {
       const [scan, setScan] = React.useState({ loading: true, data: null, error: null })
-      // The tab's writes: the last gesture, its state and the sentence it
-      // shows — then the counter that reads the workspace again, because the
-      // checkouts it listed before the click are not the ones git now has.
+      // The cleanup's last run, its state and the sentence it shows. The three
+      // worktree gestures live in the drawer, with their own question.
       const [gesture, setGesture] = React.useState(null)
-      const [reload, setReload] = React.useState(0)
       // The list shows one kind at a time: All, the clones, or the worktrees.
       // The segments are the tab's own reading, not a setting that outlives it.
       const [segment, setSegment] = React.useState('all')
       const [filters, setFilters] = React.useState(() => readRepositoryFilters(filterStorage()))
-      // The menu of one worktree's named actions, and the panel's confirmation.
-      const [menu, setMenu] = React.useState(null)
+      // The panel's confirmation, for the cleanup only.
       const [dialog, setDialog] = React.useState(null)
 
       React.useEffect(() => {
@@ -5944,9 +5890,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             if (alive) setScan({ loading: false, data: null, error: error?.message ?? String(error) })
           })
         return () => { alive = false }
-        // A finished gesture bumps `reload`: the tab then reads the workspace
-        // again instead of showing the checkouts as they were.
-      }, [reload])
+        // A finished gesture bumps `revision`: the tab then reads the workspace
+        // again instead of showing the checkouts as they were. The drawer is
+        // another reader of the same revision, so both stay in step.
+      }, [revision])
 
       if (scan.error) {
         return h('div', { className: 'missions-repos' },
@@ -5998,159 +5945,11 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setDialog(null)
         current?.resolve(value)
       }
-      const post = async (url, name, acceptIgnored) => {
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { accept: 'application/json', 'content-type': 'application/json' },
-          body: JSON.stringify(acceptIgnored ? { name, acceptIgnored: true } : { name }),
-        })
-        const body = await response.json().catch(() => ({}))
-        return { response, body }
-      }
-      // Ignored files go with the folder without git saying so: the host names
-      // them, and a second yes is what deletes them.
-      const ignoredRefusal = (name, body) => {
-        const held = Array.isArray(body.files) && body.files.length ? ` (${body.files.join(', ')})` : ''
-        const noun = body.files?.length === 1 ? 'entry' : 'entries'
-        return {
-          noun,
-          question: `${name} also holds ignored ${noun}${held} that git deletes with the folder.\n\nRemove them with it?`,
-        }
-      }
-
-      // Bringing a worktree back is the tab's first write: it asks first, then
-      // tells the host what to do and reads the workspace again.
-      const adoptWorktree = async (worktree) => {
-        if (!worktree || !worktree.main?.name) return
-        const mainName = worktree.main.name
-        const branch = worktree.branch || 'its branch'
-        const question = `${mainName} will check out ${branch}, and the worktree ${worktree.name} (${worktree.path}) will be removed. Both trees must be clean: one uncommitted change refuses the switch.`
-        if (!(await ask({ title: `Bring ${branch} into ${mainName}`, body: question, confirmLabel: 'Bring into main' }))) return
-        track('repository.action', 'adopt')
-        track('repository.adopt', worktree.name)
-        setGesture({ name: worktree.name, state: 'running', message: `Bringing ${branch} into ${mainName}…` })
-        try {
-          let { response, body } = await post(REPOSITORY_ADOPT_URL, worktree.name, false)
-          if (!response.ok && body?.ignored) {
-            const refused = ignoredRefusal(worktree.name, body)
-            if (!(await ask({
-              title: `Ignored entries in ${worktree.name}`,
-              body: refused.question,
-              confirmLabel: 'Remove them too',
-              danger: true,
-            }))) {
-              setGesture({ name: worktree.name, state: 'error', message: `Nothing was removed: ${worktree.name} still holds ignored ${refused.noun}.` })
-              return
-            }
-            ;({ response, body } = await post(REPOSITORY_ADOPT_URL, worktree.name, true))
-          }
-          if (!response.ok) throw new Error(body?.error ?? `switch failed (${response.status})`)
-          const held = body.branch ?? branch
-          const where = body.main?.name ?? mainName
-          setGesture({
-            name: worktree.name,
-            state: body.removed === false ? 'partial' : 'done',
-            message: body.removed === false
-              ? `${where} now holds ${held}, but the worktree ${worktree.name} stayed${body.reason ? `: ${body.reason}` : '.'}`
-              : `${where} now holds ${held}; the worktree ${worktree.name} is gone.`,
-          })
-          // The drawer of that worktree has no folder left to describe — but a
-          // folder git kept still has one.
-          if (body.removed !== false) onRemoved(worktree)
-        } catch (error) {
-          setGesture({ name: worktree.name, state: 'error', message: error?.message ?? String(error) })
-        }
-        // A refusal changed nothing, a partial switch did: read again anyway.
-        setReload((value) => value + 1)
-      }
-
-      // Removing a worktree's folder keeps its branch: the tab's other write,
-      // with the same questions and the same second yes on ignored entries.
-      const removeWorktree = async (worktree) => {
-        if (!worktree?.name) return
-        const branch = worktree.branch || 'its branch'
-        const question = `Only the folder goes: the branch ${branch} is kept. A worktree with uncommitted changes refuses the removal.`
-        if (!(await ask({ title: `Remove the worktree ${worktree.name}`, body: `${worktree.path}\n\n${question}`, confirmLabel: 'Remove worktree', danger: true }))) return
-        track('repository.action', 'remove')
-        track('repository.remove', worktree.name)
-        setGesture({ name: worktree.name, state: 'running', message: `Removing ${worktree.name}…` })
-        try {
-          let { response, body } = await post(REPOSITORY_REMOVE_URL, worktree.name, false)
-          if (!response.ok && body?.ignored) {
-            const refused = ignoredRefusal(worktree.name, body)
-            if (!(await ask({
-              title: `Ignored entries in ${worktree.name}`,
-              body: refused.question,
-              confirmLabel: 'Remove them too',
-              danger: true,
-            }))) {
-              setGesture({ name: worktree.name, state: 'error', message: `Nothing was removed: ${worktree.name} still holds ignored ${refused.noun}.` })
-              return
-            }
-            ;({ response, body } = await post(REPOSITORY_REMOVE_URL, worktree.name, true))
-          }
-          if (!response.ok) throw new Error(body?.error ?? `remove failed (${response.status})`)
-          setGesture({
-            name: worktree.name,
-            state: 'done',
-            message: `The worktree ${worktree.name} is gone; the branch ${branch} is kept.`,
-          })
-          // The drawer of that folder has nothing left to describe: the panel
-          // closes it, and the scan below drops the row.
-          onRemoved(worktree)
-        } catch (error) {
-          setGesture({ name: worktree.name, state: 'error', message: `Not removed: ${error?.message ?? String(error)}` })
-        }
-        setReload((value) => value + 1)
-      }
-
-      // Sending a worktree's branch is the tab's third write, and the only one
-      // that leaves the machine. It asks nothing: the lease is the guard, and
-      // the banner says what git did. A push has four honest endings — a send
-      // under a lease, a first send that set the upstream, nothing to send, and
-      // a branch behind the one it names — and the banner says which one
-      // happened, never a patched `ahead`.
-      const pushedMessage = (body, held, upstream) => {
-        if (body.pushed !== false) {
-          return body.forced
-            ? `Pushed ${held} to ${upstream} (force-with-lease).`
-            : `Pushed ${held} to ${upstream}.`
-        }
-        if (body.upToDate === false) {
-          const commits = Number(body.behind) || 0
-          return `Nothing to push: ${held} is behind ${upstream} by ${commits} commit${commits === 1 ? '' : 's'}.`
-        }
-        return `Nothing to push: ${held} is up to date with ${upstream}.`
-      }
-
-      const pushWorktree = async (worktree) => {
-        if (!worktree?.name) return
-        const branch = worktree.branch || 'its branch'
-        const target = worktree.upstream ?? 'origin'
-        track('repository.action', 'push')
-        track('repository.push', worktree.name)
-        setGesture({ name: worktree.name, state: 'running', message: `Pushing ${branch} to ${target}…` })
-        try {
-          const { response, body } = await post(REPOSITORY_PUSH_URL, worktree.name, false)
-          if (!response.ok) throw new Error(body?.error ?? `push failed (${response.status})`)
-          setGesture({
-            name: worktree.name,
-            state: 'done',
-            message: pushedMessage(body, body.branch ?? branch, body.upstream ?? target),
-          })
-        } catch (error) {
-          setGesture({ name: worktree.name, state: 'error', message: `Not pushed: ${error?.message ?? String(error)}` })
-        }
-        // A refusal changed nothing, a push moved the remote: read again anyway,
-        // so the row shows what git says and never a patched `ahead`.
-        setReload((value) => value + 1)
-      }
-
       // The cleanup is a loop of single removals, never one bulk command: the
       // host re-reads each checkout and refuses the ones that moved since the
       // scan. A refusal is reported, not forced; the branches stay.
       const cleanUpWorktrees = async () => {
-        if (running !== null) return
+        if (busy) return
         const list = cleanableWorktrees(worktrees)
         if (list.length === 0) return
         const confirmed = await ask({
@@ -6160,31 +5959,34 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
           danger: true,
         })
         if (!confirmed) return
-        track('repository.cleanup', String(list.length))
-        setGesture({ name: 'cleanup', state: 'running', message: `Cleaning up ${list.length} worktree(s)…` })
-        const removed = []
-        const kept = []
-        for (const worktree of list) {
-          try {
-            const { response, body } = await post(REPOSITORY_REMOVE_URL, worktree.name, false)
-            if (!response.ok) kept.push(`${worktree.name} (${body?.error ?? response.status})`)
-            else {
-              removed.push(worktree.name)
-              onRemoved(worktree)
+        if (!onBegin()) return
+        try {
+          track('repository.cleanup', String(list.length))
+          setGesture({ state: 'running', message: `Cleaning up ${list.length} worktree(s)…` })
+          const removed = []
+          const kept = []
+          for (const worktree of list) {
+            try {
+              const { response, body } = await postRepositoryGesture(REPOSITORY_REMOVE_URL, worktree.name, false)
+              if (!response.ok) kept.push(`${worktree.name} (${body?.error ?? response.status})`)
+              else {
+                removed.push(worktree.name)
+                onRemoved(worktree)
+              }
+            } catch (error) {
+              kept.push(`${worktree.name} (${error?.message ?? error})`)
             }
-          } catch (error) {
-            kept.push(`${worktree.name} (${error?.message ?? error})`)
           }
+          setGesture({
+            state: kept.length > 0 ? (removed.length > 0 ? 'partial' : 'error') : 'done',
+            message: `Cleaned up ${removed.length} worktree(s); ${kept.length} kept${kept.length > 0 ? `: ${kept.join(', ')}` : ''}. Branches are kept.`,
+          })
+        } finally {
+          // A refusal changed nothing, a removal did: read again either way,
+          // and release the lock the drawer's actions share.
+          onEnd()
         }
-        setGesture({
-          name: 'cleanup',
-          state: kept.length > 0 ? (removed.length > 0 ? 'partial' : 'error') : 'done',
-          message: `Cleaned up ${removed.length} worktree(s); ${kept.length} kept${kept.length > 0 ? `: ${kept.join(', ')}` : ''}. Branches are kept.`,
-        })
-        setReload((value) => value + 1)
       }
-
-      const running = gesture?.state === 'running' ? gesture.name : null
 
       return h('div', { className: 'missions-repos' },
         gesture
@@ -6201,10 +6003,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             h('button', {
               type: 'button',
               className: 'missions-btn missions-cleanup',
-              disabled: cleanable.length === 0 || running !== null,
+              disabled: cleanable.length === 0 || busy,
               title: cleanable.length === 0
                 ? 'No clean, merged worktree to clean up'
-                : `Clean up ${cleanable.length} clean worktree(s); their branches are kept`,
+                : busy
+                  ? 'A repository gesture is running: one at a time'
+                  : `Clean up ${cleanable.length} clean worktree(s); their branches are kept`,
               onClick: cleanUpWorktrees,
             }, cleanable.length > 0 ? `Clean up (${cleanable.length})` : 'Clean up'),
           ),
@@ -6236,7 +6040,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                   h('span', { className: 'missions-col-commit' }, 'Last commit'),
                   h('span', null, 'Age'),
                 ),
-                h('span', { className: 'missions-repo-headmain' }),
               ),
               visible.length === 0
                 ? h('div', { className: 'missions-empty' },
@@ -6251,13 +6054,6 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                       repository,
                       now,
                       onOpen,
-                      onPush: pushWorktree,
-                      onAdopt: adoptWorktree,
-                      onRemove: removeWorktree,
-                      menuOpen: menu === repository.name,
-                      onMenu: setMenu,
-                      busy: running === repository.name,
-                      locked: running !== null,
                     })),
                   ),
             ),
@@ -6295,11 +6091,17 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
      * The drawer of one repository: its path, its remote, its upstream, where
      * it stands against it — then, on its own tab, one branch's history.
      *
+     * A worktree's three gestures live here, and only here: Push and Bring into
+     * main in the action bar, Remove worktree in More with Squash, last and in
+     * danger. Each asks its own question — the push asks none — and the host's
+     * answer is said under the bar. The list only opens this drawer.
+     *
      * Each section is read when it is opened: the detail is two git calls, a
      * history page one. Reading both at mount would spend them on a tab
-     * nobody opened.
+     * nobody opened. The detail is read again when the panel bumps the scan's
+     * revision, so an open drawer shows what git now says.
      */
-    function RepositoryDrawer({ repository, services, workspaceId, onClose, theme }) {
+    function RepositoryDrawer({ repository, services, workspaceId, onClose, theme, revision = 0, busy = false, onBegin = () => true, onEnd = () => {} }) {
       const [detail, setDetail] = React.useState({ loading: true, data: null, error: null })
       const [section, setSection] = React.useState('details')
       const [history, setHistory] = React.useState({ loading: false, more: false, data: null, error: null })
@@ -6312,6 +6114,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // The linked checkouts of this repository, read from the workspace scan
       // when the Worktrees section opens; kept after, like the history.
       const [worktreesView, setWorktreesView] = React.useState({ loading: false, data: null, error: null })
+      // The gesture running in the drawer, and the question it is waiting on.
+      const [gesture, setGesture] = React.useState(null)
+      const [dialog, setDialog] = React.useState(null)
 
       // Another repository is another drawer: its sections start over.
       React.useEffect(() => {
@@ -6328,7 +6133,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
             if (alive) setDetail({ loading: false, data: null, error: error?.message ?? String(error) })
           })
         return () => { alive = false }
-      }, [repository.name])
+      }, [repository.name, revision])
 
       // A page is ten commits wide on the host's side; "Show more" adds the
       // next one to what the tab already holds, never replaces it. Changing
@@ -6459,6 +6264,128 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         }
       }
 
+      const ask = (options) => new Promise((resolve) => setDialog({ ...options, resolve }))
+      const answer = (value) => {
+        const current = dialog
+        setDialog(null)
+        current?.resolve(value)
+      }
+
+      const isWorktree = repository.kind === 'worktree'
+      const mainName = repository.main?.name ?? null
+      const mainPath = repository.main?.path ?? null
+      const hasBranch = !shown.detached && Boolean(shown.branch)
+      const pushesMain = shown.branch === PROTECTED_BRANCH
+      const pushTarget = shown.upstream ?? 'origin'
+      const pushBlocker = !hasBranch
+        ? 'This worktree has a detached HEAD: there is no branch to push'
+        : pushesMain
+          ? `${PROTECTED_BRANCH} is never pushed: this worktree is on it`
+          : null
+      const pushTitle = pushBlocker ?? (shown.upstream
+        ? `Push ${shown.branch} to ${shown.upstream} — force-with-lease, refused if it moved`
+        : `Push ${shown.branch} to origin and set its upstream`)
+      const switchTitle = mainPath
+        ? (mainName ? `Bring ${repository.name} into ${mainName} (${mainPath}) — the worktree folder is removed` : `outside the workspace root : ${mainPath}`)
+        : 'main worktree unknown'
+      const removeTitle = `Remove ${repository.name} (${shown.branch ?? 'its branch'}) — its branch is kept`
+
+      const removeWorktree = async () => {
+        if (busy) return
+        const branch = shown.branch || 'its branch'
+        const question = `Only the folder goes: the branch ${branch} is kept. A worktree with uncommitted changes refuses the removal.`
+        if (!(await ask({ title: `Remove the worktree ${repository.name}`, body: `${repository.path}\n\n${question}`, confirmLabel: 'Remove worktree', danger: true }))) return
+        if (!onBegin()) return
+        let removed = false
+        try {
+          track('repository.action', 'remove')
+          track('repository.remove', repository.name)
+          setGesture({ state: 'running', message: `Removing ${repository.name}…` })
+          let { response, body } = await postRepositoryGesture(REPOSITORY_REMOVE_URL, repository.name, false)
+          if (!response.ok && body?.ignored) {
+            const refused = ignoredRefusal(repository.name, body)
+            if (!(await ask({
+              title: `Ignored entries in ${repository.name}`,
+              body: refused.question,
+              confirmLabel: 'Remove them too',
+              danger: true,
+            }))) {
+              setGesture({ state: 'error', message: `Nothing was removed: ${repository.name} still holds ignored ${refused.noun}.` })
+              return
+            }
+            ;({ response, body } = await postRepositoryGesture(REPOSITORY_REMOVE_URL, repository.name, true))
+          }
+          if (!response.ok) throw new Error(body?.error ?? `remove failed (${response.status})`)
+          removed = true
+          setGesture({ state: 'done', message: `The worktree ${repository.name} is gone; the branch ${branch} is kept.` })
+        } catch (error) {
+          setGesture({ state: 'error', message: `Not removed: ${error?.message ?? String(error)}` })
+        } finally {
+          onEnd()
+        }
+        if (removed) onClose()
+      }
+
+      const adoptWorktree = async () => {
+        if (busy || !mainName) return
+        const branch = shown.branch || 'its branch'
+        const question = `${mainName} will check out ${branch}, and the worktree ${repository.name} (${repository.path}) will be removed. Both trees must be clean: one uncommitted change refuses the switch.`
+        if (!(await ask({ title: `Bring ${branch} into ${mainName}`, body: question, confirmLabel: 'Bring into main' }))) return
+        if (!onBegin()) return
+        let closed = false
+        try {
+          track('repository.action', 'adopt')
+          track('repository.adopt', repository.name)
+          setGesture({ state: 'running', message: `Bringing ${branch} into ${mainName}…` })
+          let { response, body } = await postRepositoryGesture(REPOSITORY_ADOPT_URL, repository.name, false)
+          if (!response.ok && body?.ignored) {
+            const refused = ignoredRefusal(repository.name, body)
+            if (!(await ask({
+              title: `Ignored entries in ${repository.name}`,
+              body: refused.question,
+              confirmLabel: 'Remove them too',
+              danger: true,
+            }))) {
+              setGesture({ state: 'error', message: `Nothing was removed: ${repository.name} still holds ignored ${refused.noun}.` })
+              return
+            }
+            ;({ response, body } = await postRepositoryGesture(REPOSITORY_ADOPT_URL, repository.name, true))
+          }
+          if (!response.ok) throw new Error(body?.error ?? `switch failed (${response.status})`)
+          const held = body.branch ?? branch
+          const where = body.main?.name ?? mainName
+          if (body.removed === false) {
+            setGesture({ state: 'partial', message: `${where} now holds ${held}, but the worktree ${repository.name} stayed${body.reason ? `: ${body.reason}` : '.'}` })
+          } else {
+            closed = true
+            setGesture({ state: 'done', message: `${where} now holds ${held}; the worktree ${repository.name} is gone.` })
+          }
+        } catch (error) {
+          setGesture({ state: 'error', message: error?.message ?? String(error) })
+        } finally {
+          onEnd()
+        }
+        if (closed) onClose()
+      }
+
+      const pushWorktree = async () => {
+        if (busy || pushBlocker !== null) return
+        if (!onBegin()) return
+        const branch = shown.branch || 'its branch'
+        try {
+          track('repository.action', 'push')
+          track('repository.push', repository.name)
+          setGesture({ state: 'running', message: `Pushing ${branch} to ${pushTarget}…` })
+          const { response, body } = await postRepositoryGesture(REPOSITORY_PUSH_URL, repository.name, false)
+          if (!response.ok) throw new Error(body?.error ?? `push failed (${response.status})`)
+          setGesture({ state: 'done', message: pushedMessage(body, body.branch ?? branch, body.upstream ?? pushTarget) })
+        } catch (error) {
+          setGesture({ state: 'error', message: `Not pushed: ${error?.message ?? String(error)}` })
+        } finally {
+          onEnd()
+        }
+      }
+
       return h('aside', {
         className: 'missions-drawer',
         role: 'complementary',
@@ -6539,10 +6466,18 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         ),
         // The footer is the mission drawer's: the same named-action bar, so the
         // gestures read as one of the panel's actions. Resolve is the primary
-        // only when the detail reports an unmerged entry; the fold lives in
-        // More, with the reason written next to it.
+        // only when the detail reports an unmerged entry; a worktree adds Push
+        // and Bring into main, and the two destructive gestures live in More,
+        // where their names and their blockers are both written.
         h('div', { className: 'missions-drawer-foot' },
           note ? h('p', { className: 'missions-drawer-note' }, note) : null,
+          gesture
+            ? h('div', {
+                className: `missions-repos-gesture is-${gesture.state}`,
+                role: gesture.state === 'error' ? 'alert' : 'status',
+                'aria-live': 'polite',
+              }, gesture.message)
+            : null,
           h('div', { className: 'missions-drawer-actions', role: 'toolbar', 'aria-label': 'Repository actions' },
             // The conflict is the drawer's one primary: a working tree with an
             // unmerged entry is the state that asks for a gesture.
@@ -6550,11 +6485,33 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               type: 'button',
               className: conflict ? 'missions-action missions-action--primary' : 'missions-action',
               onClick: openConflictSession,
+              disabled: busy,
               'aria-label': 'Resolve conflicts',
               title: conflict ? 'Resolve conflicts — the working tree has unmerged entries' : 'Resolve conflicts',
             }, 'Resolve conflicts'),
-            // The fold is rare and destructive to the history: it lives in More,
-            // where its name and its blocker are both written.
+            // A worktree's branch leaves in one click: the lease is the guard,
+            // and the reason it is disarmed is the button's title.
+            isWorktree
+              ? h('button', {
+                  type: 'button',
+                  className: 'missions-action',
+                  onClick: pushWorktree,
+                  disabled: busy || pushBlocker !== null,
+                  'aria-label': 'Push',
+                  title: pushTitle,
+                }, 'Push')
+              : null,
+            // The switch asks first, and only a full switch closes the drawer.
+            isWorktree
+              ? h('button', {
+                  type: 'button',
+                  className: 'missions-action',
+                  onClick: adoptWorktree,
+                  disabled: busy || mainName === null,
+                  'aria-label': 'Bring into main',
+                  title: switchTitle,
+                }, 'Bring into main')
+              : null,
             h('div', { className: 'missions-more' },
               h('button', {
                 type: 'button',
@@ -6569,7 +6526,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                       type: 'button',
                       role: 'menuitem',
                       className: 'missions-menu-item',
-                      disabled: squashBlocker !== null,
+                      disabled: busy || squashBlocker !== null,
                       onClick: () => {
                         setMoreOpen(false)
                         openSquashSession()
@@ -6578,10 +6535,34 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                       h('span', { className: 'missions-menu-label' }, squashLabel),
                       h('span', { className: 'missions-menu-desc' }, squashBlocker ?? 'Fold the mission branch into one commit in this checkout.'),
                     ),
+                    isWorktree
+                      ? h('button', {
+                          type: 'button',
+                          role: 'menuitem',
+                          className: 'missions-menu-item missions-menu-item--danger',
+                          disabled: busy,
+                          onClick: () => {
+                            setMoreOpen(false)
+                            removeWorktree()
+                          },
+                        },
+                          h('span', { className: 'missions-menu-label' }, 'Remove worktree'),
+                          h('span', { className: 'missions-menu-desc' }, removeTitle),
+                        )
+                      : null,
                   )
                 : null,
             ),
           ),
+          dialog
+            ? h(ConfirmDialog, {
+                title: dialog.title,
+                confirmLabel: dialog.confirmLabel,
+                danger: dialog.danger === true,
+                onCancel: () => answer(false),
+                onConfirm: () => answer(true),
+              }, h('p', { className: 'missions-confirm-paragraph' }, dialog.body))
+            : null,
         ),
       )
     }
@@ -7540,6 +7521,15 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // tab draws the loader rather than a zero nobody proved. Last in the
       // state order, so the states above keep the session slots they restore.
       const [taskCount, setTaskCount] = React.useState(null)
+      // The repositories tab's two shared readings. The list and its drawer are
+      // siblings, so only the panel can own them: `repositoryRevision` is the
+      // scan's revision, bumped after any gesture so the list reads the
+      // workspace again without being remounted, and `repositoryBusy` is the
+      // one lock the list's cleanup and the drawer's actions share. Both come
+      // last, after every state the session restores.
+      const [repositoryRevision, setRepositoryRevision] = React.useState(0)
+      const [repositoryBusy, setRepositoryBusy] = React.useState(false)
+      const repositoryBusyRef = React.useRef(false)
       const tipAnchor = React.useRef(null)
       const tipWait = React.useRef(null)
       const panelBox = React.useRef(null)
@@ -7896,6 +7886,22 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
         setRepository(repository)
       }
 
+      // One gesture at a time in the tab: the drawer's actions and Clean up
+      // share this lock, and the bump that follows it is what makes both
+      // readings fresh — the list's scan and, when it stays open, the drawer's
+      // detail. The ref refuses a second click before the busy state lands.
+      const beginRepositoryGesture = () => {
+        if (repositoryBusyRef.current) return false
+        repositoryBusyRef.current = true
+        setRepositoryBusy(true)
+        return true
+      }
+      const endRepositoryGesture = () => {
+        repositoryBusyRef.current = false
+        setRepositoryBusy(false)
+        setRepositoryRevision((value) => value + 1)
+      }
+
       const changeTheme = (value) => {
         track('action.theme', value)
         setTheme(value)
@@ -8229,6 +8235,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
               repository,
               services,
               workspaceId,
+              revision: repositoryRevision,
+              busy: repositoryBusy,
+              onBegin: beginRepositoryGesture,
+              onEnd: endRepositoryGesture,
               onClose: () => setRepository(null),
               theme,
             })
@@ -8319,6 +8329,10 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                 ? h(RepositoriesView, {
                     theme,
                     onOpen: openRepository,
+                    revision: repositoryRevision,
+                    busy: repositoryBusy,
+                    onBegin: beginRepositoryGesture,
+                    onEnd: endRepositoryGesture,
                     // The tab's checkout gestures remove a folder: a drawer open
                     // on it has nothing left to describe, so it closes with it.
                     onRemoved: (worktree) => { if (repository && repository.name === worktree.name) setRepository(null) },
