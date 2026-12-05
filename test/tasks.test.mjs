@@ -30,7 +30,7 @@ const ONE_TASK = `tasks:
   - id: 1
     title: Remind the accountant
     description: |-
-      Facture #4210,
+      Invoice #4210,
       payment expected on the 15th.
     priority: high
     category: Admin

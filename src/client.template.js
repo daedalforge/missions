@@ -3469,7 +3469,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     className: 'missions-blocked-apply',
                     disabled: writingBlock || !reason.trim(),
                     onClick: () => writeBlocked(true),
-                  }, writingBlock ? 'Sending…' : 'Bloquer'),
+                  }, writingBlock ? 'Sending…' : 'Block'),
                   h('button', {
                     type: 'button',
                     className: 'missions-blocked-cancel',
