@@ -128,8 +128,8 @@ client. `lib/client.js` est **généré** — éditer `src/client.template.js` e
 `lib/view.js`, puis `node tools/build.mjs`. Les helpers de `lib/view.js`
 (filtre, groupes, âge relatif) sont purs et testés sans DOM.
 
-Le panneau a deux périmètres de lecture. **Missions** et le **Dashboard** ne
-lisent que les missions **ouvertes** : une mission `done` — issue fermée sur
+Le panneau a deux périmètres de lecture. **Missions** ne lit que les missions
+**ouvertes** : une mission `done` — issue fermée sur
 GitHub, statut terminé sur Jira — n'y entre jamais, même si un ancien filtre
 Statut la nommait. L'onglet **Done**, entre Missions et Repositories, est la
 seule porte vers les missions closes : il lit les `done` dont le dossier est
@@ -189,8 +189,8 @@ même épinglée. Pendant le défilement de la liste, les épinglées tiennent
 le haut : elles restent visibles au-dessus des lignes qui passent dessous,
 détachées du reste par une règle et un peu d'air. Au repos, la
 liste et le volet vide partagent la largeur : le volet annonce ce qu'une
-mission ouvrira, comme celui de Done. Ce volet est monté dans les trois onglets
-qui listent des missions — Dashboard, Missions et Done ; **Tasks**,
+mission ouvrira, comme celui de Done. Ce volet est monté dans les deux onglets
+qui listent des missions — Missions et Done ; **Tasks**,
 **Repositories** et **Settings** prennent la largeur qu'il occupait. La liste,
 elle, garde sa grille à une colonne.
 Le champ de recherche **est** la barre de la liste — `⌘K` l'ouvre, `↑` `↓`
@@ -302,42 +302,13 @@ frappe. Les gestes comptent `search.q` (palier de longueur), `search.family`,
 propre champ et ses propres filtres : un seul chemin de liste pour les deux
 onglets.
 
-Le **Dashboard** est une **file de travail**, plus un digest : une seule liste,
-cinq segments numérotés — **Needs you** (le repos), **In flight**, **Bugs**,
-**High-priority**, **All open** — et les missions **épinglées** dans un groupe
-`Pinned` au-dessus de la file, hors de leur segment pour ne pas se doubler.
-Chaque ligne porte son point d'état, sa clé, son titre, son épic, sa priorité et
-son âge ; la ligne s'ouvre dans le **volet du Dashboard**, le bouton
-`Start session` ouvre la session de l'étape (prompt prérempli, rien n'est
-envoyé) sans ouvrir la fiche, et le bouton `Pin` / `Unpin` écrit `pins.yml` et
-remonte la ligne. La file n'a **plus de plafond de dix** et **plus de lien
-`View all N`** : elle défile. Un filtre d'épic à côté de l'en-tête restreint la
-file et ses comptes ; l'en-tête porte `Refresh`, `Open Missions`, et la portée
-`N need you · N open · N projects`. Le clic d'une ligne ne change pas d'onglet ;
-le volet du Dashboard offre `Open full mission` pour la fiche complète dans
-l'onglet Missions. Sous 960 px, le volet passe sous la file. Les missions
-bloquées restent hors de `Needs you`, `In flight`, `Bugs` et `High-priority` —
-elles attendent une autre mission, pas vous — mais `All open` les liste et la
-portée les compte.
-
-**Repositories** croise les missions ouvertes avec le scan des dépôts — la route
-`missions/api/repositories/summary`, mémorisée cinq minutes
-(`SUMMARY_TTL_MS`) et partagée entre appels simultanés — en deux cartes :
-*Branches to push* (une branche de mission que le scan porte, jamais poussée
-ou en avance sur son amont) et *Checkouts to fix* (un dépôt illisible, en
-retard ou sale, une raison par ligne, la plus grave).
-Le résumé des dépôts ne se relit qu'à l'ouverture du Dashboard et à son tick,
-quand c'est l'onglet ouvert et la page visible, jamais avec `?refresh=1` : le
-bouton **Retry** est le seul à forcer. Un scan en échec garde les lignes et
-nomme l'échec, jamais un zéro.
+**Repositories** lit le scan des dépôts à l'ouverture de l'onglet, sur la route
+`missions/api/repositories` ; aucun cache intermédiaire ne s'interpose entre le
+scan et l'affichage. Un scan en échec nomme l'échec et garde les lignes déjà
+lues, jamais un zéro.
 
 Done et Repositories gardent leur volet, comme avant : la fiche de la mission
-close ou celle du dépôt choisi, et l'invitation quand rien n'est choisi. Un
-segment vide
-le dit dans son vocabulaire (« Nothing is waiting on you. », « Nothing is in
-progress. », « No unblocked bug before its release. », « No unblocked
-high-priority story before its release. », « No open mission is assigned to you. »). La portée de l'en-tête continue de compter toutes les missions
-ouvertes, prêtes à partir et bloquées incluses.
+close ou celle du dépôt choisi, et l'invitation quand rien n'est choisi.
 
 Un projet peut déclarer ses **traductions** dans sa copie locale de
 `missions/projects.yml` — `translations.locales`,
@@ -375,7 +346,7 @@ comme l'ancien identifiant `noel`, retombe sur Default.
 
 ## La barre et Settings
 
-La barre porte six onglets — **Dashboard**, **Missions**, **Done**, **Tasks**,
+La barre porte cinq onglets — **Missions**, **Done**, **Tasks**,
 **Repositories**, **Settings** — chacun devant son icône : un trait géométrique
 dans le thème par défaut, un motif manga dans le thème manga. Le libellé reste
 le nom accessible ; l'icône n'est qu'un repère (16 px, `currentColor`). Quatre
@@ -509,7 +480,7 @@ déborde pas. Aucune clé de stockage nouvelle :
 `missions.tab` range la section
 (`usage`, `workflows`, `playbook`) tant que Settings est ouvert, si bien qu'une
 session restée sur l'un de ces anciens onglets rouvre Settings sur cette
-section ; une valeur inconnue retombe sur le Dashboard.
+section ; une valeur inconnue retombe sur Missions.
 
 La section Playbook ouvre la page retenue par `missions.playbook-page` — la
 première tant que rien n'est rangé — et ne touche jamais l'index. Elle se lit
