@@ -9,10 +9,10 @@ import { parse } from 'yaml'
 import { attachBranches, loadBranches, MISSION_FILE, saveDeclaration } from '../lib/branches.js'
 
 /**
- * Le store des branches : un dossier par mission, un `mission.yml` par dossier.
+ * The branch store: one folder per mission, one `mission.yml` per folder.
  *
- * Ces tests écrivent de vrais fichiers dans un dossier temporaire : le format
- * du fichier et les erreurs remontées font partie du contrat.
+ * These tests write real files in a temporary folder: the file format and the
+ * errors reported are part of the contract.
  */
 async function fixtures(t, files) {
   const dir = await mkdtemp(join(tmpdir(), 'missions-branches-'))
@@ -38,7 +38,7 @@ const LISTED_DECLARATION = [
   '',
 ].join('\n')
 
-test('un dossier par mission : la branche et la base sont lues', async (t) => {
+test('one folder per mission: the branch and the base are read', async (t) => {
   const dir = await fixtures(t, {
     [`GH-41/${MISSION_FILE}`]: DECLARATION,
     [`EX-1184/${MISSION_FILE}`]: 'key: EX-1184\nbranch: feat/ex-1184\n',
@@ -50,7 +50,7 @@ test('un dossier par mission : la branche et la base sont lues', async (t) => {
   assert.deepEqual(index.get('EX-1184'), { folder: 'EX-1184', branch: 'feat/ex-1184', base: null })
 })
 
-test('une mission découpée déclare ses paires, la première est la branche et la base', async (t) => {
+test('a split mission declares its pairs, the first is the branch and the base', async (t) => {
   const dir = await fixtures(t, {
     [`MIS-90/${MISSION_FILE}`]: LISTED_DECLARATION,
   })
@@ -70,7 +70,7 @@ test('une mission découpée déclare ses paires, la première est la branche et
   assert.deepEqual(byProject.get('\u0000MIS-90').branches, index.get('MIS-90').branches)
 })
 
-test('les deux formes ne se mélangent pas, même vides', async (t) => {
+test('the two forms do not mix, even when empty', async (t) => {
   const dir = await fixtures(t, {
     'A/mission.yml': 'key: A\nbranch: a\nbranches:\n  - branch: a-p1\n    base: main\n',
     'B/mission.yml': 'key: B\nbase: ""\nbranches:\n  - branch: b-p1\n    base: main\n',
@@ -82,11 +82,11 @@ test('les deux formes ne se mélangent pas, même vides', async (t) => {
   assert.ok(errors.every((error) => /branch\/base and branches cannot be combined/.test(error.message)))
 })
 
-test('une liste de paires incomplète, en double ou avec un champ inconnu est refusée', async (t) => {
+test('an incomplete, duplicated or unknown-field pair list is refused', async (t) => {
   const dir = await fixtures(t, {
     'A/mission.yml': 'key: A\nbranches:\n  - branch: a-p1\n',
     'B/mission.yml': 'key: B\nbranches:\n  - branch: b-p1\n    base: main\n  - branch: b-p1\n    base: main\n',
-    'C/mission.yml': 'key: C\nbranches:\n  - branch: c-p1\n    base: main\n    note: tiers\n',
+    'C/mission.yml': 'key: C\nbranches:\n  - branch: c-p1\n    base: main\n    note: third-party\n',
     'D/mission.yml': 'key: D\nbranches: []\n',
     'E/mission.yml': 'key: E\nbranches: main\n',
   })
@@ -101,10 +101,10 @@ test('une liste de paires incomplète, en double ou avec un champ inconnu est re
   assert.match(message, /E\/mission\.yml: branches must be a list/)
 })
 
-test('un dossier sans mission.yml et un fichier à la racine sont ignorés', async (t) => {
+test('a folder without mission.yml and a file at the root are ignored', async (t) => {
   const dir = await fixtures(t, {
-    'GH-41/notes.md': 'pas une déclaration',
-    'projets.yml': 'key: nope\n',
+    'GH-41/notes.md': 'not a declaration',
+    'projects.yml': 'key: nope\n',
   })
 
   const { index, errors } = await loadBranches(dir)
@@ -112,40 +112,40 @@ test('un dossier sans mission.yml et un fichier à la racine sont ignorés', asy
   assert.deepEqual(errors, [])
 })
 
-test('un dossier absent n’est pas une erreur, juste un index vide', async (t) => {
+test('a missing folder is not an error, just an empty index', async (t) => {
   const dir = await fixtures(t, {})
   const { index, errors } = await loadBranches(join(dir, 'absent'))
   assert.equal(index.size, 0)
   assert.deepEqual(errors, [])
 })
 
-test('un dossier passé en URL est accepté', async (t) => {
+test('a folder passed as a URL is accepted', async (t) => {
   const dir = await fixtures(t, { [`GH-41/${MISSION_FILE}`]: DECLARATION })
   const { index, errors } = await loadBranches(pathToFileURL(`${dir}/`))
   assert.deepEqual(errors, [])
   assert.equal(index.get('daedalforge/missions#41').base, 'main')
 })
 
-test('la clé est obligatoire, branch et base sont optionnels', async (t) => {
+test('the key is mandatory, branch and base are optional', async (t) => {
   const dir = await fixtures(t, {
-    'sans-cle/mission.yml': 'branch: gh-1\n',
-    'sans-branche/mission.yml': 'key: daedalforge/missions#1\n',
-    'vide/mission.yml': '',
-    'liste/mission.yml': '- key: a\n',
+    'no-key/mission.yml': 'branch: gh-1\n',
+    'no-branch/mission.yml': 'key: daedalforge/missions#1\n',
+    'empty/mission.yml': '',
+    'list/mission.yml': '- key: a\n',
   })
 
   const { index, errors } = await loadBranches(dir)
   assert.deepEqual([...index.keys()], ['daedalforge/missions#1'])
-  assert.deepEqual(index.get('daedalforge/missions#1'), { folder: 'sans-branche', branch: null, base: null })
+  assert.deepEqual(index.get('daedalforge/missions#1'), { folder: 'no-branch', branch: null, base: null })
   assert.equal(errors.length, 3, errors.map((error) => error.message).join(' | '))
   assert.ok(errors.every((error) => error.project === 'branches'))
-  assert.match(errors.map((error) => error.message).join('\n'), /sans-cle\/mission\.yml: key is missing/)
-  assert.match(errors.map((error) => error.message).join('\n'), /liste\/mission\.yml: must be a mapping/)
+  assert.match(errors.map((error) => error.message).join('\n'), /no-key\/mission\.yml: key is missing/)
+  assert.match(errors.map((error) => error.message).join('\n'), /list\/mission\.yml: must be a mapping/)
 })
 
-test('un champ inconnu est signalé, pas deviné', async (t) => {
+test('an unknown field is reported, not guessed', async (t) => {
   const dir = await fixtures(t, {
-    'GH-41/mission.yml': 'key: daedalforge/missions#41\nbranch: gh-41\nbase: main\nbranche: gh-41\n',
+    'GH-41/mission.yml': 'key: daedalforge/missions#41\nbranch: gh-41\nbase: main\nbranchName: gh-41\n',
     'GH-42/mission.yml': 'key: 41\nbranch: gh-42\n',
     'GH-43/mission.yml': 'key: daedalforge/missions#43\nbranch: ""\n',
     'GH-44/mission.yml': 'key: daedalforge/missions#44\nbranch: 42\n',
@@ -155,24 +155,24 @@ test('un champ inconnu est signalé, pas deviné', async (t) => {
   const { index, errors } = await loadBranches(dir)
   assert.equal(index.size, 0)
   const message = errors.map((error) => error.message).join('\n')
-  assert.match(message, /unknown field\(s\): branche/)
+  assert.match(message, /unknown field\(s\): branchName/)
   assert.match(message, /key must be a non-empty string/)
   assert.match(message, /branch must be a non-empty string/)
   assert.match(message, /GH-44\/mission\.yml: branch must be a non-empty string/)
   assert.match(message, /GH-45\/mission\.yml: base must be a non-empty string/)
 })
 
-test('un dossier illisible est signalé sans masquer les missions', async (t) => {
-  const dir = await fixtures(t, { fichier: 'x' })
+test('an unreadable folder is reported without hiding the missions', async (t) => {
+  const dir = await fixtures(t, { file: 'x' })
 
-  const { index, errors } = await loadBranches(join(dir, 'fichier'))
+  const { index, errors } = await loadBranches(join(dir, 'file'))
   assert.equal(index.size, 0)
   assert.equal(errors.length, 1)
   assert.equal(errors[0].project, 'branches')
   assert.match(errors[0].message, /missions folder: ENOTDIR/)
 })
 
-test('une clé déclarée deux fois signale les deux dossiers', async (t) => {
+test('a key declared twice reports both folders', async (t) => {
   const dir = await fixtures(t, {
     'A/mission.yml': DECLARATION,
     'B/mission.yml': DECLARATION,
@@ -185,40 +185,40 @@ test('une clé déclarée deux fois signale les deux dossiers', async (t) => {
   assert.match(errors[0].message, /B\/mission\.yml: key "daedalforge\/missions#41" is already declared in A\/mission\.yml/)
 })
 
-test('un YAML invalide ne masque pas les autres déclarations', async (t) => {
+test('invalid YAML does not hide the other declarations', async (t) => {
   const dir = await fixtures(t, {
-    'casse/mission.yml': 'key: [\n',
+    'broken/mission.yml': 'key: [\n',
     [`GH-41/${MISSION_FILE}`]: DECLARATION,
   })
 
   const { index, errors } = await loadBranches(dir)
   assert.equal(index.size, 1)
   assert.equal(errors.length, 1)
-  assert.match(errors[0].message, /^casse\/mission\.yml: /)
+  assert.match(errors[0].message, /^broken\/mission\.yml: /)
 })
 
-test('attachBranches pose les valeurs déclarées et null pour les autres', () => {
+test('attachBranches sets the declared values and null for the others', () => {
   const missions = [
     { key: 'daedalforge/missions#41', title: 'Props' },
-    { key: 'EX-1184', title: 'Autre' },
+    { key: 'EX-1184', title: 'Other' },
   ]
   const index = new Map([['daedalforge/missions#41', { folder: 'MIS-41', branch: 'gh-41', base: 'main' }]])
 
   const attached = attachBranches(missions, index)
   assert.deepEqual(attached, [
     { key: 'daedalforge/missions#41', title: 'Props', folder: 'MIS-41', branch: 'gh-41', base: 'main' },
-    { key: 'EX-1184', title: 'Autre', folder: null, branch: null, base: null },
+    { key: 'EX-1184', title: 'Other', folder: null, branch: null, base: null },
   ])
-  // La liste du tracker n'est pas modifiée en place.
+  // The tracker list is not modified in place.
   assert.equal(missions[0].branch, undefined)
   assert.deepEqual(attachBranches(missions), [
     { key: 'daedalforge/missions#41', title: 'Props', folder: null, branch: null, base: null },
-    { key: 'EX-1184', title: 'Autre', folder: null, branch: null, base: null },
+    { key: 'EX-1184', title: 'Other', folder: null, branch: null, base: null },
   ])
   assert.deepEqual(attachBranches(), [])
 })
 
-test('saveDeclaration crée le dossier d’une mission sans déclaration', async (t) => {
+test('saveDeclaration creates the folder for a mission without a declaration', async (t) => {
   const dir = await fixtures(t, {})
 
   const saved = await saveDeclaration(dir, { key: 'daedalforge/missions#49', branch: 'gh-49', base: 'main' })
@@ -235,13 +235,13 @@ test('saveDeclaration crée le dossier d’une mission sans déclaration', async
   assert.deepEqual(index.get(saved.key), { folder: saved.folder, branch: 'gh-49', base: 'main' })
   const text = await readFile(join(dir, saved.folder, MISSION_FILE), 'utf8')
   assert.match(text, /^key: daedalforge\/missions#49$/m)
-  // Le fichier créé se présente : il vit hors de git.
-  assert.match(text, /^# Fichier local du panneau Missions, jamais versionné\.$/m)
+  // The created file introduces itself: it lives outside git.
+  assert.match(text, /^# Local file of the Missions panel, never versioned\.$/m)
 })
 
-test('saveDeclaration réutilise le dossier existant et garde les commentaires', async (t) => {
+test('saveDeclaration reuses the existing folder and keeps the comments', async (t) => {
   const dir = await fixtures(t, {
-    [`GH-41/${MISSION_FILE}`]: '# déclaration de la mission 41\nkey: daedalforge/missions#41\nbranch: gh-41\n# la base suit la convention du dépôt\nbase: main\n',
+    [`GH-41/${MISSION_FILE}`]: '# declaration of mission 41\nkey: daedalforge/missions#41\nbranch: gh-41\n# the base follows the repository convention\nbase: main\n',
   })
 
   const saved = await saveDeclaration(dir, { key: 'daedalforge/missions#41', branch: 'gh-41-v2', base: 'release/1' })
@@ -249,8 +249,8 @@ test('saveDeclaration réutilise le dossier existant et garde les commentaires',
   assert.equal(saved.branch, 'gh-41-v2')
 
   const text = await readFile(join(dir, 'GH-41', MISSION_FILE), 'utf8')
-  assert.match(text, /# déclaration de la mission 41/)
-  assert.match(text, /# la base suit la convention du dépôt/)
+  assert.match(text, /# declaration of mission 41/)
+  assert.match(text, /# the base follows the repository convention/)
   assert.match(text, /branch: gh-41-v2/)
   assert.match(text, /base: release\/1/)
 
@@ -258,9 +258,9 @@ test('saveDeclaration réutilise le dossier existant et garde les commentaires',
   assert.deepEqual([...index.keys()], ['daedalforge/missions#41'])
 })
 
-test('saveDeclaration retire un champ vidé et suit la clé Jira', async (t) => {
+test('saveDeclaration removes an emptied field and follows the Jira key', async (t) => {
   const dir = await fixtures(t, {})
-  // Une URL aussi : le chemin par défaut du module en est une.
+  // A URL too: the module's default path is one.
   const saved = await saveDeclaration(pathToFileURL(`${dir}/`), { key: 'EX-1184', branch: ' feat/ex-1184 ', base: '' })
   assert.equal(saved.folder, 'EX-1184')
   assert.equal(saved.branch, 'feat/ex-1184')
@@ -271,7 +271,7 @@ test('saveDeclaration retire un champ vidé et suit la clé Jira', async (t) => 
   assert.deepEqual(index.get('EX-1184'), { folder: 'EX-1184', branch: null, base: null })
 })
 
-test('saveDeclaration refuse une déclaration invalide sans rien écrire', async (t) => {
+test('saveDeclaration refuses an invalid declaration without writing anything', async (t) => {
   const dir = await fixtures(t, {})
 
   await assert.rejects(
@@ -287,7 +287,7 @@ test('saveDeclaration refuse une déclaration invalide sans rien écrire', async
   assert.deepEqual(errors, [])
 })
 
-test('saveDeclaration écrit une liste de paires et répond la liste', async (t) => {
+test('saveDeclaration writes a pair list and returns the list', async (t) => {
   const dir = await fixtures(t, {})
 
   const saved = await saveDeclaration(dir, {
@@ -326,7 +326,7 @@ test('saveDeclaration écrit une liste de paires et répond la liste', async (t)
   assert.deepEqual(attached.branches, saved.branches)
 })
 
-test('saveDeclaration refuse une liste de paires invalide sans rien écrire', async (t) => {
+test('saveDeclaration refuses an invalid pair list without writing anything', async (t) => {
   const dir = await fixtures(t, {})
 
   await assert.rejects(saveDeclaration(dir, { key: 'a#1', branches: [] }), /branches must not be empty/)
@@ -343,7 +343,7 @@ test('saveDeclaration refuse une liste de paires invalide sans rien écrire', as
   assert.deepEqual(await readdir(dir), [])
 })
 
-test('saveDeclaration refuse une paire sur une mission découpée, sans écrire', async (t) => {
+test('saveDeclaration refuses a pair on a split mission, without writing', async (t) => {
   const dir = await fixtures(t, { [`MIS-90/${MISSION_FILE}`]: LISTED_DECLARATION })
   const path = join(dir, 'MIS-90', MISSION_FILE)
   const before = await readFile(path, 'utf8')
@@ -355,7 +355,7 @@ test('saveDeclaration refuse une paire sur une mission découpée, sans écrire'
   assert.equal(await readFile(path, 'utf8'), before)
 })
 
-test('saveDeclaration du seul projet garde la liste des paires', async (t) => {
+test('saveDeclaration for the project alone keeps the pair list', async (t) => {
   const dir = await fixtures(t, { [`MIS-90/${MISSION_FILE}`]: LISTED_DECLARATION })
 
   const saved = await saveDeclaration(dir, { key: 'MIS-90', folder: 'MIS-90', project: 'missions' })
@@ -370,9 +370,9 @@ test('saveDeclaration du seul projet garde la liste des paires', async (t) => {
   assert.deepEqual(raw.branches, parse(LISTED_DECLARATION).branches)
 })
 
-test('saveDeclaration suffixe un dossier déjà pris par une autre clé', async (t) => {
-  // Les clés `a#1` et `a-1` donnent le même dossier : la seconde reçoit un
-  // suffixe au lieu d'écraser la première.
+test('saveDeclaration suffixes a folder already taken by another key', async (t) => {
+  // The keys `a#1` and `a-1` yield the same folder: the second receives a
+  // suffix instead of overwriting the first.
   const dir = await fixtures(t, { 'a-1/mission.yml': 'key: a-1\nbranch: b\n' })
 
   const saved = await saveDeclaration(dir, { key: 'a#1', branch: 'x' })
@@ -383,7 +383,7 @@ test('saveDeclaration suffixe un dossier déjà pris par une autre clé', async 
   assert.equal(index.get('a#1').folder, 'a-1-2')
 })
 
-test('saveDeclaration répare une déclaration au champ vide', async (t) => {
+test('saveDeclaration repairs a declaration with an empty field', async (t) => {
   const dir = await fixtures(t, {
     [`GH-42/${MISSION_FILE}`]: 'key: daedalforge/missions#42\nbranch: ""\nbase: ""\n',
   })
@@ -392,7 +392,7 @@ test('saveDeclaration répare une déclaration au champ vide', async (t) => {
   assert.equal(saved.folder, 'GH-42')
 
   const text = await readFile(join(dir, 'GH-42', MISSION_FILE), 'utf8')
-  // Le style de citation du fichier existant peut rester ; la valeur, elle, est réparée.
+  // The existing file's quoting style may stay; the value itself is repaired.
   assert.equal(parse(text).branch, 'gh-42')
   assert.equal(parse(text).base, 'main')
   assert.doesNotMatch(text, /""/)
@@ -402,9 +402,9 @@ test('saveDeclaration répare une déclaration au champ vide', async (t) => {
   assert.deepEqual(index.get(saved.key), { folder: 'GH-42', branch: 'gh-42', base: 'main' })
 })
 
-test('saveDeclaration ne duplique pas une déclaration existante invalide', async (t) => {
+test('saveDeclaration does not duplicate an existing invalid declaration', async (t) => {
   const dir = await fixtures(t, {
-    [`GH-41/${MISSION_FILE}`]: 'key: daedalforge/missions#41\nnotes: à garder\n',
+    [`GH-41/${MISSION_FILE}`]: 'key: daedalforge/missions#41\nnotes: keep me\n',
   })
 
   await assert.rejects(
@@ -414,11 +414,11 @@ test('saveDeclaration ne duplique pas une déclaration existante invalide', asyn
   assert.deepEqual(await readdir(dir), ['GH-41'])
 })
 
-test('saveDeclaration sérialise deux écritures concurrentes', async (t) => {
+test('saveDeclaration serialises two concurrent writes', async (t) => {
   const dir = await fixtures(t, {})
 
-  // Les deux clés visent le dossier `a-1` : la seconde reçoit un suffixe au
-  // lieu d'écraser la première.
+  // Both keys target the `a-1` folder: the second receives a suffix instead
+  // of overwriting the first.
   const results = await Promise.allSettled([
     saveDeclaration(dir, { key: 'a#1', branch: 'one', base: 'main' }),
     saveDeclaration(dir, { key: 'a-1', branch: 'two', base: 'main' }),
@@ -432,21 +432,21 @@ test('saveDeclaration sérialise deux écritures concurrentes', async (t) => {
   assert.deepEqual([...index.keys()].sort(), ['a#1', 'a-1'])
 })
 
-test('saveDeclaration n’écrit pas dans un dossier de déclaration illisible', async (t) => {
+test('saveDeclaration does not write into an unreadable declaration folder', async (t) => {
   const dir = await fixtures(t, {})
-  // `mission.yml` est un dossier : le fichier ne peut pas être lu.
+  // `mission.yml` is a folder: the file cannot be read.
   await mkdir(join(dir, 'a-1', MISSION_FILE), { recursive: true })
 
   const saved = await saveDeclaration(dir, { key: 'a#1', branch: 'x', base: 'main' })
   assert.equal(saved.folder, 'a-1-2')
   const { index, errors } = await loadBranches(dir)
-  // Le dossier illisible reste signalé, et la déclaration valide est lisible.
+  // The unreadable folder is still reported, and the valid declaration is readable.
   assert.equal(errors.length, 1)
   assert.match(errors[0].message, /a-1\/mission\.yml/)
   assert.equal(index.get('a#1').folder, 'a-1-2')
 })
 
-test('saveDeclaration dérive toujours le dossier de la clé', async (t) => {
+test('saveDeclaration always derives the folder from the key', async (t) => {
   const dir = await fixtures(t, {})
 
   const saved = await saveDeclaration(dir, { key: '../../escape', branch: 'x', base: 'main' })
@@ -454,13 +454,13 @@ test('saveDeclaration dérive toujours le dossier de la clé', async (t) => {
   assert.deepEqual(await readdir(dir), ['escape'])
 })
 
-/** Deux dépôts sans board déclarée : un dépôt ne porte plus de tracker. */
+/** Two repositories without a declared board: a repository no longer carries a tracker. */
 const PROJECTS = [
   { id: 'clienthub', name: 'Clienthub', repo: '~/projects/clienthub' },
   { id: 'backend', name: 'Backend', repo: '~/projects/backend' },
 ]
 
-test('la même clé dans deux projets est deux missions', async (t) => {
+test('the same key in two projects is two missions', async (t) => {
   const dir = await fixtures(t, {
     'clienthub-SOC-1493/mission.yml': 'key: SOC-1493\nproject: clienthub\nbranch: feat/soc-1493\n',
     'backend-SOC-1493/mission.yml': 'key: SOC-1493\nproject: backend\nbranch: feat/soc-1493\n',
@@ -474,7 +474,7 @@ test('la même clé dans deux projets est deux missions', async (t) => {
   assert.equal(byProject.get('backend\u0000SOC-1493').folder, 'backend-SOC-1493')
 })
 
-test('la même clé deux fois dans un même projet nomme les dossiers', async (t) => {
+test('the same key twice in one project names the folders', async (t) => {
   const dir = await fixtures(t, {
     'A/mission.yml': 'key: SOC-1493\nproject: clienthub\n',
     'B/mission.yml': 'key: SOC-1493\nproject: clienthub\n',
@@ -485,7 +485,7 @@ test('la même clé deux fois dans un même projet nomme les dossiers', async (t
   assert.match(errors[0].message, /B\/mission\.yml: key "SOC-1493" is already declared in A\/mission\.yml for project clienthub/)
 })
 
-test('un dossier sans project reste sans dépôt, même seul sur sa board', async (t) => {
+test('a folder without project stays without a repository, even alone on its board', async (t) => {
   const dir = await fixtures(t, {
     'SOC-1493/mission.yml': 'key: SOC-1493\nbranch: feat/soc-1493\n',
   })
@@ -497,7 +497,7 @@ test('un dossier sans project reste sans dépôt, même seul sur sa board', asyn
   assert.equal(byProject.get('\u0000SOC-1493').folder, 'SOC-1493')
 })
 
-test('un dossier sans project reste sans dépôt quand plusieurs dépôts existent', async (t) => {
+test('a folder without project stays without a repository when several repositories exist', async (t) => {
   const dir = await fixtures(t, {
     'SOC-1493/mission.yml': 'key: SOC-1493\n',
   })
@@ -508,25 +508,25 @@ test('un dossier sans project reste sans dépôt quand plusieurs dépôts existe
   assert.equal(byProject.get('\u0000SOC-1493').folder, 'SOC-1493')
 })
 
-test('attachBranches attache les paires complètes d’une mission découpée', () => {
+test('attachBranches attaches the complete pairs of a split mission', () => {
   const pairs = [
     { branch: 'fix/mis-90-p1', base: 'main' },
     { branch: 'fix/mis-90-p2', base: 'fix/mis-90-p1' },
   ]
   const index = new Map([['MIS-90', { folder: 'MIS-90', branch: 'fix/mis-90-p1', base: 'main', branches: pairs }]])
 
-  const [attached] = attachBranches([{ key: 'MIS-90', title: 'Découpe' }], index)
+  const [attached] = attachBranches([{ key: 'MIS-90', title: 'Split' }], index)
   assert.equal(attached.branch, 'fix/mis-90-p1')
   assert.deepEqual(attached.branches, pairs)
 
-  // Une déclaration à une paire ne gagne pas de champ : sa forme ne bouge pas.
+  // A one-pair declaration gains no field: its shape does not change.
   const [legacy] = attachBranches([{ key: 'daedalforge/missions#41' }], new Map([
     ['daedalforge/missions#41', { folder: 'M', branch: 'gh-41', base: 'main' }],
   ]))
   assert.equal(Object.hasOwn(legacy, 'branches'), false)
 })
 
-test('attachBranches suit l’identité (projet, clé)', () => {
+test('attachBranches follows the identity (project, key)', () => {
   const index = new Map([['SOC-1493', { folder: 'legacy', branch: 'a', base: null }]])
   const byProject = new Map([
     ['clienthub\u0000SOC-1493', { key: 'SOC-1493', project: 'clienthub', folder: 'clienthub-SOC-1493', branch: 'b', base: null }],
@@ -537,7 +537,7 @@ test('attachBranches suit l’identité (projet, clé)', () => {
   assert.equal(attached[0].branch, 'b')
 })
 
-test('saveDeclaration adopte le dossier sans project quand le projet arrive', async (t) => {
+test('saveDeclaration adopts the folder without project when the project arrives', async (t) => {
   const dir = await fixtures(t, {
     'SOC-1493/mission.yml': 'key: SOC-1493\nbranch: feat/soc-1493\n',
   })
@@ -548,7 +548,7 @@ test('saveDeclaration adopte le dossier sans project quand le projet arrive', as
   assert.equal(parse(await readFile(join(dir, saved.folder, MISSION_FILE), 'utf8')).project, 'clienthub')
 })
 
-test('saveDeclaration crée un dossier préfixé quand le slug est pris', async (t) => {
+test('saveDeclaration creates a prefixed folder when the slug is taken', async (t) => {
   const dir = await fixtures(t, {
     'SOC-1493/mission.yml': 'key: SOC-1493\nproject: backend\nbranch: feat/backend\n',
   })
@@ -561,19 +561,19 @@ test('saveDeclaration crée un dossier préfixé quand le slug est pris', async 
   assert.equal(byProject.get('backend\u0000SOC-1493').folder, 'SOC-1493')
 })
 
-test('retirer le projet garde le dossier de la mission au lieu d’en créer un second', async (t) => {
-  // Given deux dossiers pour la même clé, chacun dans son projet
+test('removing the project keeps the mission folder instead of creating a second one', async (t) => {
+  // Given two folders for the same key, each in its own project
   const dir = await fixtures(t, {
     'clienthub-SOC-1493/mission.yml': 'key: SOC-1493\nproject: clienthub\nbranch: feat/soc-1493\nbase: main\n',
     'backend-SOC-1493/mission.yml': 'key: SOC-1493\nproject: backend\nbranch: feat/soc-1493\nbase: main\n',
   })
 
-  // When le volet retire le projet du premier dossier
+  // When the panel removes the project from the first folder
   const saved = await saveDeclaration(dir, {
     key: 'SOC-1493', folder: 'clienthub-SOC-1493', project: null,
   })
 
-  // Then la déclaration reste dans le dossier nommé, sans projet
+  // Then the declaration stays in the named folder, without a project
   assert.equal(saved.folder, 'clienthub-SOC-1493')
   assert.equal(saved.project, null)
   const { byProject, duplicates } = await loadBranches(dir, { projects: PROJECTS })

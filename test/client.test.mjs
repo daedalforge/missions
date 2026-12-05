@@ -18,24 +18,24 @@ import { forgetToken, setBlocked } from '../lib/trackers/jira.js'
 
 const SOURCE = await readFile(new URL('../lib/client.js', import.meta.url), 'utf8')
 
-/** Le corps d'une règle CSS du bundle : de quoi la juger sans la recopier. */
+/** The body of a CSS rule of the bundle: enough to judge it without copying it. */
 function regle(selector) {
-  // La règle de peau est cherchée en tête de ligne : une variante sombre la
-  // reprend en fin de liste, et c'est bien le corps de la peau qu'on juge.
+  // The skin rule is looked up at the start of the line: a dark variant
+  // repeats it at the end of the list, and it is the skin's body we judge.
   const tete = SOURCE.indexOf(`\n${selector} {`)
   const at = tete >= 0 ? tete + 1 : SOURCE.indexOf(`${selector} {`)
-  assert.ok(at >= 0, `règle absente : ${selector}`)
+  assert.ok(at >= 0, `rule missing: ${selector}`)
   return SOURCE.slice(at + selector.length, SOURCE.indexOf('}', at))
 }
 
-/** La ligne de source qui porte un motif : de quoi juger un keyframes d'un bloc. */
+/** The source line that carries a pattern: enough to judge a keyframes block. */
 function ligneDe(motif) {
   const at = SOURCE.indexOf(motif)
   assert.ok(at >= 0, `motif absent : ${motif}`)
   return SOURCE.slice(SOURCE.lastIndexOf('\n', at) + 1, SOURCE.indexOf('\n', at))
 }
 
-/** Un bloc `@keyframes` entier : le corps peut contenir d'autres accolades. */
+/** A whole `@keyframes` block: the body can contain other braces. */
 function keyframes(nom) {
   const at = SOURCE.indexOf(`@keyframes ${nom} {`)
   assert.ok(at >= 0, `keyframes absent : ${nom}`)
@@ -45,7 +45,7 @@ function keyframes(nom) {
     if (SOURCE[index] === '}') depth -= 1
     if (depth === 0) return SOURCE.slice(at, index + 1)
   }
-  assert.fail(`keyframes non fermé : ${nom}`)
+  assert.fail(`keyframes not closed: ${nom}`)
 }
 
 // Minimal DOM surface: the bundle mounts one <style> and nothing else.
@@ -57,8 +57,8 @@ globalThis.document = {
 }
 
 /**
- * L'état restauré avant le premier rendu de `MissionsPanel` : la barre vide.
- * `useState` le consomme en premier, comme le ferait `sessionStorage` vide.
+ * The state restored before the first render of `MissionsPanel`: the empty bar.
+ * `useState` consumes it first, as empty `sessionStorage` would.
  */
 const EMPTY_BAR = {
   query: '',
@@ -67,30 +67,30 @@ const EMPTY_BAR = {
 
 function charger(storage, initialStates = [], session = undefined) {
   let captured = null
-  // `sessionStorage` est injecté comme `localStorage` : chaque test tient la
-  // barre de la session dans un faux stockage, sans toucher au global de Node.
+  // `sessionStorage` is injected like `localStorage`: each test keeps the
+  // session's bar in a fake storage, without touching Node's global.
   new Function('window', 'localStorage', 'sessionStorage', SOURCE)({ __ModuleLoader__: { load: (module) => { captured = module } } }, storage, session)
 
   const queue = [...initialStates]
-  // Ce qu'un setter reçoit, dans l'ordre : de quoi prouver qu'un clic bascule
-  // vraiment le panneau, pas seulement que le câblage ressemble à ça.
+  // What a setter receives, in order: enough to prove that a click really
+  // toggles the panel, not only that the wiring looks like that.
   const setters = []
-  // Les composants gardent leur nom dans l'arbre : un test peut alors vérifier
-  // quelle vue est rendue, pas seulement qu'un nœud existe. `fn` garde la
-  // fonction pour la rendre pour de vrai (voir `renderTree`).
+  // Components keep their name in the tree: a test can then check
+  // which view is rendered, not only that a node exists. `fn` keeps the
+  // function to really render it (see `renderTree`).
   const h = (type, props, ...children) => ({
     type: typeof type === 'function' ? type.name : type,
     fn: typeof type === 'function' ? type : null,
     props,
     children,
   })
-  // Les effets sont collectés, pas exécutés : un montage de test ne doit ni
-  // lancer la requête ni armer le timer de 60 s. Un test qui vise une écriture
-  // de session appelle l'effet lui-même.
+  // Effects are collected, not run: a test mount must neither
+  // fire the request nor arm the 60 s timer. A test that targets a session
+  // write calls the effect itself.
   const effects = []
-  // Les valeurs posées par les setters, par hook : un second rendu les rejoue
-  // au lieu de repartir des états de montage. C'est ce qui prouve qu'un clic
-  // change bien ce que le panneau affiche.
+  // The values set by the setters, per hook: a second render replays them
+  // instead of starting again from the mount states. This is what proves that a click
+  // really changes what the panel shows.
   const updates = new Map()
   let hookIndex = 0
   const React = {
@@ -105,8 +105,8 @@ function charger(storage, initialStates = [], session = undefined) {
     },
     useCallback: (fn) => fn,
     useEffect: (fn, deps) => { effects.push({ fn, deps }) },
-    // Un `ref` n'a pas de nœud DOM à recevoir ici : le conteneur reste vide, ce
-    // qui suffit au rendu (seul le menu ouvert lit `.contains`).
+    // A `ref` has no DOM node to receive here: the container stays empty, which
+    // is enough for rendering (only the open menu reads `.contains`).
     useRef: () => ({ current: null }),
   }
 
@@ -134,15 +134,15 @@ function charger(storage, initialStates = [], session = undefined) {
   return { api, ctx, registered, id: captured.id, setters, effects, queue, resetHooks, reset }
 }
 
-/** Aplatit les listes d'enfants que `Array#map` imbrique. */
+/** Flattens the child lists that `Array#map` nests. */
 function flat(children) {
   return children.reduce((all, child) => all.concat(Array.isArray(child) ? flat(child) : [child]), [])
 }
 
 /**
- * Rend un arbre comme React le ferait : chaque composant sans état est appelé
- * avec ses props, chaque nœud hôte garde ses enfants. Le panneau lui-même a des
- * hooks, on ne le rend donc pas — seulement ses vues, qui n'en ont aucun.
+ * Renders a tree the way React would: each stateless component is called
+ * with its props, each host node keeps its children. The panel itself has
+ * hooks, so it is not rendered — only its views, which have none.
  */
 function renderTree(node) {
   if (node === null || node === undefined || node === false) return null
@@ -161,7 +161,7 @@ function renderTree(node) {
   }
 }
 
-/** Tout le texte rendu sous un nœud, dans l'ordre du document. */
+/** All the text rendered under a node, in document order. */
 function textOf(node) {
   if (node === null || node === undefined || node === false) return ''
   if (typeof node === 'string' || typeof node === 'number') return String(node)
@@ -169,7 +169,7 @@ function textOf(node) {
   return textOf(node.children)
 }
 
-/** Tous les nœuds d'un type donné, en profondeur d'abord. */
+/** All the nodes of a given type, depth first. */
 function findAll(node, type, found = []) {
   if (node === null || node === undefined || typeof node !== 'object') return found
   if (Array.isArray(node)) {
@@ -181,7 +181,7 @@ function findAll(node, type, found = []) {
   return found
 }
 
-test('le bundle charge et déclare ses slots', () => {
+test('the bundle loads and declares its slots', () => {
   const { api, ctx, registered, id } = charger()
   assert.equal(id, '@daedalforge/dsh-missions')
   assert.deepEqual(api.inject, ['slots'])
@@ -191,7 +191,7 @@ test('le bundle charge et déclare ses slots', () => {
   assert.deepEqual(Object.keys(registered).sort(), ['main', 'sidebar.panellist'])
 })
 
-test('chaque composant rend sans lever, même sans service uiWorkspace', () => {
+test('every component renders without throwing, even without a uiWorkspace service', () => {
   const { api, ctx, registered } = charger()
   api.apply(ctx)
 
@@ -200,27 +200,27 @@ test('chaque composant rend sans lever, même sans service uiWorkspace', () => {
   }
 })
 
-test('le volet déclare la branche et la base, et bloque sans elles', () => {
-  // Le volet n'est pas enregistré comme slot : on vérifie le bundle construit,
-  // seule preuve que le formulaire et l'aide de vue ont bien été inlinés.
+test('the drawer declares the branch and the base, and blocks without them', () => {
+  // The drawer is not registered as a slot: we check the built bundle,
+  // the only proof that the form and the view helper were really inlined.
   assert.match(SOURCE, /const DECLARE_URL = 'missions\/api\/branches'/)
   assert.match(SOURCE, /className: 'missions-declare-label' \}, 'Branch'/)
   assert.match(SOURCE, /className: 'missions-declare-label' \}, 'Base'/)
   assert.match(SOURCE, /key: mission\.key, folder: folderName, branch: branch\.trim\(\), base: base\.trim\(\)/)
   assert.match(SOURCE, /disabled: saving \|\| !dirty/)
-  // Le champ est prérempli avec le nom conventionnel tant que rien n'est
-  // déclaré ; une valeur déclarée reste prioritaire et rien n'est écrit avant
+  // The field is prefilled with the conventional name as long as nothing is
+  // declared; a declared value still wins and nothing is written before
   // Save.
   assert.match(SOURCE, /React\.useState\(branchFieldValue\(mission\)\)/)
   assert.match(SOURCE, /function branchFieldValue\(mission = \{\}\)/)
   assert.match(SOURCE, /function suggestBranch\(mission = \{\}\)/)
   assert.match(SOURCE, /onSaved: applyDeclaration/)
-  // Le volet est remonté quand la mission change : sinon Save écrirait les
-  // valeurs de la mission précédente dans la suivante.
+  // The drawer is remounted when the mission changes: otherwise Save would write
+  // the previous mission's values into the next one.
   assert.match(SOURCE, /h\(MissionDrawer, \{\s*key: selected\.key,\s*mission: selected,/)
   assert.match(SOURCE, /local only, nothing to commit/)
-  // Un conflit d'états bloque la session : le volet doit le dire, et la note ne
-  // renvoie plus au dossier pour un état qu'aucun formulaire ne corrige.
+  // A state conflict blocks the session: the drawer must say so, and the note no
+  // longer points to the folder for a state no form fixes.
   assert.match(SOURCE, /state labels conflict/)
   assert.match(SOURCE, /Session blocked: \$\{blocker\}\./)
   assert.match(SOURCE, /role: declareNote\.error \? 'alert' : 'status'/)
@@ -231,47 +231,47 @@ test('le volet déclare la branche et la base, et bloque sans elles', () => {
   assert.match(SOURCE, /'aria-describedby': blocker \? 'missions-session-blocked' : undefined/)
 })
 
-test('le prompt de session reprend la branche et la base déclarées', () => {
-  assert.match(SOURCE, /Branche : \$\{mission\.branch\} ; base : \$\{mission\.base\}\./)
+test('the session prompt carries the declared branch and base', () => {
+  assert.match(SOURCE, /Branch: \$\{mission\.branch\}; base: \$\{mission\.base\}\./)
 })
 
-test('le prompt de session interdit le merge et l’écriture sur main', () => {
-  assert.match(SOURCE, /Garde-fou : tu ne merges jamais la PR/)
-  assert.match(SOURCE, /tu n'écris jamais sur main/)
-  assert.match(SOURCE, /les gestes du requester/)
+test('the session prompt forbids the merge and the write on main', () => {
+  assert.match(SOURCE, /Guardrail: you never merge the PR/)
+  assert.match(SOURCE, /you never write on main/)
+  assert.match(SOURCE, /the requester's gestures/)
 })
 
-test('le prompt de session nomme l’étape en cours, pas la chaîne entière', () => {
+test('the session prompt names the current step, not the whole chain', () => {
   assert.match(SOURCE, /const step = missionStep\(mission\)/)
-  assert.match(SOURCE, /Étape en cours : \$\{step\} \(statut \$\{mission\.state\}\)/)
-  assert.match(SOURCE, /Chaque étape se joue dans une nouvelle session/)
-  // La chaîne complète invitait une session à courir plusieurs steps.
-  assert.doesNotMatch(SOURCE, /Suis le workflow du workspace/)
+  assert.match(SOURCE, /Current step: \$\{step\} \(status \$\{mission\.state\}\)/)
+  assert.match(SOURCE, /Each step plays in a new session/)
+  // The whole chain invited a session to run several steps.
+  assert.doesNotMatch(SOURCE, /Follow the workspace workflow/)
 })
 
-test('le bouton de session nomme l’étape courante', () => {
+test('the session button names the current step', () => {
   assert.match(SOURCE, /const sessionLabel = mission\.state === 'ready-for-prod'/)
-  // Le nom voyage dans l'infobulle et le libellé accessible : l'icône n'a pas de texte.
+  // The name travels in the tooltip and the accessible label: the icon has no text.
   assert.match(SOURCE, /title: blocker \?\? \(mission\.state === 'in-review' \? validateLabel : sessionLabel\)/)
   assert.match(SOURCE, /'aria-label': mission\.state === 'in-review' \? validateLabel : sessionLabel,/)
 })
 
-/** Le nom accessible d'un geste du volet : son aria-label, sinon son texte. */
+/** The accessible name of a drawer gesture: its aria-label, else its text. */
 function nomDuGeste(node) {
   return (node.props['aria-label'] ?? textOf(node) ?? '').trim()
 }
 
-/** Le bouton d'action dont le nom accessible est exactement ce libellé. */
+/** The action button whose accessible name is exactly this label. */
 function boutonGeste(tree, label) {
   return findAll(tree, 'button').find((node) => nomDuGeste(node) === label) ?? null
 }
 
-/** Le bouton de session, dont le libellé finit par l'étape courante. */
+/** The session button, whose label ends with the current step. */
 function boutonSession(tree) {
   return findAll(tree, 'button').find((node) => /^Start a session/.test(nomDuGeste(node))) ?? null
 }
 
-/** Le bouton des remontées du volet, ou null quand la mission n'en rend pas. */
+/** The drawer's feedback button, or null when the mission renders none. */
 function boutonRemontees(tree) {
   return boutonGeste(tree, 'Check feedback')
 }
@@ -280,17 +280,17 @@ function blindReviewButton(tree) {
   return boutonGeste(tree, 'Blind review')
 }
 
-/** Le bouton de validation des collègues, ou null quand la mission n'en rend pas. */
+/** The colleagues' validation button, or null when the mission renders none. */
 function boutonValidation(tree) {
   return boutonGeste(tree, 'PR validated')
 }
 
-/** Les gestes de la barre du pied, dans l'ordre : boutons et liens nommés. */
+/** The footer bar's gestures, in order: named buttons and links. */
 function gestesDeLaRangee(actions) {
   return findAll(actions, 'button').concat(findAll(actions, 'a'))
 }
 
-/** Le conteneur d'infobulle d'un geste désactivable, ou `null`. */
+/** The tooltip container of a disableable gesture, or `null`. */
 function conteneurDe(arbre, bouton) {
   if (bouton === null || bouton === undefined) return null
   return findAll(arbre, 'span').find(
@@ -298,7 +298,7 @@ function conteneurDe(arbre, bouton) {
   ) ?? null
 }
 
-/** L'infobulle d'un geste : celle de son conteneur quand il peut être désactivé. */
+/** A gesture's tooltip: its container's when it can be disabled. */
 function infobulleDe(arbre, bouton) {
   if (bouton === null || bouton === undefined) return null
   if (bouton.props['data-tip'] !== undefined) return bouton.props['data-tip']
@@ -307,15 +307,15 @@ function infobulleDe(arbre, bouton) {
   return conteneur === null ? null : conteneur.props['data-tip'] ?? null
 }
 
-/** Ouvre le menu More d'un volet rendu, et rend le volet après son état. */
+/** Opens the More menu of a rendered drawer, and returns the drawer after its state. */
 function ouvrirMore(rendu) {
   const more = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'More')
-  assert.ok(more, 'le geste « More » est rendu')
+  assert.ok(more, 'the “More” gesture is rendered')
   more.props.onClick()
   return rendu.rerendre()
 }
 
-/** Un item du menu More, par le début de son libellé. */
+/** A More menu item, by the start of its label. */
 function itemDeMore(tree, label) {
   return findAll(tree, 'button').concat(findAll(tree, 'a')).find((node) => (
     node.props.role === 'menuitem'
@@ -326,57 +326,57 @@ function itemDeMore(tree, label) {
 test('should render the feedback, the blind review and the validation in review', () => {
   const { tree } = monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated })
   const remontees = boutonRemontees(tree)
-  assert.ok(remontees, 'le bouton des remontées doit être rendu en review')
+  assert.ok(remontees, 'the feedback button must be rendered in review')
 
-  // La validation des collègues est le geste de la review : c'est elle le
-  // primaire, nommé, et le dernier de la barre.
+  // The colleagues' validation is the review's gesture: it is the
+  // primary, named, and the last of the bar.
   const validation = boutonValidation(tree)
-  assert.ok(validation, 'le bouton « PR validated » doit être rendu en review')
+  assert.ok(validation, 'the “PR validated” button must be rendered in review')
   assert.equal(validation.props.className, 'missions-action missions-action--primary')
   assert.equal(validation.props.disabled, false)
   assert.equal(infobulleDe(tree, validation), 'PR validated')
-  assert.equal(validation.props.title, 'PR validated', 'le primaire texte nomme son geste')
+  assert.equal(validation.props.title, 'PR validated', 'the text primary names its gesture')
   assert.equal(validation.props['aria-label'], 'PR validated')
-  assert.equal(textOf(validation), 'PR validated', 'le primaire est un bouton texte')
-  assert.equal(findAll(validation, 'svg').length, 0, 'le primaire ne porte pas d’icône')
+  assert.equal(textOf(validation), 'PR validated', 'the primary is a text button')
+  assert.equal(findAll(validation, 'svg').length, 0, 'the primary carries no icon')
   assert.equal(validation.props['aria-describedby'], undefined)
   assert.equal(typeof validation.props.onClick, 'function')
 
   const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
-  assert.ok(actions, 'le volet doit rendre la barre d’actions')
+  assert.ok(actions, 'the drawer must render the action bar')
   const boutons = findAll(actions, 'button')
   const iRemontees = boutons.findIndex((node) => nomDuGeste(node) === 'Check feedback')
   const blindIndex = boutons.findIndex((node) => nomDuGeste(node) === 'Blind review')
   const iValidation = boutons.findIndex((node) => nomDuGeste(node) === 'PR validated')
   assert.equal(blindIndex, iRemontees + 1, 'the blind review follows the feedback')
-  assert.equal(iValidation, boutons.length - 1, 'la validation est le dernier geste')
-  // Le splitting est un geste rare : il a rejoint le menu More, pas la rangée.
+  assert.equal(iValidation, boutons.length - 1, 'the validation is the last gesture')
+  // Splitting is a rare gesture: it moved to the More menu, not the row.
   assert.equal(boutons.some((node) => nomDuGeste(node) === 'Split into several PRs'), false)
-  // La session du pas n'a plus de sens : la review est faite par les collègues.
-  assert.equal(boutonSession(tree), null, 'aucune session d’étape en review')
+  // The step's session no longer makes sense: the review is done by colleagues.
+  assert.equal(boutonSession(tree), null, 'no step session in review')
 })
 
-test('hors review, le volet ne rend pas « PR validated » et garde la session d’étape', () => {
+test('outside review, the drawer renders no “PR validated” and keeps the step session', () => {
   for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod']) {
     const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
-    assert.equal(boutonValidation(tree), null, `aucune validation pour ${state}`)
-    assert.ok(boutonSession(tree), `la session d’étape reste rendue pour ${state}`)
+    assert.equal(boutonValidation(tree), null, `no validation for ${state}`)
+    assert.ok(boutonSession(tree), `the step session stays rendered for ${state}`)
   }
-  // En done, le primaire est l'archive : aucune session n'y est jouée.
+  // In done, the primary is the archive: no session is played there.
   const done = monterVolet({ ...MISSION, state: 'done', updatedAt: MISSION.updated }).tree
-  assert.equal(boutonValidation(done), null, 'aucune validation pour done')
-  assert.equal(boutonSession(done), null, 'une mission done ne joue aucune session')
-  assert.ok(findAll(done, 'button').find((node) => nomDuGeste(node) === 'Archive'), 'l’archive est le geste de done')
+  assert.equal(boutonValidation(done), null, 'no validation for done')
+  assert.equal(boutonSession(done), null, 'a done mission plays no session')
+  assert.ok(findAll(done, 'button').find((node) => nomDuGeste(node) === 'Archive'), 'the archive is done’s gesture')
 })
 
-test('hors review, le volet ne rend pas le bouton des remontées', () => {
+test('outside review, the drawer renders no feedback button', () => {
   for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod', 'done', 'blocked', null]) {
     const { tree } = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated })
-    assert.equal(boutonRemontees(tree), null, `aucun bouton des remontées pour ${state}`)
+    assert.equal(boutonRemontees(tree), null, `no feedback button for ${state}`)
   }
 })
 
-test('le bouton des remontées est désarmé par le même verrou que la session', () => {
+test('the feedback button is disarmed by the same lock as the session', () => {
   const cas = [
     [{ branch: null, base: 'main' }, 'branch is not declared, set it below or in the mission folder'],
     [{ branch: 'fix/mis-42', base: null }, 'base branch is not declared, set it below or in the mission folder'],
@@ -389,21 +389,21 @@ test('le bouton des remontées est désarmé par le même verrou que la session'
   for (const [patch, message] of cas) {
     const { tree } = monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated, ...patch })
     const bouton = boutonRemontees(tree)
-    assert.ok(bouton, `le bouton reste rendu, désarmé : ${message}`)
+    assert.ok(bouton, `the button stays rendered, disarmed: ${message}`)
     assert.equal(bouton.props.disabled, true)
-    // L'infobulle dit pourquoi le geste est fermé ; le nom, lui, reste le geste.
+    // The tooltip says why the gesture is closed; the name itself stays the gesture.
     assert.equal(infobulleDe(tree, bouton), message)
     assert.equal(bouton.props['aria-label'], 'Check feedback')
     assert.equal(bouton.props['aria-describedby'], 'missions-session-blocked')
-    // La validation des collègues est désarmée par le même verrou.
+    // The colleagues' validation is disarmed by the same lock.
     const validation = boutonValidation(tree)
-    assert.ok(validation, `la validation reste rendue, désarmée : ${message}`)
+    assert.ok(validation, `the validation stays rendered, disarmed: ${message}`)
     assert.equal(validation.props.disabled, true)
     assert.equal(infobulleDe(tree, validation), message)
-    assert.equal(validation.props.title, message, 'le primaire dit le verrou en infobulle')
+    assert.equal(validation.props.title, message, 'the primary button states the lock in its tooltip')
     assert.equal(validation.props['aria-label'], 'PR validated')
     assert.equal(validation.props['aria-describedby'], 'missions-session-blocked')
-    // Le message est bien rendu sous le bouton, et la note le cite.
+    // The message is really rendered under the button, and the note cites it.
     assert.match(textOf(tree), new RegExp(`Session blocked: ${message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
   }
 })
@@ -419,8 +419,8 @@ test('should not render “Blind review” outside review', () => {
 })
 
 test('should disarm the blind review with the session lock', () => {
-  // Given une mission en review dont un champ déclaré manque, ou dont les
-  // états se contredisent
+  // Given a mission in review whose declared field is missing, or whose
+  // states contradict each other
   const cases = [
     [{ project: null }, 'repository is not declared, choose it below or in the mission folder'],
     [{ branch: null }, 'branch is not declared, set it below or in the mission folder'],
@@ -431,11 +431,11 @@ test('should disarm the blind review with the session lock', () => {
     ],
   ]
 
-  // When le volet s'ouvre sur chacun de ces cas
+  // When the drawer opens on each of these cases
   for (const [patch, message] of cases) {
     const { tree } = monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated, ...patch })
     const button = blindReviewButton(tree)
-    // Then le bouton reste rendu, désarmé, son infobulle dit le verrou
+    // Then the button stays rendered, disarmed, its tooltip says the lock
     assert.ok(button, `the button stays rendered and disabled: ${message}`)
     assert.equal(button.props.disabled, true)
     assert.equal(infobulleDe(tree, button), message)
@@ -446,7 +446,7 @@ test('should disarm the blind review with the session lock', () => {
 })
 
 test('should open the named session with the blind prompt on click, without sending', async () => {
-  // Given une mission en review qui déclare son dépôt, sa branche et sa base
+  // Given a mission in review that declares its repository, branch and base
   const mission = {
     ...MISSION,
     state: 'in-review',
@@ -459,26 +459,26 @@ test('should open the named session with the blind prompt on click, without send
   try {
     const { tree } = monterVolet(mission, { services, workspaceId: 'w' })
 
-    // When le requester clique sur la review à l'aveugle
+    // When the requester clicks the blind review
     await blindReviewButton(tree).props.onClick()
 
-    // Then la session naît dans le workspace, se nomme, puis s'ouvre
+    // Then the session is born in the workspace, is named, then opens
     assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
-    assert.deepEqual(appels.renamed, ['MIS-42 · review aveugle'])
-    assert.deepEqual(appels.opened, ['s-nouvelle'])
+    assert.deepEqual(appels.renamed, ['MIS-42 · blind review'])
+    assert.deepEqual(appels.opened, ['s-new'])
     assert.deepEqual(appels.ordre, ['rename', 'open'], 'the name lands before the session opens')
     assert.deepEqual(appels.startSession, [], 'the named path is the only gesture')
-    // Then le prompt part en brouillon seul, rien n'est envoyé
+    // Then the prompt goes as a draft only, nothing is sent
     assert.deepEqual(appels.prompted, [blindReviewPrompt(mission)])
-    assert.doesNotMatch(appels.prompted[0], /Étape en cours/)
-    // Then le clic est compté une fois
+    assert.doesNotMatch(appels.prompted[0], /Current step/)
+    // Then the click is counted once
     spy.geste('mission.blind-review')
   } finally {
     spy.restore()
   }
 })
 
-test('le clic sur les remontées ouvre une session avec le prompt dédié', async () => {
+test('clicking the feedback opens a session with the dedicated prompt', async () => {
   const captures = []
   const services = {
     getService: (name) =>
@@ -501,32 +501,32 @@ test('le clic sur les remontées ouvre une session avec le prompt dédié', asyn
   assert.equal(captures.length, 1)
   const prompt = captures[0].prompt
 
-  // La clé, le titre, le ticket avec ses commentaires, et le clone du projet.
-  assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
+  // The key, the title, the ticket with its comments, and the project's clone.
+  assert.match(prompt, /^Work on mission MIS-42 — Reload onglet mission\./)
   assert.match(prompt, /gh issue view 42 -R daedalforge\/missions --json [^\n]*comments/)
-  assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
-  assert.match(prompt, /Branche : fix\/mis-42 ; base : main\./)
-  // La PR se retrouve par la branche ; reviews et fils se lisent en ligne.
+  assert.match(prompt, /Project repository: ~\/projects\/missions\./)
+  assert.match(prompt, /Branch: fix\/mis-42; base: main\./)
+  // The PR is found by the branch; reviews and threads are read inline.
   assert.match(prompt, /gh pr list --head fix\/mis-42 --state all/)
   assert.match(prompt, /pulls\/<n>\/comments/)
-  // Le tri, les cinq temps et la porte : rien ne part avant validation.
-  assert.match(prompt, /corriger \/ changer le ticket \/ répondre \/ hors périmètre/)
-  assert.match(prompt, /une remontée par ligne — fichier:ligne/)
-  assert.match(prompt, /arrête-toi et attends la validation explicite du requester/)
-  assert.match(prompt, /Après la validation seulement, et pour les lignes validées seules/)
-  assert.match(prompt, /un commit par sujet \(`<CLÉ>: <impératif>`\)/)
-  assert.doesNotMatch(prompt, /corrige sur la branche et pousse/)
-  // Journal et checklist restent les preuves ; le garde-fou est complet.
-  assert.match(prompt, /Journal de mission : /)
-  assert.match(prompt, /Checklist de mission : /)
-  assert.match(prompt, /tu ne merges jamais la PR/)
-  assert.match(prompt, /tu ne touches pas aux labels/)
-  assert.match(prompt, /tu ne fermes pas le ticket/)
-  // Ce n'est pas le brief de l'étape : les deux prompts ne se confondent pas.
-  assert.doesNotMatch(prompt, /Tu ne fais que la review/)
+  // The sorting, the five times and the gate: nothing leaves before validation.
+  assert.match(prompt, /fix \/ change the ticket \/ answer \/ out of scope/)
+  assert.match(prompt, /one remark per line — file:line/)
+  assert.match(prompt, /stop and wait for the requester's explicit validation/)
+  assert.match(prompt, /After the validation only, and for the validated lines only/)
+  assert.match(prompt, /one commit per subject \(`<KEY>: <imperative>`\)/)
+  assert.doesNotMatch(prompt, /fix on the branch and push/)
+  // Journal and checklist stay the proofs; the guardrail is complete.
+  assert.match(prompt, /Mission journal: /)
+  assert.match(prompt, /Mission checklist: /)
+  assert.match(prompt, /you never merge the PR/)
+  assert.match(prompt, /you do not touch the labels/)
+  assert.match(prompt, /you do not close the ticket/)
+  // This is not the step's brief: the two prompts are not confused.
+  assert.doesNotMatch(prompt, /You only do the review/)
 })
 
-test('« PR validated » ouvre une session avec le prompt de review, sans relire le diff', async () => {
+test('“PR validated” opens a session with the review prompt, without rereading the diff', async () => {
   const captures = []
   const services = {
     getService: (name) =>
@@ -543,21 +543,21 @@ test('« PR validated » ouvre une session avec le prompt de review, sans relire
   await bouton.props.onClick()
 
   assert.equal(captures.length, 1)
-  assert.match(captures[0], /Étape en cours : review \(statut in-review\)\./)
-  assert.match(captures[0], /Tu ne fais que la review/)
-  assert.match(captures[0], /la review du diff est celle de tes collègues/)
-  assert.match(captures[0], /constates leur validation sur la PR/)
-  assert.match(captures[0], /chaque critère d’acceptation porte sa preuve/)
-  assert.match(captures[0], /poses le label ready-for-prod/)
-  assert.match(captures[0], /sans validation des collègues/)
-  assert.match(captures[0], /Playbook à lire : playbook\/review\.md/)
-  assert.doesNotMatch(captures[0], /Dépôt du projet/)
-  // La relecture du diff n'est plus le geste : le brief d'hier ne revient pas.
-  assert.doesNotMatch(captures[0], /chaque critère avec sa preuve, le diff/)
-  assert.doesNotMatch(captures[0], /tu approuves/)
+  assert.match(captures[0], /Current step: review \(status in-review\)\./)
+  assert.match(captures[0], /You only do the review/)
+  assert.match(captures[0], /the review of the diff is your colleagues'/)
+  assert.match(captures[0], /you record their validation on the PR/)
+  assert.match(captures[0], /every acceptance criterion carries its proof/)
+  assert.match(captures[0], /you set the ready-for-prod label/)
+  assert.match(captures[0], /without your colleagues' validation/)
+  assert.match(captures[0], /Playbook to read: playbook\/review\.md/)
+  assert.doesNotMatch(captures[0], /Project repository/)
+  // Rereading the diff is no longer the gesture: yesterday's brief does not return.
+  assert.doesNotMatch(captures[0], /every criterion with its proof, the diff/)
+  assert.doesNotMatch(captures[0], /you approve/)
 })
 
-test('hors review, le bouton de session garde le prompt d’hier', async () => {
+test('outside review, the session button keeps yesterday’s prompt', async () => {
   const captures = []
   const services = {
     getService: (name) =>
@@ -574,11 +574,11 @@ test('hors review, le bouton de session garde le prompt d’hier', async () => {
   await bouton.props.onClick()
 
   assert.equal(captures.length, 1)
-  assert.match(captures[0], /Étape en cours : execution \(statut ready\)\./)
-  assert.match(captures[0], /Tu ne fais que l’execution/)
+  assert.match(captures[0], /Current step: execution \(status ready\)\./)
+  assert.match(captures[0], /You only do the execution/)
 })
 
-test('un clic sur Start a session n’écrit aucune note et ne crée qu’une session', async () => {
+test('a click on Start a session writes no note and creates only one session', async () => {
   const opened = []
   const connected = []
   const services = {
@@ -598,20 +598,20 @@ test('un clic sur Start a session n’écrit aucune note et ne crée qu’une se
   const bouton = boutonSession(tree)
   await bouton.props.onClick()
 
-  // Un seul geste : startSession. connectWorkspace créerait une session blanche
-  // que startSession reprendrait aussitôt, pour un aller-retour de plus. Ce faux
-  // ne monte pas le contrôleur de session : le chemin de référence reste le seul
-  // geste, et la session s'ouvre sans nom — le cas du shell sans contrôleur.
+  // A single gesture: startSession. connectWorkspace would create a blank session
+  // that startSession would take over at once, for one more round trip. This fake
+  // does not mount the session controller: the reference path stays the only
+  // gesture, and the session opens without a name — the case of a shell without a controller.
   assert.equal(connected.length, 0)
   assert.equal(opened.length, 1)
   assert.equal(opened[0].id, 'w')
-  // Aucune note : DSH démonte le volet dès la session ouverte, la note vivait
-  // moins de 50 ms et se lisait comme une erreur.
+  // No note: DSH unmounts the drawer as soon as the session opens, the note lived
+  // less than 50 ms and read like an error.
   const notes = setters.filter((value) => typeof value === 'string' && /session/i.test(value))
   assert.deepEqual(notes, [])
 })
 
-test('une session que le shell refuse laisse une note courte et lisible', async () => {
+test('a session the shell refuses leaves a short, readable note', async () => {
   const services = {
     getService: (name) =>
       name === 'uiWorkspace'
@@ -634,10 +634,10 @@ test('une session que le shell refuse laisse une note courte et lisible', async 
 })
 
 /**
- * Le contrôleur de session d'un volet qui nomme : la création rend un id, le
- * renommage retient le titre, le composeur retient le brouillon, et la
- * navigation retient la session ouverte. `rename` se remplace pour juger un
- * refus du shell.
+ * The session controller of a drawer that names: creation returns an id, the
+ * rename keeps the title, the composer keeps the draft, and the
+ * navigation keeps the open session. `rename` is replaced to judge a
+ * shell refusal.
  */
 function servicesQuiNomment({ rename = (title) => ({ ok: true, value: { title, seq: 4 } }) } = {}) {
   const appels = { startSession: [], created: [], renamed: [], prompted: [], opened: [], ordre: [] }
@@ -658,7 +658,7 @@ function servicesQuiNomment({ rename = (title) => ({ ok: true, value: { title, s
           return {
             create: async (options) => {
               appels.created.push(options)
-              return 's-nouvelle'
+              return 's-new'
             },
             using: async (sessionId, options, run) => run({
               binding: {
@@ -682,7 +682,7 @@ function servicesQuiNomment({ rename = (title) => ({ ok: true, value: { title, s
   }
 }
 
-test('le volet crée la session, la nomme, puis ouvre son brouillon', async () => {
+test('the drawer creates the session, names it, then opens its draft', async () => {
   const { services, appels } = servicesQuiNomment()
   const { tree } = monterVolet(
     { ...MISSION, state: 'ready', updatedAt: MISSION.updated },
@@ -691,28 +691,28 @@ test('le volet crée la session, la nomme, puis ouvre son brouillon', async () =
 
   await boutonSession(tree).props.onClick()
 
-  // La session naît dans le workspace de la mission, et son nom se pose avant
-  // qu'elle soit publiée : la barre latérale ne la montre jamais sans titre.
+  // The session is born in the mission's workspace, and its name is set before
+  // it is published: the sidebar never shows it without a title.
   assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
   assert.deepEqual(appels.renamed, ['MIS-42 · execution'])
-  assert.deepEqual(appels.opened, ['s-nouvelle'])
-  // startSession crée et ouvre d'un coup, sans rendre d'identité : il ne peut
-  // pas nommer, il reste donc le repli d'un shell sans contrôleur de session.
+  assert.deepEqual(appels.opened, ['s-new'])
+  // startSession creates and opens at once, without returning an identity: it cannot
+  // name, so it stays the fallback of a shell without a session controller.
   assert.deepEqual(appels.startSession, [])
-  // Le prompt reste un brouillon : il part dans le composeur, rien n'est envoyé.
+  // The prompt stays a draft: it goes into the composer, nothing is sent.
   assert.equal(appels.prompted.length, 1)
-  assert.match(appels.prompted[0], /Étape en cours : execution \(statut ready\)\./)
+  assert.match(appels.prompted[0], /Current step: execution \(status ready\)\./)
 })
 
-test('chaque geste du volet nomme sa session', async () => {
+test('each drawer gesture names its session', async () => {
   const cas = [
-    ['la session d’étape', { state: 'ready' }, (rendu) => boutonSession(rendu.tree), 'MIS-42 · execution'],
-    ['la review validée', { state: 'in-review' }, (rendu) => boutonValidation(rendu.tree), 'MIS-42 · review'],
-    ['les remontées', { state: 'in-review' }, (rendu) => boutonRemontees(rendu.tree), 'MIS-42 · remontées'],
-    ['la validation de la mission', { state: 'ready' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Validate the mission'), 'MIS-42 · validation'],
-    ['the blind review', { state: 'in-review' }, (rendu) => blindReviewButton(rendu.tree), 'MIS-42 · review aveugle'],
-    ['la session libre', { state: 'ready' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Start a free session'), 'MIS-42 · question'],
-    ['le splitting en PR', { state: 'in-review' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Split into several PRs'), 'MIS-42 · splitting'],
+    ['the step session', { state: 'ready' }, (rendu) => boutonSession(rendu.tree), 'MIS-42 · execution'],
+    ['the validated review', { state: 'in-review' }, (rendu) => boutonValidation(rendu.tree), 'MIS-42 · review'],
+    ['the feedback', { state: 'in-review' }, (rendu) => boutonRemontees(rendu.tree), 'MIS-42 · feedback'],
+    ['the mission validation', { state: 'ready' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Validate the mission'), 'MIS-42 · validation'],
+    ['the blind review', { state: 'in-review' }, (rendu) => blindReviewButton(rendu.tree), 'MIS-42 · blind review'],
+    ['the free session', { state: 'ready' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Start a free session'), 'MIS-42 · question'],
+    ['the PR splitting', { state: 'in-review' }, (rendu) => itemDeMore(ouvrirMore(rendu), 'Split into several PRs'), 'MIS-42 · splitting'],
   ]
 
   for (const [geste, patch, trouver, titre] of cas) {
@@ -722,13 +722,13 @@ test('chaque geste du volet nomme sa session', async () => {
       { services, workspaceId: 'w' },
     )
     const bouton = trouver(rendu)
-    assert.ok(bouton, `${geste} : le bouton doit être rendu`)
+    assert.ok(bouton, `${geste}: the button must be rendered`)
     await bouton.props.onClick()
-    assert.deepEqual(appels.renamed, [titre], `${geste} : la session porte son nom`)
+    assert.deepEqual(appels.renamed, [titre], `${geste}: the session carries its name`)
   }
 })
 
-test('un renommage refusé ne retire ni le brouillon ni la session', async () => {
+test('a refused rename removes neither the draft nor the session', async () => {
   const { services, appels } = servicesQuiNomment({
     rename: () => ({ ok: false, error: { message: 'session/title-invalid' } }),
   })
@@ -739,34 +739,34 @@ test('un renommage refusé ne retire ni le brouillon ni la session', async () =>
 
   await boutonSession(tree).props.onClick()
 
-  // Le shell refuse le titre ; le geste reste entier : brouillon posé, session
-  // ouverte. Un nom n'est pas une condition pour travailler.
+  // The shell refuses the title; the gesture stays whole: draft set, session
+  // open. A name is not a condition for working.
   assert.deepEqual(appels.renamed, ['MIS-42 · execution'])
   assert.equal(appels.prompted.length, 1)
-  assert.deepEqual(appels.opened, ['s-nouvelle'])
+  assert.deepEqual(appels.opened, ['s-new'])
 })
 
-test('le prompt n’est plus construit en ligne dans le template du volet', async () => {
+test('the prompt is no longer built inline in the drawer template', async () => {
   const template = await readFile(new URL('../src/client.template.js', import.meta.url), 'utf8')
 
-  // Le volet appelle les helpers : la chaîne du prompt vit dans lib/view.js.
+  // The drawer calls the helpers: the prompt string lives in lib/view.js.
   assert.match(template, /const prompt = missionSessionPrompt\(mission\)/)
   assert.match(template, /const feedbackPrompt = feedbackSessionPrompt\(mission\)/)
-  assert.doesNotMatch(template, /Garde-fou : tu ne merges jamais la PR/)
-  assert.doesNotMatch(template, /Chaque étape se joue dans une nouvelle session/)
-  // Le bundle, lui, porte bien les deux helpers et le bouton.
+  assert.doesNotMatch(template, /Guardrail: you never merge the PR/)
+  assert.doesNotMatch(template, /Each step plays in a new session/)
+  // The bundle itself carries both helpers and the button.
   assert.match(SOURCE, /function missionSessionPrompt\(mission = \{\}\)/)
   assert.match(SOURCE, /function feedbackSessionPrompt\(mission = \{\}\)/)
   assert.match(SOURCE, /const FEEDBACK_BRIEF =/)
   assert.match(SOURCE, /Check feedback/)
   assert.match(SOURCE, /const validateLabel = 'PR validated'/)
   assert.match(SOURCE, /mission\.state === 'in-review'/)
-  // La session libre suit le même chemin : son prompt vit à côté, pas en ligne.
+  // The free session follows the same path: its prompt lives nearby, not inline.
   assert.match(template, /const freePrompt = freeSessionPrompt\(mission\)/)
   assert.match(SOURCE, /function freeSessionPrompt\(mission = \{\}\)/)
   assert.match(SOURCE, /const FREE_BRIEF =/)
-  // La session de validation suit le même chemin : prompt dans lib/view.js, bouton
-  // dans le template, et le libellé du geste.
+  // The validation session follows the same path: prompt in lib/view.js, button
+  // in the template, and the gesture label.
   assert.match(template, /const validationPrompt = validationSessionPrompt\(mission\)/)
   assert.match(SOURCE, /function validationSessionPrompt\(mission = \{\}\)/)
   assert.match(SOURCE, /const VALIDATION_BRIEF =/)
@@ -778,12 +778,12 @@ test('le prompt n’est plus construit en ligne dans le template du volet', asyn
   assert.match(SOURCE, /const blindLabel = 'Blind review'/)
 })
 
-/** Le bouton de session libre du volet, ou null quand la mission n'en rend pas. */
+/** The drawer's free session button, or null when the mission renders none. */
 function boutonLibre(tree) {
   return boutonGeste(tree, 'Start a free session')
 }
 
-/** Les items du menu More, dans l'ordre du document. */
+/** The items of the More menu, in document order. */
 function moreItemsOf(rendu) {
   const more = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'More')
   if (more === undefined) return []
@@ -798,7 +798,7 @@ test('should name the mission bar by state, with a text primary and a More menu'
 
   // When the bar renders.
   const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
-  assert.ok(actions, 'le volet rend une barre nommée')
+  assert.ok(actions, 'the drawer renders a named bar')
   const buttons = findAll(actions, 'button')
 
   // Then the secondaries, the pin and More are named, the primary is a text button.
@@ -807,8 +807,8 @@ test('should name the mission bar by state, with a text primary and a More menu'
   assert.equal(nomDuGeste(primary), 'PR validated')
   assert.equal(textOf(primary), 'PR validated')
   assert.match(primary.props.className, /missions-action--primary/)
-  assert.equal(findAll(primary, 'svg').length, 0, 'le primaire est un bouton texte')
-  assert.equal(boutonSession(tree), null, 'la review remplace la session d’étape par sa validation')
+  assert.equal(findAll(primary, 'svg').length, 0, 'the primary is a text button')
+  assert.equal(boutonSession(tree), null, 'the review replaces the step session with its validation')
 })
 
 test('should put every rare mission gesture in More, named and described', () => {
@@ -843,7 +843,7 @@ test('should render Archive as the primary of a done mission, with no session', 
 
   // Then the archive is the text primary, and no session survives.
   const archive = findAll(tree, 'button').find((node) => textOf(node) === 'Archive')
-  assert.ok(archive, 'le bouton d’archive est rendu')
+  assert.ok(archive, 'the archive button is rendered')
   assert.match(archive.props.className, /missions-action--primary/)
   assert.equal(boutonSession(tree), null)
   assert.equal(boutonRemontees(tree), null)
@@ -877,8 +877,8 @@ test('should open the step session from the primary with the mission prompt', as
   await boutonSession(tree).props.onClick()
 
   assert.equal(captures.length, 1)
-  assert.match(captures[0].prompt, /Étape en cours : execution/)
-  assert.match(captures[0].prompt, /Garde-fou : tu ne merges jamais la PR/)
+  assert.match(captures[0].prompt, /Current step: execution/)
+  assert.match(captures[0].prompt, /Guardrail: you never merge the PR/)
 })
 
 test('should open the review session from the secondary, without rereading the diff', async () => {
@@ -889,7 +889,7 @@ test('should open the review session from the secondary, without rereading the d
   await boutonRemontees(tree).props.onClick()
 
   assert.equal(captures.length, 1)
-  assert.match(captures[0].prompt, /Check the PR feedback|remontées/i)
+  assert.match(captures[0].prompt, /Check the PR feedback|feedback/i)
   assert.doesNotMatch(captures[0].prompt, /gh pr diff/)
 })
 
@@ -904,10 +904,10 @@ test('should open the rare sessions from More, never from the bar', async () => 
   await itemDeMore(tree, 'Start a free session').props.onClick()
 
   assert.equal(captures.length, 3)
-  assert.match(captures[0].prompt, /validation du besoin/)
+  assert.match(captures[0].prompt, /validation of the mission need/)
   assert.match(captures[0].prompt, /MIS-42/)
-  assert.match(captures[1].prompt, /découpe|splitting/i)
-  assert.match(captures[2].prompt, /session libre|question/i)
+  assert.match(captures[1].prompt, /split|splitting/i)
+  assert.match(captures[2].prompt, /free session|question/i)
 })
 
 test('should disarm the primary and the secondary with the session lock', () => {
@@ -939,10 +939,10 @@ test('should confirm the archive through the panel modal, naming the folders', a
 
     // When the primary is clicked, nothing is written: the modal names the move.
     archive.props.onClick()
-    assert.equal(appels.filter((appel) => appel.url === 'missions/api/archive').length, 0, 'le premier clic n’écrit rien')
+    assert.equal(appels.filter((appel) => appel.url === 'missions/api/archive').length, 0, 'the first click writes nothing')
     const avec = rendu.rerendre()
     const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
-    assert.ok(dialog, 'la modale du panneau est rendue')
+    assert.ok(dialog, 'the panel modal is rendered')
     assert.equal(dialog.props.role, 'dialog')
     assert.match(textOf(dialog), /missions\/MIS-42\//)
     assert.match(textOf(dialog), /missions\/archives\/MIS-42\//)
@@ -954,7 +954,7 @@ test('should confirm the archive through the panel modal, naming the folders', a
     assert.equal(posts.length, 1)
     assert.deepEqual(posts[0].body, { key: 'MIS-42', project: 'missions' })
     const actions = appels.filter((appel) => appel.url === 'missions/api/usage' && appel.body?.element === 'mission.action')
-    assert.deepEqual(actions.map((appel) => appel.body), [{ element: 'mission.action', detail: 'archive' }], 'une archive, un seul geste compté')
+    assert.deepEqual(actions.map((appel) => appel.body), [{ element: 'mission.action', detail: 'archive' }], 'one archive, one single counted gesture')
   } finally {
     globalThis.fetch = vrai
   }
@@ -996,9 +996,9 @@ test('should confirm the local checkout from More, naming the real worktrees', a
     const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
     assert.ok(dialog)
     assert.match(textOf(dialog), /fix\/mis-42/)
-    assert.match(textOf(dialog), /missions-MIS-42-checkout/, 'la modale nomme le worktree lu, pas un nom dérivé')
+    assert.match(textOf(dialog), /missions-MIS-42-checkout/, 'the modal names the worktree read, not a derived name')
     assert.match(textOf(dialog), /\/w\/missions-MIS-42-checkout/)
-    assert.doesNotMatch(textOf(dialog), /elsewhere/, 'un worktree d’une autre branche reste dehors')
+    assert.doesNotMatch(textOf(dialog), /elsewhere/, 'a worktree of another branch stays outside')
 
     // Then the confirm posts the key and the project, once.
     await findAll(dialog, 'button').find((node) => textOf(node) === 'Close the checkout').props.onClick()
@@ -1041,7 +1041,7 @@ test('should open the archive modal with the keyboard shortcut A', () => {
   globalThis.document.addEventListener = (type, fn) => { if (type === 'keydown') keydown.push(fn) }
   try {
     const effect = rendu.effects.find((entry) => String(entry.fn).includes('runPrimary'))
-    assert.ok(effect, 'le volet pose son écouteur clavier')
+    assert.ok(effect, 'the drawer sets its keyboard listener')
     effect.fn()
 
     // When A is pressed, the archive modal opens with its confirm.
@@ -1049,7 +1049,7 @@ test('should open the archive modal with the keyboard shortcut A', () => {
     keydown[0]({ key: 'a', target: { tagName: 'BODY' }, preventDefault() {} })
     const avec = rendu.rerendre()
     const dialog = findAll(avec, 'div').find((node) => node.props.className === 'missions-confirm')
-    assert.ok(dialog, 'la modale d’archive s’ouvre au clavier')
+    assert.ok(dialog, 'the archive modal opens from the keyboard')
     assert.ok(findAll(dialog, 'button').find((node) => textOf(node) === 'Confirm archive'))
   } finally {
     globalThis.document.addEventListener = vrai
@@ -1091,11 +1091,11 @@ test('should create, name, prefill and open the mission session', async () => {
   // opened, and the prompt is only drafted.
   assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
   assert.deepEqual(appels.renamed, ['MIS-42 · execution'])
-  assert.deepEqual(appels.opened, ['s-nouvelle'])
+  assert.deepEqual(appels.opened, ['s-new'])
   assert.deepEqual(appels.ordre, ['rename', 'open'])
   assert.equal(appels.prompted.length, 1)
-  assert.match(appels.prompted[0], /Étape en cours : execution \(statut ready\)\./)
-  assert.deepEqual(appels.startSession, [], 'le contrôleur nommant remplace startSession')
+  assert.match(appels.prompted[0], /Current step: execution \(status ready\)\./)
+  assert.deepEqual(appels.startSession, [], 'the naming controller replaces startSession')
 })
 
 test('should keep the draft and the session when the rename is refused', async () => {
@@ -1113,7 +1113,7 @@ test('should keep the draft and the session when the rename is refused', async (
 
   assert.deepEqual(appels.renamed, ['MIS-42 · execution'])
   assert.equal(appels.prompted.length, 1)
-  assert.deepEqual(appels.opened, ['s-nouvelle'])
+  assert.deepEqual(appels.opened, ['s-new'])
 })
 
 test('should draw the repository row with its name, branch, state, commit and age', () => {
@@ -1124,9 +1124,9 @@ test('should draw the repository row with its name, branch, state, commit and ag
   assert.match(textOf(worktree), /missions-gh20/)
   assert.match(textOf(worktree), /gh-20-hover/)
   assert.match(textOf(worktree), /1 file/)
-  assert.match(textOf(worktree), /gh-20: le survol/)
+  assert.match(textOf(worktree), /gh-20: the hover/)
   assert.match(textOf(worktree), /3 h/)
-  assert.match(textOf(worktree), /worktree/, 'le badge de genre reste')
+  assert.match(textOf(worktree), /worktree/, 'the kind badge stays')
   assert.match(worktree.props['aria-label'], /missions-gh20, gh-20-hover, 1 file/)
 
   const clone = findAll(inner, 'button').find((node) => node.props['data-repository'] === 'zeta')
@@ -1176,7 +1176,7 @@ test('should leave the folder when the second yes on ignored entries is refused'
     const final = rendu.rerendre()
     const banner = findAll(final, 'div').find((node) => String(node.props.className ?? '').includes('missions-repos-gesture'))
     assert.match(textOf(banner), /Nothing was removed: missions-gh20 still holds ignored entry/)
-    assert.equal(removes.filter((url) => url === 'missions/api/repositories/remove').length, 1, 'un seul POST de retrait, sans le second accord')
+    assert.equal(removes.filter((url) => url === 'missions/api/repositories/remove').length, 1, 'a single removal POST, without the second access')
   } finally {
     globalThis.fetch = vrai
   }
@@ -1193,7 +1193,7 @@ test('should keep the close confirm disabled until the worktrees are read', asyn
     const pendant = rendu.rerendre()
     const dialog = findAll(pendant, 'div').find((node) => node.props.className === 'missions-confirm')
     const confirm = findAll(dialog, 'button').find((node) => textOf(node) === 'Close the checkout')
-    assert.equal(confirm.props.disabled, true, 'on ne confirme pas avant de connaître les checkouts')
+    assert.equal(confirm.props.disabled, true, 'we do not confirm before knowing the checkouts')
 
     liberer()
     await nextTurn()
@@ -1236,8 +1236,8 @@ test('should open the review session from PR validated, with its prompt and its 
   // Then the primary creates the review session, named for the step it plays.
   assert.deepEqual(appels.created, [{ workspaceId: 'w' }])
   assert.deepEqual(appels.renamed, ['MIS-42 · review'])
-  assert.match(appels.prompted[0], /Étape en cours : review \(statut in-review\)\./)
-  assert.deepEqual(appels.opened, ['s-nouvelle'])
+  assert.match(appels.prompted[0], /Current step: review \(status in-review\)\./)
+  assert.deepEqual(appels.opened, ['s-new'])
   assert.deepEqual(appels.ordre, ['rename', 'open'])
 })
 
@@ -1251,7 +1251,7 @@ test('should name each rare gesture session', async () => {
     const { services, appels } = servicesQuiNomment()
     const rendu = monterVolet({ ...MISSION, state, updatedAt: MISSION.updated }, { services, workspaceId: 'w' })
     await itemDeMore(ouvrirMore(rendu), label).props.onClick()
-    assert.deepEqual(appels.renamed, [name], `${label} nomme sa session`)
+    assert.deepEqual(appels.renamed, [name], `${label} names its session`)
     assert.deepEqual(appels.ordre, ['rename', 'open'])
   }
 })
@@ -1263,7 +1263,7 @@ test('should keep the feedback session name in the review', async () => {
     { services, workspaceId: 'w' },
   )
   await boutonRemontees(tree).props.onClick()
-  assert.deepEqual(appels.renamed, ['MIS-42 · remontées'])
+  assert.deepEqual(appels.renamed, ['MIS-42 · feedback'])
 })
 
 test('should read the repositories once on mount, and name an unreadable one', () => {
@@ -1276,10 +1276,10 @@ test('should read the repositories once on mount, and name an unreadable one', (
   try {
     const rendu = montrerRepositories({ loading: true, data: null, error: null })
     const effet = rendu.effects.find((entry) => String(entry.fn).includes('REPOSITORIES_URL'))
-    assert.ok(effet, 'la vue lit le scan à son montage')
+    assert.ok(effet, 'the view reads the scan on mount')
     effet.fn()
     return Promise.resolve().then(() => {
-      assert.deepEqual(appels, ['missions/api/repositories'], 'un seul GET, aucun autre appel')
+      assert.deepEqual(appels, ['missions/api/repositories'], 'a single GET, no other call')
 
       // And a scan that carries errors keeps the rows and names the refusal.
       const scan = { ...REPO_SCAN, errors: [{ name: 'broken', message: 'not a git repository' }] }
@@ -1318,7 +1318,7 @@ test('should offer Validate in More only from ready to review, on a named board'
 
 test('should hide Check feedback outside review', () => {
   for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod', 'done', null]) {
-    assert.equal(boutonRemontees(monterVolet({ ...MISSION, state, updatedAt: MISSION.updated }).tree), null, `remontées en ${state}`)
+    assert.equal(boutonRemontees(monterVolet({ ...MISSION, state, updatedAt: MISSION.updated }).tree), null, `feedback in ${state}`)
   }
   assert.ok(boutonRemontees(monterVolet({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated }).tree))
 })
@@ -1343,7 +1343,7 @@ test('should disable Clean up while a worktree gesture runs, and close the drawe
     const avec = rendu.rerendre()
     findAll(avec, 'button').find((node) => textOf(node) === 'Clean up 1').props.onClick()
     await nextTurn()
-    assert.ok(rendu.setters.includes(null), 'le volet du worktree nettoyé se ferme')
+    assert.ok(rendu.setters.includes(null), 'the drawer of the cleaned worktree closes')
   } finally {
     globalThis.fetch = vrai
   }
@@ -1356,7 +1356,7 @@ test('should keep the pin a text button and stamp it on a successful write', asy
   try {
     const rendu = monterVolet(MISSION)
     const pin = findAll(rendu.tree, 'button').find((node) => textOf(node).trim() === 'Pin')
-    assert.ok(pin, 'la punaise est un bouton texte')
+  assert.ok(pin, 'the pin is a text button')
     assert.equal(pin.props['aria-pressed'], 'false')
 
     // When the write succeeds.
@@ -1367,118 +1367,118 @@ test('should keep the pin a text button and stamp it on a successful write', asy
       .filter((next) => typeof next === 'function')
       .map((update) => update({ missions: [MISSION] }))
       .find((next) => next && Array.isArray(next.missions) && next.missions[0]?.pinned === true)
-    assert.ok(pinned, 'la liste reçoit l’épingle')
-    assert.ok(rendu.setters.includes(1), 'le tampon de l’épingle avance d’un cran')
+    assert.ok(pinned, 'the list receives the pin')
+    assert.ok(rendu.setters.includes(1), 'the pin stamp moves one notch')
   } finally {
     globalThis.fetch = vrai
   }
 })
 
-test('le volet lit le journal de mission, sans dépendance de rendu', () => {
+test('the drawer reads the mission journal, without a render dependency', () => {
   assert.match(SOURCE, /const JOURNAL_URL = 'missions\/api\/journal'/)
-  // L'onglet s'appelle Journal : la section ne répète pas le titre, elle garde
-  // le chemin et la date.
+  // The tab is called Journal: the section does not repeat the title, it keeps
+  // the path and the date.
   assert.match(SOURCE, /className: 'missions-journal-meta' \}/)
   assert.match(SOURCE, /className: 'missions-journal-text', tabIndex: 0 \}, journal\.source/)
   assert.match(SOURCE, /No journal yet — it is written at framing\./)
   assert.match(SOURCE, /mission\.folder \? `\$\{MISSIONS_REPO\}\/\$\{mission\.folder\}\/journal\.md`/)
-  assert.match(SOURCE, /Journal de mission : \$\{journalPath\}/)
-  // Le journal n'est pas dans la liste : le volet le demande à l'ouverture.
+  assert.match(SOURCE, /Mission journal: \$\{journalPath\}/)
+  // The journal is not in the list: the drawer requests it on opening.
   assert.match(SOURCE, /fetch\(`\$\{JOURNAL_URL\}\?key=\$\{encodeURIComponent\(mission\.key\)\}&project=\$\{encodeURIComponent\(mission\.project \?\? ''\)\}`/)
 })
 
-test('le volet découpe le détail en trois onglets', () => {
+test('the drawer splits the detail into three tabs', () => {
   assert.match(SOURCE, /const DRAWER_TABS = \[\n\s+\{ id: 'details', label: 'Details' \},\n\s+\{ id: 'journal', label: 'Journal' \},\n\s+\{ id: 'checklist', label: 'Checklist' \},\n\s+\]/)
-  // Le volet s'ouvre sur Details : c'est l'onglet qui porte l'existant.
+  // The drawer opens on Details: it is the tab that carries the existing.
   assert.match(SOURCE, /const \[section, setSection\] = React\.useState\('details'\)/)
   assert.match(SOURCE, /className: 'missions-drawer-tabs', role: 'tablist'/)
   assert.match(SOURCE, /'aria-selected': section === entry\.id \? 'true' : 'false'/)
   assert.match(SOURCE, /'aria-controls': section === entry\.id \? 'missions-drawer-panel' : undefined/)
-  // Chaque onglet du volet compte le geste qui l'ouvre, puis l'ouvre.
+  // Each drawer tab counts the gesture that opens it, then opens it.
   assert.match(SOURCE, /onClick: \(\) => \{ track\(`mission\.tab\.\$\{entry\.id\}`\); setSection\(entry\.id\) \}/)
   assert.match(SOURCE, /role: 'tabpanel'/)
   assert.match(SOURCE, /'aria-labelledby': `missions-drawer-tab-\$\{section\}`/)
-  // Un seul panneau, un id stable : aucun aria-controls ne pointe dans le vide.
+  // A single panel, a stable id: no aria-controls points into the void.
   assert.match(SOURCE, /id: 'missions-drawer-panel'/)
-  // Journal et checklist défilent : la zone elle-même prend le focus clavier.
+  // Journal and checklist scroll: the area itself takes keyboard focus.
   assert.match(SOURCE, /h\('pre', \{ className: 'missions-journal-text', tabIndex: 0 \}/)
-  // Les deux thèmes stylent la barre : le défaut et le manga.
+  // Both themes style the bar: the default and the manga.
   assert.match(SOURCE, /\.missions-drawer-tabs \{/)
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-drawer-tabs \{/)
-  // Le panneau est déjà séparé par le trait des onglets : aucun bloc ne
-  // rajoute une bordure haute, propriétés comprises.
+  // The panel is already separated by the tabs' line: no block
+  // adds a top border, properties included.
   assert.match(SOURCE, /\.missions-drawer-panel \.missions-props, \.missions-drawer-panel \.missions-journal, \.missions-drawer-panel \.missions-checklist \{ padding-top: 0; border-top: 0; \}/)
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-drawer-panel \.missions-props \{ border-top: 0; \}/)
-  // Un seul bloc à la fois : le panneau ne rend que la section active.
+  // One block at a time: the panel only renders the active section.
   assert.match(SOURCE, /const panelContent = section === 'journal' \? journalPanel : section === 'checklist' \? checklistPanel : detailsPanel/)
 })
 
-test('le volet range l’existant dans Details, chaque fichier dans son onglet', () => {
+test('the drawer stores the existing in Details, each file in its tab', () => {
   const details = SOURCE.indexOf('const detailsPanel')
   const journal = SOURCE.indexOf('const journalPanel')
   const checklist = SOURCE.indexOf('const checklistPanel')
   const actions = SOURCE.indexOf("className: 'missions-drawer-actions'")
-  assert.ok(details > 0 && details < journal && journal < checklist, 'ordre des panneaux')
-  // Propriétés et déclaration sont dans Details, pas dans les onglets.
+  assert.ok(details > 0 && details < journal && journal < checklist, 'panel order')
+  // Properties and declaration are in Details, not in the tabs.
   assert.ok(SOURCE.indexOf("className: 'missions-props'") > details)
   assert.ok(SOURCE.indexOf("className: 'missions-props'") < journal)
   assert.ok(SOURCE.indexOf("className: 'missions-declare'") > details)
   assert.ok(SOURCE.indexOf("className: 'missions-declare'") < journal)
-  // Le journal n'est rendu que par son panneau.
+  // The journal is rendered only by its panel.
   assert.ok(SOURCE.indexOf("className: 'missions-journal-text'") > journal)
   assert.ok(SOURCE.indexOf("className: 'missions-journal-text'") < checklist)
-  // La checklist n'est rendue que par le sien.
+  // The checklist is rendered only by its own.
   assert.ok(SOURCE.indexOf('h(ChecklistBlocks, { blocks: checklistView.blocks })') > checklist)
-  // Les actions restent hors du panneau : accessibles depuis les trois onglets.
+  // The actions stay outside the panel: reachable from the three tabs.
   assert.ok(actions > checklist)
 })
 
-test('le journal et la checklist prennent la hauteur restante du volet', () => {
-  // Le modificateur n'est posé que hors Details : le volet garde son défilement
-  // pour les propriétés et les champs.
+test('the journal and the checklist take the drawer’s remaining height', () => {
+  // The modifier is only set outside Details: the drawer keeps its scrolling
+  // for the properties and the fields.
   assert.match(SOURCE, /const filling = section !== 'details'/)
   assert.match(SOURCE, /className: filling \? 'missions-drawer missions-drawer--fill' : 'missions-drawer'/)
-  // La hauteur se propage du panneau à la section puis à la zone.
+  // The height propagates from the panel to the section then to the area.
   assert.match(SOURCE, /\.missions-drawer--fill \.missions-drawer-panel \{ flex: 1; min-height: 120px; \}/)
-  // Sans align-content, la grille étire ses lignes sur toute la hauteur.
+  // Without align-content, the grid stretches its rows over the whole height.
   assert.match(SOURCE, /\.missions-drawer--fill \.missions-checklist-body \{ align-content: start; \}/)
-  // Les zones défilantes prennent le focus : c'est elles que le clavier fait défiler.
+  // The scrolling areas take focus: they are what the keyboard scrolls.
   assert.match(SOURCE, /h\('pre', \{ className: 'missions-journal-text', tabIndex: 0 \}/)
   assert.match(SOURCE, /h\('div', \{ className: 'missions-checklist-body', tabIndex: 0 \}/)
   assert.match(SOURCE, /\.missions-drawer--fill \.missions-drawer-panel > section \{ display: flex; flex-direction: column; flex: 1; min-height: 0; \}/)
-  // Plus de hauteur fixe héritée : la zone prend la place disponible.
+  // No more inherited fixed height: the area takes the available space.
   assert.match(SOURCE, /\.missions-drawer--fill \.missions-journal-text, \.missions-drawer--fill \.missions-checklist-body \{ max-height: none; flex: 1; min-height: 0; \}/)
 })
 
-test('le bundle cantonne done à l’onglet Done, jamais à la liste ouverte', () => {
+test('the bundle confines done to the Done tab, never to the open list', () => {
   assert.match(SOURCE, /const STATE_ORDER = \['in-progress', 'in-review', 'ready', 'to-refine', 'ready-for-prod', 'done'\]/)
   assert.match(SOURCE, /STATE_FILTER_ORDER = \['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod', 'done'\]/)
   assert.match(SOURCE, /done: 'done'/)
-  // Done est un onglet déclaré entre Missions et Repositories, pas un filtre, et
-  // il porte le compte des closes déclarées : sa pastille a sa route à part.
+  // Done is a tab declared between Missions and Repositories, not a filter, and
+  // it carries the declared closed count: its badge has its own route.
   assert.match(SOURCE, /\{ id: 'done', label: 'Done', source: 'tracker', badge: 'done' \},/)
-  // Tasks ne lit pas le tracker et ne porte aucun compte.
+  // Tasks does not read the tracker and carries no count.
   assert.match(SOURCE, /\{ id: 'tasks', label: 'Tasks', source: 'host', badge: 'tasks' \},/)
   assert.match(SOURCE, /const DONE_COUNT_URL = 'missions\/api\/done\/count'/)
-  // La liste ouverte ne relit plus done, même si un filtre le nomme : seul le
-  // périmètre Done passe `allowDone`.
+  // The open list no longer rereads done, even if a filter names it: only the
+  // Done scope passes `allowDone`.
   assert.match(SOURCE, /if \(!allowDone && mission\.state === 'done'\) return false/)
   assert.match(SOURCE, /query: '', allowDone \}\)/)
   assert.match(SOURCE, /sortMissions\(filterMissions\(missions, \{ \.\.\.filters, query: '', allowDone \}\)\)/)
-  // L'index des checklists se lit pour les deux onglets, Done compris.
+  // The checklist index is read for both tabs, Done included.
   assert.match(SOURCE, /if \(tab !== 'missions' && tab !== 'done'\) return undefined/)
-  // Done lit les closes par son propre appel et dit son vide propre.
+  // Done reads the closed rows through its own call and states its own emptiness.
   assert.match(SOURCE, /\?done=1/)
   assert.match(SOURCE, /No done mission declared on this machine\./)
 })
 
-test('l’onglet Done rend l’arbre de Missions, son vide et son pied', () => {
+test('the Done tab renders the Missions tree, its empty state and its footer', () => {
   const doneMission = {
-    key: 'MIS-6', title: 'mission close', state: 'done', type: 'bug', priority: 'high',
+    key: 'MIS-6', title: 'closed mission', state: 'done', type: 'bug', priority: 'high',
     project: 'missions', projectName: 'Missions', updatedAt: '2026-11-09T12:00:00Z',
   }
   const openMission = {
-    key: 'MIS-7', title: 'mission ouverte', state: 'in-review', type: 'story', priority: 'normal',
+    key: 'MIS-7', title: 'open mission', state: 'in-review', type: 'story', priority: 'normal',
     project: 'missions', projectName: 'Missions', updatedAt: '2026-11-09T12:00:00Z',
   }
   const states = (missions) => [
@@ -1496,64 +1496,64 @@ test('l’onglet Done rend l’arbre de Missions, son vide et son pied', () => {
     { ...EMPTY_BAR.filters, state: ['done'] },
   ]
 
-  // L'onglet Done reçoit le même arbre que Missions, paramétré pour son
-  // périmètre : les closes passent le budget, les libellés disent l'onglet.
+  // The Done tab receives the same tree as Missions, parameterized for its
+  // scope: the closed pass the budget, the labels say the tab.
   const panel = monter(states([openMission, doneMission]))
   const view = findAll(panel, 'MissionsView')[0]
-  assert.ok(view, 'l’onglet Done porte la même vue, nourrie par sa lecture')
+  assert.ok(view, 'the Done tab carries the same view, fed by its read')
   assert.equal(view.props.allowDone, true)
   assert.equal(view.props.label, 'Done outline')
   assert.equal(view.props.footLabel, 'done')
   assert.equal(view.props.emptyText, 'No done mission declared on this machine.')
-  assert.ok('checklists' in view.props, 'l’index des checklists suit l’onglet Done')
-  assert.ok('selected' in view.props, 'le volet ouvert gouverne l’arbre de Done')
+  assert.ok('checklists' in view.props, 'the checklist index follows the Done tab')
+  assert.ok('selected' in view.props, 'the open drawer rules the Done tree')
 
   const rendu = renderTree(view)
-  // Le champ de l'arbre de Done garde son libellé, son raccourci et son compte.
+  // The Done tree's field keeps its label, its shortcut and its count.
   const champs = findAll(rendu, 'input').filter((node) => node.props.type === 'search')
-  assert.equal(champs.length, 1, 'un seul champ de recherche')
+  assert.equal(champs.length, 1, 'a single search field')
   assert.equal(champs[0].props['aria-label'], 'Done outline')
   assert.equal(
     textOf(findAll(rendu, 'span').find((node) => node.props.className === 'missions-wb-kbd')),
     '⌘K',
-    'le raccourci du champ suit l’arbre de Done',
+    'the field shortcut follows the Done tree',
   )
   const lignes = findAll(rendu, 'div').filter((node) => node.props.className === 'missions-tree-row')
-  assert.equal(lignes.length, 1, 'seule la mission close est dans l’arbre')
-  assert.match(textOf(lignes[0]), /mission close/)
-  assert.doesNotMatch(textOf(lignes[0]), /mission ouverte/)
+  assert.equal(lignes.length, 1, 'only the closed mission is in the tree')
+  assert.match(textOf(lignes[0]), /closed mission/)
+  assert.doesNotMatch(textOf(lignes[0]), /open mission/)
   assert.deepEqual(
     findAll(rendu, 'div').filter((node) => String(node.props.className ?? '').split(' ').includes('missions-card')),
     [],
-    'Done ne monte aucune carte',
+    'Done mounts no card',
   )
 
-  // Le statut est figé en Done : aucun select de tri, aucune « All open states ».
+  // The status is fixed in Done: no sort select, no “All open states”.
   assert.equal(
     findAll(rendu, 'select').filter((node) => /^Filter by /.test(node.props['aria-label'] ?? '')).length,
     0,
-    'aucun select de tri dans la barre de Done',
+    'no sort select in the Done bar',
   )
   const text = textOf(rendu)
   assert.doesNotMatch(text, /Sort/)
   assert.doesNotMatch(text, /All open states/)
-  // Le pied dit le périmètre de l'onglet, jamais celui de la liste ouverte.
+  // The footer says the tab's scope, never the open list's.
   assert.match(text, /1 done/)
   assert.doesNotMatch(text, /1 open/)
 
-  // L'ouverte reste absente même sous une requête qui la nomme : la vue
-  // filtre son périmètre avant le matcher, pas après.
-  const nommee = renderTree({ ...view, props: { ...view.props, query: 'mission ouverte' } })
-  assert.doesNotMatch(textOf(nommee), /mission ouverte/)
+  // The open one stays absent even under a query that names it: the view
+  // filters its scope before the matcher, not after.
+  const nommee = renderTree({ ...view, props: { ...view.props, query: 'open mission' } })
+  assert.doesNotMatch(textOf(nommee), /open mission/)
   assert.doesNotMatch(textOf(nommee), /MIS-7/)
   assert.deepEqual(
     findAll(nommee, 'div').filter((node) => node.props.className === 'missions-tree-row'),
     [],
-    'aucune ligne ne répond à la requête',
+    'no row answers the query',
   )
-  // Le pied compte le périmètre de l'onglet, pas les lignes que la requête garde.
+  // The footer counts the tab's scope, not the rows the query keeps.
   assert.match(textOf(nommee), /1 done/)
-  // Le compte du champ, lui, dit les lignes rendues sur celles du périmètre.
+  // The field's count, for its part, says the rows rendered out of the scope's.
   assert.match(
     textOf(findAll(nommee, 'span').find((node) => node.props.className === 'missions-wb-count')),
     /0 of 1/,
@@ -1563,9 +1563,9 @@ test('l’onglet Done rend l’arbre de Missions, son vide et son pied', () => {
   assert.match(empty, /No done mission declared on this machine\./)
 })
 
-test('l’onglet Done cherche dans la checklist comme Missions', () => {
-  // Given une seule mission close dont trois lignes de checklist parlent de
-  // « session » : la requête ne touche que la checklist, pas les champs.
+test('the Done tab searches the checklist like Missions', () => {
+  // Given a single closed mission whose three checklist rows speak of
+  // “session”: the query touches only the checklist, not the fields.
   const checklists = {
     'MIS-1': {
       counts: { total: 5, checked: 2, partial: 0, open: 3 },
@@ -1580,73 +1580,73 @@ test('l’onglet Done cherche dans la checklist comme Missions', () => {
   }
   const { vue } = monterDone({ checklists, missions: [BATCH_DONE[0]] })
 
-  // When la requête porte sur la checklist
+  // When the query covers the checklist
   const rendu = renderTree({ ...vue, props: { ...vue.props, query: 'session' } })
 
-  // Then la ligne de checklist porte la mission, avec deux ancres et le reste
+  // Then the checklist row carries the mission, with two anchors and the rest
   const ligne = findAll(rendu, 'div').find((node) => node.props.className === 'missions-tree-row')
-  assert.ok(ligne, 'la mission de la ligne trouvée est dans l’arbre de Done')
+  assert.ok(ligne, 'the mission of the found row is in the Done tree')
   assert.match(textOf(ligne), /MIS-1/)
   const ancres = findAll(ligne, 'div').filter((node) => node.props.className === 'missions-tree-anchor')
-  assert.equal(ancres.length, 2, 'deux ancres au plus')
+  assert.equal(ancres.length, 2, 'two anchors at most')
   assert.match(textOf(ancres[0]), /The session key still restores the tab/)
   assert.match(textOf(ligne), /checklist 2 \/ 5/)
   assert.match(
     textOf(findAll(ligne, 'div').find((node) => node.props.className === 'missions-tree-overflow')),
     /\+1/,
   )
-  // Le lot compte les lignes de l'arbre : une mission répond, une seule clé.
+  // The batch counts the tree's rows: one mission answers, one single key.
   assert.equal(boutonLot(rendu).props['aria-label'], 'Archive 1 mission')
 })
 
-test('l’onglet Done garde les filtres de l’arbre, sans statut ni bande', () => {
-  // Given la barre close active par un filtre de priorité
+test('the Done tab keeps the tree filters, without status or band', () => {
+  // Given the closed bar active through a priority filter
   const { vue, setters } = monterDone({ filters: { priority: ['high'] } })
 
-  // Then la barre de l'arbre est là, ses chips aussi, sans select ni bande
+  // Then the tree's bar is there, its chips too, without select or band
   const rendu = renderTree(vue)
   const text = textOf(rendu)
   for (const chip of ['Type', 'Epic', 'Repository', 'Priority', 'Missing']) {
-    assert.match(text, new RegExp(chip), `le chip ${chip} est rendu`)
+    assert.match(text, new RegExp(chip), `the ${chip} chip is rendered`)
   }
   assert.deepEqual(findAll(rendu, 'select'), [])
   assert.doesNotMatch(text, /All open states/)
   assert.deepEqual(
     findAll(rendu, 'div').filter((node) => node.props.className === 'missions-band'),
     [],
-    'aucune bande d’états dans une vue close',
+    'no state band in a closed view',
   )
 
-  // Then Clear remet la barre close à son état de Done, pas à zéro état
+  // Then Clear resets the closed bar to its Done state, not to zero state
   const clear = findAll(rendu, 'button').find((node) => node.props.className === 'missions-clear')
-  assert.ok(clear, 'la barre active porte Clear')
+  assert.ok(clear, 'the active bar carries Clear')
   clear.props.onClick()
   assert.ok(
     setters.some((value) => value && typeof value === 'object' && Array.isArray(value.state) && value.state.join() === 'done'),
-    'Clear garde le statut figé de Done',
+    'Clear keeps Done’s fixed status',
   )
 })
 
-test('l’onglet Done garde le clavier et le volet de l’arbre', () => {
-  // Given un volet ouvert sur une mission close, et une requête en cours
+test('the Done tab keeps the keyboard and the tree drawer', () => {
+  // Given a drawer open on a closed mission, and a query in progress
   const { vue, setters } = monterDone({ selected: { key: 'MIS-1' }, query: 'mis' })
   const brut = findAll(vue.fn({ ...vue.props }), 'Workbench')[0]
-  assert.equal(brut.props.drawerOpen, true, 'le volet ouvert gouverne l’arbre de Done')
+  assert.equal(brut.props.drawerOpen, true, 'the open drawer rules the Done tree')
 
-  // When Échap tombe, le volet se ferme et la requête reste en place
+  // When Escape falls, the drawer closes and the query stays in place
   const volet = renderTree(brut)
   const avant = setters.length
   volet.props.onKeyDown({ key: 'Escape', preventDefault() {} })
-  assert.equal(setters.length, avant, 'Échap ne vide pas la requête quand le volet est ouvert')
+  assert.equal(setters.length, avant, 'Escape does not empty the query while the drawer is open')
 
-  // Then sans volet, le même Échap vide la requête
+  // Then without a drawer, the same Escape empties the query
   const libre = renderTree(findAll(vue.fn({ ...vue.props, selected: null }), 'Workbench')[0])
   libre.props.onKeyDown({ key: 'Escape', preventDefault() {} })
-  assert.ok(setters.slice(avant).includes(''), 'sans volet, Échap vide la requête')
+  assert.ok(setters.slice(avant).includes(''), 'without a drawer, Escape empties the query')
 })
 
-test('l’onglet Done ouvre la mission close au clavier', () => {
-  // Given le curseur sur la première close, une flèche le déplace d'une ligne
+test('the Done tab opens the closed mission from the keyboard', () => {
+  // Given the cursor on the first closed one, an arrow moves it one row
   const { vue } = monterDone({ query: 'mis' })
   const poses = []
   const noter = (entry) => poses.push(entry)
@@ -1654,37 +1654,37 @@ test('l’onglet Done ouvre la mission close au clavier', () => {
   const brut = findAll(vue.fn({ ...vue.props, onSelect: (mission, from) => ouverts.push([mission.key, from]) }), 'Workbench')[0]
   const suivant = renderTree({ ...brut, props: { ...brut.props, cursor: 'mission:MIS-1', onCursor: noter } })
   suivant.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} })
-  assert.deepEqual(poses.map((entry) => entry.id), ['mission:MIS-2'], 'la flèche descend d’une ligne')
+  assert.deepEqual(poses.map((entry) => entry.id), ['mission:MIS-2'], 'the arrow moves down one row')
 
-  // When Entrée tombe sur la ligne surlignée
+  // When Enter falls on the highlighted row
   const entree = renderTree({ ...brut, props: { ...brut.props, cursor: 'mission:MIS-1' } })
   entree.props.onKeyDown({ key: 'Enter', preventDefault() {} })
 
-  // Then la mission close s'ouvre, comme en Missions
-  assert.deepEqual(ouverts, [['MIS-1', 'row']], 'Entrée ouvre la mission close')
+  // Then the closed mission opens, as in Missions
+  assert.deepEqual(ouverts, [['MIS-1', 'row']], 'Enter opens the closed mission')
 })
 
-test('la signature du lot trie les clés des lignes rendues', () => {
-  // Given trois closes dont une épinglée : l'ordre d'affichage change, la
-  // signature non — c'est elle qui arme le geste, pas l'ordre des lignes.
+test('the batch signature sorts the keys of the rendered rows', () => {
+  // Given three closed ones, one of them pinned: the display order changes, the
+  // signature does not — it is what arms the gesture, not the row order.
   const missions = [{ ...BATCH_DONE[2], pinned: true }, BATCH_DONE[0], BATCH_DONE[1]]
   const { vue } = monterDone({ missions })
   const bouton = findAll(vue.fn({ ...vue.props }), 'ArchiveBatchButton')[0]
-  assert.ok(bouton, 'le lot est monté dans la barre')
+  assert.ok(bouton, 'the batch is mounted in the bar')
   assert.deepEqual(bouton.props.keys.slice().sort(), ['MIS-1', 'MIS-2', 'MIS-3'])
-  assert.equal(bouton.props.signature, 'MIS-1\nMIS-2\nMIS-3', 'la signature est triée')
+  assert.equal(bouton.props.signature, 'MIS-1\nMIS-2\nMIS-3', 'the signature is sorted')
 
-  // Then une requête resserre les clés, et la signature suit les lignes rendues.
+  // Then a query narrows the keys, and the signature follows the rendered rows.
   const serre = findAll(vue.fn({ ...vue.props, query: 'alpha' }), 'ArchiveBatchButton')[0]
   assert.deepEqual(serre.props.keys.slice().sort(), ['MIS-1', 'MIS-2'])
   assert.equal(serre.props.signature, 'MIS-1\nMIS-2')
 })
 
-test('les erreurs du bandeau ont une clé unique par ligne', () => {
+test('the banner errors have a unique key per row', () => {
   assert.ok(SOURCE.includes('key: `${error.project}-${index}`'))
 })
 
-test('le thème Naruto rend le bandeau et les images embarquées', () => {
+test('the Naruto theme renders the banner and the embedded images', () => {
   const { api, ctx, registered } = charger({ getItem: () => 'manga', setItem: () => {} })
   api.apply(ctx)
   const tree = registered.main({})
@@ -1700,53 +1700,53 @@ test('le thème Naruto rend le bandeau et les images embarquées', () => {
   assert.doesNotMatch(SOURCE, /\[data-skin="paper"\] \.missions-card\[data-interactive="true"\]:hover \{[^}]*translateY/)
 })
 
-test('le compteur de l’onglet porte l’anneau de la peau papier, pas une pastille pâle', () => {
+test('the tab counter carries the paper skin’s ring, not a pale badge', () => {
   const ring = regle('.missions-panel[data-skin="paper"] .missions-tab-count')
-  // Le trait, la taille et le chiffre sont ceux de l'anneau cerclé de la peau.
+  // The line, the size and the digit are those of the skin's ringed ring.
   assert.match(ring, /display: grid/)
   assert.match(ring, /width: 24px/)
   assert.match(ring, /height: 24px/)
   assert.match(ring, /border: 1\.5px solid var\(--skin-ink\)/)
   assert.match(ring, /border-radius: 50%/)
   assert.match(ring, /font: 700 11px\/1 var\(--skin-mono\)/)
-  // Un compteur d'onglet n'a pas d'état : l'accent du panneau remplace la
-  // teinte que les groupes portaient autrefois.
+  // A tab counter has no state: the panel's accent replaces the
+  // hue that the groups once carried.
   assert.match(ring, /background: var\(--skin-accent\)/)
-  // La pastille du thème par défaut ne bouge pas.
+  // The default theme's badge does not move.
   assert.match(regle('.missions-tab-count'), /border-radius: 9px/)
-  // En thème sombre, le chiffre reste en encre sombre sur l'orange, comme la
-  // marque du titre : c'est le bloc, pas seulement l'entrée de la liste, qui
-  // doit porter la couleur.
+  // In dark theme, the digit stays in dark ink on the orange, like the
+  // title's mark: it is the block, not only the list entry, that
+  // must carry the color.
   for (const prefix of [':root[data-ds-dark-theme]', 'body[data-ds-dark-theme]']) {
     const at = SOURCE.indexOf(`${prefix} .missions-panel[data-skin="paper"] .missions-tab-count,`)
-    assert.ok(at >= 0, `sélecteur sombre manquant : ${prefix}`)
+    assert.ok(at >= 0, `dark selector missing: ${prefix}`)
     assert.match(SOURCE.slice(at, SOURCE.indexOf('}', at)), /color: var\(--skin-accent-ink\)/)
   }
 })
 
-test('le thème Naruto finit le formulaire de branche et le menu des filtres', () => {
+test('the Naruto theme finishes the branch form and the filter menu', () => {
   const manga = (name) => regle(`.missions-panel[data-skin="paper"] ${name}`)
 
-  // Le formulaire du volet suivait le thème par défaut : champs blancs, bordure
-  // grise. Il prend le cadre encre, le fond page-2 et l'ombre papier.
+  // The drawer's form followed the default theme: white fields, border
+  // gray. It takes the ink frame, the page-2 background and the paper shadow.
   for (const field of ['.missions-declare-input', '.missions-declare-save']) {
     assert.match(manga(field), /border: 1\.5px solid var\(--skin-ink\)/)
     assert.match(manga(field), /background: var\(--skin-page-2\)/)
     assert.match(manga(field), /box-shadow: [12]px [12]px 0 var\(--skin-shadow\)/)
   }
   assert.match(manga('.missions-declare'), /border-top: 1\.5px solid var\(--skin-ink\)/)
-  // Le menu des filtres garde la teinte du thème ; les accents d'état, eux,
-  // ont quitté le bundle avec `StatusFilter`.
+  // The filter menu keeps the theme's hue; the state accents, for their part,
+  // left the bundle with `StatusFilter`.
   assert.match(manga('.missions-status-option:hover'), /background: color-mix\(in srgb, var\(--skin-ink\) 8%, transparent\)/)
-  // Le vide des cartes de la file a quitté le bundle.
+  // The queue's empty card left the bundle.
   assert.doesNotMatch(SOURCE, /missions-card-empty/)
-  // L'aide d'erreur repasse au corail clair en thème sombre : le corail profond
-  // du thème clair tomberait à 2,6:1 sur le fond sombre.
+  // The error help passes to light coral in dark theme: the deep coral
+  // of the light theme would fall to 2.6:1 on the dark background.
   const darkError = SOURCE.slice(SOURCE.indexOf(':root[data-ds-dark-theme] .missions-panel[data-skin="paper"] .missions-declare-note--error,'))
   assert.match(darkError.slice(0, darkError.indexOf('}')), /color: var\(--skin-danger\)/)
 })
 
-/** Une ligne complète, telle que `missions/api/list` la renvoie. */
+/** A complete row, as `missions/api/list` returns it. */
 const MISSION = {
   key: 'MIS-42', project: 'missions', projectName: 'Missions', title: 'Reload onglet mission',
   type: 'feat', state: 'in-progress', priority: 'high', epic: null, points: null,
@@ -1754,10 +1754,10 @@ const MISSION = {
   tracker: 'github',
 }
 
-test('chaque carte porte un repère de priorité qui se lit sans la couleur', () => {
-  // Cinq cartes, un niveau chacune, plus l'absence : le repère doit exister
-  // partout, et le niveau doit se lire dans la forme (barres allumées), pas
-  // seulement dans la couleur.
+test('each card carries a priority marker readable without color', () => {
+  // Five cards, one level each, plus the absence: the marker must exist
+  // everywhere, and the level must read in the shape (lit bars), not
+  // only in the color.
   const priorities = ['urgent', 'high', 'normal', 'low', null]
   const missions = priorities.map((priority, index) => ({
     ...MISSION, key: `MIS-6${index}`, priority, updatedAt: MISSION.updated,
@@ -1767,7 +1767,7 @@ test('chaque carte porte un repère de priorité qui se lit sans la couleur', ()
   api.apply(ctx)
 
   const list = findAll(registered.main({}), 'MissionsView')[0]
-  assert.ok(list, 'le panneau doit rendre MissionsView')
+  assert.ok(list, 'the panel must render MissionsView')
   const tree = renderTree({ ...list, props: list.props })
   const marks = findAll(tree, 'span').filter((node) => node.props.className === 'missions-prio')
 
@@ -1777,86 +1777,86 @@ test('chaque carte porte un repère de priorité qui se lit sans la couleur', ()
     'Priority: Urgent', 'Priority: High', 'Priority: Normal', 'Priority: Low', 'No priority',
   ])
 
-  // Le nombre de barres allumées porte le niveau : 3 pour high, 2 pour normal,
-  // 1 pour low ; urgent et l'absence n'ont pas de barres.
+  // The number of lit bars carries the level: 3 for high, 2 for normal,
+  // 1 for low; urgent and the absence have no bars.
   const lit = (mark) => findAll(mark, 'rect').filter((rect) => rect.props.className === 'prio-bar').length
   assert.deepEqual(marks.map(lit), [0, 3, 2, 1, 0])
-  // Urgent : un carré et un point d'exclamation.
+  // Urgent: a square and an exclamation mark.
   assert.equal(findAll(marks[0], 'rect').filter((rect) => rect.props.className === 'prio-chip').length, 1)
   assert.equal(findAll(marks[0], 'rect').filter((rect) => rect.props.className === 'prio-mark').length, 2)
-  // Sans priorité : un carré pointillé, jamais un vide.
+  // Without priority: a dotted square, never a void.
   assert.equal(findAll(marks[4], 'rect').filter((rect) => rect.props.className === 'prio-none').length, 1)
 
-  // Chaque repère est annoncé : rôle, nom accessible et infobulle.
+  // Each marker is announced: role, accessible name and tooltip.
   assert.deepEqual(marks.map((mark) => mark.props.role), ['img', 'img', 'img', 'img', 'img'])
   assert.deepEqual(marks.map((mark) => mark.props.title), marks.map((mark) => mark.props['aria-label']))
 
-  // Les barres éteintes restent des barres (elles gardent leur classe) et la
-  // hauteur croît de gauche à droite : le niveau se lit même sans couleur.
+  // The off bars stay bars (they keep their class) and the
+  // height grows from left to right: the level reads even without color.
   const bars = (mark) => findAll(mark, 'rect').filter((rect) => String(rect.props.className).startsWith('prio-bar'))
   assert.deepEqual(bars(marks[3]).map((rect) => rect.props.className), [
     'prio-bar', 'prio-bar prio-bar--off', 'prio-bar prio-bar--off',
   ])
   assert.deepEqual(bars(marks[1]).map((rect) => rect.props.height), [4.5, 7.5, 10.5])
 
-  // Le CSS porte le rendu : éteintes discrètes, pointillé lisible, orange de
-  // manga contrasté en thème sombre, et aucun voile sur l'absence.
+  // The CSS carries the rendering: discreet off bars, readable dots, manga
+  // orange contrasted in dark theme, and no veil on the absence.
   assert.match(SOURCE, /\.missions-prio \.prio-bar--off \{ opacity: \.22; \}/)
   assert.ok(SOURCE.includes('.prio-none { fill: none; stroke: currentColor; stroke-width: 1.25; stroke-dasharray: 2.4 2; }'))
   assert.ok(SOURCE.includes('body[data-ds-dark-theme] .missions-panel[data-skin="paper"] .missions-prio[data-priority="high"] { color: var(--skin-accent); }'))
   assert.ok(!SOURCE.includes('.missions-prio[data-priority="none"] { opacity: .55; }'))
-  // Le remplissage est la seule chose qui rend les barres visibles : sans lui
-  // elles prennent le noir par défaut et disparaissent en thème sombre.
+  // Fill is the only thing that makes the bars visible: without it
+  // they take the default black and vanish in dark theme.
   assert.ok(SOURCE.includes('.missions-prio .prio-bar, .missions-prio .prio-mark { fill: currentColor; }'))
 })
-test('la carte d’un workflow est un bouton natif, actif et pressé', () => {
+test('a workflow card is a native button, active and pressed', () => {
   const { rendered, setters } = montrerWorkflows([workflowEntry(), statusesEntry()])
   const cartes = findAll(rendered, 'button').filter((node) => /missions-card--pick/.test(node.props.className ?? ''))
   assert.equal(cartes.length, 2)
   assert.equal(cartes[0].type, 'button')
   assert.equal(cartes[0].props['data-interactive'], 'true')
-  assert.equal(cartes[0].props.role, undefined, 'le bouton natif porte déjà le rôle')
-  assert.equal(cartes[0].props.tabIndex, undefined, 'le bouton natif est déjà dans l’ordre')
-  assert.equal(cartes[0].props['aria-pressed'], true, 'la carte choisie est pressée')
+  assert.equal(cartes[0].props.role, undefined, 'the native button already carries the role')
+  assert.equal(cartes[0].props.tabIndex, undefined, 'the native button is already in the order')
+  assert.equal(cartes[0].props['aria-pressed'], true, 'the chosen card is pressed')
   assert.equal(cartes[1].props['aria-pressed'], false)
-  // Le contrat de la carte active survit sur le pick : le clic choisit l'étape.
+  // The active card contract survives on the pick: the click chooses the step.
   cartes[1].props.onClick()
-  assert.ok(setters.includes('statuses'), 'le clic du pick change l’étape choisie')
+  assert.ok(setters.includes('statuses'), 'the click of the pick changes the chosen step')
 })
 
-test('les deux listes qui gardent une carte passent par la même coque', () => {
-  // Une seule coque est construite : la classe du cadre n'apparaît qu'au
-  // montage de `Card`, et deux sites l'appellent — la liste des missions n'est
-  // plus un article, elle est un arbre.
+test('the two lists that keep a card go through the same shell', () => {
+  // A single shell is built: the frame class only appears at
+  // mounting of `Card`, and two sites call it — the mission list is
+  // no longer an article, it is a tree.
   assert.equal((SOURCE.match(/className: \['missions-card', `missions-card--\$\{variant\}`/g) ?? []).length, 1)
-  assert.equal((SOURCE.match(/h\(Card, \{/g) ?? []).length, 2, 'les deux types de la liste Workflows passent par Card')
+  assert.equal((SOURCE.match(/h\(Card, \{/g) ?? []).length, 2, 'the two list types of Workflows go through Card')
 
-  // Workflows : les deux cartes de choix, boutons natifs.
+  // Workflows: the two choice cards, native buttons.
   const { rendered } = montrerWorkflows([workflowEntry(), statusesEntry()])
   const picks = findAll(rendered, 'button').filter((node) => /missions-card--pick/.test(node.props.className ?? ''))
-  assert.equal(picks.length, 2, 'les cartes de workflow passent par Card')
+  assert.equal(picks.length, 2, 'the workflow cards go through Card')
 
-  // La variante restante partage le cadre et ne peint que sa géométrie.
+  // The remaining variant shares the frame and paints only its geometry.
   for (const carte of picks) {
     assert.match(carte.props.className, /^missions-card missions-card--pick( |$)/)
   }
 })
 
-test('les panneaux statiques ne sont pas des cartes', () => {
-  // Workflows : le dock et ses panneaux sont des surfaces de lecture, pas des
-  // cartes — ils gardent leur propre cadre et ne portent aucune classe de carte.
+test('static panels are not cards', () => {
+  // Workflows: the dock and its panels are reading surfaces, not
+  // cards — they keep their own frame and carry no card class.
   const { rendered } = montrerWorkflows([workflowEntry(), statusesEntry()])
   const panels = findAll(rendered, 'div').filter((node) => /^(wf-panel|wf-card|wf-panel-head)( |$)/.test(node.props.className ?? ''))
-  assert.ok(panels.length > 0, 'les panneaux Workflows sont rendus')
+  assert.ok(panels.length > 0, 'the Workflows panels are rendered')
   for (const panel of panels) assert.doesNotMatch(panel.props.className, /missions-card/)
 
-  // Repositories : une ligne reste une ligne, jamais une carte.
+  // Repositories: a row stays a row, never a card.
   const scan = montrerRepositories(scanReady(REPO_SCAN))
   const rows = findAll(scan.inner, 'li').filter((li) => /missions-repo-rowitem/.test(li.props.className ?? ''))
-  assert.ok(rows.length > 0, 'les lignes Repositories sont rendues')
+  assert.ok(rows.length > 0, 'the Repositories rows are rendered')
   for (const row of rows) assert.doesNotMatch(row.props.className, /missions-card/)
 
-  // Usage : le rapport se lit en listes, aucune carte n'y entre.
+  // Usage: the report reads as lists, no card enters it.
   const { inner } = monterUsage()
   const porteurs = (node, found = []) => {
     if (node === null || node === undefined || typeof node !== 'object') return found
@@ -1868,143 +1868,143 @@ test('les panneaux statiques ne sont pas des cartes', () => {
     porteurs(node.children, found)
     return found
   }
-  assert.deepEqual(porteurs(inner), [], 'Usage ne porte aucune carte')
+  assert.deepEqual(porteurs(inner), [], 'Usage carries no card')
 })
 
-test('le cadre de carte est commun, le pick garde sa géométrie et son affordance', () => {
-  // Une seule coque : la classe de widget ne peint plus son propre cadre.
+test('the card frame is common, the pick keeps its geometry and affordance', () => {
+  // A single shell: the widget class no longer paints its own frame.
   assert.match(SOURCE, /^\.missions-card \{ display: flex/m)
   assert.match(regle('.missions-card--pick'), /width: 100%/)
-  // Le survol, le focus et l'état pressé n'existent que sur une carte active.
+  // Hover, focus and the pressed state only exist on an active card.
   assert.match(SOURCE, /\.missions-card\[data-interactive="true"\]:hover/)
   assert.match(SOURCE, /\.missions-card\[data-interactive="true"\]:focus-visible/)
   assert.match(SOURCE, /\.missions-card\[data-interactive="true"\]\[aria-pressed="true"\]/)
-  assert.doesNotMatch(SOURCE, /\.wf-pick[ ,{]/, 'la carte pick a quitté sa coque locale')
+  assert.doesNotMatch(SOURCE, /\.wf-pick[ ,{]/, 'the pick card left its local shell')
 })
 
-test('la peau papier encadre les deux variantes restantes, sans coin replié', () => {
+test('the paper skin frames the two remaining variants, without a folded corner', () => {
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-card \{/)
-  // Plus de variante mission : le coin replié a quitté la peau papier.
+  // No more mission variant: the folded corner left the paper skin.
   assert.doesNotMatch(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-card--mission/)
   assert.doesNotMatch(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-card::after/)
 })
 
-test('la sélection d’une carte pick se peint aussi en peau papier', () => {
-  // Le cadre papier pose sa bordure et son ombre sur toute carte, et il est
-  // écrit après la règle générique de l'état pressé (à spécificité égale) :
-  // sans règle papier propre, la sélection du pick disparaît (CA4).
+test('the selection of a pick card is also painted in paper skin', () => {
+  // The paper frame sets its border and its shadow on every card, and it is
+  // written after the generic pressed-state rule (at equal specificity):
+  // without its own paper rule, the pick selection disappears (AC4).
   const cadre = SOURCE.indexOf('.missions-panel[data-skin="paper"] .missions-card {')
   const pressee = SOURCE.indexOf('.missions-panel[data-skin="paper"] .missions-card[data-interactive="true"][aria-pressed="true"] {')
-  assert.ok(cadre >= 0, 'la peau papier peint ses cartes')
-  assert.ok(pressee > cadre, 'la règle pressée vient après le cadre papier')
+  assert.ok(cadre >= 0, 'the paper skin paints its cards')
+  assert.ok(pressee > cadre, 'the pressed rule comes after the paper frame')
   const reglePressee = regle('.missions-panel[data-skin="paper"] .missions-card[data-interactive="true"][aria-pressed="true"]')
   assert.match(reglePressee, /border-color: var\(--skin-accent-strong\)/)
   assert.match(reglePressee, /background: color-mix\(in srgb, var\(--skin-accent\) 22%, var\(--skin-page-2\)\)/)
   assert.match(reglePressee, /box-shadow: 3px 3px 0 var\(--skin-accent-strong\)/)
-  // La règle générique (0,3,0) perd contre le cadre papier (0,3,0) qui la suit :
-  // la règle papier doit donc porter une spécificité plus forte — une classe
-  // et trois attributs (0,5,0) — et non recopier la coque telle quelle.
+  // The generic rule (0,3,0) loses against the paper frame (0,3,0) that follows it:
+  // the paper rule must therefore carry a stronger specificity — a class
+  // and three attributes (0,5,0) — and not copy the shell as is.
   const generique = SOURCE.indexOf('.missions-card[data-interactive="true"][aria-pressed="true"] {')
-  assert.ok(generique >= 0 && generique < pressee, 'la règle générique reste en amont')
+  assert.ok(generique >= 0 && generique < pressee, 'the generic rule stays upstream')
 })
 
-test('le montage lit l’ouvert et les trois comptes ; Done paie sa lecture, le bouton et le tick forcent', () => {
-  // Le panneau est remonté à chaque changement de vue : forcer au montage
-  // paierait tout le trajet tracker à chaque retour sur Missions. Le cache
-  // serveur de 60 s est lu ; le bouton Refresh et le tick de 60 s forcent.
+test('the mount reads the open list and the three counts; Done pays its read, the button and the tick force', () => {
+  // The panel is remounted on every view change: forcing on mount
+  // would pay the whole tracker trip on every return to Missions. The cache
+  // 60 s server timer is read; the Refresh button and the 60 s tick force.
   assert.match(SOURCE, /const load = React\.useCallback\(\(\{ silent = false, refresh = false \} = \{\}\) => \{/)
   assert.match(SOURCE, /const loadDone = React\.useCallback\(\(\{ silent = false, refresh = false \} = \{\}\) => \{/)
   assert.match(SOURCE, /const loadDoneCount = React\.useCallback\(\(\) => \{/)
   assert.match(SOURCE, /const url = refresh \? `\$\{LIST_URL\}\?refresh=1` : LIST_URL/)
   assert.match(SOURCE, /const url = `\$\{LIST_URL\}\?done=1\$\{refresh \? '&refresh=1' : ''\}`/)
-  // Le montage appelle load(), le compte de Done, celui des dépôts et celui
-  // des tâches, sans option ; les lignes closes attendent l'ouverture de leur
-  // onglet, et le compte des dépôts se relit au tick quel que soit l'onglet.
+  // The mount calls load(), the Done count, the repositories' and the
+  // tasks' count, with no option; the closed rows wait for their tab to open,
+  // and the repository count is reread on the tick whatever the tab.
   assert.match(SOURCE, /React\.useEffect\(\(\) => \{\n\s+load\(\)\n\s+loadDoneCount\(\)\n\s+loadRepositoryCount\(\)\n\s+loadTaskCount\(\)\n\s+\}, \[load, loadDoneCount, loadRepositoryCount, loadTaskCount\]\)/)
   assert.match(SOURCE, /if \(tab !== 'done'\) return undefined\n\s+loadDone\(\)/)
-  // Le tick suit le périmètre de la vue ouverte : Done relit le clos, les vues
-  // tracker lisent l'ouvert, et Settings n'en relit aucune.
+  // The tick follows the open view's scope: Done rereads the closed, the other views
+  // tracker read the open list, and Settings rereads none.
   assert.match(SOURCE, /if \(tab === 'done'\) loadDone\(\{ silent: true, refresh: true \}\)\n\s+else if \(trackerTab\) load\(\{ silent: true, refresh: true \}\)/)
   assert.match(SOURCE, /loadRepositoryCount\(\)\n\s+\}, REFRESH_MS\)/)
   assert.match(SOURCE, /doneTab \? loadDone\(\{ refresh: true \}\) : load\(\{ refresh: true \}\)/)
-  // Une seule lecture sait forcer — la liste ouverte ; elle ne part pas sans
-  // que la fonction ait reçu `refresh`.
+  // A single read knows how to force — the open list; it does not leave without
+  // that the function received `refresh`.
   assert.equal((SOURCE.match(/\?refresh=1/g) ?? []).length, 1)
 })
 
-test('un refresh garde la vue montée : le châssis et le loader, jamais un écran vide', () => {
-  // L'état de départ reproduit un clic sur Refresh : des missions déjà là et un
-  // chargement en cours. La liste survit — la barre d'tools avec elle — et le
-  // corps porte le loader.
+test('a refresh keeps the view mounted: the frame and the loader, never a blank screen', () => {
+  // The starting state reproduces a click on Refresh: missions already there and a
+  // a load in progress. The list survives — the tools bar with it — and the
+  // body carries the loader.
   const view = { loading: true, missions: [MISSION], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, view, 'missions'])
   api.apply(ctx)
 
   const panel = registered.main({})
   const list = findAll(panel, 'MissionsView')[0]
-  assert.ok(list, 'MissionsView reste rendu pendant la lecture')
+  assert.ok(list, 'MissionsView stays rendered during the read')
   assert.equal(list.props.loading, true)
-  assert.equal(findAll(panel, 'PanelLoader').length, 0, 'le panneau ne remplace plus la vue par un loader')
+  assert.equal(findAll(panel, 'PanelLoader').length, 0, 'the panel no longer replaces the view with a loader')
 
   const tree = renderTree({ ...list, props: { ...list.props } })
-  // Le corps porte le loader, la barre d'tools reste au-dessus : la recherche
-  // et la commande ne disparaissent pas sous la main.
+  // The body carries the loader, the tools bar stays above: the search
+  // and the command do not disappear under the hand.
   const loader = findAll(tree, 'div').filter((node) => node.props.className === 'missions-loader')
   assert.equal(loader.length, 1)
   assert.equal(loader[0].props.role, 'status')
   const toolbar = findAll(tree, 'div').filter((node) => node.props.className === 'missions-toolbar')
   assert.equal(toolbar.length, 1)
-  // Le champ n'est plus dans la barre : il est la première ligne de l'arbre,
-  // qui garde sa place pendant la lecture.
+  // The field is no longer in the bar: it is the first row of the tree,
+  // which keeps its place during the read.
   assert.equal(findAll(toolbar[0], 'input').length, 0)
   const champ = findAll(tree, 'input').find((node) => node.props.className === 'missions-wb-input')
-  assert.ok(champ, 'le champ de l’arbre reste rendu pendant la lecture')
+  assert.ok(champ, 'the tree field stays rendered during the read')
   assert.equal(
     findAll(tree, 'div').filter((node) => node.props.className === 'missions-loader').length,
     1,
-    'le corps porte le loader, le champ reste',
+    'the body carries the loader, the field stays',
   )
 
-  // Le bouton-icône est là, désactivé et annoncé occupé, mais sans texte : le
-  // nom accessible porte tout le libellé.
+  // The icon button is there, disabled and announced busy, but with no text: the
+  // accessible name carries the whole label.
   const button = findAll(toolbar[0], 'button').find((node) => node.props.className === 'missions-icon-btn')
-  assert.ok(button, 'le bouton-icône vit dans la barre d’tools')
+  assert.ok(button, 'the icon button lives in the tools bar')
   assert.equal(button.props['aria-label'], 'Refresh')
   assert.equal(button.props['data-tip'], 'Refresh')
-  assert.equal(button.props.title, undefined, 'plus de title natif')
+  assert.equal(button.props.title, undefined, 'no more native title')
   assert.equal(button.props.disabled, true)
   assert.equal(button.props['aria-busy'], 'true')
-  assert.equal(textOf(button), '', 'l’icône est son seul contenu')
+  assert.equal(textOf(button), '', 'the icon is its only content')
   assert.equal(findAll(button, 'svg')[0].props['aria-hidden'], 'true')
 })
 
-test('le montage initial ouvre sur Missions, en chargement, et le polling reste silencieux', () => {
+test('the initial mount opens on Missions, loading, and polling stays silent', () => {
   const { api, ctx, registered } = charger()
   api.apply(ctx)
   const flat = JSON.stringify(registered.main({}))
-  // Sans session, le panneau atterrit sur la liste Missions, en chargement.
+  // Without a session, the panel lands on the Missions list, loading.
   assert.match(flat, /"type":"MissionsView"/)
   assert.match(flat, /"loading":true/)
   assert.doesNotMatch(flat, /"type":"PanelLoader"/)
-  // Seul un chargement non silencieux lève l'état de chargement : le timer de
-  // 60 s recharge sans vider la liste ni afficher le loader.
+  // Only a non-silent load raises the loading state: the timer de
+  // 60 s reloads without emptying the list or showing the loader.
   assert.match(SOURCE, /if \(!silent\) setView/)
   assert.match(SOURCE, /load\(\{ silent: true, refresh: true \}\)/)
   assert.doesNotMatch(SOURCE, /missions-btn-spinner/)
 })
-test('aucune commande ne reste dans l’en-tête : le sélecteur de thème est seul', () => {
+test('no command stays in the header: the theme selector is alone', () => {
   const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'])
   api.apply(ctx)
   const panel = registered.main({})
 
   const actions = findAll(panel, 'div').filter((node) => node.props.className === 'missions-actions')
   assert.equal(actions.length, 1)
-  assert.equal(findAll(actions[0], 'button').length, 0, 'plus aucun bouton dans .missions-actions')
-  assert.equal(findAll(actions[0], 'ThemeSelect').length, 1, 'le sélecteur de thème reste, seul')
+  assert.equal(findAll(actions[0], 'button').length, 0, 'no more buttons in .missions-actions')
+  assert.equal(findAll(actions[0], 'ThemeSelect').length, 1, 'the theme selector stays, alone')
   assert.doesNotMatch(JSON.stringify(actions[0]), /"aria-label":"Refresh"/)
 })
 
-test('la liste commande son rafraîchissement, en icône accessible', () => {
+test('the list commands its refresh, as an accessible icon', () => {
   const view = { loading: false, missions: [MISSION], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, view, 'missions'])
   api.apply(ctx)
@@ -2021,11 +2021,11 @@ test('la liste commande son rafraîchissement, en icône accessible', () => {
   assert.equal(findAll(button, 'svg').length, 1)
   assert.equal(findAll(button, 'svg')[0].props['aria-hidden'], 'true')
   assert.equal(button.props.disabled, false)
-  // Le clic est câblé sur la lecture forcée, pas sur un simple re-rendu.
+  // The click is wired to the forced read, not to a simple re-render.
   assert.match(String(button.props.onClick), /refresh: true/)
 })
 
-test('l’icône de rafraîchissement suit le thème, comme le loader', () => {
+test('the refresh icon follows the theme, like the loader', () => {
   const view = { loading: false, missions: [MISSION], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   const icon = (theme) => {
     const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, view, 'missions'])
@@ -2046,7 +2046,7 @@ test('l’icône de rafraîchissement suit le thème, comme le loader', () => {
   assert.equal(shuriken[0].props['aria-hidden'], 'true')
 })
 
-/** Les sommets d'un tracé SVG, dans l'ordre du document. */
+/** The vertices of an SVG path, in document order. */
 function sommets(d) {
   const nombres = String(d).match(/-?\d+(?:\.\d+)?/g).map(Number)
   const points = []
@@ -2054,7 +2054,7 @@ function sommets(d) {
   return points
 }
 
-/** La boîte d'un tracé : sa largeur, sa hauteur et le centre de ses deux extrêmes. */
+/** The box of a path: its width, its height and the center of its two extremes. */
 function boite(d) {
   const points = sommets(d)
   const xs = points.map((point) => point.x)
@@ -2064,8 +2064,8 @@ function boite(d) {
   return { largeur: x2 - x1, hauteur: y2 - y1, centreX: (x1 + x2) / 2, centreY: (y1 + y2) / 2 }
 }
 
-test('le bouton de création tamponne un sceau au plus en manga et garde le plus nu en default', () => {
-  // Given : la vue Missions montée, le geste de création branché.
+test('the creation button stamps a seal at most in manga and stays bare in default', () => {
+  // Given: the Missions view mounted, the creation gesture wired.
   const view = { loading: false, missions: [MISSION], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, view, 'missions'])
   api.apply(ctx)
@@ -2073,63 +2073,63 @@ test('le bouton de création tamponne un sceau au plus en manga et garde le plus
   const bouton = (theme) => {
     const tree = renderTree({ ...vue, props: { ...vue.props, onNew: () => {}, theme } })
     const node = findAll(tree, 'button').find((entry) => entry.props['aria-label'] === 'Create a mission')
-    assert.ok(node, 'le bouton de création est monté')
+    assert.ok(node, 'the creation button is mounted')
     return node
   }
 
-  // When : chaque thème rend son bouton.
+  // When: each theme renders its button.
   const manga = bouton('manga')
   const defaut = bouton('default')
 
-  // Then : le manga porte un sceau de papier, une tache d'accent et deux traits.
+  // Then: manga carries a paper seal, an accent blot and two strokes.
   const sceau = findAll(manga, 'svg')
-  assert.equal(sceau.length, 1, 'un seul svg par bouton')
+  assert.equal(sceau.length, 1, 'a single svg per button')
   assert.equal(sceau[0].props.className, 'missions-icon-seal')
   assert.equal(sceau[0].props.viewBox, '0 0 24 24')
   assert.equal(sceau[0].props.width, 15)
   assert.equal(sceau[0].props.height, 15)
   assert.equal(sceau[0].props['aria-hidden'], 'true')
-  assert.equal(findAll(sceau[0], 'rect').length, 0, 'aucun rect : le sceau n’est pas un rouleau')
+  assert.equal(findAll(sceau[0], 'rect').length, 0, 'no rect: the seal is not a scroll')
 
   const dessins = findAll(sceau[0], 'path')
-  assert.equal(dessins.length, 4, 'le papier, la tache et les deux traits du plus')
+  assert.equal(dessins.length, 4, 'the paper, the blot and the two strokes of the plus')
   const [papier, tache] = dessins
-  assert.ok(sommets(papier.props.d).length >= 20, 'le papier est un chemin d’au moins 20 sommets')
-  assert.equal(papier.props.fill, 'var(--skin-page-3)', 'le papier de la peau')
-  assert.equal(papier.props.stroke, 'currentColor', 'le contour prend l’encre du bouton')
+  assert.ok(sommets(papier.props.d).length >= 20, 'the paper is a path of at least 20 vertices')
+  assert.equal(papier.props.fill, 'var(--skin-page-3)', 'the skin paper')
+  assert.equal(papier.props.stroke, 'currentColor', 'the outline takes the button ink')
   assert.equal(papier.props.strokeWidth, 1.4)
-  assert.equal(tache.props.fill, 'var(--skin-accent-strong)', 'la tache prend l’accent de la peau')
+  assert.equal(tache.props.fill, 'var(--skin-accent-strong)', 'the blot takes the skin accent')
   const teintes = dessins.flatMap((node) => [node.props.fill, node.props.stroke]).filter(Boolean)
   assert.ok(
     teintes.every((teinte) => teinte === 'currentColor' || /^var\(--skin-[a-z0-9-]+\)$/.test(teinte)),
-    'aucune couleur en dur',
+    'no hard-coded color',
   )
 
-  // Then : les deux traits du plus sont peints en dernier, longs, épais et centrés.
+  // Then: the two strokes of the plus are painted last, long, thick and centered.
   const traits = dessins.slice(2)
-  assert.deepEqual(traits.map((node) => node.props.fill), ['currentColor', 'currentColor'], 'aucun autre nœud ne recouvre les traits')
+  assert.deepEqual(traits.map((node) => node.props.fill), ['currentColor', 'currentColor'], 'no other node covers the strokes')
   const boites = traits.map((node) => boite(node.props.d))
   assert.equal(boites.filter((box) => box.hauteur > box.largeur).length, 1, 'un trait vertical')
   assert.equal(boites.filter((box) => box.largeur > box.hauteur).length, 1, 'un trait horizontal')
   for (const box of boites) {
-    assert.ok(Math.max(box.largeur, box.hauteur) >= 11, 'le trait mesure au moins 11 unités de long')
-    assert.ok(Math.min(box.largeur, box.hauteur) >= 2.4, 'le trait mesure au moins 2,4 unités d’épaisseur')
-    assert.ok(Math.abs(box.centreX - 12) <= 0.5, 'le trait est centré sur l’abscisse du milieu')
-    assert.ok(Math.abs(box.centreY - 12) <= 0.5, 'le trait est centré sur l’ordonnée du milieu')
+    assert.ok(Math.max(box.largeur, box.hauteur) >= 11, 'the stroke measures at least 11 units long')
+    assert.ok(Math.min(box.largeur, box.hauteur) >= 2.4, 'the stroke measures at least 2.4 units thick')
+    assert.ok(Math.abs(box.centreX - 12) <= 0.5, 'the stroke is centered on the middle x')
+    assert.ok(Math.abs(box.centreY - 12) <= 0.5, 'the stroke is centered on the middle y')
   }
-  assert.doesNotMatch(SOURCE, /missions-icon-scroll|missions-scroll-body/, 'aucun reste du parchemin')
+  assert.doesNotMatch(SOURCE, /missions-icon-scroll|missions-scroll-body/, 'no scroll remnant')
 
   const plusSimple = findAll(defaut, 'svg')
-  assert.equal(plusSimple.length, 1, 'un seul svg par bouton')
-  assert.equal(String(plusSimple[0].props.className ?? '').startsWith('missions-icon-'), false, 'aucune classe d’icône animée')
+  assert.equal(plusSimple.length, 1, 'a single svg per button')
+  assert.equal(String(plusSimple[0].props.className ?? '').startsWith('missions-icon-'), false, 'no animated icon class')
   assert.equal(plusSimple[0].props.viewBox, '0 0 24 24')
   assert.equal(plusSimple[0].props.strokeWidth, 2)
   assert.deepEqual(findAll(plusSimple[0], 'path').map((node) => node.props.d), ['M12 5v14', 'M5 12h14'])
 })
 
-test('le sceau se tamponne des deux côtés, sauf en mouvement réduit', () => {
-  // Given : le bundle que le panneau sert et les tests lisent.
-  // When : on lit la règle du sceau, son animation et sa variante de mouvement.
+test('the seal stamps on both sides, except in reduced motion', () => {
+  // Given: the bundle the panel serves and the tests read.
+  // When: the seal rule, its animation and its motion variant are read.
   const css = regle('.missions-icon-seal')
   const animation = /animation: ([\w-]+) (\d+(?:\.\d+)?)s [\w-]+ infinite;/.exec(css)
   const frames = SOURCE.slice(
@@ -2137,42 +2137,42 @@ test('le sceau se tamponne des deux côtés, sauf en mouvement réduit', () => {
     SOURCE.indexOf('@media (prefers-reduced-motion: reduce) { .missions-icon-seal'),
   )
 
-  // Then : la boucle est nommée, déclarée, de 6 s, et tamponne des deux côtés sans tourner.
-  assert.ok(animation, 'le sceau déclare son animation')
+  // Then: the loop is named, declared, 6 s, and stamps on both sides without turning.
+  assert.ok(animation, 'the seal declares its animation')
   assert.equal(animation[1], 'missions-seal-stamp')
-  assert.equal(Number(animation[2]), 6, 'la boucle dure 6 s')
-  assert.match(SOURCE, /@keyframes missions-seal-stamp \{/, 'le keyframes nommé est déclaré')
-  assert.match(frames, /scale\(1\.32\) rotate\(-10deg\)/, 'le premier tampon part à gauche')
-  assert.match(frames, /scale\(1\.32\) rotate\(10deg\)/, 'le second tampon part à droite')
-  assert.match(frames, /scale\(\.95\) rotate\(0deg\)/, 'chaque tampon s’écrase de 5 %')
+  assert.equal(Number(animation[2]), 6, 'the loop lasts 6 s')
+  assert.match(SOURCE, /@keyframes missions-seal-stamp \{/, 'the named keyframes is declared')
+  assert.match(frames, /scale\(1\.32\) rotate\(-10deg\)/, 'the first stamp starts left')
+  assert.match(frames, /scale\(1\.32\) rotate\(10deg\)/, 'the second stamp starts right')
+  assert.match(frames, /scale\(\.95\) rotate\(0deg\)/, 'each stamp squashes by 5%')
   const echelles = [...frames.matchAll(/scale\(([\d.]+)\)/g)].map((match) => Number(match[1]))
-  assert.equal(Math.round((Math.max(...echelles) - 1) * 100), 32, 'l’amplitude est de 32 %')
-  assert.doesNotMatch(frames, /rotate\(360deg\)/, 'le sceau ne tourne pas en continu')
-  // Aucun palier : les deux tampons s'enchaînent sans temps mort (retour du
-  // requester du 14/11/2026), et la boucle se referme sans saut.
+  assert.equal(Math.round((Math.max(...echelles) - 1) * 100), 32, 'the amplitude is 32%')
+  assert.doesNotMatch(frames, /rotate\(360deg\)/, 'the seal does not turn continuously')
+  // No step: the two stamps chain without downtime (return of the
+  // requester on 2026-11-14), and the loop closes without a jump.
   const images = [...frames.matchAll(/([\d.]+)%(?:\s*,\s*([\d.]+)%)?\s*\{([^}]*)\}/g)]
     .map((match) => ({ pourcentages: [match[1], match[2]].filter(Boolean), transform: match[3].trim() }))
-  assert.ok(images.length >= 7, 'la boucle est décrite par ses images clés')
-  assert.ok(images.every((image) => image.pourcentages.length === 1), 'aucun palier : une image clé par instant')
+  assert.ok(images.length >= 7, 'the loop is described by its keyframes')
+  assert.ok(images.every((image) => image.pourcentages.length === 1), 'no step: one keyframe per instant')
   for (let i = 1; i < images.length; i += 1) {
-    assert.notEqual(images[i].transform, images[i - 1].transform, 'le sceau ne s’arrête pas entre deux images clés')
+    assert.notEqual(images[i].transform, images[i - 1].transform, 'the seal does not stop between two keyframes')
   }
-  assert.equal(images.at(-1).transform, images[0].transform, 'la boucle se referme sans saut')
-  assert.match(css, /overflow: visible/, 'le sceau levé n’est pas rogné')
+  assert.equal(images.at(-1).transform, images[0].transform, 'the loop closes without a jump')
+  assert.match(css, /overflow: visible/, 'the raised seal is not clipped')
   assert.match(css, /transform-box: view-box/)
   assert.match(css, /transform-origin: center/)
   assert.match(
     SOURCE,
     /@media \(prefers-reduced-motion: reduce\) \{ \.missions-icon-seal \{ animation: none; \} \}/,
-    'le mouvement réduit coupe l’animation',
+    'reduced motion cuts the animation',
   )
 })
 
 const PANEL_ERROR = { project: 'panel', message: 'tracker unreachable' }
 
-test('le bandeau d’erreurs suit la lecture, pas l’onglet', () => {
-  // Missions lit le tracker : le bandeau la couvre. Workflows lit ses propres
-  // fichiers : il n'en porte pas.
+test('the error banner follows the read, not the tab', () => {
+  // Missions reads the tracker: the banner covers it. Workflows reads its own
+  // files: it carries none.
   const view = { loading: false, missions: [], errors: [PANEL_ERROR], workspaceId: 'w', workspaceRoot: '/w' }
   const mount = (tab) => {
     const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, view, tab])
@@ -2183,109 +2183,109 @@ test('le bandeau d’erreurs suit la lecture, pas l’onglet', () => {
   for (const tab of ['missions']) {
     const panel = mount(tab)
     const banner = findAll(panel, 'div').filter((node) => node.props.className === 'missions-errors')
-    assert.equal(banner.length, 1, `bandeau attendu sur ${tab}`)
+    assert.equal(banner.length, 1, `banner expected on ${tab}`)
     assert.equal(banner[0].props.role, 'alert')
     assert.match(textOf(banner[0]), /tracker unreachable/)
-    // Le rétablissement vit dans le bandeau, qui porte le seul Retry.
+    // Recovery lives in the banner, which carries the only Retry.
     const retry = findAll(banner[0], 'button')
     assert.equal(retry.length, 1)
     assert.equal(textOf(retry[0]), 'Retry')
     assert.match(String(retry[0].props.onClick), /refresh: true/)
   }
 
-  // Settings lit ce que sa section lit : Workflows n'a pas de bandeau tracker,
-  // et la section Usage non plus.
+  // Settings reads what its section reads: Workflows has no tracker banner,
+  // and neither does the Usage section.
   const workflows = monter([EMPTY_BAR, view], memorySession({ 'missions.tab': 'workflows' }))
   assert.equal(findAll(workflows, 'div').filter((node) => node.props.className === 'missions-errors').length, 0)
   assert.doesNotMatch(JSON.stringify(workflows), /missions-errors/)
   assert.doesNotMatch(JSON.stringify(workflows), /"title":"Refresh"/)
 })
 
-test('une lecture en échec ne se déguise pas en file vide', () => {
+test('a failed read does not disguise itself as an empty queue', () => {
   const view = { loading: false, missions: [], errors: [PANEL_ERROR], workspaceId: 'w', workspaceRoot: '/w' }
 
-  // Missions : la barre reste, le corps se tait (le bandeau parle) et l'icône
-  // est retirée — ce serait une seconde commande pour le même geste.
+  // Missions: the bar stays, the body stays silent (the banner speaks) and the icon
+  // is removed — it would be a second command for the same gesture.
   const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, view, 'missions'])
   api.apply(ctx)
   const node = findAll(registered.main({}), 'MissionsView')[0]
   const tree = renderTree({ ...node, props: { ...node.props } })
   assert.doesNotMatch(textOf(tree), /No open missions assigned to you\./)
-  // Le rafraîchissement disparaît : il n'a rien à relire. La création, elle,
-  // reste offerte — un listage en échec ne ferme pas le formulaire.
+  // Refresh disappears: it has nothing to reread. Creation, for its part,
+  // stays offered — a failed listing does not close the form.
   assert.equal(findAll(tree, 'button').some((button) => button.props['aria-label'] === 'Refresh'), false)
   assert.equal(findAll(tree, 'button').some((button) => button.props['aria-label'] === 'Create a mission'), true)
 })
 
-test('l’icône de rafraîchissement est servie par les deux thèmes', () => {
+test('the refresh icon is served by both themes', () => {
   const base = regle('.missions-icon-btn')
   assert.match(base, /width: 32px/)
   assert.match(base, /height: 32px/)
   assert.match(regle('.missions-icon-btn:focus-visible'), /outline:/)
 
-  // Naruto : la même commande, au trait d'encre et à l'ombre portée.
+  // Naruto: the same command, in ink stroke and with a drop shadow.
   const manga = regle('.missions-panel[data-skin="paper"] .missions-icon-btn')
   assert.match(manga, /1\.5px solid var\(--skin-ink\)/)
   assert.match(manga, /var\(--skin-shadow\)/)
-  // Les deux ancrages du thème sombre sont couverts.
+  // Both dark-theme anchors are covered.
   assert.match(SOURCE, /:root\[data-ds-dark-theme\] \.missions-panel\[data-skin="paper"\] \.missions-icon-btn/)
   assert.match(SOURCE, /body\[data-ds-dark-theme\] \.missions-panel\[data-skin="paper"\] \.missions-icon-btn/)
-  // Comme le spinner, l'animation du shuriken s'éteint si l'on demande moins de mouvement.
+  // Like the spinner, the shuriken animation turns off if less motion is requested.
   assert.match(SOURCE, /@media \(prefers-reduced-motion: reduce\) \{ \.missions-icon-shuriken \{ animation: none; \} \}/)
 })
 
-test('la source d’un onglet est déclarée dans TABS, pas recopiée', () => {
-  // L'ajout d'un onglet (MIS-116) ne doit pas obliger à réécrire les conditions.
+test('the source of a tab is declared in TABS, not copied', () => {
+  // Adding a tab (MIS-116) must not force rewriting the conditions.
   assert.match(SOURCE, /\{ id: 'missions', label: 'Missions', source: 'tracker', badge: 'missions' \},/)
-  // Done porte le compte des closes déclarées : son badge est nommé, lui aussi.
+  // Done carries the declared closed count: its badge is named too.
   assert.match(SOURCE, /\{ id: 'done', label: 'Done', source: 'tracker', badge: 'done' \},/)
-  // Tasks ne lit pas le tracker et ne porte aucun compte.
+  // Tasks does not read the tracker and carries no count.
   assert.match(SOURCE, /\{ id: 'tasks', label: 'Tasks', source: 'host', badge: 'tasks' \},/)
-  // Repositories lit l'hôte et porte le compte de la racine : son badge est
-  // nommé, pas un booléen, pour que chaque onglet dise quel compte il porte.
+  // Repositories reads the host and carries the root count: its badge is
+  // named, not a boolean, so each tab says which count it carries.
   assert.match(SOURCE, /\{ id: 'repositories', label: 'Repositories', source: 'host', badge: 'repositories' \},/)
-  // Settings ne déclare pas de périmètre : ses sections portent le leur.
+  // Settings declares no scope: its sections carry their own.
   assert.match(SOURCE, /\{ id: 'settings', label: 'Settings' \},/)
   assert.match(SOURCE, /\{ id: 'usage', label: 'Usage', source: 'host' \},/)
   assert.match(SOURCE, /\{ id: 'workflows', label: 'Workflows', source: 'files' \},/)
-  // La barre ne rend plus Usage ni Workflows : TABS n'en garde aucune trace.
+  // The bar no longer renders Usage or Workflows: TABS keeps no trace of them.
   const start = SOURCE.indexOf('const TABS = [')
   const tabs = SOURCE.slice(start, SOURCE.indexOf(']', start))
   assert.equal(tabs.includes("'usage'"), false)
   assert.equal(tabs.includes("'workflows'"), false)
-  // Le périmètre de Settings se lit dans sa section, pas dans l'onglet.
+  // Settings' scope is read in its section, not in the tab.
   assert.match(SOURCE, /const tabSource = tab === 'settings' \? settingsSection\.source : TABS\.find/)
   assert.match(SOURCE, /const activeErrors = doneTab \? doneView\.errors : errors/)
   assert.match(SOURCE, /const failed = activeErrors\.length > 0/)
-  // Le bandeau et le bouton ne se décident plus sur un id d'onglet.
+  // The banner and the button no longer decide on a tab id.
   assert.doesNotMatch(SOURCE, /tab === 'missions' && errors/)
 })
 
 /**
- * Le jeu de données de la liste, à dates fixes : sans elles, un âge dépendrait
- * du jour où la suite tourne.
+ * The list's dataset, at fixed dates: without them, an age would depend
+ * on the day the suite runs.
  */
 const DASH_NOW = Date.parse('2026-11-11T12:00:00Z')
 const DASH_MISSIONS = [
   { key: 'MIS-1', title: 'reload onglet mission', state: 'in-review', type: 'bug', priority: 'urgent', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-02T12:00:00Z' },
-  { key: 'MIS-2', title: 'thème manga', state: 'ready', type: 'story', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-10T12:00:00Z' },
-  { key: 'MIS-3', title: 'export CSV du planning', state: 'in-progress', type: 'story', priority: 'urgent', project: 'socle', projectName: 'Socle', updatedAt: '2026-10-31T12:00:00Z', points: 5 },
-  { key: 'MIS-4', title: 'densité compacte', state: 'in-progress', type: 'bug', priority: 'normal', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-07T12:00:00Z', points: 3 },
-  { key: 'MIS-5', title: 'statut non mappé', state: null, type: 'story', priority: 'high', project: 'socle', projectName: 'Socle', updatedAt: '2026-11-05T12:00:00Z' },
-  // Une mission close ne doit ni s'afficher ni compter : le tracker ne devrait
-  // pas l'envoyer, mais la section ne dépend pas de cette promesse. Elle reste
-  // un bug de priorité haute, pour que les widgets aient à l'exclure.
-  { key: 'MIS-6', title: 'mission close', state: 'done', type: 'bug', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-09T12:00:00Z' },
-  // Un bug et une story prêts pour la prod, plus anciens que les missions en
-  // cours : les quatre cartes les laissent dehors, le périmètre les compte
-  // encore.
-  { key: 'MIS-7', title: 'prête à partir', state: 'ready-for-prod', type: 'bug', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-10-01T12:00:00Z' },
-  { key: 'MIS-8', title: 'livraison urgente', state: 'ready-for-prod', type: 'story', priority: 'urgent', project: 'socle', projectName: 'Socle', updatedAt: '2026-09-01T12:00:00Z' },
-  // Deux missions bloquées, les plus anciennes des candidates de leur carte :
-  // les quatre lentilles les laissent dehors — un bug par son label, une story
-  // par sa dépendance — alors que rien ne les a fermées.
-  { key: 'MIS-9', title: 'bug bloqué', state: 'in-review', type: 'bug', priority: 'urgent', project: 'missions', projectName: 'Missions', updatedAt: '2026-09-15T12:00:00Z', blocked: true, blockedByLabel: true, blockers: [] },
-  { key: 'MIS-10', title: 'story bloquée', state: 'ready', type: 'story', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-09-20T12:00:00Z', blocked: true, blockedByLabel: false, blockers: [{ key: 'MIS-77', title: 'Contrat', state: 'ready', url: null }] },
+  { key: 'MIS-2', title: 'manga theme', state: 'ready', type: 'story', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-10T12:00:00Z' },
+  { key: 'MIS-3', title: 'planning CSV export', state: 'in-progress', type: 'story', priority: 'urgent', project: 'core', projectName: 'Core', updatedAt: '2026-10-31T12:00:00Z', points: 5 },
+  { key: 'MIS-4', title: 'compact density', state: 'in-progress', type: 'bug', priority: 'normal', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-07T12:00:00Z', points: 3 },
+  { key: 'MIS-5', title: 'unmapped status', state: null, type: 'story', priority: 'high', project: 'core', projectName: 'Core', updatedAt: '2026-11-05T12:00:00Z' },
+  // A closed mission must neither show nor count: the tracker should
+  // not send it, but the section does not depend on that promise. It stays
+  // a high-priority bug, so the widgets have to exclude it.
+  { key: 'MIS-6', title: 'closed mission', state: 'done', type: 'bug', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-09T12:00:00Z' },
+  // A bug and a story ready for prod, older than the in-progress
+  // missions: the four cards leave them out, the scope counts them
+  // yet.
+  { key: 'MIS-7', title: 'ready to ship', state: 'ready-for-prod', type: 'bug', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-10-01T12:00:00Z' },
+  { key: 'MIS-8', title: 'livraison urgente', state: 'ready-for-prod', type: 'story', priority: 'urgent', project: 'core', projectName: 'Core', updatedAt: '2026-09-01T12:00:00Z' },
+  // Two blocked missions, the oldest candidates of their card:
+  // the four lenses leave them out — a bug by its label, a story
+  // by its dependency — whereas nothing closed them.
+  { key: 'MIS-9', title: 'blocked bug', state: 'in-review', type: 'bug', priority: 'urgent', project: 'missions', projectName: 'Missions', updatedAt: '2026-09-15T12:00:00Z', blocked: true, blockedByLabel: true, blockers: [] },
+  { key: 'MIS-10', title: 'blocked story', state: 'ready', type: 'story', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-09-20T12:00:00Z', blocked: true, blockedByLabel: false, blockers: [{ key: 'MIS-77', title: 'Contract', state: 'ready', url: null }] },
 ]
 
 function openView(missions, loading = false) {
@@ -2300,16 +2300,16 @@ function openView(missions, loading = false) {
 }
 
 /**
- * La liste ouverte avant sa première réponse : rien n'est encore prouvé, donc
- * la pastille de Missions attend son compte comme les deux autres.
+ * The open list before its first answer: nothing is proven yet, so
+ * the Missions badge waits for its count like the other two.
  */
 function vueSansReponse() {
   return { loading: true, count: null, missions: [], errors: [], workspaceId: null, workspaceRoot: null }
 }
 
 /**
- * Les états de la liste ouverte publiés par une lecture : ses setters sont
- * fonctionnels, on les rejoue sur l'état de départ comme React le ferait.
+ * The open list's states published by a read: its setters are
+ * functional, they are replayed on the starting state as React would.
  */
 function vuesPubliees(setters, base) {
   return setters
@@ -2319,8 +2319,8 @@ function vuesPubliees(setters, base) {
 }
 
 /**
- * Un `sessionStorage` en mémoire : l'onglet et la barre y écrivent, comme dans
- * la fenêtre, sans toucher au global de Node.
+ * An in-memory `sessionStorage`: the tab and the bar write there, as in
+ * the window, without touching Node's global.
  */
 function memorySession(entries = {}) {
   const map = new Map(Object.entries(entries))
@@ -2332,7 +2332,7 @@ function memorySession(entries = {}) {
   }
 }
 
-/** Le panneau monté tel quel, avec sa session et ses états initiaux. */
+/** The panel mounted as is, with its session and its initial states. */
 function monter(initialStates, session) {
   const { api, ctx, registered } = charger(undefined, initialStates, session)
   api.apply(ctx)
@@ -2340,16 +2340,16 @@ function monter(initialStates, session) {
 }
 
 /**
- * Les seize hooks de `WorkflowsView`, dans l'ordre de leur déclaration : le
- * harnais compte les `useState` par index, donc un état de test se construit
- * par nom — jamais par position, sinon un hook ajouté déplace tout le reste.
+ * The sixteen hooks of `WorkflowsView`, in declaration order: the
+ * harness counts the `useState` by index, so a test state is built
+ * by name — never by position, otherwise an added hook shifts all the rest.
  */
 const WORKFLOW_HOOKS = [
   'view', 'step', 'draft', 'chosen', 'status', 'saving', 'arc', 'version',
   'baseline', 'selectedArc', 'tab', 'creating', 'form', 'formErrors', 'creatingBusy', 'exitText',
 ]
 
-/** L'état initial de `WorkflowsView`, par défaut sur l'onglet Informations. */
+/** The initial state of `WorkflowsView`, defaulting to the Information tab. */
 function workflowStateValues(draft, patch = {}) {
   const base = {
     view: {
@@ -2378,136 +2378,136 @@ function workflowStateValues(draft, patch = {}) {
   return WORKFLOW_HOOKS.map((name) => (name in patch ? patch[name] : base[name]))
 }
 
-/** L'état du panneau ouvert sur le graphe, pour les tests qui cliquent un nœud. */
+/** The panel state open on the graph, for tests that click a node. */
 function workflowStates(draft, chosen = null) {
   return workflowStateValues(draft, {
     view: { loading: false, error: null, workflows: [draft], writers: ['requester', 'session', 'tool'], states: [] },
     step: 'review',
     chosen,
-    tab: 'graphe',
+    tab: 'graph',
   })
 }
 
-/** L'état du panneau ouvert sur Informations, pour les tests de création. */
+/** The panel state open on Information, for the creation tests. */
 function workflowPanelStates(draft, patch = {}) {
   return workflowStateValues(draft, patch)
 }
 
-test('sans onglet retenu, le panneau ouvre sur Missions', () => {
+test('without a stored tab, the panel opens on Missions', () => {
   const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
 
-  assert.equal(findAll(tree, 'MissionsView').length, 1, 'le panneau doit atterrir sur Missions')
-  // La barre n’offre plus que les cinq vues conservées, Missions sélectionnée.
+  assert.equal(findAll(tree, 'MissionsView').length, 1, 'the panel must land on Missions')
+  // The bar now offers only the five kept views, Missions selected.
   const tabs = findAll(tree, 'button').filter((node) => node.props.role === 'tab')
   assert.equal(tabs.length, 5)
   assert.match(textOf(tabs[0]), /^Missions/)
   assert.equal(tabs[0].props['aria-selected'], 'true')
 })
 
-test('une session rangée sur la vue retirée retombe sur la liste Missions', () => {
-  // Given une session dont le stockage porte encore l’ancien onglet.
+test('a session stored on the removed view falls back to the Missions list', () => {
+  // Given a session whose storage still carries the old tab.
   const session = memorySession({ 'missions.tab': 'dash' + 'board' })
 
-  // When le panneau lit la vue au montage.
+  // When the panel reads the view on mount.
   const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], session)
 
-  // Then il monte la liste Missions, jamais une vue absente.
+  // Then it mounts the Missions list, never an absent view.
   assert.equal(findAll(tree, 'MissionsView').length, 1)
 })
 
-test("l'onglet rangé par la session est rouvert au montage", () => {
-  // « missions.tab » vient de `TAB_KEY` : la clé est le contrat, pas un détail.
+test('the tab stored by the session is reopened on mount', () => {
+  // “missions.tab” comes from `TAB_KEY`: the key is the contract, not a detail.
   const session = memorySession({ 'missions.tab': 'missions' })
   const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], session)
 
-  assert.equal(findAll(tree, 'MissionsView').length, 1, 'le panneau doit rouvrir sur la liste')
+  assert.equal(findAll(tree, 'MissionsView').length, 1, 'the panel must reopen on the list')
 })
 
-/** L'effet qui range la vue dans la session, retrouvé par ce qu'il appelle. */
+/** The effect that stores the view in the session, found by what it calls. */
 function tabEffect(effects) {
   const found = effects.find(({ fn }) => String(fn).includes('writeStoredView('))
-  assert.ok(found, "le panneau doit persister l'onglet, pas seulement le lire")
+  assert.ok(found, 'the panel must persist the tab, not only read it')
   return found
 }
 
-test("le panneau range l'onglet ouvert dans la session", () => {
+test("the panel stores the open tab in the session", () => {
   const session = memorySession()
   const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'done'], session)
   api.apply(ctx)
   registered.main({})
 
-  // L'onglet vaut « done » : l'effet doit l'écrire, pas le laisser filer.
+  // The tab is “done”: the effect must write it, not let it slip.
   tabEffect(effects).fn()
   assert.equal(session.entries.get('missions.tab'), 'done')
-  // L'effet de l'onglet n'écrit que sa clé : la barre garde la sienne.
+  // The tab effect writes only its key: the bar keeps its own.
   assert.equal(session.entries.has('missions.filters'), false)
 })
 
-test("revenir sur Missions retire la clé de l'onglet", () => {
+test('returning to Missions removes the tab key', () => {
   const session = memorySession({ 'missions.tab': 'done' })
   const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'], session)
   api.apply(ctx)
   registered.main({})
 
   tabEffect(effects).fn()
-  assert.equal(session.entries.has('missions.tab'), false, 'le repos ne laisse pas de clé derrière lui')
+  assert.equal(session.entries.has('missions.tab'), false, 'the resting state leaves no key behind')
 })
 
-test("un onglet rangé qui n'existe plus retombe sur Missions", () => {
+test('a stored tab that no longer exists falls back to Missions', () => {
   const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'epics' }))
 
   assert.equal(findAll(tree, 'MissionsView').length, 1)
 })
 
-test('la priorité prend plusieurs valeurs et la barre les montre', () => {
+test('priority takes several values and the bar shows them', () => {
   const session = memorySession({ 'missions.tab': 'missions' })
   const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
   api.apply(ctx)
   const view = findAll(registered.main({}), 'MissionsView')[0]
-  assert.ok(view, 'le panneau doit rendre la liste')
+  assert.ok(view, 'the panel must render the list')
 
   const rerender = (filters) => renderTree({ type: 'MissionsView', fn: view.fn, props: { ...view.props, filters }, children: [] })
   const chip = (node) => findAll(node, 'button').find((button) => button.props.className === 'missions-select' && textOf(button).startsWith('Priority'))
 
-  // Le lien du widget transporte deux niveaux : la barre les compte et reste
-  // active, au lieu de fondre les deux dans une valeur composée.
+  // The widget link carries two levels: the bar counts them and stays
+  // active, instead of melting the two into a composite value.
   const both = chip(rerender({ ...view.props.filters, priority: ['urgent', 'high'] }))
-  assert.ok(both, 'la barre doit rendre le filtre Priorité')
+  assert.ok(both, 'the bar must render the Priority filter')
   assert.equal(both.props['data-active'], 'true')
   assert.equal(both.props['aria-label'], 'Filter by priority (2 selected)')
   assert.match(textOf(both), /Priority2 selected/)
 
-  // Un seul niveau garde son libellé ; aucun retombe sur « All ».
+  // A single level keeps its label; none falls back to “All”.
   assert.match(textOf(chip(rerender({ ...view.props.filters, priority: ['high'] }))), /PriorityHigh/)
   const none = chip(rerender({ ...view.props.filters, priority: null }))
   assert.equal(none.props['data-active'], 'false')
   assert.match(textOf(none), /PriorityAll/)
 
-  // Le clic bascule l'ouverture du menu, qui porte de vraies cases à cocher.
+  // The click toggles the menu open, which carries real checkboxes.
   both.props.onClick()
   assert.ok(setters.length > 0)
   assert.match(SOURCE, /allLabel: 'All priorities'/)
   assert.match(SOURCE, /type: 'checkbox'/)
 })
-test('les chips Type, Epic et Repository prennent plusieurs valeurs et la barre les montre', () => {
+test('the Type, Epic and Repository chips take several values and the bar shows them', () => {
   const session = memorySession({ 'missions.tab': 'missions' })
   const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
   api.apply(ctx)
   const view = findAll(registered.main({}), 'MissionsView')[0]
-  assert.ok(view, 'le panneau doit rendre la liste')
+  assert.ok(view, 'the panel must render the list')
 
-  // La session ne porte pas les nouvelles dimensions au montage : la vue se
-  // rend seule avec la barre que l'on veut montrer.
+  // The session does not carry the new dimensions on mount: the view
+  // renders alone with the bar we want to show.
   const rerender = (filters) => renderTree({ type: 'MissionsView', fn: view.fn, props: { ...view.props, filters }, children: [] })
   const chip = (node, label) => findAll(node, 'button')
     .find((button) => button.props.className === 'missions-select' && textOf(button).startsWith(label))
   const montrer = (label, filters) => {
     const node = chip(rerender({ ...view.props.filters, ...filters }), label)
-    assert.ok(node, `le chip ${label} est rendu`)
+    assert.ok(node, `the ${label} chip is rendered`)
     return node
   }
 
-  // Chaque dimension se lit dans trois états : aucune valeur, une, deux.
+  // Each dimension reads in three states: no value, one, two.
   assert.match(textOf(montrer('Type', { type: null })), /TypeAll/)
   const unType = montrer('Type', { type: ['bug'] })
   assert.equal(unType.props['data-active'], 'true')
@@ -2521,18 +2521,18 @@ test('les chips Type, Epic et Repository prennent plusieurs valeurs et la barre 
   assert.equal(montrer('Epic', { epic: ['Socle', 'Workspace'] }).props['aria-label'], 'Filter by epic (2 selected)')
 
   assert.match(textOf(montrer('Repository', { project: null })), /RepositoryAll/)
-  // Le chip nomme le dépôt par son nom, comme la barre le faisait.
+  // The chip names the repository by its name, as the bar did.
   assert.match(textOf(montrer('Repository', { project: ['missions'] })), /RepositoryMissions/)
   assert.equal(montrer('Repository', { project: ['missions', 'socle'] }).props['aria-label'], 'Filter by repository (2 selected)')
 
   const inactif = montrer('Type', { type: null })
   assert.equal(inactif.props['data-active'], 'false')
-  assert.equal(inactif.props['aria-expanded'], 'false', 'le menu reste fermé tant qu’on ne l’ouvre pas')
+  assert.equal(inactif.props['aria-expanded'], 'false', 'the menu stays closed until it is opened')
 })
 
-test('un libellé long d’épic garde son texte complet en infobulle dans le menu', () => {
-  // Given un épic Jira dont le nom dépasse la largeur du menu
-  const longEpic = 'Epic Jira dont le nom dépasse largement la largeur du menu de la barre de filtres'
+test('a long epic label keeps its full text in a tooltip in the menu', () => {
+  // Given a Jira epic whose name exceeds the menu width
+  const longEpic = 'Jira epic whose name widely exceeds the width of the filter bar menu'
   const missions = [{ ...DASH_MISSIONS[1], epic: longEpic }]
   const { api, ctx, registered, queue } = charger(
     undefined,
@@ -2543,19 +2543,19 @@ test('un libellé long d’épic garde son texte complet en infobulle dans le me
   const tree = registered.main({})
   const vueNode = findAll(tree, 'MissionsView')[0]
 
-  // When le menu Epic est ouvert
+  // When the Epic menu is open
   const vueOut = vueNode.fn({ ...vueNode.props, children: vueNode.children })
   const brut = findAll(vueOut, 'Workbench')[0].props.filters
   const { ouvert } = cliquerCaseFiltre(brut, queue, 'Epic', 0)
 
-  // Then le nom tronqué à l'écran garde son texte complet en infobulle
+  // Then the name truncated on screen keeps its full text in a tooltip
   const nom = findAll(ouvert, 'span').find((node) => node.props.className === 'missions-status-name')
-  assert.ok(nom, 'l’option porte son nom')
+  assert.ok(nom, 'the option carries its name')
   assert.equal(nom.props.title, longEpic)
-  assert.match(textOf(nom), /Epic Jira dont le nom dépasse/)
+  assert.match(textOf(nom), /Jira epic whose name widely exceeds/)
 })
 
-test('le menu Type coche les deux valeurs, en décocher une laisse l’autre', () => {
+test('the Type menu checks both values, unchecking one leaves the other', () => {
   const spy = espionUsage()
   try {
     const { api, ctx, registered, queue } = charger(
@@ -2575,12 +2575,12 @@ test('le menu Type coche les deux valeurs, en décocher une laisse l’autre', (
     const vueOut = vueNode.fn({ ...vueNode.props, children: vueNode.children })
     const brut = findAll(vueOut, 'Workbench')[0].props.filters
 
-    // Le menu ouvert coche exactement les valeurs de la barre : deux cases.
+    // The open menu checks exactly the bar values: two boxes.
     const { ouvert, caisse } = cliquerCaseFiltre(brut, queue, 'Type', 0)
     const cases = findAll(ouvert, 'input').filter((node) => node.props.type === 'checkbox')
     assert.deepEqual(cases.map((node) => node.props.checked), [true, true])
 
-    // Décocher la première valeur publie la seconde, seule.
+    // Unchecking the first value publishes the second, alone.
     caisse.props.onChange()
     spy.geste('filter.type', 'story')
   } finally {
@@ -2588,7 +2588,7 @@ test('le menu Type coche les deux valeurs, en décocher une laisse l’autre', (
   }
 })
 
-test('cocher une valeur avant une autre range la liste dans l’ordre du panneau', () => {
+test('checking a value before another sorts the list in the panel order', () => {
   const spy = espionUsage()
   try {
     const { api, ctx, registered, queue } = charger(
@@ -2608,8 +2608,8 @@ test('cocher une valeur avant une autre range la liste dans l’ordre du panneau
     const vueOut = vueNode.fn({ ...vueNode.props, children: vueNode.children })
     const brut = findAll(vueOut, 'Workbench')[0].props.filters
 
-    // « story » était cochée ; cocher « bug » publie la liste à l'ordre du
-    // panneau, pas celui du clic.
+    // “story” was checked; checking “bug” publishes the list in the order of
+    // panel, not that of the click.
     const { caisse } = cliquerCaseFiltre(brut, queue, 'Type', 0)
     caisse.props.onChange()
     spy.geste('filter.type', 'bug,story')
@@ -2618,7 +2618,7 @@ test('cocher une valeur avant une autre range la liste dans l’ordre du panneau
   }
 })
 
-test('décocher la dernière case vide la dimension, sans détail publié', () => {
+test('unchecking the last box empties the dimension, with no published detail', () => {
   const spy = espionUsage()
   try {
     const { api, ctx, registered, queue } = charger(
@@ -2639,8 +2639,8 @@ test('décocher la dernière case vide la dimension, sans détail publié', () =
     const brut = findAll(vueOut, 'Workbench')[0].props.filters
 
     const { caisse } = cliquerCaseFiltre(brut, queue, 'Type', 0)
-    // La barre reçoit null ; le relevé nomme le geste sans détail, comme pour
-    // toute dimension remise à zéro.
+    // The bar receives null; the record names the gesture with no detail, as for
+    // any dimension reset.
     caisse.props.onChange()
     spy.geste('filter.type', undefined)
   } finally {
@@ -2648,9 +2648,9 @@ test('décocher la dernière case vide la dimension, sans détail publié', () =
   }
 })
 
-test('chaque volet garde la famille missions-drawer et son titre', () => {
-  // Given la fiche d'une mission, que le panneau monte dans son volet droit,
-  // et celui d'un dépôt, qui garde son propre panneau.
+test('each drawer keeps the missions-drawer family and its title', () => {
+  // Given a mission sheet, which the panel mounts in its right drawer,
+  // and that of a repository, which keeps its own panel.
   const { tree: fiche } = monterVolet()
   const volet = findAll(fiche, 'aside')[0]
   const depot = findAll(voletDepot(REPO_SCAN.repositories[0]).inner, 'aside')[0]
@@ -2659,21 +2659,21 @@ test('chaque volet garde la famille missions-drawer et son titre', () => {
     [depot, REPO_SCAN.repositories[0].name],
   ]
 
-  // Then chaque volet garde la classe commune et son titre, l'un après l'autre.
+  // Then each drawer keeps the common class and its title, one after the other.
   for (const [aside, titre] of cas) {
-    assert.ok(aside, 'le volet est monté')
+    assert.ok(aside, 'the drawer is mounted')
     assert.match(aside.props.className, /(^|\s)missions-drawer(\s|$)/)
     assert.equal(textOf(findAll(aside, 'h2')[0]), titre)
   }
 
-  // Then la fiche n'est plus rendue dans l'arbre : le panneau la tient seul.
+  // Then the sheet is no longer rendered in the tree: the panel holds it alone.
   const arbre = monterVolet().workbench
   assert.equal(findAll(arbre, 'aside').length, 0)
   assert.equal(findAll(arbre, 'MissionDrawer').length, 0)
 })
 
-test('le volet est monté dans les trois autres onglets, et pas sous Settings', () => {
-  // Given chaque onglet du panneau, monté au repos, sans mission choisie.
+test('the drawer is mounted in the three other tabs, and not under Settings', () => {
+  // Given each tab of the panel, mounted at rest, with no mission chosen.
   const onglets = ['missions', 'done', 'repositories']
   const vide = { loading: false, missions: [], errors: [], workspaceId: null, workspaceRoot: null, count: null }
   const etats = (onglet) => [
@@ -2682,14 +2682,14 @@ test('le volet est monté dans les trois autres onglets, et pas sous Settings', 
   ]
 
   for (const onglet of onglets) {
-    // Then l'onglet monte un volet et un seul, dans la famille des volets.
+    // Then the tab mounts one drawer and only one, in the drawer family.
     const tree = monter(etats(onglet))
     const asides = findAll(tree, 'aside')
-    assert.equal(asides.length, 1, `${onglet} : un volet et un seul`)
-    assert.match(asides[0].props.className, /(^|\s)missions-drawer(\s|$)/, `${onglet} : la famille du volet`)
+    assert.equal(asides.length, 1, `${onglet}: one drawer and only one`)
+    assert.match(asides[0].props.className, /(^|\s)missions-drawer(\s|$)/, `${onglet}: the drawer family`)
 
-    // Then chaque volet dit ce qu'il attend : la fiche d'un dépôt, sinon celle
-    // d'une mission.
+    // Then each drawer says what it waits for: a repository sheet, otherwise that
+    // of a mission.
     if (onglet === 'repositories') {
       assert.equal(asides[0].props['aria-label'], 'Repository details')
       assert.equal(textOf(asides[0]), 'Select a repository to see its remote, its upstream and its last commits.')
@@ -2699,51 +2699,51 @@ test('le volet est monté dans les trois autres onglets, et pas sous Settings', 
       assert.equal(textOf(asides[0]), 'Select a mission to see its details and act on it.')
     }
 
-    // Then le corps passe en premier et le volet occupe la seconde place.
+    // Then the body comes first and the drawer takes the second place.
     const contenu = findAll(tree, 'div').find((node) => node.props.className === 'missions-content')
-    assert.ok(contenu, `${onglet} : missions-content est monté`)
+    assert.ok(contenu, `${onglet}: missions-content is mounted`)
     const enfants = contenu.children.filter((enfant) => enfant !== null && enfant !== undefined)
-    assert.equal(enfants.length, 2, `${onglet} : le corps et son volet`)
+    assert.equal(enfants.length, 2, `${onglet}: the body and its drawer`)
     assert.equal(enfants[0].props.className, 'missions-body')
     assert.equal(enfants[1].props['aria-label'], asides[0].props['aria-label'])
   }
 
-  // Then sous Settings, aucun volet : le corps reste seul et gagne les 380 px.
+  // Then under Settings, no drawer: the body stays alone and gains the 380 px.
   const settings = monter(etats('settings'))
-  assert.equal(findAll(settings, 'aside').length, 0, 'Settings ne monte aucun volet')
+  assert.equal(findAll(settings, 'aside').length, 0, 'Settings mounts no drawer')
   assert.doesNotMatch(textOf(settings), /Select a mission to see its details/)
   const contenu = findAll(settings, 'div').find((node) => node.props.className === 'missions-content')
   const enfants = contenu.children.filter((enfant) => enfant !== null && enfant !== undefined)
-  assert.equal(enfants.length, 1, 'le corps seul')
+  assert.equal(enfants.length, 1, 'the body alone')
   assert.equal(enfants[0].props.className, 'missions-body')
 })
 
-test('le volet vide garde la classe et l’invitation de Done', () => {
-  // Given le panneau monté sur Missions sans sélection.
+test('the empty drawer keeps the class and the Done invitation', () => {
+  // Given the panel mounted on Missions without a selection.
   const tree = monter([EMPTY_BAR, openView([]), 'missions'])
 
-  // Then le volet est celui de Done, à la classe et au texte près.
+  // Then the drawer is Done's, down to the class and the text.
   const volet = findAll(tree, 'aside')[0]
   assert.equal(volet.props.className, 'missions-drawer missions-drawer--empty')
   assert.equal(volet.props['aria-label'], 'Mission details')
   assert.equal(textOf(volet), 'Select a mission to see its details and act on it.')
 
-  // Then son centrage et son filet viennent de la règle du volet vide, et la
-  // peau papier garde son filet plus épais et son encre 3.
+  // Then its centering and its rule come from the empty drawer rule, and the
+  // paper skin keeps its thicker rule and its ink 3.
   assert.match(regle('.missions-drawer--empty'), /justify-content: center/)
   assert.match(regle('.missions-drawer--empty'), /align-items: center/)
   assert.match(regle('.missions-drawer--empty'), /border-left: 1px dashed/)
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-drawer--empty \{ border-left: 1\.5px dashed var\(--skin-line-strong\); \}/)
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-drawer-hint \{ color: var\(--skin-ink-3\); \}/)
 })
-test('sous Missions, missions-content porte le corps puis son volet vide', () => {
-  // Given le panneau monté sur Missions.
+test('under Missions, missions-content carries the body then its empty drawer', () => {
+  // Given the panel mounted on Missions.
   const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions'])
 
-  // Then missions-content porte deux enfants, le corps puis le volet vide, et
-  // le corps garde la largeur restante.
+  // Then missions-content carries two children, the body then the empty drawer, and
+  // the body keeps the remaining width.
   const contenu = findAll(tree, 'div').find((node) => node.props.className === 'missions-content')
-  assert.ok(contenu, 'missions-content est monté')
+  assert.ok(contenu, 'missions-content is mounted')
   const enfants = contenu.children.filter((enfant) => enfant !== null && enfant !== undefined)
   assert.equal(enfants.length, 2)
   assert.equal(enfants[0].props.className, 'missions-body')
@@ -2751,8 +2751,8 @@ test('sous Missions, missions-content porte le corps puis son volet vide', () =>
   assert.match(regle('.missions-body'), /flex: 1/)
   assert.match(regle('.missions-body'), /min-width: 0/)
 
-  // Then les deux colonnes tiennent : le volet a sa largeur fixe et aucune
-  // règle ne le cache.
+  // Then the two columns hold: the drawer has its fixed width and no
+  // rule does not hide it.
   assert.match(regle('.missions-content'), /display: flex/)
   assert.match(regle('.missions-drawer'), /flex: none/)
   assert.match(regle('.missions-drawer'), /width: 380px/)
@@ -2760,67 +2760,67 @@ test('sous Missions, missions-content porte le corps puis son volet vide', () =>
   assert.doesNotMatch(SOURCE, /\.missions-drawer[^{}]*\{[^}]*display: none/)
 })
 
-test('la fiche choisie est montée une fois dans le volet de Missions', () => {
-  // Given une mission choisie sous Missions.
+test('the chosen sheet is mounted once in the Missions drawer', () => {
+  // Given a mission chosen under Missions.
   const surMissions = monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions', '', EMPTY_BAR.filters, MISSION])
 
-  // Then la fiche est rendue une fois, sans porte supplémentaire, et le corps
-  // garde son volet à côté.
+  // Then the sheet is rendered once, without an extra gate, and the body
+  // keeps its drawer beside it.
   const fiche = findAll(surMissions, 'MissionDrawer')
-  assert.equal(fiche.length, 1, 'la fiche de la mission choisie est rendue une fois')
+  assert.equal(fiche.length, 1, 'the chosen mission sheet is rendered once')
   assert.equal(fiche[0].props.mission.key, MISSION.key)
   assert.equal(fiche[0].props.onOpenFullMission, undefined)
   const contenu = findAll(surMissions, 'div').find((node) => node.props.className === 'missions-content')
   const enfants = contenu.children.filter((enfant) => enfant !== null && enfant !== undefined)
-  assert.equal(enfants.length, 2, 'le corps et son volet')
+  assert.equal(enfants.length, 2, 'the body and its drawer')
   assert.equal(enfants[1].type, 'MissionDrawer')
   assert.equal(enfants[1].props.mission.key, MISSION.key)
 
-  // Then au repos, le volet vide reste : la largeur ne revient pas au corps.
+  // Then at rest, the empty drawer stays: the width does not return to the body.
   const repos = findAll(monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions']), 'div')
     .find((node) => node.props.className === 'missions-content')
-  const seuls = repos.children.filter((enfant) => enfant !== null && enfant !== undefined)
-  assert.equal(seuls.length, 2)
-  assert.equal(seuls[0].props.className, 'missions-body')
-  assert.equal(seuls[1].props.className, 'missions-drawer missions-drawer--empty')
+  const own = repos.children.filter((enfant) => enfant !== null && enfant !== undefined)
+  assert.equal(own.length, 2)
+  assert.equal(own[0].props.className, 'missions-body')
+  assert.equal(own[1].props.className, 'missions-drawer missions-drawer--empty')
 })
 
-test('fermer la fiche laisse le volet vide et la largeur au volet', () => {
-  // Given le panneau monté sur une mission choisie, dont le volet porte la
-  // fermeture que le panneau lui a passée.
+test('closing the sheet leaves the drawer empty and the width to the drawer', () => {
+  // Given the panel mounted on a chosen mission, whose drawer carries the
+  // close that the panel passed to it.
   const panneau = [EMPTY_BAR, openView(DASH_MISSIONS), 'missions', '', EMPTY_BAR.filters, MISSION]
   const { api, ctx, registered, queue, resetHooks } = charger(undefined, [...panneau])
   api.apply(ctx)
   const ouvert = registered.main({})
   assert.equal(findAll(ouvert, 'MissionDrawer').length, 1)
 
-  // When la fiche demande sa fermeture par son `onClose`.
+  // When the sheet asks for its close through its `onClose`.
   findAll(ouvert, 'MissionDrawer')[0].props.onClose()
   resetHooks()
   queue.length = 0
   queue.push(...panneau)
   const ferme = registered.main({})
 
-  // Then le volet reste monté, vide, à sa largeur : la liste ne reprend pas la
-  // moitié droite que MIS-220 lui rendait à la fermeture.
+  // Then the drawer stays mounted, empty, at its width: the list does not take back the
+  // right half that MIS-220 returned to it on closing.
   assert.equal(findAll(ferme, 'MissionDrawer').length, 0)
   const asides = findAll(ferme, 'aside')
-  assert.equal(asides.length, 1, 'le volet reste monté après la fermeture')
+  assert.equal(asides.length, 1, 'the drawer stays mounted after closing')
   assert.equal(asides[0].props.className, 'missions-drawer missions-drawer--empty')
   const contenu = findAll(ferme, 'div').find((node) => node.props.className === 'missions-content')
   const enfants = contenu.children.filter((enfant) => enfant !== null && enfant !== undefined)
-  assert.equal(enfants.length, 2, 'le corps et son volet vide')
+  assert.equal(enfants.length, 2, 'the body and its empty drawer')
   assert.equal(enfants[1].props['aria-label'], 'Mission details')
 })
 
-test('Settings monte ses trois sections sans volet', () => {
-  // Given Settings ouvert sur Usage, que le panneau monte dans son corps.
+test('Settings mounts its three sections without a drawer', () => {
+  // Given Settings open on Usage, which the panel mounts in its body.
   const { tree } = monterUsage()
   const settings = renderTree(findAll(tree, 'SettingsView')[0])
   const nav = findAll(settings, 'div').find((node) => node.props.className === 'missions-settings-nav')
-  assert.ok(nav, 'la navigation de Settings est montée')
+  assert.ok(nav, 'the Settings navigation is mounted')
 
-  // Then les trois vues sont offertes, dans l'ordre, et une seule est montée.
+  // Then the three views are offered, in order, and only one is mounted.
   const onglets = findAll(nav, 'button').map((node) => node.props['aria-controls'])
   assert.deepEqual(onglets, [
     'missions-settings-panel-usage',
@@ -2830,37 +2830,37 @@ test('Settings monte ses trois sections sans volet', () => {
   const panneau = findAll(settings, 'section').find((node) => node.props.className === 'missions-settings-panel')
   assert.equal(panneau.props['data-section'], 'usage')
 
-  // Then aucun volet droit sous Settings, quelle que soit la section montée :
-  // la largeur revient au corps, et la mission garde sa fiche ailleurs.
+  // Then no right drawer under Settings, whatever the mounted section:
+  // the width returns to the body, and the mission keeps its sheet elsewhere.
   for (const section of ['usage', 'workflows', 'playbook']) {
     const arbre = monterSection(section)
-    assert.equal(findAll(arbre, 'aside').length, 0, `${section} : aucun volet`)
+    assert.equal(findAll(arbre, 'aside').length, 0, `${section}: no drawer`)
     assert.doesNotMatch(textOf(arbre), /Select a mission to see its details and act on it\./)
   }
 
-  // Then une fiche choisie ne s'ouvre pas sous Settings.
+  // Then a chosen sheet does not open under Settings.
   const { tree: choisi } = monterUsage(USAGE_LOADED, MISSION)
   assert.equal(findAll(choisi, 'MissionDrawer').length, 0)
   assert.equal(findAll(choisi, 'aside').length, 0)
 })
 
-test('Settings replie le parcours du Playbook sous 820 px de panneau', () => {
-  // Given la query de conteneur posée sur le panneau de Settings, et non sur
-  // la fenêtre : un panneau étroit dans une large fenêtre doit se replier.
+test('Settings folds the Playbook path under 820 px of panel', () => {
+  // Given the container query set on the Settings panel, and not on
+  // the window: a narrow panel in a wide window must fold.
   assert.match(regle('.missions-settings-panel'), /container-type: inline-size/)
 
-  // Then Workflows garde son seuil de 560 px, sans règle du Playbook.
+  // Then Workflows keeps its 560 px threshold, without a Playbook rule.
   const petit = SOURCE.match(/@container \(max-width: 560px\) \{\n([\s\S]*?)\n\}/)
-  assert.ok(petit, 'la query de conteneur de Workflows est déclarée')
+  assert.ok(petit, 'the Workflows container query is declared')
   assert.match(petit[1], /\.wf-layout \{ grid-template-columns: minmax\(0, 1fr\); \}/)
   assert.match(petit[1], /\.wf-list \{ grid-template-columns: minmax\(0, 1fr\); \}/)
   assert.match(petit[1], /\.wf-prop code, \.wf-pick-title \{ overflow-wrap: anywhere; \}/)
-  assert.doesNotMatch(petit[1], /\.pb-/, 'le Playbook a son propre seuil')
+  assert.doesNotMatch(petit[1], /\.pb-/, 'the Playbook has its own threshold')
 
-  // Then sous 820 px, le rail se replie en pastilles sans états ni comptes et
-  // l'en-tête s'empile.
+  // Then under 820 px, the rail folds into chips without states or counts and
+  // the header stacks.
   const large = SOURCE.match(/@container \(max-width: 820px\) \{\n([\s\S]*?)\n\}/)
-  assert.ok(large, 'la query de conteneur du Playbook est déclarée')
+  assert.ok(large, 'the Playbook container query is declared')
   assert.match(large[1], /\.pb-path-layout \{ grid-template-columns: minmax\(0, 1fr\); gap: 12px; \}/)
   assert.match(large[1], /\.pb-steps \{ flex-direction: row; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; \}/)
   assert.match(large[1], /\.pb-step \{ display: flex; align-items: center; gap: 7px; width: auto; padding: 5px 9px 5px 6px; border: 1px solid var\(--dsw-alias-border-l2, rgba\(0,0,0,\.10\)\); border-radius: 999px;/)
@@ -2868,34 +2868,34 @@ test('Settings replie le parcours du Playbook sous 820 px de panneau', () => {
   assert.match(large[1], /\.pb-page-head \{ flex-direction: column; gap: 10px; \}/)
   assert.match(large[1], /\.pb-page-actions \{ align-self: flex-start; justify-content: flex-start; padding-top: 0; \}/)
 
-  // Then la query de 820 px passe après les règles de base et après celle de
-  // 560 px, sinon la règle de base l'emporterait à spécificité égale.
+  // Then the 820 px query comes after the base rules and after the
+  // 560 px one, otherwise the base rule would win at equal specificity.
   const at = SOURCE.lastIndexOf('@container (max-width: 820px)')
-  assert.ok(at > SOURCE.indexOf('.pb-path-layout {'), 'la query suit la règle de base du Playbook')
-  assert.ok(at > SOURCE.indexOf('@container (max-width: 560px)'), 'la query suit celle de Workflows')
+  assert.ok(at > SOURCE.indexOf('.pb-path-layout {'), 'the query follows the Playbook base rule')
+  assert.ok(at > SOURCE.indexOf('@container (max-width: 560px)'), 'the query follows the Workflows one')
 
-  // Then l'éditeur compte ses marges dans sa largeur : à 100 % plus 26 px de
-  // padding et de filet, il pousserait le panneau étroit au-delà de son
+  // Then the editor counts its margins in its width: at 100% plus 26 px of
+  // padding and rule, it would push the narrow panel beyond its
   // clientWidth.
   assert.match(regle('.pb-text'), /box-sizing: border-box/)
 
-  // Then le palier viewport de 860 px reste : il gère la fenêtre, la query
-  // gère le panneau.
+  // Then the 860 px viewport step remains: it handles the window, the query
+  // handles the panel.
   assert.match(SOURCE, /@media \(max-width: 860px\) \{/)
   assert.match(SOURCE, /@media \(max-width: 900px\) \{[\s\S]*?\.wf-layout/)
 })
 
-test('une barre héritée garde sa recherche et ses filtres, sans son tri', () => {
+test('an inherited bar keeps its search and its filters, without its sort', () => {
   const reads = []
-  // Given une session d'avant MIS-18 : la barre y porte encore `sort`.
+  // Given a session from before MIS-18: the bar still carries `sort`.
   const barre = {
-    query: 'panneau', type: 'bug', state: 'ready', epic: 'Workspace',
+    query: 'panel', type: 'bug', state: 'ready', epic: 'Workspace',
     priority: 'urgent', project: 'missions', missing: 'any', sort: 'points',
   }
   const session = {
     getItem: (key) => {
       reads.push(key)
-      // `missions.tab` garde le nom de l'onglet tel quel ; la barre, son JSON.
+      // `missions.tab` keeps the tab name as is; the bar, its JSON.
       if (key === 'missions.tab') return 'missions'
       if (key === 'missions.filters') return JSON.stringify(barre)
       return null
@@ -2904,34 +2904,34 @@ test('une barre héritée garde sa recherche et ses filtres, sans son tri', () =
     removeItem: () => {},
   }
 
-  // When le panneau monte sur cette session.
+  // When the panel mounts on that session.
   const { api, ctx, registered } = charger(undefined, [], session)
   api.apply(ctx)
   let tree = null
   assert.doesNotThrow(() => { tree = registered.main({}) })
 
-  // Then elle reprend la recherche et les filtres, et le tri qu'elle ignore ne
-  // casse rien : la barre ne rend plus de select de tri.
+  // Then it takes back the search and the filters, and the sort it ignores does
+  // break nothing: the bar no longer renders a sort select.
   const vue = findAll(tree, 'MissionsView')[0]
-  assert.ok(vue, 'l’onglet Missions est monté')
-  assert.equal(vue.props.query, 'panneau')
+  assert.ok(vue, 'the Missions tab is mounted')
+  assert.equal(vue.props.query, 'panel')
   assert.deepEqual(vue.props.filters, {
     type: ['bug'], state: ['ready'], epic: ['Workspace'],
     priority: ['urgent'], project: ['missions'], missing: 'any',
   })
   const select = findAll(vue, 'select').find((node) => /^Filter by /.test(node.props['aria-label'] ?? ''))
-  assert.equal(select, undefined, 'aucun select de tri n’est rendu')
+  assert.equal(select, undefined, 'no sort select is rendered')
   assert.doesNotMatch(textOf(vue), /Filter by sort/)
 
-  // Trois lectures au montage, dans cet ordre : la barre ouverte, l'onglet,
-  // puis la barre de Done. Le montage reprend la session telle qu'elle a été
-  // laissée, sans jamais mélanger les deux périmètres.
+  // Three reads on mount, in this order: the open bar, the tab,
+  // then Done's bar. The mount resumes the session as it was
+  // left, without ever mixing the two scopes.
   assert.deepEqual(reads, ['missions.filters', 'missions.tab', 'missions.filters.done'])
 })
 
-test('une barre corrompue ou un stockage en panne ne casse pas le montage', () => {
+test('a corrupt bar or a broken storage does not break the mount', () => {
   const sessions = [
-    { getItem: () => 'pas du json', setItem: () => {}, removeItem: () => {} },
+    { getItem: () => 'not json', setItem: () => {}, removeItem: () => {} },
     { getItem: () => { throw new Error('blocked') }, setItem: () => {}, removeItem: () => {} },
     {},
     undefined,
@@ -2939,23 +2939,23 @@ test('une barre corrompue ou un stockage en panne ne casse pas le montage', () =
   for (const session of sessions) {
     const { api, ctx, registered } = charger(undefined, [], session)
     api.apply(ctx)
-    assert.doesNotThrow(() => registered.main({}), 'montage avec un stockage dégradé')
+    assert.doesNotThrow(() => registered.main({}), 'mount with a degraded storage')
   }
 })
 
-test('la barre est restaurée au montage et réécrite à chaque changement', () => {
-  // La barre vit dans la session : une seule clé, lue au montage, réécrite par
-  // l'effet dès que la recherche, un filtre ou le tri change.
+test('the bar is restored on mount and rewritten on every change', () => {
+  // The bar lives in the session: one single key, read on mount, rewritten by
+  // the effect as soon as the search, a filter or the sort changes.
   assert.match(SOURCE, /FILTERS_KEY = 'missions\.filters'/)
   assert.match(SOURCE, /DONE_FILTERS_KEY = 'missions\.filters\.done'/)
   assert.match(SOURCE, /function filterStorage\(\) \{\s+try \{\s+return typeof sessionStorage === 'undefined' \? null : sessionStorage/)
   assert.match(SOURCE, /const \[restored\] = React\.useState\(\(\) => filterBarState\(readFilterSnapshot\(filterStorage\(\)\)\)\)/)
   assert.match(SOURCE, /const \[query, setQuery\] = React\.useState\(restored\.query\)/)
   assert.match(SOURCE, /const \[filters, setFilters\] = React\.useState\(restored\.filters\)/)
-  // Le tri a quitté la barre : plus d'état de tri, et plus de tri dans la session.
+  // Sort left the bar: no more sort state, and no more sort in the session.
   assert.doesNotMatch(SOURCE, /const \[sort, setSort\]/)
   assert.doesNotMatch(SOURCE, /sort: restored\.sort/)
-  // Done a sa propre clé, relue avec son périmètre.
+  // Done has its own key, reread with its scope.
   assert.match(SOURCE, /const \[doneRestored\] = React\.useState\(\(\) => filterBarState\(readFilterSnapshot\(filterStorage\(\), DONE_FILTERS_KEY, \{ allowDone: true \}\), \{ allowDone: true \}\)\)/)
   assert.match(SOURCE, /const \[doneFilters, setDoneFilters\] = React\.useState\(\{ \.\.\.doneRestored\.filters, state: \['done'\] \}\)/)
   assert.match(SOURCE, /writeFilterSnapshot\(filterStorage\(\), \{ query, filters \}\)/)
@@ -2963,44 +2963,44 @@ test('la barre est restaurée au montage et réécrite à chaque changement', ()
   assert.match(SOURCE, /writeFilterSnapshot\(filterStorage\(\), \{ query: doneQuery, filters: doneFilters \}, DONE_FILTERS_KEY, \{ allowDone: true \}\)/)
   assert.match(SOURCE, /\}, \[query, filters\]\)/)
   assert.doesNotMatch(SOURCE, /\}, \[query, filters, sort\]\)/)
-  // `Clear` rend un objet neuf : il vide les filtres sans partager l'état vide,
-  // et garde le statut fixé de Done dans son propre périmètre.
+  // `Clear` returns a fresh object: it empties the filters without sharing the empty state,
+  // and keeps Done’s fixed status in its own scope.
   assert.match(SOURCE, /if \(doneTab\) setDoneFilters\(\{ \.\.\.EMPTY_FILTERS, state: \['done'\] \}\)/)
   assert.match(SOURCE, /else setFilters\(\{ \.\.\.EMPTY_FILTERS \}\)/)
-  // Aucune clé de barre dans localStorage : elle ne survit pas à l'app.
+  // No bar key in localStorage: it does not survive the app.
   assert.doesNotMatch(SOURCE, /localStorage\.(?:get|set)Item\(FILTERS_KEY/)
 })
 
-test('la barre ouvre Settings sur la section stockée, et Workflows y monte l’éditeur', () => {
+test('the bar opens Settings on the stored section, and Workflows mounts the editor there', () => {
   const session = memorySession({ 'missions.tab': 'workflows' })
   const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], session)
 
-  // La barre ne porte plus Workflows : un onglet Settings s'ouvre sur sa section.
-  assert.equal(findAll(tree, 'SettingsView').length, 1, 'l’onglet Settings porte la vue à deux volets')
-  assert.equal(findAll(tree, 'WorkflowsView').length, 1, 'la section Workflows porte l’éditeur de parcours')
+  // The bar no longer carries Workflows: a Settings tab opens on its section.
+  assert.equal(findAll(tree, 'SettingsView').length, 1, 'the Settings tab carries the two-pane view')
+  assert.equal(findAll(tree, 'WorkflowsView').length, 1, 'the Workflows section carries the path editor')
   assert.equal(findAll(tree, 'MissionsView').length, 0)
-  assert.equal(findAll(tree, 'MissionDrawer').length, 0, 'aucune mission n’a de tiroir sous Settings')
+  assert.equal(findAll(tree, 'MissionDrawer').length, 0, 'no mission has a drawer under Settings')
   assert.match(textOf(tree), /Settings/)
 
-  // La navigation nomme les deux sections, chacune devant son icône, et la
-  // section restaurée est la sélectionnée.
+  // The navigation names the two sections, each before its icon, and the
+  // restored section is the selected one.
   const settings = renderTree(findAll(tree, 'SettingsView')[0])
   const nav = findAll(settings, 'button').filter((node) => node.props.className === 'missions-settings-tab')
   assert.deepEqual(nav.map((node) => textOf(node)), ['Usage', 'Workflows', 'Playbook'])
-  assert.equal(nav[1].props['aria-selected'], 'true', 'la section stockée est la sélectionnée')
+  assert.equal(nav[1].props['aria-selected'], 'true', 'the stored section is the selected one')
   assert.equal(nav[0].props['aria-selected'], 'false')
   assert.equal(findAll(settings, 'svg').filter((node) => /missions-tab-icon-/.test(node.props.className ?? '')).length >= 2, true)
 
-  // Rendue pour de vrai, la section dit ce qu'elle attend avant la première
-  // réponse du serveur.
+  // Rendered for real, the section says what it waits for before the first
+  // server answer.
   const inner = renderTree(findAll(tree, 'WorkflowsView')[0])
-  assert.match(textOf(inner), /Chargement du parcours…/)
-  assert.equal(findAll(inner, 'svg').length, 0, 'aucun graphe tant que le modèle n’est pas là')
+  assert.match(textOf(inner), /Loading the path…/)
+  assert.equal(findAll(inner, 'svg').length, 0, 'no graph until the model is there')
 })
 
-test('l’éditeur demande le parcours au serveur et garde l’étape ouverte', async () => {
-  // L'effet de chargement est collecté, pas exécuté : le test l'appelle lui-même
-  // avec un `fetch` de circonstance, et lit la requête qui part vraiment.
+test('the editor asks the server for the path and keeps the open step', async () => {
+  // The load effect is collected, not run: the test calls it itself
+  // with a makeshift `fetch`, and reads the request that really leaves.
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url, options) => {
@@ -3012,139 +3012,139 @@ test('l’éditeur demande le parcours au serveur et garde l’étape ouverte', 
     const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
     api.apply(ctx)
     const tree = registered.main({})
-    // Les effets du panneau (dont son rafraîchissement de 60 s) ne sont pas
-    // joués : seuls ceux que la vue de l'onglet arme en se montant le sont.
+    // The panel effects (including its 60 s refresh) are not
+    // run: only those the tab view arms on mounting are.
     const avant = effects.length
     renderTree(findAll(tree, 'WorkflowsView')[0])
     for (const effect of effects.slice(avant)) effect.fn()
 
     assert.equal(appels[0]?.url, 'missions/api/workflows')
     assert.equal(appels[0]?.options?.headers?.accept, 'application/json')
-    // L'étape laissée ouverte se réécrit telle quelle : la session la retrouve.
+    // The step left open is rewritten as is: the session finds it again.
     assert.equal(session.entries.get('missions.workflow-step'), 'review')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('le graphe a ses règles : nœuds, sélection, retour en pointillé', () => {
+test('the graph has its rules: nodes, selection, dotted return', () => {
   assert.match(regle('.wf-node'), /stroke-width: 1/)
-  assert.match(regle('.wf-node--geste'), /cursor: pointer/)
+  assert.match(regle('.wf-node--step'), /cursor: pointer/)
   assert.match(regle('.wf-node--selected'), /stroke-width: 2/)
   assert.match(regle('.wf-link--back'), /stroke-dasharray/)
   assert.match(regle('.wf-canvas-wrap'), /overflow: auto/)
   assert.match(regle('.wf-layout'), /grid-template-columns: minmax\(0, 1fr\) 300px/)
-  // Le graphe reprend le vocabulaire visuel du panneau : les variables du
-  // thème, pas des couleurs figées — le thème manga suit sans règle de plus.
+  // The graph takes back the panel visual vocabulary: the variables of the
+  // theme, not fixed colors — the manga theme follows without one more rule.
   assert.match(regle('.wf-card'), /border-radius: 12px/)
 })
 
-test('les onglets Informations et Graphe ont leurs règles', () => {
+test('the Information and Graph tabs have their rules', () => {
   assert.match(regle('.wf-tabs'), /display: flex/)
   assert.match(regle('.wf-tab--active'), /font-weight: 600/)
   assert.match(regle('.wf-panel'), /border-radius: 12px/)
   assert.match(regle('.wf-panel-head'), /justify-content: space-between/)
-  // La règle doit commencer une ligne : un préfixe de concaténation la rendait
-  // invalide pour le navigateur, qui la jetait silencieusement.
-  assert.match(SOURCE, /\n\.wf-detail-head \{ display: flex/, 'la règle de la tête de détail est intacte')
+  // The rule must start a line: a concatenation prefix made it
+  // invalid for the browser, which silently dropped it.
+  assert.match(SOURCE, /\n\.wf-detail-head \{ display: flex/, 'the detail head rule is intact')
 })
 
-test('les deux onglets se lisent et se choisissent', () => {
+test('the two tabs read and are chosen', () => {
   const { rendered, setters } = montrerWorkflows([workflowEntry()], { tab: 'infos' })
   const liste = findAll(rendered, 'div').find((node) => node.props.role === 'tablist')
-  assert.ok(liste, 'la barre d’onglets a son rôle')
+  assert.ok(liste, 'the tabs bar has its role')
   const onglets = findAll(rendered, 'button').filter((node) => node.props.role === 'tab')
-  assert.deepEqual(onglets.map((node) => textOf(node)), ['Informations', 'Graphe'])
+  assert.deepEqual(onglets.map((node) => textOf(node)), ['Information', 'Graph'])
   assert.equal(onglets[0].props['aria-selected'], 'true')
   assert.equal(onglets[1].props['aria-selected'], 'false')
 
   onglets[1].props.onClick()
-  assert.equal(setters.at(-1), 'graphe', 'le clic bascule l’onglet')
+  assert.equal(setters.at(-1), 'graph', 'the click switches the tab')
 })
 
-test('la carte dit la description, à défaut le résumé', () => {
-  const decrit = workflowEntry({ description: 'Les incidents qui restent à traiter.' })
+test('the card says the description, or the summary by default', () => {
+  const decrit = workflowEntry({ description: 'The incidents that remain to be handled.' })
   const { rendered } = montrerWorkflows([decrit])
   const carte = findAll(rendered, 'button').find((node) => /missions-card--pick/.test(node.props.className ?? ''))
-  assert.match(textOf(carte), /Les incidents qui restent à traiter\./)
-  assert.doesNotMatch(textOf(carte), /Comprendre le ticket/, 'la description prend la place du résumé')
+  assert.match(textOf(carte), /The incidents that remain to be handled\./)
+  assert.doesNotMatch(textOf(carte), /Understand the ticket/, 'the description takes the summary’s place')
 
   const sansDescription = montrerWorkflows([workflowEntry()]).rendered
   const repliee = findAll(sansDescription, 'button').find((node) => /missions-card--pick/.test(node.props.className ?? ''))
-  assert.match(textOf(repliee), /Comprendre le ticket/, 'sans description, la carte garde son résumé')
+  assert.match(textOf(repliee), /Understand the ticket/, 'without a description, the card keeps its summary')
 })
 
-test('Informations montre la clé et le document, jamais en champ de saisie', () => {
+test('Information shows the key and the document, never in an input', () => {
   const { rendered } = montrerWorkflows([workflowEntry()], { tab: 'infos' })
   const codes = findAll(rendered, 'code').map(textOf)
-  assert.ok(codes.includes('framing'), 'la clé se lit')
-  assert.ok(codes.includes('workflows/framing.md'), 'le document se lit')
+  assert.ok(codes.includes('framing'), 'the key reads')
+  assert.ok(codes.includes('workflows/framing.md'), 'the document reads')
   const valeurs = findAll(rendered, 'input').map((node) => node.props.value)
-  assert.equal(valeurs.includes('framing'), false, 'la clé ne s’édite pas')
-  assert.equal(valeurs.includes('workflows/framing.md'), false, 'le document ne s’édite pas')
-  assert.match(textOf(rendered), /déduisent du titre/, 'le panneau dit d’où ils viennent')
+  assert.equal(valeurs.includes('framing'), false, 'the key is not edited')
+  assert.equal(valeurs.includes('workflows/framing.md'), false, 'the document is not edited')
+  assert.match(textOf(rendered), /follow from it/, 'the panel says where they come from')
 })
 
-test('un brouillon sale refuse d’ouvrir la création', () => {
+test('a dirty draft refuses to open the creation', () => {
   const { rendered, setters } = montrerWorkflows([workflowEntry()], {
     tab: 'infos',
-    draft: { ...modelOf(workflowEntry()), title: 'Framing retouché' },
+    draft: { ...modelOf(workflowEntry()), title: 'Framing edited' },
   })
-  findAll(rendered, 'button').find((node) => textOf(node) === 'Nouveau workflow').props.onClick()
-  assert.equal(setters.some((value) => value?.kind === 'error' && /d’abord/.test(value.message)), true, 'le panneau demande d’enregistrer ou d’annuler')
+  findAll(rendered, 'button').find((node) => textOf(node) === 'New workflow').props.onClick()
+  assert.equal(setters.some((value) => value?.kind === 'error' && /first/.test(value.message)), true, 'the panel asks to save or cancel')
 })
 
-test('les formulaires empilent leurs champs sur une colonne', () => {
+test('the forms stack their fields on one column', () => {
   assert.match(regle('.wf-form'), /grid-template-columns: minmax\(0, 1fr\)/)
   assert.match(regle('.wf-form-actions'), /grid-column: 1 \/ -1/)
-  assert.doesNotMatch(SOURCE, /@media \(max-width: 640px\) \{[\s\S]*?\.wf-form \{/, 'le média ne répète plus la grille')
+  assert.doesNotMatch(SOURCE, /@media \(max-width: 640px\) \{[\s\S]*?\.wf-form \{/, 'the media query no longer repeats the grid')
 })
 
-test('la liste, le volet et le canevas gardent leurs règles de repli', () => {
+test('the list, the drawer and the canvas keep their fallback rules', () => {
   assert.match(regle('.wf-list'), /grid-template-columns: repeat\(auto-fill, minmax\(240px, 1fr\)\)/)
   assert.match(SOURCE, /@media \(max-width: 900px\) \{\s*\.wf-layout \{ grid-template-columns: minmax\(0, 1fr\); \}/)
   assert.match(regle('.wf-canvas-wrap'), /overflow: auto/)
   assert.match(regle('.missions-body'), /overflow: auto/)
 })
 
-test('le losange du choix se dessine, montre les conditions entières et ouvre le geste', async () => {
+test('the choice diamond is drawn, shows the full conditions and opens the gesture', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const session = memorySession({ 'missions.tab': 'workflows' })
   const { api, ctx, registered, queue, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
   api.apply(ctx)
   const tree = registered.main({})
   const vue = findAll(tree, 'WorkflowsView')[0]
-  assert.ok(vue, 'l’onglet Workflows est monté')
+  assert.ok(vue, 'the Workflows tab is mounted')
 
-  // Premier rendu : le vrai graphe de la review, sans sélection.
+  // First render: the real review graph, with no selection.
   queue.push(...workflowStates(review))
   const graph = renderTree(vue)
   const diamonds = findAll(graph, 'polygon').filter((node) => /wf-node--decision/.test(node.props.className ?? ''))
-  assert.equal(diamonds.length, 2, '« verifier-perimetre » et « decider » portent un losange')
+  assert.equal(diamonds.length, 2, 'the check-scope and decide nodes carry a diamond')
 
   const labels = findAll(graph, 'text').filter((node) => /wf-link-label--forward/.test(node.props.className ?? ''))
   const texts = labels.map((node) => textOf(node))
-  assert.ok(texts.includes('tout est conforme'))
-  assert.ok(texts.includes("un critère n'a pas de scénario"), 'la condition longue s’affiche entière')
-  assert.ok(texts.includes('la PR sort du périmètre'))
-  assert.equal(texts.some((text) => text.includes('…')), false, 'aucune étiquette n’est tronquée')
+  assert.ok(texts.includes('everything complies'))
+  assert.ok(texts.includes('a criterion has no scenario'), 'the long condition is shown in full')
+  assert.ok(texts.includes('the PR leaves the scope'))
+  assert.equal(texts.some((text) => text.includes('…')), false, 'no label is truncated')
 
-  // Un clic sur le losange choisit le geste qu'il représente.
-  const group = findAll(graph, 'g').find((node) => node.props.key === 'decision-decider')
-  assert.ok(group, 'le losange de « decider » est cliquable')
+  // A click on the diamond chooses the gesture it represents.
+  const group = findAll(graph, 'g').find((node) => node.props.key === 'decision-decide')
+  assert.ok(group, 'the diamond of “decide” is clickable')
   group.props.onClick()
-  assert.deepEqual(setters.slice(-3), ['decider', 'graphe', null], 'le clic ouvre le geste et bascule sur Graphe')
+  assert.deepEqual(setters.slice(-3), ['decide', 'graph', null], 'the click opens the gesture and switches to Graph')
 
-  // Avec ce choix, la carte « Geste » s’ouvre et le losange se marque.
-  queue.push(...workflowStates(review, 'decider'))
+  // With this choice, the “Step” card opens and the diamond marks itself.
+  queue.push(...workflowStates(review, 'decide'))
   const chosen = renderTree(vue)
   const titles = findAll(chosen, 'div').filter((node) => node.props.className === 'wf-card-title')
-  assert.equal(textOf(titles[0]), 'Geste')
+  assert.equal(textOf(titles[0]), 'Step')
   const marked = findAll(chosen, 'polygon').filter((node) => /wf-node--decision/.test(node.props.className ?? '') && /wf-node--selected/.test(node.props.className ?? ''))
-  assert.equal(marked.length, 1, 'le losange du geste choisi se marque')
+  assert.equal(marked.length, 1, 'the diamond of the chosen gesture marks itself')
 })
 
-test('Enregistrer envoie le modèle, et la réponse du serveur remplace le brouillon', async () => {
+test('Save sends the model, and the server answer replaces the draft', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const appels = []
   const vraiFetch = globalThis.fetch
@@ -3164,26 +3164,26 @@ test('Enregistrer envoie le modèle, et la réponse du serveur remplace le broui
     const inner = renderTree(findAll(tree, 'WorkflowsView')[0])
     appels.length = 0
 
-    const enregistrer = findAll(inner, 'button').find((node) => textOf(node) === 'Enregistrer')
+    const enregistrer = findAll(inner, 'button').find((node) => textOf(node) === 'Save')
     enregistrer.props.onClick()
     await new Promise((resolve) => setTimeout(resolve, 0))
     await new Promise((resolve) => setTimeout(resolve, 0))
 
-    // Le fichier est écrit par la route d'hôte : le panneau envoie le modèle
-    // entier et ne juge rien lui-même.
+    // The file is written by the host route: the panel sends the whole
+    // model and judges nothing itself.
     const envoi = appels.find((appel) => appel.url === 'missions/api/workflows/model')
     assert.equal(envoi?.options?.method, 'POST')
     const corps = JSON.parse(envoi.options.body)
     assert.equal(corps.workflow, 'review')
     assert.equal(corps.model.nodes.length, review.nodes.length)
-    assert.equal(setters.some((value) => value?.kind === 'ok' && value.message === 'Enregistré — workflows/model/review.yml'), true)
-    assert.equal(setters.some((value) => value?.workflow === 'review' && value?.title === review.title), true, 'la réponse du serveur redevient la liste')
+    assert.equal(setters.some((value) => value?.kind === 'ok' && value.message === 'Saved — workflows/model/review.yml'), true)
+    assert.equal(setters.some((value) => value?.workflow === 'review' && value?.title === review.title), true, 'the server answer becomes the list again')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('Annuler rend le brouillon au dernier état lu, sans rien envoyer', async () => {
+test('Cancel returns the draft to the last read state, sending nothing', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const vraiFetch = globalThis.fetch
   const appels = []
@@ -3199,19 +3199,19 @@ test('Annuler rend le brouillon au dernier état lu, sans rien envoyer', async (
     queue.push(...workflowPanelStates(review))
     const inner = renderTree(findAll(tree, 'WorkflowsView')[0])
 
-    const annuler = findAll(inner, 'button').find((node) => textOf(node) === 'Annuler')
+    const annuler = findAll(inner, 'button').find((node) => textOf(node) === 'Cancel')
     annuler.props.onClick()
 
     const rendu = setters.filter((value) => value && value.workflow === 'review').at(-1)
-    assert.equal(rendu?.nodes.length, review.nodes.length, 'le brouillon revient à la lecture du serveur')
-    assert.equal(setters.some((value) => value?.kind === 'ok' && value.message === 'Modifications annulées.'), true)
-    assert.equal(appels.length, 0, 'Annuler n’écrit rien')
+    assert.equal(rendu?.nodes.length, review.nodes.length, 'the draft returns to the server read')
+    assert.equal(setters.some((value) => value?.kind === 'ok' && value.message === 'Changes cancelled.'), true)
+    assert.equal(appels.length, 0, 'Cancel writes nothing')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('Recharger redemande la liste au serveur', async () => {
+test('Reload asks the server for the list again', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const vraiFetch = globalThis.fetch
   const appels = []
@@ -3228,7 +3228,7 @@ test('Recharger redemande la liste au serveur', async () => {
     const inner = renderTree(findAll(tree, 'WorkflowsView')[0])
     appels.length = 0
 
-    findAll(inner, 'button').find((node) => textOf(node) === 'Recharger').props.onClick()
+    findAll(inner, 'button').find((node) => textOf(node) === 'Reload').props.onClick()
     await Promise.resolve()
 
     assert.equal(appels.filter((appel) => appel.url === 'missions/api/workflows').length, 1)
@@ -3237,7 +3237,7 @@ test('Recharger redemande la liste au serveur', async () => {
   }
 })
 
-test('la création ne demande que le titre, la description et le type', async () => {
+test('the creation only asks for the title, the description and the type', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const session = memorySession({ 'missions.tab': 'workflows' })
   const { api, ctx, registered, queue, reset } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
@@ -3246,27 +3246,27 @@ test('la création ne demande que le titre, la description et le type', async ()
   queue.push(...workflowPanelStates(review))
   let inner = renderTree(vue)
 
-  findAll(inner, 'button').find((node) => textOf(node) === 'Nouveau workflow').props.onClick()
+  findAll(inner, 'button').find((node) => textOf(node) === 'New workflow').props.onClick()
   reset()
   queue.push(...workflowPanelStates(review, { creating: true }))
   inner = renderTree(vue)
   const form = findAll(inner, 'form')[0]
-  assert.ok(form, 'le formulaire de création est ouvert')
+  assert.ok(form, 'the creation form is open')
   const etiquettes = findAll(form, 'label').map((label) => textOf(findAll(label, 'span')[0]))
-  assert.deepEqual(etiquettes, ['Titre', 'Description', 'Type'], 'trois champs, pas un de plus')
-  assert.equal(findAll(form, 'input').length, 1, 'le titre seulement : la clé et le document ne se tapent pas')
+  assert.deepEqual(etiquettes, ['Title', 'Description', 'Type'], 'three fields, not one more')
+  assert.equal(findAll(form, 'input').length, 1, 'the title only: the key and the document are not typed')
   const description = findAll(form, 'textarea')[0]
-  assert.ok(description, 'la description est un textarea')
-  assert.ok(Number(description.props.rows) >= 3, 'trois lignes au moins')
+  assert.ok(description, 'the description is a textarea')
+  assert.ok(Number(description.props.rows) >= 3, 'at least three lines')
   assert.equal(description.props.maxLength, 280)
-  assert.equal(findAll(form, 'select').length, 1, 'seul le type se choisit')
+  assert.equal(findAll(form, 'select').length, 1, 'only the type is chosen')
   const versionne = findAll(form, 'button').find((node) => node.props.role === 'switch')
-  assert.ok(versionne, 'le switch de versionnement est là')
-  assert.equal(versionne.props['aria-checked'], 'true', 'coché par défaut : versionné')
-  assert.match(textOf(versionne), /Versionné/)
+  assert.ok(versionne, 'the versioning switch is there')
+  assert.equal(versionne.props['aria-checked'], 'true', 'checked by default: versioned')
+  assert.match(textOf(versionne), /Versioned/)
 })
 
-test('la création envoie le titre, la description et le type, jamais la clé', async () => {
+test('the creation sends the title, the description and the type, never the key', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const vraiFetch = globalThis.fetch
   const appels = []
@@ -3286,33 +3286,33 @@ test('la création envoie le titre, la description et le type, jamais la clé', 
     let inner = renderTree(vue)
     appels.length = 0
 
-    findAll(inner, 'button').find((node) => textOf(node) === 'Nouveau workflow').props.onClick()
+    findAll(inner, 'button').find((node) => textOf(node) === 'New workflow').props.onClick()
     reset()
     queue.push(...workflowPanelStates(review, { creating: true }))
     inner = renderTree(vue)
 
     const formulaire = findAll(inner, 'form')[0]
-    assert.ok(formulaire, 'le dialogue est rendu')
+    assert.ok(formulaire, 'the dialog is rendered')
     const champs = findAll(formulaire, 'input')
     const description = findAll(formulaire, 'textarea')[0]
 
-    // Chaque frappe passe par le setter du formulaire : le champ est piloté,
-    // pas seulement décoré.
+    // Each keystroke goes through the form setter: the field is controlled,
+    // not merely decorated.
     const avant = setters.length
     champs[0].props.onChange({ target: { value: 'Incidents' } })
-    description.props.onChange({ target: { value: 'Les incidents du workspace' } })
+    description.props.onChange({ target: { value: 'The workspace incidents' } })
     findAll(formulaire, 'select')[0].props.onChange({ target: { value: 'statuses' } })
-    // Chaque frappe pose le formulaire puis ses erreurs : le formulaire d'abord.
+    // Each keystroke sets the form then its errors: the form first.
     const vide = { title: '', description: '', kind: 'step' }
     const misesAJour = setters.slice(avant).filter((value) => typeof value === 'function')
     const formulaires = [0, 2, 4].map((index) => misesAJour[index](vide))
-    assert.equal(formulaires.length, 3, 'chaque champ écrit le formulaire')
-    assert.equal(formulaires[0].title, 'Incidents', 'le titre entre dans le formulaire')
+    assert.equal(formulaires.length, 3, 'each field writes the form')
+    assert.equal(formulaires[0].title, 'Incidents', 'the title enters the form')
 
     reset()
     queue.push(...workflowPanelStates(review, {
       creating: true,
-      form: { title: 'Incidents', description: 'Les incidents du workspace', kind: 'statuses' },
+      form: { title: 'Incidents', description: 'The workspace incidents', kind: 'statuses' },
     }))
     inner = renderTree(vue)
     findAll(inner, 'form')[0].props.onSubmit({ preventDefault() {} })
@@ -3320,20 +3320,20 @@ test('la création envoie le titre, la description et le type, jamais la clé', 
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     const envoi = appels.find((appel) => appel.options?.method === 'POST')
-    assert.ok(envoi, 'la création part vers la route')
+    assert.ok(envoi, 'the creation leaves toward the route')
     assert.equal(envoi.url, 'missions/api/workflows')
     assert.deepEqual(JSON.parse(envoi.options.body), {
       title: 'Incidents',
-      description: 'Les incidents du workspace',
+      description: 'The workspace incidents',
       kind: 'statuses',
       local: false,
-    }, 'la clé et le document se déduisent du titre : ils ne partent pas')
+    }, 'the key and the document are derived from the title: they do not leave')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('la création refuse un titre vide avant tout envoi', async () => {
+test('the creation refuses an empty title before any send', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const vraiFetch = globalThis.fetch
   const appels = []
@@ -3350,20 +3350,20 @@ test('la création refuse un titre vide avant tout envoi', async () => {
     let inner = renderTree(vue)
     appels.length = 0
 
-    findAll(inner, 'button').find((node) => textOf(node) === 'Nouveau workflow').props.onClick()
+    findAll(inner, 'button').find((node) => textOf(node) === 'New workflow').props.onClick()
     reset()
     queue.push(...workflowPanelStates(review, { creating: true }))
     inner = renderTree(vue)
     findAll(inner, 'form')[0].props.onSubmit({ preventDefault() {} })
 
-    assert.equal(setters.some((value) => value && typeof value === 'object' && value.title === 'Le titre est obligatoire.'), true, 'l’erreur se pose sous le titre')
-    assert.equal(appels.filter((appel) => appel.options?.method === 'POST').length, 0, 'rien ne part au serveur')
+    assert.equal(setters.some((value) => value && typeof value === 'object' && value.title === 'The title is required.'), true, 'the error is set under the title')
+    assert.equal(appels.filter((appel) => appel.options?.method === 'POST').length, 0, 'nothing leaves to the server')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('les onglets Informations et Graphe se répartissent le panneau', async () => {
+test('the Information and Graph tabs share the panel', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const session = memorySession({ 'missions.tab': 'workflows' })
   const { api, ctx, registered, queue, reset } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
@@ -3373,47 +3373,47 @@ test('les onglets Informations et Graphe se répartissent le panneau', async () 
   queue.push(...workflowPanelStates(review))
   let inner = renderTree(vue)
   const onglets = findAll(inner, 'button').filter((node) => /wf-tab/.test(node.props.className ?? ''))
-  assert.deepEqual(onglets.map((node) => textOf(node)), ['Informations', 'Graphe'])
+  assert.deepEqual(onglets.map((node) => textOf(node)), ['Information', 'Graph'])
   assert.equal(onglets[0].props['aria-selected'], 'true')
-  assert.ok(findAll(inner, 'svg').some((node) => /wf-canvas/.test(node.props.className ?? '')), 'le canevas reste dessiné : le panneau est docké à côté')
-  assert.equal(findAll(inner, 'input').some((node) => node.props.value === review.title), true, 'le titre s’édite dans Informations')
-  assert.equal(findAll(inner, 'button').some((node) => textOf(node) === 'Ajouter un geste'), false, 'les gestes se posent dans Graphe, pas dans Informations')
+  assert.ok(findAll(inner, 'svg').some((node) => /wf-canvas/.test(node.props.className ?? '')), 'the canvas stays drawn: the panel is docked beside it')
+  assert.equal(findAll(inner, 'input').some((node) => node.props.value === review.title), true, 'the title is edited in Information')
+  assert.equal(findAll(inner, 'button').some((node) => textOf(node) === 'Add a step'), false, 'the gestures go in Graph, not in Information')
 
   reset()
-  queue.push(...workflowPanelStates(review, { tab: 'graphe' }))
+  queue.push(...workflowPanelStates(review, { tab: 'graph' }))
   inner = renderTree(vue)
-  assert.ok(findAll(inner, 'svg').some((node) => /wf-canvas/.test(node.props.className ?? '')), 'Graphe garde le canevas')
-  assert.ok(findAll(inner, 'button').some((node) => textOf(node) === 'Ajouter un geste'), 'les gestes se posent dans Graphe')
+  assert.ok(findAll(inner, 'svg').some((node) => /wf-canvas/.test(node.props.className ?? '')), 'Graph keeps the canvas')
+  assert.ok(findAll(inner, 'button').some((node) => textOf(node) === 'Add a step'), 'the gestures go in Graph')
 })
 
-test('l’éditeur attend le modèle au lieu de lire un brouillon absent', () => {
-  // La régression MIS-102 : entre la réponse du serveur (l'entrée est trouvée)
-  // et l'effet qui pose le brouillon, le rendu lisait `draft.entry` et levait —
-  // React démontait alors le panneau entier, onglets compris.
-  assert.match(SOURCE, /if \(!selected \|\| !draft\) \{/, 'le rendu garde les deux attentes')
-  assert.match(SOURCE, /'Chargement du modèle du parcours…'/, 'l’attente du modèle se dit')
-  assert.ok(SOURCE.indexOf('if (!selected || !draft) {') < SOURCE.indexOf('draft.entry'), 'le brouillon ne se lit qu’après la garde')
-  assert.match(SOURCE, /const ends = endPoints\(draft\)/, 'les extrémités passent par le helper qui tolère l’absence')
+test('the editor waits for the model instead of reading an absent draft', () => {
+  // The MIS-102 regression: between the server answer (the entry is found)
+  // and the effect that sets the draft, the render read `draft.entry` and threw —
+  // React then unmounted the whole panel, tabs included.
+  assert.match(SOURCE, /if \(!selected \|\| !draft\) \{/, 'the render keeps both waits')
+  assert.match(SOURCE, /'Loading the path model…'/, 'the wait for the model is said')
+  assert.ok(SOURCE.indexOf('if (!selected || !draft) {') < SOURCE.indexOf('draft.entry'), 'the draft is read only after the guard')
+  assert.match(SOURCE, /const ends = endPoints\(draft\)/, 'the ends go through the helper that tolerates absence')
 })
 
-test('le blocage écrit par la route de l’hôte, jamais vers le tracker', () => {
-  // Le panneau n'a pas de jeton : la seule écriture passe par la route hôte.
+test('the block written by the host route, never toward the tracker', () => {
+  // The panel has no token: the only write goes through the host route.
   assert.match(SOURCE, /missions\/api\/blocked/)
   assert.match(SOURCE, /blocked: next/)
   assert.match(SOURCE, /if \(next && !message\) return/)
 })
 
-test('le volet bloque avec un champ de raison et un bouton désarmé sans raison', () => {
+test('the drawer blocks with a reason field and a button disarmed without a reason', () => {
   assert.match(SOURCE, /className: 'missions-blocked-input'/)
-  // Le bouton reste désarmé tant que la raison est vide : la route exige le
-  // texte, le panneau ne laisse pas envoyer un blocage muet.
+  // The button stays disarmed while the reason is empty: the route requires the
+  // text, the panel does not let a mute block be sent.
   assert.match(SOURCE, /disabled: writingBlock \|\| !reason\.trim\(\)/)
   assert.match(regle('.missions-blocked'), /display: grid/)
   assert.match(regle('.missions-blocked-input'), /resize: vertical/)
   assert.match(regle('.missions-panel[data-skin="paper"] .missions-blocked'), /border: 1\.5px solid var\(--skin-ink\)/)
 })
 
-test('le volet montre la raison du blocage : auteur, âge, texte et lien', () => {
+test('the drawer shows the reason for the block: author, age, text and link', () => {
   const createdAt = new Date(Date.now() - 30 * 60000).toISOString()
   const { tree } = monterVolet({
     ...MISSION,
@@ -3423,35 +3423,35 @@ test('le volet montre la raison du blocage : auteur, âge, texte et lien', () =>
     blockedReason: {
       state: 'found',
       author: 'slucienvauthier-so',
-      body: 'Attente du ticket de données.',
+      body: 'Waiting for the data ticket.',
       createdAt,
       url: 'https://github.com/daedalforge/missions/issues/144#issuecomment-9',
     },
   })
 
-  // Le texte du commentaire garde ses retours à la ligne.
+  // The comment text keeps its line breaks.
   assert.match(SOURCE, /className: 'missions-blocked-reason-text'/)
   assert.match(regle('.missions-blocked-reason-text'), /white-space: pre-wrap/)
 
   const meta = findAll(tree, 'div').find((node) => node.props.className === 'missions-blocked-reason-meta')
-  assert.ok(meta, 'la raison nomme son auteur et son âge')
+  assert.ok(meta, 'the reason names its author and its age')
   assert.equal(textOf(meta), 'slucienvauthier-so · 30 min')
 
   const text = findAll(tree, 'p').find((node) => node.props.className === 'missions-blocked-reason-text')
-  assert.equal(textOf(text), 'Attente du ticket de données.')
+  assert.equal(textOf(text), 'Waiting for the data ticket.')
 
   const link = findAll(tree, 'a').find((node) => node.props.className === 'missions-blocked-reason-link')
-  assert.ok(link, 'la raison renvoie au commentaire du ticket')
+  assert.ok(link, 'the reason points to the ticket comment')
   assert.equal(link.props.href, 'https://github.com/daedalforge/missions/issues/144#issuecomment-9')
   assert.equal(link.props.target, '_blank')
   assert.equal(link.props.rel, 'noreferrer')
-  assert.equal(textOf(link), 'Voir le commentaire')
+  assert.equal(textOf(link), 'View the comment')
 
-  // La raison remplace l'indice du label seul.
-  assert.ok(!textOf(tree).includes('sa raison est en commentaire'))
+  // The reason replaces the label hint alone.
+  assert.ok(!textOf(tree).includes('its reason is in a comment'))
 })
 
-test('une raison sans auteur affiche « Commentaire du ticket »', () => {
+test('a reason without an author shows “Ticket comment”', () => {
   const { tree } = monterVolet({
     ...MISSION,
     updatedAt: MISSION.updated,
@@ -3461,11 +3461,11 @@ test('une raison sans auteur affiche « Commentaire du ticket »', () => {
   })
 
   const meta = findAll(tree, 'div').find((node) => node.props.className === 'missions-blocked-reason-meta')
-  assert.equal(textOf(meta), 'Commentaire du ticket')
+  assert.equal(textOf(meta), 'Ticket comment')
   assert.equal(findAll(tree, 'a').filter((node) => node.props.className === 'missions-blocked-reason-link').length, 0)
 })
 
-test('une raison absente ou illisible est dite, sans texte inventé', () => {
+test('an absent or unreadable reason is said, with no invented text', () => {
   const empty = monterVolet({
     ...MISSION,
     updatedAt: MISSION.updated,
@@ -3474,8 +3474,8 @@ test('une raison absente ou illisible est dite, sans texte inventé', () => {
     blockedReason: { state: 'empty', author: null, body: '', createdAt: null, url: null },
   }).tree
   const note = findAll(empty, 'p').find((node) => node.props.className === 'missions-blocked-reason-note')
-  assert.equal(textOf(note), "Aucun commentaire sur le ticket : la raison n'y est pas écrite.")
-  assert.equal(textOf(empty).includes('Voir le commentaire'), false)
+  assert.equal(textOf(note), 'No comment on the ticket: the reason is not written there.')
+  assert.equal(textOf(empty).includes('View the comment'), false)
 
   const unavailable = monterVolet({
     ...MISSION,
@@ -3485,22 +3485,22 @@ test('une raison absente ou illisible est dite, sans texte inventé', () => {
     blockedReason: { state: 'unavailable', author: null, body: '', createdAt: null, url: null },
   }).tree
   const note2 = findAll(unavailable, 'p').find((node) => node.props.className === 'missions-blocked-reason-note')
-  assert.equal(textOf(note2), "Raison illisible pour l'instant ; nouvelle tentative au prochain rafraîchissement.")
+  assert.equal(textOf(note2), "Reason unreadable for now; a new attempt on the next refresh.")
 })
 
-test('une mission non bloquée garde le formulaire et l’indice, sans raison', () => {
+test('a non-blocked mission keeps the form and the hint, without a reason', () => {
   const { tree } = monterVolet()
   assert.equal(findAll(tree, 'div').filter((node) => node.props.className === 'missions-blocked-reason').length, 0)
-  assert.match(textOf(tree), /Le label `blocked` et sa raison partent dans le tracker/)
+  assert.match(textOf(tree), /The `blocked` label and its reason go to the tracker/)
 
-  // Une mission bloquée sans raison (ancienne réponse de l'hôte) garde l'indice
-  // du label seul plutôt qu'une carte vide.
+  // A blocked mission without a reason (old host answer) keeps the label
+  // hint alone rather than an empty card.
   const legacy = monterVolet({ ...MISSION, updatedAt: MISSION.updated, blocked: true }).tree
-  assert.match(textOf(legacy), /Le label `blocked` est posé sur le ticket ; sa raison est en commentaire\./)
+  assert.match(textOf(legacy), /The `blocked` label is set on the ticket; its reason is in a comment\./)
 })
 
-test('une mission retenue par une dépendance nomme ses bloqueuses, sans lire de commentaire', () => {
-  // Given une mission que retient une seule dépendance, sans le label.
+test('a mission held by a dependency names its blockers, without reading a comment', () => {
+  // Given a mission held by a single dependency, without the label.
   const { tree } = monterVolet({
     ...MISSION,
     updatedAt: MISSION.updated,
@@ -3508,34 +3508,34 @@ test('une mission retenue par une dépendance nomme ses bloqueuses, sans lire de
     blockedByLabel: false,
     blockers: [{
       key: 'MIS-44',
-      title: 'Contrat de données',
+      title: 'Data contract',
       state: 'in-progress',
       url: 'https://example.atlassian.net/browse/MIS-44',
     }],
   })
 
-  // Then le volet nomme la bloqueuse, son état lisible et son lien.
-  assert.match(textOf(tree), /Bloquée par cette mission/)
+  // Then the drawer names the blocker, its readable state and its link.
+  assert.match(textOf(tree), /Blocked by this mission/)
   const lien = findAll(tree, 'a').find((node) => node.props.className === 'missions-blocked-by-link')
-  assert.ok(lien, 'la bloqueuse est un lien vers son ticket')
+  assert.ok(lien, 'the blocker is a link to its ticket')
   assert.equal(lien.props.href, 'https://example.atlassian.net/browse/MIS-44')
   assert.equal(lien.props.target, '_blank')
   assert.equal(lien.props.rel, 'noreferrer')
   assert.equal(textOf(lien), 'MIS-44')
   assert.match(textOf(tree), /in progress/)
 
-  // Then aucune raison n'est lue ni promise : la copie ne parle pas de
-  // commentaire pour un blocage par dépendance.
+  // Then no reason is read or promised: the copy does not speak of
+  // comment for a block by dependency.
   assert.equal(findAll(tree, 'div').filter((node) => node.props.className === 'missions-blocked-reason').length, 0)
   assert.equal(textOf(tree).includes('commentaire'), false)
 
-  // Then le commutateur ne montre que le label : éteint.
+  // Then the switch shows only the label: off.
   const interrupteur = findAll(tree, 'button').find((node) => node.props.role === 'switch')
   assert.equal(interrupteur.props['aria-checked'], 'false')
 })
 
-test('le label et la dépendance du volet se lisent ensemble', () => {
-  // Given une mission qui porte le label et qu'une dépendance retient aussi.
+test('the label and the dependency of the drawer are read together', () => {
+  // Given a mission that carries the label and is also held by a dependency.
   const { tree } = monterVolet({
     ...MISSION,
     updatedAt: MISSION.updated,
@@ -3545,21 +3545,21 @@ test('le label et la dépendance du volet se lisent ensemble', () => {
     blockers: [{ key: 'MIS-44', title: 'Contrat', state: 'ready', url: null }],
   })
 
-  // Then les deux causes s'affichent, et le commutateur suit le label.
-  assert.match(textOf(tree), /Bloquée par cette mission/)
+  // Then both causes show, and the switch follows the label.
+  assert.match(textOf(tree), /Blocked by this mission/)
   assert.ok(findAll(tree, 'p').some((node) => node.props.className === 'missions-blocked-reason-text'))
   const interrupteur = findAll(tree, 'button').find((node) => node.props.role === 'switch')
   assert.equal(interrupteur.props['aria-checked'], 'true')
 })
 
-test('la liste place une mission bloquée après sa bloqueuse, même épinglée', () => {
-  // Given une mission épinglée et urgente que retient une mission libre, plus
-  // une mission de contexte.
+test('the list places a blocked mission after its blocker, even pinned', () => {
+  // Given a pinned and urgent mission held by a free mission, plus
+  // a context mission.
   const liste = [
     {
       ...MISSION,
       key: 'MIS-471',
-      title: 'Épinglée',
+      title: 'Pinned',
       pinned: true,
       priority: 'urgent',
       blocked: true,
@@ -3570,41 +3570,41 @@ test('la liste place une mission bloquée après sa bloqueuse, même épinglée'
   ]
   const { arbre } = monterArbre({ missions: liste })
 
-  // When la liste plate est rendue.
+  // When the flat list is rendered.
   const lignes = findAll(arbre(), 'div')
     .filter((node) => node.props.className === 'missions-tree-row')
     .map((node) => textOf(node))
     .filter((text) => text.includes('MIS-47'))
     .map((text) => (text.includes('MIS-471') ? 'MIS-471' : 'MIS-472'))
 
-  // Then l'épingle ne passe pas devant le bloqueur : la règle prime.
+  // Then the pin does not pass before the blocker: the rule wins.
   assert.deepEqual(lignes, ['MIS-472', 'MIS-471'])
 })
 
-test('la mission bloquée reste dans la liste, à sa place de bloquée', () => {
-  // Given une mission en review bloquée par la seule étiquette, la plus
-  // ancienne de la liste, et une mission en review saine plus récente.
+test('the blocked mission stays in the list, at its blocked place', () => {
+  // Given a mission in review blocked by the label alone, the oldest
+  // of the list, and a newer healthy mission in review.
   const liste = [
-    { ...MISSION, key: 'MIS-81', title: 'Bloquée', state: 'in-review', priority: 'urgent', blocked: true, blockedByLabel: true, blockers: [], updatedAt: '2026-09-01T00:00:00Z' },
+    { ...MISSION, key: 'MIS-81', title: 'Blocked', state: 'in-review', priority: 'urgent', blocked: true, blockedByLabel: true, blockers: [], updatedAt: '2026-09-01T00:00:00Z' },
     { ...MISSION, key: 'MIS-82', title: 'Saine', state: 'in-review', priority: 'low', blocked: false, blockers: [], updatedAt: '2026-10-01T00:00:00Z' },
   ]
   const { arbre } = monterArbre({ missions: liste })
   const ouverts = []
 
-  // When la liste plate est rendue.
+  // When the flat list is rendered.
   const rendu = arbre({}, { onSelect: (mission, from) => ouverts.push([mission.key, from]) })
   const lignes = findAll(rendu, 'div').filter((node) => node.props.className === 'missions-tree-row')
 
-  // Then la bloquée est rendue, dans l'étage des bloquées, après la saine :
-  // l'onglet Missions la garde, quand le digest l'écarte et le prouve de son
-  // côté.
+  // Then the blocked one is rendered, in the blocked tier, after the healthy one:
+  // the Missions tab keeps it, while the digest sets it aside and proves it on its
+  // own side.
   const ordre = lignes
     .map((node) => textOf(node))
     .filter((text) => text.includes('MIS-8'))
     .map((text) => (text.includes('MIS-81') ? 'MIS-81' : 'MIS-82'))
   assert.deepEqual(ordre, ['MIS-82', 'MIS-81'])
 
-  // Then sa ligne porte le badge de blocage, et la saine aucun.
+  // Then its row carries the block badge, and the healthy one none.
   const badges = (key) => {
     const ligne = lignes.find((node) => textOf(node).includes(key))
     return findAll(ligne, 'span').filter((span) => span.props.className === 'missions-tree-blocked').map(textOf)
@@ -3612,18 +3612,18 @@ test('la mission bloquée reste dans la liste, à sa place de bloquée', () => {
   assert.deepEqual(badges('MIS-81'), ['blocked'])
   assert.deepEqual(badges('MIS-82'), [])
 
-  // Then sa ligne s'ouvre comme avant : le clic remonte la sélection de la
-  // bloquée au parent, qui ouvre la fiche — le geste que la liste garde.
+  // Then its row opens as before: the click raises the selection of the
+  // blocked one to the parent, which opens the sheet — the gesture the list keeps.
   lignes.find((node) => textOf(node).includes('MIS-81')).props.onClick()
-  assert.deepEqual(ouverts, [['MIS-81', 'row']], "la liste doit remonter l'ouverture de la bloquée au parent")
+  assert.deepEqual(ouverts, [['MIS-81', 'row']], "the list must raise the opening of the blocked one to the parent")
 })
 
-test('une raison écrite est posée sans attendre la lecture suivante', () => {
+test('a written reason is set without waiting for the next read', () => {
   assert.match(SOURCE, /setBlockedReason\(blockedReasonAfterWrite\(/)
   assert.match(SOURCE, /setBlockedReason\(mission\.blockedReason \?\? null\)/)
 })
 
-test('un blocage Jira ouvre la carte sur le ticket, jamais sur l’API', async () => {
+test('a Jira block opens the card on the ticket, never on the API', async () => {
   process.env.JIRA_API_TOKEN = 'test-token'
   forgetToken()
   const project = {
@@ -3649,17 +3649,17 @@ test('un blocage Jira ouvre la carte sur le ticket, jamais sur l’API', async (
     return { ok: true, status: 204, headers: { get: () => null }, text: async () => '' }
   }
 
-  // La chaîne réelle : le blocage rend son lien, le helper le pose, la carte l'affiche.
-  const written = await setBlocked(project, 'EX-1', { blocked: true, message: 'Attente du contrat.', fetchImpl })
-  const blockedReason = blockedReasonAfterWrite({ next: true, message: 'Attente du contrat.', comment: written.comment })
+  // The real chain: the block returns its link, the helper sets it, the card shows it.
+  const written = await setBlocked(project, 'EX-1', { blocked: true, message: 'Waiting for the contract.', fetchImpl })
+  const blockedReason = blockedReasonAfterWrite({ next: true, message: 'Waiting for the contract.', comment: written.comment })
   const { tree } = monterVolet({ ...MISSION, updatedAt: MISSION.updated, blocked: true, blockedReason })
 
   const link = findAll(tree, 'a').find((node) => node.props.className === 'missions-blocked-reason-link')
-  assert.ok(link, 'la carte doit offrir le lien vers le commentaire')
+  assert.ok(link, 'the card must offer the link to the comment')
   assert.equal(link.props.href, 'https://example.atlassian.net/browse/EX-1?focusedCommentId=10101')
 })
 
-/** Le volet monté sur une mission choisie : le panneau le crée, on le rend seul. */
+/** The drawer mounted on a chosen mission: the panel creates it, we render it alone. */
 function monterVolet(mission = { ...MISSION, updatedAt: MISSION.updated }, overrides = {}) {
   const view = { loading: false, missions: [mission], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   const panneau = [EMPTY_BAR, view, 'missions', '', EMPTY_BAR.filters, mission]
@@ -3671,25 +3671,25 @@ function monterVolet(mission = { ...MISSION, updatedAt: MISSION.updated }, overr
   const monter = () => {
     const rendu = registered.main({})
     const drawer = findAll(rendu, 'MissionDrawer')[0]
-    assert.ok(drawer, 'le panneau monte le volet quand une mission est choisie')
+    assert.ok(drawer, 'the panel mounts the drawer when a mission is chosen')
     const vue = findAll(rendu, 'MissionsView')[0]
-    assert.ok(vue, 'le panneau monte la vue Missions quand une mission est choisie')
+    assert.ok(vue, 'the panel mounts the Missions view when a mission is chosen')
     const vueOut = vue.fn({ ...vue.props, children: enfants(vue) })
     const workbench = findAll(vueOut, 'Workbench')[0]
-    assert.ok(workbench, 'la vue Missions monte son workbench')
+    assert.ok(workbench, 'the Missions view mounts its workbench')
     const wbOut = workbench.fn({ ...workbench.props, children: enfants(workbench) })
     return { wbOut, drawer }
   }
 
   const premier = monter()
-  // `premier.drawer` garde le câblage du panneau ; `tree` rejoue les gestes sur
-  // le volet avec les remplacements du test (services, callbacks espions).
+  // `premier.drawer` keeps the panel wiring; `tree` replays the gestures on
+  // the drawer with the test replacements (services, spied callbacks).
   const tree = renderTree({ ...premier.drawer, props: { ...premier.drawer.props, ...overrides } })
   const workbench = renderTree(premier.wbOut)
 
-  // Le même volet, un tour plus tard : les setters du clic alimentent les états.
-  // Un tour plus tard, et éventuellement une autre réponse du panneau : la
-  // liste rafraîchie peut renvoyer la mission avec `pinned` inversé.
+  // The same drawer, one turn later: the click setters feed the states.
+  // One turn later, and possibly another panel answer: the
+  // refreshed list can return the mission with `pinned` inverted.
   const rerendre = (missionSuivante = mission) => {
     resetHooks()
     queue.length = 0
@@ -3700,9 +3700,9 @@ function monterVolet(mission = { ...MISSION, updatedAt: MISSION.updated }, overr
   return { tree, drawer: premier.drawer, workbench, setters, effects, rerendre }
 }
 
-test('la fiche lit la board et choisit le dépôt, deux champs distincts', async () => {
-  // Given une mission déclarée sur backend, portée par la board SOC, avec tous
-  // les dépôts du poste à offrir.
+test('the sheet reads the board and chooses the repository, two distinct fields', async () => {
+  // Given a mission declared on backend, carried by the SOC board, with all
+  // the machine's repositories to offer.
   const mission = {
     ...MISSION,
     project: 'backend',
@@ -3725,17 +3725,17 @@ test('la fiche lit la board et choisit le dépôt, deux champs distincts', async
     const saved = []
     const { tree } = monterVolet(mission, { onProjectSaved: (data) => saved.push(data) })
 
-    // Then la board est lue, jamais offerte au choix.
+    // Then the board is read, never offered for choice.
     assert.match(textOf(tree), /SOC board/)
     assert.equal(
       findAll(tree, 'select').some((node) => node.props['aria-label'] === 'Project'),
       false,
-      'la board ne se choisit pas dans la fiche',
+      'the board is not chosen in the sheet',
     )
 
-    // Then le dépôt se choisit parmi tous, absence comprise.
+    // Then the repository is chosen among all, absence included.
     const select = findAll(tree, 'select').find((node) => node.props['aria-label'] === 'Repository')
-    assert.ok(select, 'le volet doit rendre un select de dépôt')
+    assert.ok(select, 'the drawer must render a repository select')
     assert.equal(select.props.value, 'backend')
     assert.deepEqual(
       select.children.filter((child) => child.type === 'option').map((child) => child.props.value),
@@ -3745,7 +3745,7 @@ test('la fiche lit la board et choisit le dépôt, deux champs distincts', async
     // When on enregistre connect.
     await select.props.onChange({ target: { value: 'connect' } })
 
-    // Then un seul POST porte le dépôt, et rien de la déclaration branche.
+    // Then a single POST carries the repository, and nothing of the branch declaration.
     assert.deepEqual(writes(calls), [
       { url: 'missions/api/branches', method: 'POST', body: { key: MISSION.key, folder: 'MIS-42', project: 'connect' } },
     ])
@@ -3755,40 +3755,40 @@ test('la fiche lit la board et choisit le dépôt, deux champs distincts', async
   }
 })
 
-test('le volet rend la priorité comme un select natif, plus comme une ligne morte', () => {
+test('the drawer renders priority as a native select, no longer as a dead row', () => {
   const { tree } = monterVolet()
 
   const select = findAll(tree, 'select')[0]
-  assert.ok(select, 'le volet doit rendre un select de priorité')
+  assert.ok(select, 'the drawer must render a priority select')
   assert.equal(select.props.className, 'missions-priority-select')
   assert.equal(select.props['aria-label'], 'Priority')
   assert.equal(select.props.disabled, false)
   assert.equal(select.props.value, 'high')
 
-  // Les quatre mots du workflow, dans leur ordre, avec la valeur courante
-  // sélectionnée une seule fois.
+  // The four workflow words, in their order, with the current value
+  // selected once only.
   const options = select.children.filter((child) => child.type === 'option')
   assert.deepEqual(options.map((option) => option.props.value), ['urgent', 'high', 'normal', 'low'])
   assert.deepEqual(options.map((option) => option.props.selected), [false, true, false, false])
   assert.deepEqual(options.map((option) => textOf(option)), ['Urgent', 'High', 'Normal', 'Low'])
 
-  // L'ancienne ligne en lecture seule ne doit pas survivre à côté du select.
+  // The old read-only row must not survive beside the select.
   assert.doesNotMatch(SOURCE, /h\(DrawerRow, \{ label: 'Priority'/)
   assert.match(SOURCE, /const PRIORITY_URL = 'missions\/api\/priority'/)
   assert.match(SOURCE, /onPrioritySaved: applyPriority/)
 
-  // Le CSS du select est présent, focus et état désactivé compris.
+  // The select CSS is present, focus and disabled state included.
   assert.match(regle('.missions-priority-select'), /max-width: 100%/)
   assert.match(SOURCE, /\.missions-priority-select:focus \{/)
   assert.match(SOURCE, /\.missions-priority-select:disabled \{/)
   assert.match(SOURCE, /\.missions-priority-note--error \{/)
-  // Les deux thèmes : la bordure encre de manga, comme le bloc de blocage.
+  // Both themes: the manga ink border, like the block block.
   assert.match(regle('.missions-panel[data-skin="paper"] .missions-priority-select'), /border: 1\.5px solid var\(--skin-ink\)/)
-  // Le message est rendu dans le volet, en alerte quand le tracker refuse.
+  // The message is rendered in the drawer, as an alert when the tracker refuses.
   assert.match(SOURCE, /role: priorityNote\.error \? 'alert' : 'status'/)
 })
 
-test('sans priorité, le select propose une option vide non sélectionnable', () => {
+test('without priority, the select offers an empty non-selectable option', () => {
   const { tree } = monterVolet({ ...MISSION, priority: null, updatedAt: MISSION.updated })
 
   const select = findAll(tree, 'select')[0]
@@ -3799,11 +3799,11 @@ test('sans priorité, le select propose une option vide non sélectionnable', ()
   assert.equal(textOf(options[0]), 'No priority')
   assert.deepEqual(options.slice(1).map((option) => option.props.value), ['urgent', 'high', 'normal', 'low'])
 
-  // Le gap est reconnu sans le tracker : on ne prétend pas que c'est « low ».
+  // The gap is recognized without the tracker: we do not pretend it is “low”.
   assert.match(SOURCE, /No priority/)
 })
 
-test('choisir une priorité écrit le mot canonique et ne patche que ce champ', async () => {
+test('choosing a priority writes the canonical word and patches only this field', async () => {
   const saved = []
   const calls = []
   globalThis.fetch = async (url, init = {}) => {
@@ -3820,18 +3820,18 @@ test('choisir une priorité écrit le mot canonique et ne patche que ce champ', 
     { url: 'missions/api/priority', method: 'POST', body: { key: 'MIS-42', priority: 'urgent' } },
   ])
   assert.deepEqual(saved, [{ key: 'MIS-42', priority: 'urgent' }])
-  // La valeur locale ne bouge qu'après l'accord du tracker.
+  // The local value only moves after the tracker's accord.
   assert.ok(setters.includes('urgent'))
   const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
   assert.equal(note.error, false)
-  assert.match(note.text, /Priorité enregistrée/)
+  assert.match(note.text, /Priority saved/)
 
-  // Choisir la valeur déjà affichée n'écrit rien.
+  // Choosing the value already shown writes nothing.
   await select.props.onChange({ target: { value: 'high' } })
   assert.equal(writes(calls).length, 1)
 
-  // La mise à jour du panneau ne touche que `priority` : la déclaration
-  // (folder, branch, base) reste intacte — le bug latent de `onSaved`.
+  // The panel update touches only `priority`: the declaration
+  // (folder, branch, base) stays intact — the latent bug of `onSaved`.
   const previous = { ...MISSION, updatedAt: MISSION.updated, folder: '/w/missions/MIS-42', branch: 'fix/mis-42', base: 'main', blocked: false }
   const previousView = { loading: false, missions: [previous], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   drawer.props.onPrioritySaved({ key: 'MIS-42', priority: 'urgent' })
@@ -3839,7 +3839,7 @@ test('choisir une priorité écrit le mot canonique et ne patche que ce champ', 
   const setSelected = setters.at(-1)
   const nextView = setView(previousView)
   assert.deepEqual(nextView.missions[0], { ...previous, priority: 'urgent' })
-  // La déclaration et le blocage ne bougent pas : seul `priority` est patché.
+  // The declaration and the block do not move: only `priority` is patched.
   assert.deepEqual(
     [nextView.missions[0].folder, nextView.missions[0].branch, nextView.missions[0].base, nextView.missions[0].blocked],
     ['/w/missions/MIS-42', 'fix/mis-42', 'main', false],
@@ -3848,7 +3848,7 @@ test('choisir une priorité écrit le mot canonique et ne patche que ce champ', 
   assert.deepEqual(nextSelected, { ...previous, priority: 'urgent' })
 })
 
-test('un refus du tracker laisse l’ancienne priorité et le dit', async () => {
+test('a tracker refusal keeps the old priority and says so', async () => {
   const saved = []
   globalThis.fetch = async () => ({
     ok: false,
@@ -3861,7 +3861,7 @@ test('un refus du tracker laisse l’ancienne priorité et le dit', async () => 
 
   await select.props.onChange({ target: { value: 'urgent' } })
 
-  // Aucun setter n'a reçu la nouvelle priorité : l'affichage reste l'ancienne.
+  // No setter received the new priority: the display stays the old one.
   assert.ok(!setters.includes('urgent'))
   assert.deepEqual(saved, [])
   const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
@@ -3869,46 +3869,46 @@ test('un refus du tracker laisse l’ancienne priorité et le dit', async () => 
   assert.match(note.text, /Priority failed: tracker refused/)
 })
 
-test('le volet rend les points comme un select natif sur l’échelle du panneau', () => {
+test('the drawer renders points as a native select on the panel scale', () => {
   const { tree } = monterVolet({ ...MISSION, points: 3, updatedAt: MISSION.updated })
 
-  // La priorité reste le premier select : l'estimation vient juste après elle.
+  // Priority stays the first select: the estimate comes right after it.
   const select = findAll(tree, 'select')[1]
-  assert.ok(select, 'le volet doit rendre un select de points')
+  assert.ok(select, 'the drawer must render a points select')
   assert.equal(select.props.className, 'missions-points-select')
   assert.equal(select.props['aria-label'], 'Points')
   assert.equal(select.props.disabled, false)
   assert.equal(select.props.value, '3')
 
-  // Les sept tailles de l'échelle, dans l'ordre, la valeur courante une seule fois.
+  // The seven sizes of the scale, in order, the current value once only.
   const options = select.children.filter((child) => child.type === 'option')
   assert.deepEqual(options.map((option) => option.props.value), ['0.5', '1', '2', '3', '5', '8', '13'])
   assert.deepEqual(options.map((option) => option.props.selected), [false, false, false, true, false, false, false])
   assert.deepEqual(options.map((option) => textOf(option)), ['0.5 pt', '1 pt', '2 pts', '3 pts', '5 pts', '8 pts', '13 pts'])
 
-  // L'ancienne ligne en lecture seule ne doit pas survivre à côté du select.
+  // The old read-only row must not survive beside the select.
   assert.doesNotMatch(SOURCE, /label: 'Points', value: mission\.points/)
   assert.match(SOURCE, /const POINTS_URL = 'missions\/api\/points'/)
   assert.match(SOURCE, /onPointsSaved: applyPoints/)
 
-  // Le CSS du select est présent, focus, état désactivé et message compris.
+  // The select CSS is present, focus, disabled state and message included.
   assert.match(regle('.missions-points-select'), /max-width: 100%/)
   assert.match(SOURCE, /\.missions-points-select:focus \{/)
   assert.match(SOURCE, /\.missions-points-select:disabled \{/)
   assert.match(SOURCE, /\.missions-points-note--error \{/)
-  // Les deux thèmes : la bordure encre de manga, comme la priorité.
+  // Both themes: the manga ink border, like priority.
   assert.match(regle('.missions-panel[data-skin="paper"] .missions-points-select'), /border: 1\.5px solid var\(--skin-ink\)/)
   assert.match(SOURCE, /role: pointsNote\.error \? 'alert' : 'status'/)
 })
 
-test('sans estimation, le select propose une option vide non sélectionnable', () => {
-  // Given la mission témoin, dont le tracker ne porte aucune taille.
+test('without an estimate, the select offers an empty non-selectable option', () => {
+  // Given the witness mission, whose tracker carries no size.
   const { tree } = monterVolet()
 
-  // When le volet rend ses points.
+  // When the drawer renders its points.
   const select = findAll(tree, 'select')[1]
 
-  // Then l'absence s'écrit, sans se faire passer pour une taille.
+  // Then the absence is written, without passing for a size.
   assert.equal(select.props.value, '')
   const options = select.children.filter((child) => child.type === 'option')
   assert.equal(options.length, 8)
@@ -3917,14 +3917,14 @@ test('sans estimation, le select propose une option vide non sélectionnable', (
   assert.deepEqual(options.slice(1).map((option) => option.props.value), ['0.5', '1', '2', '3', '5', '8', '13'])
 })
 
-test('une estimation hors échelle reste offerte en fin de liste, sélectionnée', () => {
-  // Given un tracker qui porte encore `sp:4`, une taille que l'échelle a quittée.
+test('an estimate outside the scale stays offered at the end of the list, selected', () => {
+  // Given a tracker that still carries `sp:4`, a size the scale has left.
   const { tree } = monterVolet({ ...MISSION, points: 4, updatedAt: MISSION.updated })
 
-  // When le volet rend ses points.
+  // When the drawer renders its points.
   const select = findAll(tree, 'select')[1]
 
-  // Then la valeur courante est gardée en fin d'échelle, pas effacée.
+  // Then the current value is kept at the end of the scale, not erased.
   assert.equal(select.props.value, '4')
   const options = select.children.filter((child) => child.type === 'option')
   assert.deepEqual(options.map((option) => option.props.value), ['0.5', '1', '2', '3', '5', '8', '13', '4'])
@@ -3932,7 +3932,7 @@ test('une estimation hors échelle reste offerte en fin de liste, sélectionnée
   assert.equal(textOf(options.at(-1)), '4 pts')
 })
 
-test('choisir une taille écrit le nombre et ne patche que ce champ', async () => {
+test('choosing a size writes the number and patches only this field', async () => {
   const saved = []
   const calls = []
   globalThis.fetch = async (url, init = {}) => {
@@ -3946,10 +3946,10 @@ test('choisir une taille écrit le nombre et ne patche que ce champ', async () =
   )
   const select = findAll(tree, 'select')[1]
 
-  // When le volet choisit une autre taille.
+  // When the drawer chooses another size.
   await select.props.onChange({ target: { value: '5' } })
 
-  // Then un seul POST, en nombre, et la ligne avance après l'accord du tracker.
+  // Then a single POST, as a number, and the row moves after the tracker's accord.
   assert.deepEqual(writes(calls), [
     { url: 'missions/api/points', method: 'POST', body: { key: 'MIS-42', points: 5 } },
   ])
@@ -3957,14 +3957,14 @@ test('choisir une taille écrit le nombre et ne patche que ce champ', async () =
   assert.ok(setters.includes(5))
   const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
   assert.equal(note.error, false)
-  assert.match(note.text, /Points enregistrés/)
+  assert.match(note.text, /Points saved/)
 
-  // Choisir la taille déjà affichée n'écrit rien.
+  // Choosing the size already shown writes nothing.
   await select.props.onChange({ target: { value: '3' } })
   assert.equal(writes(calls).length, 1)
 
-  // La mise à jour du panneau ne touche que `points` : la déclaration
-  // (folder, branch, base) et le blocage restent intacts.
+  // The panel update touches only `points`: the declaration
+  // (folder, branch, base) and the block stay intact.
   const previous = { ...MISSION, updatedAt: MISSION.updated, points: 3, folder: '/w/missions/MIS-42', branch: 'fix/mis-42', base: 'main', blocked: false }
   const previousView = { loading: false, missions: [previous], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   drawer.props.onPointsSaved({ key: 'MIS-42', points: 5 })
@@ -3980,7 +3980,7 @@ test('choisir une taille écrit le nombre et ne patche que ce champ', async () =
   assert.deepEqual(nextSelected, { ...previous, points: 5 })
 })
 
-test('un refus du tracker laisse l’ancienne taille et le dit', async () => {
+test('a tracker refusal keeps the old size and says so', async () => {
   globalThis.fetch = async () => ({
     ok: false,
     status: 502,
@@ -3992,14 +3992,14 @@ test('un refus du tracker laisse l’ancienne taille et le dit', async () => {
 
   await select.props.onChange({ target: { value: '5' } })
 
-  // Aucun setter n'a reçu la nouvelle taille : l'affichage reste l'ancienne.
+  // No setter received the new size: the display stays the old one.
   assert.ok(!setters.includes(5))
   const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
   assert.equal(note.error, true)
   assert.match(note.text, /Points failed: tracker refused/)
 })
 
-test('la punaise du volet écrit pins.yml et ne patche que ce drapeau', async () => {
+test('the drawer pin writes pins.yml and patches only this flag', async () => {
   const saved = []
   const calls = []
   globalThis.fetch = async (url, init = {}) => {
@@ -4009,13 +4009,13 @@ test('la punaise du volet écrit pins.yml et ne patche que ce drapeau', async ()
 
   const { tree, drawer, setters } = monterVolet(undefined, { onPinSaved: (data) => saved.push(data) })
   const bouton = findAll(tree, 'button').find((node) => node.props['aria-label'] === 'Pin')
-  assert.ok(bouton, 'le volet offre la punaise dans toutes les missions')
+  assert.ok(bouton, 'the drawer offers the pin in every mission')
   assert.equal(bouton.props['aria-pressed'], 'false')
   assert.match(bouton.props.className, /\bmissions-action--pin\b/)
-  assert.doesNotMatch(bouton.props.className, /missions-action--pinned/, 'au repos, le bouton ne porte pas la classe de l’état')
+  assert.doesNotMatch(bouton.props.className, /missions-action--pinned/, 'at rest, the button does not carry the state class')
 
-  // La punaise est le premier geste de la rangée : elle ne prend pas la place
-  // de la session, qui reste la primaire et la dernière.
+  // The pin is the first gesture of the row: it does not take the session's
+  // place, which stays the primary and the last.
   const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
   assert.equal(gestesDeLaRangee(actions)[0], bouton)
 
@@ -4025,12 +4025,12 @@ test('la punaise du volet écrit pins.yml et ne patche que ce drapeau', async ()
     { url: 'missions/api/pin', method: 'POST', body: { key: 'MIS-42', pinned: true } },
   ])
   assert.deepEqual(saved, [{ key: 'MIS-42', pinned: true }])
-  assert.ok(setters.includes(true), 'le bouton passe à épinglé')
+  assert.ok(setters.includes(true), 'the button switches to pinned')
   const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
   assert.equal(note.error, false)
   assert.match(note.text, /pinned at the top/)
 
-  // Le panneau ne touche que `pinned` : la déclaration et le blocage restent.
+  // The panel touches only `pinned`: the declaration and the block stay.
   const previous = {
     ...MISSION, updatedAt: MISSION.updated, folder: '/w/missions/MIS-42',
     branch: 'fix/mis-42', base: 'main', blocked: false,
@@ -4046,12 +4046,12 @@ test('la punaise du volet écrit pins.yml et ne patche que ce drapeau', async ()
   )
   assert.deepEqual(setSelected(previous), { ...previous, pinned: true })
 
-  // Le geste est compté, et son identifiant est déclaré au registre.
+  // The gesture is counted, and its id is declared to the registry.
   assert.match(SOURCE, /track\('mission\.pin', next \? 'pin' : 'unpin'\)/)
   assert.ok(USAGE_ELEMENTS.some((element) => element.id === 'mission.pin'))
 })
 
-test('un refus de pin laisse la punaise en place et le dit', async () => {
+test('a pin refusal leaves the pin in place and says so', async () => {
   const saved = []
   globalThis.fetch = async () => ({
     ok: false,
@@ -4061,20 +4061,20 @@ test('un refus de pin laisse la punaise en place et le dit', async () => {
 
   const { tree, setters } = monterVolet({ ...MISSION, pinned: true, updatedAt: MISSION.updated }, { onPinSaved: (data) => saved.push(data) })
   const bouton = findAll(tree, 'button').find((node) => node.props['aria-label'] === 'Unpin')
-  assert.ok(bouton, 'une mission épinglée montre le geste inverse')
+  assert.ok(bouton, 'a pinned mission shows the inverse gesture')
   assert.equal(bouton.props['aria-pressed'], 'true')
-  assert.match(bouton.props.className, /\bmissions-action--pinned\b/, 'le cadre épinglé est porté par le bouton')
+  assert.match(bouton.props.className, /\bmissions-action--pinned\b/, 'the pinned frame is carried by the button')
 
   await bouton.props.onClick()
 
-  assert.deepEqual(saved, [], 'le panneau ne reçoit rien : la punaise reste posée')
+  assert.deepEqual(saved, [], 'the panel receives nothing: the pin stays set')
   const note = setters.filter((value) => value && typeof value === 'object' && 'error' in value).at(-1)
   assert.equal(note.error, true)
   assert.match(note.text, /Pin failed: pins\.yml is broken/)
 })
 
-test('un second clic sur la punaise retire la clé et rend la ligne à son rang', async () => {
-  // Given une mission déjà épinglée, le volet monté sur elle.
+test('a second click on the pin removes the key and returns the row to its rank', async () => {
+  // Given an already pinned mission, the drawer mounted on it.
   const saved = []
   const calls = []
   globalThis.fetch = async (url, init = {}) => {
@@ -4087,14 +4087,14 @@ test('un second clic sur la punaise retire la clé et rend la ligne à son rang'
     { onPinSaved: (data) => saved.push(data) },
   )
   const bouton = findAll(tree, 'button').find((node) => node.props['aria-label'] === 'Unpin')
-  assert.ok(bouton, 'une mission épinglée montre le geste inverse')
+  assert.ok(bouton, 'a pinned mission shows the inverse gesture')
   assert.equal(bouton.props['aria-pressed'], 'true')
-  assert.match(bouton.props.className, /\bmissions-action--pinned\b/, 'le cadre épinglé est porté par le bouton')
+  assert.match(bouton.props.className, /\bmissions-action--pinned\b/, 'the pinned frame is carried by the button')
 
-  // When on clique sur la punaise déjà posée.
+  // When the already set pin is clicked.
   await bouton.props.onClick()
 
-  // Then la route reçoit le drapeau baissé, jamais reposé.
+  // Then the route receives the lowered flag, never set again.
   assert.deepEqual(writes(calls), [
     { url: 'missions/api/pin', method: 'POST', body: { key: 'MIS-42', pinned: false } },
   ])
@@ -4103,7 +4103,7 @@ test('un second clic sur la punaise retire la clé et rend la ligne à son rang'
   assert.equal(note.error, false)
   assert.match(note.text, /Mission unpinned\./)
 
-  // Then le panneau baisse `pinned` dans la liste, la vue Done et le volet.
+  // Then the panel lowers `pinned` in the list, the Done view and the drawer.
   drawer.props.onPinSaved({ key: 'MIS-42', pinned: false })
   const [setView, setDoneView, setSelected] = setters.slice(-3)
   const previous = {
@@ -4115,7 +4115,7 @@ test('un second clic sur la punaise retire la clé et rend la ligne à son rang'
   const nextDone = setDoneView(view)
   assert.deepEqual(nextView.missions[0], { ...previous, pinned: false })
   assert.deepEqual(nextDone.missions[0], { ...previous, pinned: false })
-  // Le reste de la ligne ne bouge pas : seule l'épingle tombe.
+  // The rest of the row does not move: only the pin falls.
   assert.deepEqual(
     [nextView.missions[0].folder, nextView.missions[0].branch, nextView.missions[0].base, nextView.missions[0].blocked],
     ['/w/missions/MIS-42', 'fix/mis-42', 'main', false],
@@ -4123,172 +4123,172 @@ test('un second clic sur la punaise retire la clé et rend la ligne à son rang'
   assert.deepEqual(setSelected(previous), { ...previous, pinned: false })
 })
 
-test('la punaise penche au repos et se plante une fois épinglée', () => {
+test('the pin leans at rest and plants itself once pinned', () => {
   const dessin = (mission) => {
     const { tree } = monterVolet(mission)
     const bouton = findAll(tree, 'button').find((node) => /^(Pin|Unpin)$/.test(node.props['aria-label']))
-    assert.ok(bouton, 'le bouton du pin est monté')
+    assert.ok(bouton, 'the pin button is mounted')
     const svg = findAll(bouton, 'svg').find((node) => node.props.className === 'missions-icon missions-icon-pin')
-    assert.ok(svg, 'le bouton porte le dessin nommé de la punaise')
+    assert.ok(svg, 'the button carries the pin’s named drawing')
     return svg
   }
 
-  // Given une mission au repos, puis la même épinglée.
+  // Given a mission at rest, then the same one pinned.
   const repos = dessin({ ...MISSION, updatedAt: MISSION.updated })
   const epingle = dessin({ ...MISSION, pinned: true, updatedAt: MISSION.updated })
 
-  // Then au repos, la punaise attend couchée sur son trait, sans tête pleine.
+  // Then at rest, the pin waits lying on its stroke, with no filled head.
   const incline = findAll(repos, 'g').find((node) => node.props.transform === 'rotate(-32 8 8)')
-  assert.ok(incline, 'le dessin au repos est tourné de -32° autour de (8, 8)')
+  assert.ok(incline, 'the resting drawing is rotated -32° around (8, 8)')
   const traits = findAll(incline, 'path')
-  assert.equal(traits.length, 4, 'quatre traits : barre, tige, tête, pointe')
-  assert.ok(traits.every((path) => path.props.fill === undefined), 'aucune tête pleine au repos')
-  assert.ok(!traits.some((path) => path.props.d === 'M5.2 13.6h5.6'), 'aucun trait de sol au repos')
+  assert.equal(traits.length, 4, 'four strokes: bar, stem, head, tip')
+  assert.ok(traits.every((path) => path.props.fill === undefined), 'no filled head at rest')
+  assert.ok(!traits.some((path) => path.props.d === 'M5.2 13.6h5.6'), 'no ground stroke at rest')
 
-  // Then épinglé, la punaise se dresse, tête pleine, pointe plantée.
-  assert.deepEqual(findAll(epingle, 'g'), [], 'le dessin épinglé n’est pas tourné')
+  // Then pinned, the pin stands up, head filled, tip planted.
+  assert.deepEqual(findAll(epingle, 'g'), [], 'the pinned drawing is not rotated')
   const tete = findAll(epingle, 'path').find((path) => path.props.d === 'M4.9 5.6h6.2l-1 3.2H5.9L4.9 5.6Z')
-  assert.equal(tete.props.fill, 'currentColor', 'la tête prend l’encre du bouton')
-  assert.ok(findAll(epingle, 'path').some((path) => path.props.d === 'M5.2 13.6h5.6'), 'le trait de sol dit la pointe plantée')
+  assert.equal(tete.props.fill, 'currentColor', 'the head takes the button’s ink')
+  assert.ok(findAll(epingle, 'path').some((path) => path.props.d === 'M5.2 13.6h5.6'), 'the ground stroke says the tip is planted')
   assert.equal(epingle.props.width, 15)
   assert.equal(epingle.props.height, 15)
   assert.equal(epingle.props.strokeWidth, 1.6)
 })
 
-test('le cadre du pin se double d’encre dans le thème Default', () => {
-  // Given les règles du bouton épinglé, de son survol, du bouton au repos et
-  // du filet intérieur.
+test('the pin frame doubles in ink in the Default theme', () => {
+  // Given the rules of the pinned button, its hover, the resting button and
+  // the inner rule.
   const cadre = regle('.missions-action--pinned')
   const survol = regle('.missions-action--pinned:hover')
   const repos = regle('.missions-action')
   const filet = regle('.missions-action--pinned::before')
 
-  // Then le cadre extérieur prend l'encre du texte, sur le fond du panneau :
-  // aucun aplat, c'est le dessin qui porte l'état. La V1 dessine un cadre de
-  // 1,5 px (le pin au repos réserve la même largeur, transparente ; les autres
-  // boutons restent à 1 px), posé explicitement et non par recoloration.
+  // Then the outer frame takes the text ink, on the panel background:
+  // no flat fill, it is the drawing that carries the state. V1 draws a frame of
+  // 1.5 px (the resting pin reserves the same width, transparent; the other
+  // buttons stay at 1 px), set explicitly and not by recoloring.
   assert.match(cadre, /border: 1\.5px solid var\(--dsw-alias-label-primary, #1f1f1f\)/)
   assert.doesNotMatch(cadre, /border-color:/)
   assert.match(cadre, /background: transparent/)
   assert.match(cadre, /color: var\(--dsw-alias-label-primary, #1f1f1f\)/)
   assert.match(cadre, /box-shadow: none/)
 
-  // Then un filet intérieur à 4 px redouble le cadre dans la même encre.
+  // Then an inner rule at 4 px doubles the frame in the same ink.
   assert.match(filet, /inset: 4px/)
   assert.match(filet, /border: 1\.5px solid currentColor/)
   assert.match(filet, /border-radius: 4px/)
 
-  // Then le survol ne délave ni le fond ni l'encre : le cadre reste ouvert.
+  // Then the hover neither washes out the background nor the ink: the frame stays open.
   assert.match(survol, /background: transparent/)
   assert.match(survol, /color: var\(--dsw-alias-label-primary, #1f1f1f\)/)
   assert.doesNotMatch(survol, /interactive-bg-hover/)
 
-  // Then au repos, le bouton reste transparent : rien n'annonce un état, et
-  // le pin n'a pas de cadre — la bordure reste en place, transparente, pour
-  // que la rangée garde ses métriques.
+  // Then at rest, the button stays transparent: nothing announces a state, and
+  // the pin has no frame — the border stays in place, transparent, for
+  // so the row keeps its metrics.
   assert.match(repos, /background: transparent/)
   assert.match(repos, /border: 1px solid var\(--dsw-alias-border-l2/)
-  // Then le pin au repos réserve exactement la largeur du cadre planté :
-  // 1,5 px transparent, pour que la boîte intérieure ne bouge pas au clic.
+  // Then the resting pin reserves exactly the width of the planted frame:
+  // 1.5 px transparent, so the inner box does not move on click.
   assert.match(regle('.missions-action--pin:not(.missions-action--pinned)'), /border: 1\.5px solid transparent/)
 })
 
-test('la peau Naruto redouble le pin à l’encre, sur le papier', () => {
-  // Given la règle du bouton dans la peau, puis celle du pin.
+test('the Naruto skin doubles the pin in ink, on the paper', () => {
+  // Given the button rule in the skin, then the pin rule.
   const bouton = SOURCE.indexOf('\n.missions-panel[data-skin="paper"] .missions-action {')
   const pin = SOURCE.indexOf('\n.missions-panel[data-skin="paper"] .missions-action--pinned {')
-  assert.ok(bouton >= 0 && pin > bouton, 'la règle du pin se pose après celle du bouton')
+  assert.ok(bouton >= 0 && pin > bouton, 'the pin rule is set after the button rule')
 
   const specificite = (selector) => (selector.match(/\.[\w-]+|\[[^\]]+\]|:[\w-]+/g) ?? []).length
   const corps = '.missions-panel[data-skin="paper"] .missions-action--pinned'
 
-  // Then le cadre du pin prend l'encre, le papier de la peau et son ombre ;
-  // le filet intérieur suit l'encre de `currentColor`.
+  // Then the pin frame takes the ink, the skin paper and its shadow;
+  // the inner rule follows the `currentColor` ink.
   const reglePeau = regleDePeau(corps)
   assert.match(reglePeau, /border: 1\.5px solid var\(--skin-ink\)/)
   assert.match(reglePeau, /background: var\(--skin-page-2\)/)
   assert.match(reglePeau, /color: var\(--skin-ink\)/)
   assert.match(reglePeau, /box-shadow: 2px 2px 0 var\(--skin-shadow\)/)
 
-  // Then son survol reste sur le papier, à l'encre, et sa spécificité passe
-  // devant le bouton.
+  // Then its hover stays on the paper, in ink, and its specificity passes
+  // before the button.
   assert.match(regleDePeau(`${corps}:hover`), /background: var\(--skin-page-2\)/)
   assert.match(regleDePeau(`${corps}:hover`), /color: var\(--skin-ink\)/)
-  assert.ok(specificite(corps) >= 3, 'le pin pèse au moins (0, 3, 0)')
-  assert.ok(specificite(`${corps}:hover`) >= 4, 'le survol pèse au moins (0, 4, 0)')
+  assert.ok(specificite(corps) >= 3, 'the pin weighs at least (0, 3, 0)')
+  assert.ok(specificite(`${corps}:hover`) >= 4, 'the hover weighs at least (0, 4, 0)')
 })
 
-test('le pin épinglé garde son contraste dans les deux peaux', () => {
-  // Given l'encre du bouton épinglé dans le thème Default : le cadre est
-  // transparent, l'icône prend l'encre du thème sur le fond du panneau. Le
-  // thème sombre est fourni par l'hôte : la paire sémantique suit ses jetons.
+test('the pinned pin keeps its contrast in both skins', () => {
+  // Given the ink of the pinned button in the Default theme: the frame is
+  // transparent, the icon takes the theme ink on the panel background. The
+  // dark theme is provided by the host: the semantic pair follows its tokens.
   const cadre = regle('.missions-action--pinned')
   const encre = /color: var\([^,]+, (#[0-9a-f]{6})\)/.exec(cadre)[1]
 
-  // Then la règle s'appuie sur l'encre de l'hôte, pas sur une couleur fixe ni
-  // sur la couleur du fond plein qu'elle remplace.
+  // Then the rule relies on the host ink, not on a fixed color nor
+  // on the solid background color it replaces.
   assert.match(cadre, /color: var\(--dsw-alias-label-primary,/)
   assert.match(cadre, /background: transparent/)
   assert.doesNotMatch(cadre, /label-primary-foreground/)
 
-  // Then le repli clair du thème Default reste lisible sur le panneau clair.
+  // Then the light fallback of the Default theme stays readable on the light panel.
   const defaut = contraste(encre, '#ffffff')
   assert.ok(defaut >= 4.5, `Default : ${defaut.toFixed(2)}:1`)
 
-  // Then le mode sombre de l'hôte tient le même seuil : la règle suit le jeton
-  // `--dsw-alias-label-primary`, qui vaut #f9fafb sur le fond sombre #151517.
+  // Then the host's dark mode holds the same threshold: the rule follows the token
+  // `--dsw-alias-label-primary`, which is #f9fafb on the dark background #151517.
   const defaultSombre = contraste('#f9fafb', '#151517')
   assert.ok(defaultSombre >= 4.5, `Default sombre : ${defaultSombre.toFixed(2)}:1`)
 
-  // Then la peau tient l'encre sur son papier, clair comme sombre.
+  // Then the skin holds the ink on its paper, light as dark.
   const claire = paletteDe(MANGA_CLAIR)
   const sombre = new Map([...claire, ...paletteDe(MANGA_SOMBRE)])
-  for (const [nom, tokens] of [['Naruto clair', claire], ['Naruto sombre', sombre]]) {
+  for (const [nom, tokens] of [['Naruto light', claire], ['Naruto dark', sombre]]) {
     const ratio = contraste(tokens.get('ink'), tokens.get('page-2'))
     assert.ok(ratio >= 4.5, `${nom} : ${ratio.toFixed(2)}:1`)
   }
 })
 
-test('le tampon du pin joue une fois et le va-et-vient reste au dessin', () => {
-  // Given les animations et leurs règles.
+test('the pin stamp plays once and the sway stays in the drawing', () => {
+  // Given the animations and their rules.
   const tampon = regle('.missions-pin-icon--stamped')
   const chute = regle('.missions-pin-icon--stamped .missions-icon-pin')
   const va = regle('.missions-action--pinned .missions-icon-pin')
   const anneau = regle('.missions-pin-icon--stamped::before')
   const pulsation = regle('.missions-action--pinned .missions-pin-icon::after')
 
-  // Then le tampon dure 340 ms et ne boucle pas.
+  // Then the stamp lasts 340 ms and does not loop.
   assert.match(tampon, /animation: missions-pin-stamp 340ms/)
   assert.doesNotMatch(tampon, /infinite/)
 
-  // Then l'enveloppe descend à .88 puis remonte à 1.07 avant de se stabiliser.
+  // Then the envelope drops to .88 then rises to 1.07 before stabilizing.
   const stamp = keyframes('missions-pin-stamp')
   assert.match(stamp, /0% \{ transform: scale\(1\); \}/)
   assert.match(stamp, /28% \{ transform: scale\(\.88\); \}/)
   assert.match(stamp, /62% \{ transform: scale\(1\.07\); \}/)
   assert.match(stamp, /100% \{ transform: scale\(1\); \}/)
 
-  // Then la punaise tombe de 3 px en tournant de -9° à 0.
+  // Then the pin falls 3 px while turning from -9° to 0.
   assert.match(chute, /animation: missions-pin-drop 340ms/)
   const drop = keyframes('missions-pin-drop')
   assert.match(drop, /0% \{ transform: translateY\(-3px\) rotate\(-9deg\); \}/)
   assert.match(drop, /100% \{ transform: translateY\(0\) rotate\(0deg\); \}/)
 
-  // Then l'anneau du clic s'ouvre de .94 à 1.32 en s'effaçant.
+  // Then the click ring opens from .94 to 1.32 while fading out.
   assert.match(anneau, /animation: missions-pin-ring 340ms/)
   assert.match(anneau, /inset: -9\.5px/)
   const ring = keyframes('missions-pin-ring')
   assert.match(ring, /0% \{ opacity: \.4; transform: scale\(\.94\); \}/)
   assert.match(ring, /100% \{ opacity: 0; transform: scale\(1\.32\); \}/)
 
-  // Then le dessin épinglé balance de ±4° toutes les 3,6 s, sans fin.
+  // Then the pinned drawing sways ±4° every 3.6 s, endlessly.
   assert.match(va, /animation: missions-pin-sway 3\.6s ease-in-out infinite/)
   const sway = keyframes('missions-pin-sway')
   assert.match(sway, /0%, 100% \{ transform: rotate\(-4deg\); \}/)
   assert.match(sway, /50% \{ transform: rotate\(4deg\); \}/)
 
-  // Then une pulsation discrète passe en fin de cycle, à 32 % d'opacité ; sa
-  // opacité de base est nulle, sinon la couper laisse un anneau statique.
+  // Then a discreet pulse passes at the end of the cycle, at 32% opacity; its
+  // base opacity is zero, otherwise cutting it leaves a static ring.
   assert.match(pulsation, /animation: missions-pin-ping 3\.6s ease-out infinite/)
   assert.match(pulsation, /border-radius: 9px; opacity: 0; pointer-events: none;/)
   const ping = keyframes('missions-pin-ping')
@@ -4296,22 +4296,22 @@ test('le tampon du pin joue une fois et le va-et-vient reste au dessin', () => {
   assert.match(ping, /70% \{ opacity: \.32; \}/)
   assert.match(ping, /100% \{ opacity: 0; transform: scale\(1\.34\); \}/)
 
-  // Then la chute et le va-et-vient se composent sur le svg épinglé+stampé :
-  // la chute passe d'abord, le va-et-vient prend le relais à 340 ms. Sans
-  // cette règle, le va-et-vient (déclaré plus loin) annulerait la chute.
+  // Then the fall and the sway compose on the pinned+stamped svg:
+  // the fall goes first, the sway takes over at 340 ms. Without
+  // that rule, the sway (declared further on) would cancel the fall.
   const composition = regle('.missions-action--pinned .missions-pin-icon--stamped .missions-icon-pin')
   assert.match(composition, /missions-pin-drop 340ms/)
   assert.match(composition, /missions-pin-sway 3\.6s ease-in-out 340ms infinite/)
   const specificite = (selector) => (selector.match(/\.[\w-]+|\[[^\]]+\]|:[\w-]+/g) ?? []).length
   assert.ok(specificite('.missions-action--pinned .missions-pin-icon--stamped .missions-icon-pin') > specificite('.missions-action--pinned .missions-icon-pin'))
 
-  // Then le mouvement réduit coupe les cinq animations, sans retirer le dessin
-  // ni laisser un anneau statique (l'opacité de base de la pulsation est nulle).
+  // Then reduced motion cuts the five animations, without removing the drawing
+  // or leaving a static ring (the pulse base opacity is zero).
   assert.match(SOURCE, /@media \(prefers-reduced-motion: reduce\) \{\n  \.missions-pin-icon--stamped \{ animation: none; \}\n  \.missions-pin-icon--stamped \.missions-icon-pin \{ animation: none; \}\n  \.missions-pin-icon--stamped::before \{ animation: none; \}\n\}/)
   assert.match(SOURCE, /@media \(prefers-reduced-motion: reduce\) \{\n  \.missions-action--pinned \.missions-icon-pin \{ animation: none; \}\n  \.missions-action--pinned \.missions-pin-icon--stamped \.missions-icon-pin \{ animation: none; \}\n  \.missions-action--pinned \.missions-pin-icon::after \{ animation: none; \}\n\}/)
 })
 
-test('le dessin du pin rejoue son tampon à chaque bascule, jamais à l’ouverture', async () => {
+test('the pin drawing replays its stamp on every toggle, never on opening', async () => {
   const enveloppe = (tree) => findAll(tree, 'span').find((node) => String(node.props.className ?? '').includes('missions-pin-icon'))
   const bouton = (tree, nom) => findAll(tree, 'button').find((node) => node.props['aria-label'] === nom)
   const fetchAvant = globalThis.fetch
@@ -4320,47 +4320,47 @@ test('le dessin du pin rejoue son tampon à chaque bascule, jamais à l’ouvert
   }
   const missionEpinglee = { ...MISSION, pinned: true, updatedAt: MISSION.updated }
 
-  // Given le volet d'une mission au repos, ouvert pour la première fois. Le
-  // panneau ne rejoue pas la mise à jour ici : c'est le dessin qu'on juge.
+  // Given the drawer of a mission at rest, opened for the first time. The
+  // panel does not replay the update here: it is the drawing being judged.
   const premier = monterVolet(undefined, { onPinSaved: () => {} })
   const avant = enveloppe(premier.tree)
-  assert.ok(avant, 'le dessin est enveloppé : c’est l’enveloppe qui porte le tampon')
+  assert.ok(avant, 'the drawing is wrapped: it is the wrapper that carries the stamp')
   assert.equal(avant.props.className, 'missions-pin-icon')
-  assert.equal(avant.props.key, 'pin-down-0', 'le dessin au repos a sa clé')
+  assert.equal(avant.props.key, 'pin-down-0', 'the resting drawing has its key')
 
-  // Then une mission déjà épinglée s'ouvre sans tampon.
+  // Then an already pinned mission opens without a stamp.
   const deja = enveloppe(monterVolet({ ...MISSION, pinned: true, updatedAt: MISSION.updated }).tree)
-  assert.equal(deja.props.className, 'missions-pin-icon', 'ouvrir le volet ne joue pas le geste')
+  assert.equal(deja.props.className, 'missions-pin-icon', 'opening the drawer does not play the gesture')
   assert.equal(deja.props.key, 'pin-up-0')
 
-  // When la première écriture réussit.
+  // When the first write succeeds.
   repondre(true)
   await bouton(premier.tree, 'Pin').props.onClick()
   const epingle = enveloppe(premier.rerendre())
 
-  // Then le dessin est remonté sous une autre clé et tamponné.
+  // Then the drawing is remounted under another key and stamped.
   assert.equal(epingle.props.key, 'pin-up-1')
   assert.equal(epingle.props.className, 'missions-pin-icon missions-pin-icon--stamped')
 
-  // When la liste rafraîchie renvoie la mission épinglée, l'effet du volet
-  // efface la note de succès : le dessin ne doit pas être remonté pour autant,
-  // sinon l'animation serait coupée après une frame.
+  // When the refreshed list returns the pinned mission, the drawer effect
+  // clears the success note: the drawing must not be remounted for that,
+  // otherwise the animation would be cut after one frame.
   const liste = premier.rerendre(missionEpinglee)
   const recalage = premier.effects.filter((entry) => /setPinNote\(null\)/.test(String(entry.fn))).at(-1)
-  assert.ok(recalage, 'l’effet qui recale l’épinglage sur la liste existe')
+  assert.ok(recalage, 'the effect that realigns the pin on the list exists')
   recalage.fn()
   const recale = premier.rerendre(missionEpinglee)
-  assert.equal(enveloppe(recale).props.key, enveloppe(liste).props.key, 'la note effacée ne remonte pas le dessin')
+  assert.equal(enveloppe(recale).props.key, enveloppe(liste).props.key, 'the cleared note does not remount the drawing')
   assert.equal(enveloppe(recale).props.className, 'missions-pin-icon missions-pin-icon--stamped')
 
-  // When la seconde écriture réussit, le tampon rejoue dans l'autre sens.
+  // When the second write succeeds, the stamp replays in the other direction.
   repondre(false)
   await bouton(recale, 'Unpin').props.onClick()
   const repose = enveloppe(premier.rerendre())
   assert.equal(repose.props.key, 'pin-down-2')
   assert.equal(repose.props.className, 'missions-pin-icon missions-pin-icon--stamped')
 
-  // Then un refus ne remonte pas le dessin : la punaise n'a pas bougé.
+  // Then a refusal does not remount the drawing: the pin did not move.
   globalThis.fetch = async () => ({ ok: false, status: 502, json: async () => ({ error: 'pins.yml is broken' }) })
   const refus = premier.rerendre()
   const avantRefus = enveloppe(refus)
@@ -4369,11 +4369,11 @@ test('le dessin du pin rejoue son tampon à chaque bascule, jamais à l’ouvert
   globalThis.fetch = fetchAvant
 })
 
-/* Repositories: l'onglet, ses lignes, son volet. */
+/* Repositories: the tab, its rows, its drawer. */
 
 /**
- * Le relevé d'usage part à chaque geste, et n'est pas une écriture métier :
- * les tests qui comptent les écritures le laissent de côté.
+ * The usage record leaves on every gesture, and is not a business write:
+ * the tests that count writes leave it aside.
  */
 const USAGE_ROUTE = 'missions/api/usage'
 const writes = (calls) => calls.filter((call) => call.url !== USAGE_ROUTE)
@@ -4381,7 +4381,7 @@ const writes = (calls) => calls.filter((call) => call.url !== USAGE_ROUTE)
 const HOUR = 3600 * 1000
 const REPO_NOW = Date.now()
 
-/** Un scan tel que la route le renvoie : trois dépôts, un worktree, un vide. */
+/** A scan as the route returns it: three repositories, one worktree, one empty. */
 const REPO_SCAN = {
   root: '/Users/moi/projects',
   count: 3,
@@ -4400,17 +4400,17 @@ const REPO_SCAN = {
     {
       name: 'missions-gh20', path: '/Users/moi/projects/missions-gh20', kind: 'worktree', branch: 'gh-20-hover',
       upstream: null, ahead: 0, behind: 0, dirty: 1,
-      lastCommit: { sha: 'd4e5f6a', date: REPO_NOW - 3 * HOUR, subject: 'gh-20: le survol' }, error: null,
+      lastCommit: { sha: 'd4e5f6a', date: REPO_NOW - 3 * HOUR, subject: 'gh-20: the hover' }, error: null,
       main: { name: 'missions', path: '/Users/moi/projects/missions' },
     },
   ],
 }
 
 /**
- * Les états du panneau, dans l'ordre de ses hooks — dont ceux, propres, de
- * l'onglet Done et le compte de la pastille — puis celui que la vue de l'onglet
- * consomme au montage : `useState` les prend dans cet ordre. Le compte de la
- * pastille est inconnu (`null`) tant qu'un test ne l'a pas lu.
+ * The panel states, in hook order — including those specific to
+ * the Done tab and the badge count — then the one the tab view
+ * consumes on mount: `useState` takes them in this order. The badge
+ * count is unknown (`null`) until a test has read it.
  */
 function repositoriesStates(view, repository = null, count = null) {
   return [
@@ -4427,32 +4427,32 @@ function repositoriesStates(view, repository = null, count = null) {
     '',
     { ...EMPTY_BAR.filters, state: ['done'] },
     count,
-    // La quatorzième état est la section de Settings, restaurée avec l'onglet.
+    // The fourteenth state is the Settings section, restored with the tab.
     'usage',
-    // L'index des checklists de l'arbre, lu à l'ouverture de l'onglet Missions.
+    // The tree checklist index, read on opening the Missions tab.
     null,
-    // Le tiroir de création, fermé au repos : la vue des dépôts vient après.
+    // The creation drawer, closed at rest: the repositories view comes after.
     false,
-    // La couche d'infobulle, éteinte au repos, puis l'état que le volet ou la
-    // vue consomme au montage : le volet est monté avant la vue.
+    // The tooltip layer, off at rest, then the state that the drawer or the
+    // view consumes on mount: the drawer is mounted before the view.
     null,
-    // La pastille de Tasks, sans nombre avant sa première réponse : la vue des
-    // dépôts vient après.
+    // The Tasks badge, with no number before its first answer: the repositories
+    // view comes after.
     null,
-    // ligne dont l'épingle s'écrit — quatre états du panneau, avant les vues.
+    // row whose pin is written — four panel states, before the views.
     view,
   ]
 }
 
-/** L'état que la vue atteint quand le scan a répondu : le payload, pas le wrapper. */
+/** The state the view reaches when the scan answered: the payload, not the wrapper. */
 function scanReady(data) {
   return { loading: false, data, error: null }
 }
 
-/** La session qui a ouvert les worktrees : la clé que le switch écrit. */
+/** The session that opened the worktrees: the key the switch writes. */
 const WORKTREES_SHOWN = { 'missions.repositories.worktrees': '1' }
 
-/** Le panneau monté sur l'onglet Repositories, et la vue résolue. */
+/** The panel mounted on the Repositories tab, and the resolved view. */
 function montrerRepositories(view, repository = null, session = memorySession(), storage = undefined) {
   const states = repositoriesStates(view, repository)
   const { api, ctx, registered, effects, setters, queue, resetHooks } = charger(storage, [...states], session)
@@ -4461,13 +4461,13 @@ function montrerRepositories(view, repository = null, session = memorySession(),
   const monter = () => {
     tree = registered.main({})
     const node = findAll(tree, 'RepositoriesView')[0]
-    assert.ok(node, 'l’onglet Repositories porte sa vue')
+    assert.ok(node, 'the Repositories tab carries its view')
     return node
   }
   const node = monter()
   const inner = renderTree(node)
-  // Le même onglet, un tour plus tard : les setters du clic alimentent les
-  // états, et la session garde ce que la vue y a écrit.
+  // The same tab, one turn later: the click setters feed the
+  // states, and the session keeps what the view wrote there.
   const rerendre = () => {
     resetHooks()
     queue.length = 0
@@ -4477,35 +4477,35 @@ function montrerRepositories(view, repository = null, session = memorySession(),
   return { tree, node, inner, effects, setters, session, rerendre }
 }
 
-test('la barre d’onglets place Done, Tasks et Repositories entre Missions et Settings', () => {
+test('the tab bar places Done, Tasks and Repositories between Missions and Settings', () => {
   assert.match(SOURCE, /const REPOSITORIES_URL = 'missions\/api\/repositories'/)
   assert.match(SOURCE, /const REPOSITORY_URL = 'missions\/api\/repositories\/detail'/)
 
-  // Les onglets sont des entrées de la même barre, pas des vues à part : ils
-  // passent par le même câblage, et la même session les mémorise.
+  // The tabs are entries of the same bar, not separate views: they
+  // go through the same wiring, and the same session remembers them.
   const start = SOURCE.indexOf('const TABS = [')
   const tabs = SOURCE.slice(start, SOURCE.indexOf(']', start))
   assert.ok(tabs.indexOf("'missions'") < tabs.indexOf("'done'"))
   assert.ok(tabs.indexOf("'done'") < tabs.indexOf("'tasks'"))
   assert.ok(tabs.indexOf("'tasks'") < tabs.indexOf("'repositories'"))
   assert.ok(tabs.indexOf("'repositories'") < tabs.indexOf("'settings'"))
-  assert.equal(tabs.includes("'usage'"), false, 'Usage ne vit plus dans la barre')
-  assert.equal(tabs.includes("'workflows'"), false, 'Workflows ne vit plus dans la barre')
+  assert.equal(tabs.includes("'usage'"), false, 'Usage no longer lives in the bar')
+  assert.equal(tabs.includes("'workflows'"), false, 'Workflows no longer lives in the bar')
 
   const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'repositories' }))
   assert.equal(findAll(tree, 'RepositoriesView').length, 1)
   assert.equal(findAll(tree, 'MissionsView').length, 0)
-  assert.equal(findAll(tree, 'MissionDrawer').length, 0, 'aucune mission n’a de tiroir dans cet onglet')
+  assert.equal(findAll(tree, 'MissionDrawer').length, 0, 'no mission has a drawer in this tab')
   assert.match(textOf(tree), /Select a repository to see its remote/)
 })
 
-test('la barre porte cinq onglets, chacun devant son icône et son libellé', () => {
+test('the bar carries five tabs, each before its icon and its label', () => {
   const tree = monter([EMPTY_BAR, vueSansReponse()], memorySession())
   const bar = findAll(tree, 'div').find((node) => node.props.className === 'missions-tabs')
-  assert.ok(bar, 'la barre est rendue')
+  assert.ok(bar, 'the bar is rendered')
 
-  // Les vues de travail restent dans la barre, Tasks comprise : Settings range
-  // les anciennes vues Usage, Workflows et Playbook.
+  // The work views stay in the bar, Tasks included: Settings stores
+  // the old Usage, Workflows and Playbook views.
   const onglets = findAll(bar, 'button').filter((node) => node.props.role === 'tab')
   assert.deepEqual(onglets.map((node) => node.props.id), [
     'missions-tab-missions', 'missions-tab-done',
@@ -4515,11 +4515,11 @@ test('la barre porte cinq onglets, chacun devant son icône et son libellé', ()
   const labels = ['Missions', 'Done', 'Tasks', 'Repositories', 'Settings']
   for (const [index, label] of labels.entries()) {
     const html = renderTree(onglets[index])
-    // L'icône n'enlève rien au nom : le libellé reste le nom accessible.
+    // The icon takes nothing from the name: the label stays the accessible name.
     assert.match(textOf(html), new RegExp(`^${label}`))
     const svg = findAll(html, 'svg')[0]
-    assert.ok(svg, `icône absente : ${label}`)
-    assert.equal(svg.props['aria-hidden'], 'true', 'le dessin est décoratif')
+    assert.ok(svg, `icon missing: ${label}`)
+    assert.equal(svg.props['aria-hidden'], 'true', 'the drawing is decorative')
     assert.equal(svg.props.width, 16)
     assert.equal(svg.props.height, 16)
     assert.equal(svg.props.stroke, 'currentColor')
@@ -4527,25 +4527,25 @@ test('la barre porte cinq onglets, chacun devant son icône et son libellé', ()
   }
 
   const badges = findAll(bar, 'span').filter((node) => String(node.props.className ?? '').split(' ').includes('missions-tab-count'))
-  assert.equal(badges.length, 4, 'chaque compte de la barre garde sa pastille')
+  assert.equal(badges.length, 4, 'each bar count keeps its badge')
   const attendues = badges.filter((node) => node.props.className === 'missions-tab-count missions-tab-count-loader')
-  assert.equal(attendues.length, 4, 'les quatre onglets attendent leur compte')
+  assert.equal(attendues.length, 4, 'the four tabs wait for their count')
   for (const pill of attendues) {
     assert.equal(pill.props.title, 'Loading…')
-    assert.equal(textOf(pill), '', 'une pastille en attente ne porte aucun chiffre')
+    assert.equal(textOf(pill), '', 'a pending badge carries no digit')
   }
 
   const missionsTab = onglets.find((node) => node.props.id === 'missions-tab-missions')
   const rendu = renderTree(missionsTab)
   const dessin = findAll(pastilleEnAttente(rendu), 'svg')
-  assert.equal(dessin.length, 1, 'la pastille de Missions porte le dessin du thème')
-  assert.equal(dessin[0].props['aria-hidden'], 'true', 'le dessin ne double pas le nom')
-  assert.equal(textOf(rendu), 'Missions', 'le loader n’ajoute aucun mot au nom')
+  assert.equal(dessin.length, 1, 'the Missions badge carries the theme drawing')
+  assert.equal(dessin[0].props['aria-hidden'], 'true', 'the drawing does not double the name')
+  assert.equal(textOf(rendu), 'Missions', 'the loader adds no word to the name')
   assert.equal(missionsTab.props.role, 'tab')
   assert.equal(missionsTab.props['aria-selected'], 'true')
 })
 
-test('l’icône d’un onglet se redessine quand le thème change', () => {
+test('a tab icon redraws itself when the theme changes', () => {
   const dessins = (theme) => {
     const { api, ctx, registered } = charger(
       undefined,
@@ -4561,8 +4561,8 @@ test('l’icône d’un onglet se redessine quand le thème change', () => {
       result[button.props.id] = {
         paths: findAll(icon, 'path').map((path) => path.props.d),
         strokeWidth: icon.props.strokeWidth,
-        // La pastille en attente dessine le thème, elle aussi : un onglet sans
-        // compte prouvé en porte une.
+        // The pending badge draws the theme too: a tab without
+        // a proven count carries one.
         badge: findAll(button, 'span')
           .filter((span) => String(span.props.className ?? '').split(' ').includes('missions-tab-count-loader'))
           .flatMap((span) => findAll(renderTree(span), 'svg').map((svg) => findAll(svg, 'path').map((path) => path.props.d))),
@@ -4573,25 +4573,25 @@ test('l’icône d’un onglet se redessine quand le thème change', () => {
 
   const defaults = dessins('default')
   const manga = dessins('manga')
-  // Le même onglet, deux dessins : le thème n'est pas un simple recoloriage.
+  // The same tab, two drawings: the theme is not a simple recolor.
   for (const id of Object.keys(defaults)) {
-    assert.notDeepEqual(manga[id].paths, defaults[id].paths, `dessin identique dans les deux thèmes : ${id}`)
+    assert.notDeepEqual(manga[id].paths, defaults[id].paths, `identical drawing in both themes: ${id}`)
     assert.ok(manga[id].paths.length > 0)
     assert.ok(defaults[id].paths.length > 0)
   }
-  // La pastille en attente suit le même thème : la flèche du thème par défaut
-  // devient le shuriken en manga, sans remonter la barre.
+  // The pending badge follows the same theme: the default theme's arrow
+  // becomes the shuriken in manga, without remounting the bar.
   for (const id of ['missions-tab-missions', 'missions-tab-done', 'missions-tab-repositories']) {
     assert.equal(defaults[id].badge.length, 1, `pastille en attente absente : ${id}`)
     assert.equal(manga[id].badge.length, 1, `pastille en attente absente en manga : ${id}`)
-    assert.notDeepEqual(manga[id].badge, defaults[id].badge, `pastille identique dans les deux thèmes : ${id}`)
+    assert.notDeepEqual(manga[id].badge, defaults[id].badge, `identical badge in both themes: ${id}`)
   }
-  // L'encre manga est plus épaisse, comme le reste de la barre.
+  // The manga ink is thicker, like the rest of the bar.
   assert.equal(defaults['missions-tab-missions'].strokeWidth, 1.3)
   assert.equal(manga['missions-tab-missions'].strokeWidth, 1.7)
 })
 
-test('Settings montre ses trois sections dans une navigation verticale, et la section active seule', () => {
+test('Settings shows its three sections in a vertical navigation, and the active section alone', () => {
   const { api, ctx, registered, setters } = charger(
     undefined,
     [EMPTY_BAR, openView(DASH_MISSIONS)],
@@ -4600,39 +4600,39 @@ test('Settings montre ses trois sections dans une navigation verticale, et la se
   api.apply(ctx)
   const tree = registered.main({})
   const settings = findAll(tree, 'SettingsView')[0]
-  assert.ok(settings, "l'onglet Settings porte la vue à deux volets")
+  assert.ok(settings, "the Settings tab carries the two-pane view")
 
-  // La navigation est un onglet vertical, nommé autrement que la barre du haut.
+  // The navigation is a vertical tab, named differently from the top bar.
   const view = settings.fn({ ...settings.props, children: settings.children })
   const nav = findAll(view, 'div').find((node) => node.props.className === 'missions-settings-nav')
-  assert.ok(nav, 'la navigation de Settings est rendue')
+  assert.ok(nav, 'the Settings navigation is rendered')
   assert.equal(nav.props.role, 'tablist')
   assert.equal(nav.props['aria-orientation'], 'vertical')
   assert.equal(nav.props['aria-label'], 'Settings views')
 
   const sections = findAll(nav, 'button').filter((node) => node.props.role === 'tab')
   assert.deepEqual(sections.map((node) => textOf(node)), ['Usage', 'Workflows', 'Playbook'])
-  assert.equal(sections[0].props['aria-selected'], 'true', 'Usage est la section par défaut')
+  assert.equal(sections[0].props['aria-selected'], 'true', 'Usage is the default section')
   assert.equal(sections[1].props['aria-selected'], 'false')
   assert.equal(sections[2].props['aria-selected'], 'false')
   assert.equal(sections[0].props['aria-controls'], 'missions-settings-panel-usage')
   assert.equal(sections[1].props['aria-controls'], 'missions-settings-panel-workflows')
   assert.equal(sections[2].props['aria-controls'], 'missions-settings-panel-playbook')
 
-  // Le panneau est décrit par son onglet, et une seule section est montée.
+  // The panel is described by its tab, and only one section is mounted.
   const panel = findAll(view, 'section').find((node) => node.props.role === 'tabpanel')
-  assert.ok(panel, 'la section est un panneau')
+  assert.ok(panel, 'the section is a panel')
   assert.equal(panel.props.id, 'missions-settings-panel-usage')
   assert.equal(panel.props['aria-labelledby'], 'missions-settings-tab-usage')
-  assert.equal(findAll(panel, 'UsageTab').length, 1, 'la section Usage porte sa vue')
-  assert.equal(findAll(panel, 'WorkflowsView').length, 0, 'la section Workflows ne se monte pas en double')
-  assert.equal(findAll(panel, 'PlaybookView').length, 0, 'la section Playbook ne se monte pas en double')
+  assert.equal(findAll(panel, 'UsageTab').length, 1, 'the Usage section carries its view')
+  assert.equal(findAll(panel, 'WorkflowsView').length, 0, 'the Workflows section does not mount twice')
+  assert.equal(findAll(panel, 'PlaybookView').length, 0, 'the Playbook section does not mount twice')
 
-  // Choisir Workflows bascule la section sans quitter l'onglet.
+  // Choosing Workflows switches the section without leaving the tab.
   sections[1].props.onClick()
-  assert.deepEqual(setters.slice(-1), ['workflows'], 'la section change, pas l’onglet')
+  assert.deepEqual(setters.slice(-1), ['workflows'], 'the section changes, not the tab')
 
-  // Chaque section garde son nom accessible, son icône restant décorative.
+  // Each section keeps its accessible name, its icon staying decorative.
   for (const section of sections) {
     const html = renderTree(section)
     assert.equal(findAll(html, 'svg')[0].props['aria-hidden'], 'true')
@@ -4640,54 +4640,54 @@ test('Settings montre ses trois sections dans une navigation verticale, et la se
   }
 })
 
-test('une session Usage ou Workflows rouvre la section, une valeur inconnue retombe sur Missions', () => {
+test('a Usage or Workflows session reopens the section, an unknown value falls back to Missions', () => {
   const usage = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'usage' }))
   assert.equal(findAll(usage, 'SettingsView').length, 1, 'usage rouvre Settings')
-  assert.equal(findAll(usage, 'UsageTab').length, 1, '... sur sa section Usage')
+  assert.equal(findAll(usage, 'UsageTab').length, 1, '... on its Usage section')
   assert.equal(findAll(usage, 'WorkflowsView').length, 0)
 
   const workflows = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'workflows' }))
   assert.equal(findAll(workflows, 'SettingsView').length, 1, 'workflows rouvre Settings')
-  assert.equal(findAll(workflows, 'WorkflowsView').length, 1, '... sur sa section Workflows')
+  assert.equal(findAll(workflows, 'WorkflowsView').length, 1, '... on its Workflows section')
   assert.equal(findAll(workflows, 'UsageTab').length, 0)
 
-  // Une valeur qui ne nomme plus rien ne ressuscite aucun onglet : Missions.
+  // A value that names nothing anymore revives no tab: Missions.
   const unknown = monter([EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'epics' }))
   assert.equal(findAll(unknown, 'SettingsView').length, 0)
   assert.equal(findAll(unknown, 'MissionsView').length, 1)
 })
 
 const PLAYBOOK_SECTIONS = [
-  "## Avant d'agir",
-  '## Les gestes, dans l’ordre',
-  '## Pièges observés',
-  '## Preuve de sortie',
-  '## Les règles',
-  '## La fiche du dépôt',
+  "## Before acting",
+  '## The gestures, in order',
+  '## Observed pitfalls',
+  '## Exit proof',
+  '## The rules',
+  '## The repository sheet',
 ].map((name) => ({ name, ok: true }))
 
-/** Les cinq pages que le serveur liste, avec leur place dans le parcours. */
-// La forme exacte de la route : `page`, `file`, `step`, `title`, `lines`,
-// `exists`, `stateLine` — `name` n'en fait pas partie, le client ne doit pas
-// en dépendre.
+/** The five pages the server lists, with their place in the path. */
+// The exact route shape: `page`, `file`, `step`, `title`, `lines`,
+// `exists`, `stateLine` — `name` is not part of it, the client must not
+// depend on it.
 const PLAYBOOK_VIEW_PAGES = [
-  { page: 'framing', file: 'playbook/framing.md', step: 'framing', title: 'Framing — la fiche du dépôt', lines: 12, exists: true, stateLine: { entry: 'to-refine', exit: 'ready' } },
-  { page: 'execution', file: 'playbook/execution.md', step: 'execution', title: 'Execution — les gestes', lines: 200, exists: true, stateLine: { entry: 'ready', exit: 'in-review' } },
-  { page: 'review', file: 'playbook/review.md', step: 'review', title: 'Review — la vérification', lines: 30, exists: true, stateLine: { entry: 'in-review', exit: 'ready-for-prod' } },
-  { page: 'closure', file: 'playbook/closure.md', step: 'closure', title: 'Closure — la sortie', lines: 20, exists: true, stateLine: { entry: 'ready-for-prod', exit: 'done' } },
-  { page: 'workspace', file: 'playbook/workspace.md', step: null, title: 'Workspace — la fiche du dépôt', lines: 18, exists: true, stateLine: { entry: null, exit: null } },
+  { page: 'framing', file: 'playbook/framing.md', step: 'framing', title: 'Framing — the repository sheet', lines: 12, exists: true, stateLine: { entry: 'to-refine', exit: 'ready' } },
+  { page: 'execution', file: 'playbook/execution.md', step: 'execution', title: 'Execution — the gestures', lines: 200, exists: true, stateLine: { entry: 'ready', exit: 'in-review' } },
+  { page: 'review', file: 'playbook/review.md', step: 'review', title: 'Review — the verification', lines: 30, exists: true, stateLine: { entry: 'in-review', exit: 'ready-for-prod' } },
+  { page: 'closure', file: 'playbook/closure.md', step: 'closure', title: 'Closure — the exit', lines: 20, exists: true, stateLine: { entry: 'ready-for-prod', exit: 'done' } },
+  { page: 'workspace', file: 'playbook/workspace.md', step: null, title: 'Workspace — the repository sheet', lines: 18, exists: true, stateLine: { entry: null, exit: null } },
 ]
 
-/** La page lue pour l'execution : texte, HTML rendu et gate de l'hôte. */
+/** The page read for execution: text, rendered HTML and host gate. */
 const PLAYBOOK_DOC = {
   page: 'execution',
   file: 'playbook/execution.md',
   step: 'execution',
-  title: 'Execution — les gestes',
+  title: 'Execution — the gestures',
   lines: 200,
   exists: true,
-  text: '## Avant d’agir\n',
-  html: '<h2 id="avant-d-agir"><span class="pb-doc-num">01</span>Avant d’agir</h2>\n<p>Un paragraphe.</p>',
+  text: '## Before acting\n',
+  html: '<h2 id="before-acting"><span class="pb-doc-num">01</span>Before acting</h2>\n<p>A paragraph.</p>',
   maxLines: 200,
   sections: PLAYBOOK_SECTIONS,
   stateLine: { ok: true, entry: 'ready', exit: 'in-review' },
@@ -4695,13 +4695,13 @@ const PLAYBOOK_DOC = {
   mtimeMs: 1234,
 }
 
-/** La page lue pour le workspace : aucune ligne d'état, aucun document. */
+/** The page read for workspace: no state line, no document. */
 const PLAYBOOK_WORKSPACE_DOC = {
   ...PLAYBOOK_DOC,
   page: 'workspace',
   file: 'playbook/workspace.md',
   step: null,
-  title: 'Workspace — la fiche du dépôt',
+  title: 'Workspace — the repository sheet',
   lines: 18,
   text: '# Workspace\n',
   html: '<h1>Workspace</h1>',
@@ -4709,10 +4709,10 @@ const PLAYBOOK_WORKSPACE_DOC = {
   document: { path: null, ok: true },
 }
 
-/** Les onze hooks de `PlaybookView`, dans l'ordre de leur déclaration. */
+/** The eleven hooks of `PlaybookView`, in declaration order. */
 const PLAYBOOK_HOOKS = ['view', 'chosen', 'doc', 'draft', 'baseline', 'mode', 'status', 'pageError', 'saving', 'pending', 'attempt']
 
-/** L'état de `PlaybookView`, par défaut sur la page d'execution, en lecture. */
+/** The state of `PlaybookView`, defaulting to the execution page, in read mode. */
 function playbookStates(patch = {}) {
   const base = {
     view: { loading: false, error: null, pages: PLAYBOOK_VIEW_PAGES },
@@ -4730,36 +4730,36 @@ function playbookStates(patch = {}) {
   return PLAYBOOK_HOOKS.map((name) => (name in patch ? patch[name] : base[name]))
 }
 
-/** Le panneau monté sur la section Playbook, puis la vue résolue. */
+/** The panel mounted on the Playbook section, then the resolved view. */
 function monterPlaybook(states, session = memorySession({ 'missions.tab': 'playbook' })) {
   const { api, ctx, registered, setters, queue, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], session)
   api.apply(ctx)
   const panneau = registered.main({})
   const node = findAll(panneau, 'PlaybookView')[0]
-  assert.ok(node, 'la section Playbook porte sa vue')
+  assert.ok(node, 'the Playbook section carries its view')
   const avant = effects.length
   queue.push(...states)
   const tree = renderTree(node)
   return { panneau, node, tree, setters, effects, session, propres: effects.slice(avant) }
 }
 
-/** Les pastilles du gate, dans l'ordre du document. */
+/** The gate pills, in document order. */
 function chipsOf(tree) {
   return findAll(tree, 'span').filter((node) => /(^|\s)pb-chip(\s|$)/.test(node.props.className ?? ''))
 }
 
-/** Laisse filer une chaîne de promesses de `fetch`, sans minuterie. */
+/** Lets a `fetch` promise chain run, without a timer. */
 const tick = () => new Promise((resolve) => setImmediate(resolve))
 
-test('la section Playbook montre le parcours, le contrat et le gate de la page', () => {
-  // Given la section ouverte sur l’execution, la page à son plafond.
+test('the Playbook section shows the path, the contract and the page gate', () => {
+  // Given the section open on execution, the page at its cap.
   const { tree } = monterPlaybook(playbookStates())
 
-  // When / Then le rail porte les quatre steps puis la page transversale.
+  // When / Then the rail carries the four steps then the cross-cutting page.
   const steps = findAll(tree, 'button').filter((node) => node.props.className === 'pb-step')
-  assert.equal(steps.length, 5, 'quatre steps et le workspace')
+  assert.equal(steps.length, 5, 'four steps and the workspace')
   assert.match(textOf(steps[0]), /01/)
-  assert.match(textOf(steps[0]), /Framing — la fiche du dépôt/)
+  assert.match(textOf(steps[0]), /Framing — the repository sheet/)
   assert.match(textOf(steps[0]), /to-refine → ready/)
   assert.match(textOf(steps[0]), /12 l\./)
   assert.match(textOf(steps[1]), /02/)
@@ -4767,53 +4767,53 @@ test('la section Playbook montre le parcours, le contrat et le gate de la page',
   assert.match(textOf(steps[3]), /04/)
   assert.match(textOf(steps[3]), /ready-for-prod → done/)
   assert.match(textOf(steps[4]), /§/)
-  assert.match(textOf(steps[4]), /Workspace — la fiche du dépôt/)
-  assert.match(textOf(steps[4]), /toutes les steps/)
-  assert.match(textOf(tree), /Transversal/)
-  assert.equal(steps[1].props['aria-current'], 'true', 'l’étape de la page est courante')
+  assert.match(textOf(steps[4]), /Workspace — the repository sheet/)
+  assert.match(textOf(steps[4]), /every step/)
+  assert.match(textOf(tree), /Cross-cutting/)
+  assert.equal(steps[1].props['aria-current'], 'true', 'the page step is current')
   assert.equal(steps[0].props['aria-current'], 'false')
 
-  // Then l’en-tête dit l’étape, le titre, le fichier et le compte de lignes.
-  assert.match(textOf(tree), /Étape 2 sur 4 · Playbook/)
-  assert.match(textOf(tree), /Execution — les gestes/)
+  // Then the header says the step, the title, the file and the line count.
+  assert.match(textOf(tree), /Step 2 of 4 · Playbook/)
+  assert.match(textOf(tree), /Execution — the gestures/)
   assert.match(textOf(tree), /playbook\/execution\.md/)
-  assert.match(textOf(tree), /200 lignes/)
+  assert.match(textOf(tree), /200 lines/)
 
-  // Then le contrat porte ses deux pastilles et cite le document de l’étape.
+  // Then the contract carries its two pills and cites the step document.
   const pills = findAll(tree, 'span').filter((node) => node.props.className === 'pb-pill')
-  assert.deepEqual(pills.map(textOf), ['Entrée · ready', 'Sortie · in-review'])
-  assert.match(textOf(tree), /Document de l’étape workflows\/execution\.md/)
+  assert.deepEqual(pills.map(textOf), ['Entry · ready', 'Exit · in-review'])
+  assert.match(textOf(tree), /Step document workflows\/execution\.md/)
 
-  // Then le gate montre les six sections, la ligne d’état, le document et le
-  // budget, ambre à 200 / 200 lignes.
+  // Then the gate shows the six sections, the state line, the document and the
+  // budget, amber at 200 / 200 lines.
   const chips = chipsOf(tree)
   assert.deepEqual(chips.map(textOf), [
     '6 / 6 sections',
-    'ligne d’état conforme',
-    'document de l’étape cité',
-    '200 / 200 lignes — plafond atteint',
+    'state line compliant',
+    'step document cited',
+    '200 / 200 lines — cap reached',
   ])
   assert.doesNotMatch(chips[0].props.className, /pb-chip--warn|pb-chip--bad/)
   assert.match(chips[3].props.className, /pb-chip--warn/)
   assert.doesNotMatch(chips[3].props.className, /pb-chip--bad/)
 })
 
-test('la pastille de budget passe au rouge au-delà du plafond', () => {
-  // Given une page que l’hôte annonce à 201 lignes pour 200.
+test('the budget chip turns red beyond the cap', () => {
+  // Given a page the host announces at 201 lines out of 200.
   const { tree } = monterPlaybook(playbookStates({
     doc: { ...PLAYBOOK_DOC, lines: 201 },
     draft: PLAYBOOK_DOC.text,
     baseline: PLAYBOOK_DOC.text,
   }))
 
-  // Then la pastille le dit, en rouge.
+  // Then the badge says so, in red.
   const chip = chipsOf(tree).at(-1)
-  assert.equal(textOf(chip), '201 / 200 lignes — plafond dépassé')
+  assert.equal(textOf(chip), '201 / 200 lines — cap exceeded')
   assert.match(chip.props.className, /pb-chip--bad/)
 })
 
-test('la page transversale n’affiche ni état ni document d’étape', () => {
-  // Given la page Workspace ouverte.
+test('the cross-cutting page shows neither state nor step document', () => {
+  // Given the Workspace page open.
   const { tree } = monterPlaybook(playbookStates({
     chosen: 'workspace',
     doc: PLAYBOOK_WORKSPACE_DOC,
@@ -4821,52 +4821,52 @@ test('la page transversale n’affiche ni état ni document d’étape', () => {
     baseline: PLAYBOOK_WORKSPACE_DOC.text,
   }))
 
-  // Then son en-tête dit « Transversal », sans pastille d’entrée ni de sortie.
-  assert.match(textOf(tree), /Transversal · Playbook/)
+  // Then its header says “Cross-cutting”, without an entry or exit pill.
+  assert.match(textOf(tree), /Cross-cutting · Playbook/)
   const pills = findAll(tree, 'span').filter((node) => node.props.className === 'pb-pill')
   assert.equal(pills.length, 0)
-  assert.doesNotMatch(textOf(tree), /Document de l’étape/)
-  assert.match(textOf(tree), /Page transversale/)
+  assert.doesNotMatch(textOf(tree), /Step document/)
+  assert.match(textOf(tree), /Cross-cutting page/)
 
-  // Then le gate ne vérifie que les sections et le budget.
-  assert.deepEqual(chipsOf(tree).map(textOf), ['6 / 6 sections', '18 / 200 lignes'])
+  // Then the gate only checks the sections and the budget.
+  assert.deepEqual(chipsOf(tree).map(textOf), ['6 / 6 sections', '18 / 200 lines'])
 })
 
-test('le mode Lire rend le markdown du serveur, le mode Écrire montre sa source', () => {
-  // Given la page ouverte en lecture.
+test('Read mode renders the server markdown, Write mode shows its source', () => {
+  // Given the page open in Read mode.
   const lecture = monterPlaybook(playbookStates())
 
-  // Then le document vient du HTML de l’hôte, jamais de la source brute, et
-  // aucun éditeur n’est monté.
+  // Then the document comes from the host HTML, never from the raw source, and
+  // no editor is mounted.
   const article = findAll(lecture.tree, 'article').find((node) => node.props.className === 'pb-doc')
   assert.equal(article.props.dangerouslySetInnerHTML.__html, PLAYBOOK_DOC.html)
   assert.equal(findAll(lecture.tree, 'textarea').length, 0)
 
-  // When la page passe en Écrire.
+  // When the page switches to Write.
   const ecriture = monterPlaybook(playbookStates({ mode: 'write' }))
 
-  // Then la zone monospace remplace le document, avec le texte lu pour valeur
-  // initiale, et les quatre gestes portent leur libellé français.
+  // Then the monospace area replaces the document, with the read text as the initial
+  // initial value, and the four gestures carry their label.
   assert.equal(findAll(ecriture.tree, 'article').length, 0)
   const champ = findAll(ecriture.tree, 'textarea').find((node) => node.props.className === 'pb-text')
   assert.equal(champ.props.value, PLAYBOOK_DOC.text)
   const libelles = findAll(ecriture.tree, 'button').map(textOf)
-  for (const libelle of ['Lire', 'Écrire', 'Annuler', 'Enregistrer']) {
-    assert.ok(libelles.includes(libelle), `le bouton ${libelle} est monté`)
+  for (const libelle of ['Read', 'Write', 'Cancel', 'Save']) {
+    assert.ok(libelles.includes(libelle), `the ${libelle} button is mounted`)
   }
-  assert.ok(!libelles.includes('Continuer l’édition'), 'la confirmation n’est pas montée sans brouillon')
+  assert.ok(!libelles.includes('Keep editing'), 'the confirmation is not mounted without a draft')
 
-  // Then la section ne porte plus aucun libellé anglais.
+  // Then the section carries the English labels.
   const debut = SOURCE.indexOf('function PlaybookView')
   const fin = SOURCE.indexOf('function RepositoriesView')
   const source = SOURCE.slice(debut, fin)
   assert.ok(debut > -1 && fin > debut)
-  for (const anglais of ['Cancel', 'Save', 'Discard', 'Keep editing', 'Unsaved changes']) {
-    assert.equal(source.includes(anglais), false, `${anglais} a disparu de la section`)
+  for (const anglais of ['Read', 'Write', 'Save', 'Keep editing', 'Unsaved changes']) {
+    assert.equal(source.includes(anglais), true, `${anglais} is used in the section`)
   }
 })
 
-test('la lecture charge le document, puis Écrire ouvre la source lue', async () => {
+test('reading loads the document, then Write opens the read source', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
@@ -4874,28 +4874,28 @@ test('la lecture charge le document, puis Écrire ouvre la source lue', async ()
     return { ok: true, json: async () => PLAYBOOK_DOC }
   }
   try {
-    // Given la section montée avant la lecture de la page.
+    // Given the section mounted before the page read.
     const { propres, setters } = monterPlaybook(playbookStates({ doc: null, draft: null, baseline: null }))
     const lecture = propres.find(({ fn }) => String(fn).includes('PLAYBOOK_PAGE_URL'))
-    assert.ok(lecture, 'la lecture de la page est un effet de la vue')
+    assert.ok(lecture, 'the page read is an effect of the view')
 
-    // When la route de page répond.
+    // When the page route answers.
     lecture.fn()
     await tick()
     await tick()
 
-    // Then le document, son texte et sa référence arrivent ensemble, en Lire.
+    // Then the document, its text and its reference arrive together, in Read.
     assert.equal(appels[0], 'missions/api/playbooks/page?page=execution')
     const doc = setters.filter((value) => value && typeof value === 'object' && 'html' in value).at(-1)
     assert.equal(doc.html, PLAYBOOK_DOC.html)
-    assert.ok(setters.includes(PLAYBOOK_DOC.text), 'le brouillon part du texte lu')
-    assert.ok(setters.includes('read'), 'la lecture repasse en mode Lire')
+    assert.ok(setters.includes(PLAYBOOK_DOC.text), 'the draft starts from the read text')
+    assert.ok(setters.includes('read'), 'reading goes back to Read mode')
 
-    // When Écrire est cliqué.
+    // When Write is clicked.
     const { tree, setters: gestes } = monterPlaybook(playbookStates())
-    findAll(tree, 'button').find((node) => textOf(node) === 'Écrire').props.onClick()
+    findAll(tree, 'button').find((node) => textOf(node) === 'Write').props.onClick()
 
-    // Then le mode bascule et la zone montre le texte lu, sans rien envoyer.
+    // Then the mode switches and the area shows the read text, sending nothing.
     assert.deepEqual(gestes, ['write', null])
     const { tree: ecriture } = monterPlaybook(playbookStates({ mode: 'write' }))
     assert.equal(findAll(ecriture, 'textarea')[0].props.value, PLAYBOOK_DOC.text)
@@ -4904,38 +4904,38 @@ test('la lecture charge le document, puis Écrire ouvre la source lue', async ()
   }
 })
 
-test('un enregistrement en vol ne laisse pas changer de page', () => {
-  // Given un envoi en cours, avec une confirmation de brouillon déjà ouverte.
+test('a save in flight does not let the page change', () => {
+  // Given a write in progress, with a draft confirmation already open.
   const { tree, setters } = monterPlaybook(playbookStates({
     mode: 'write',
-    draft: 'retouche locale\n',
+    draft: 'local edit\n',
     saving: true,
     pending: { page: 'workspace' },
   }))
 
-  // Then le rail et les deux modes sont désarmés.
+  // Then the rail and both modes are disarmed.
   const steps = findAll(tree, 'button').filter((node) => node.props.className === 'pb-step')
-  assert.ok(steps.every((node) => node.props.disabled === true), 'le rail attend la réponse')
-  const lire = findAll(tree, 'button').find((node) => textOf(node) === 'Lire')
+  assert.ok(steps.every((node) => node.props.disabled === true), 'the rail waits for the answer')
+  const lire = findAll(tree, 'button').find((node) => textOf(node) === 'Read')
   assert.equal(lire.props.disabled, true)
   setters.length = 0
 
-  // When on insiste sur une autre page, sur Lire et sur Abandonner.
+  // When another page, Read and Discard are insisted on.
   steps[4].props.onClick()
   lire.props.onClick()
-  findAll(tree, 'button').find((node) => textOf(node) === 'Abandonner').props.onClick()
+  findAll(tree, 'button').find((node) => textOf(node) === 'Discard').props.onClick()
 
-  // Then rien ne bouge tant que l'enregistrement n'a pas répondu.
+  // Then nothing moves until the save has answered.
   assert.deepEqual(setters, [])
 })
 
-test('Enregistrer envoie le texte et la version lues, puis met à jour le gate', async () => {
+test('Save sends the text and the read version, then updates the gate', async () => {
   const appels = []
   const enregistre = {
     ...PLAYBOOK_DOC,
     lines: 201,
-    title: 'Execution — les gestes',
-    html: '<h2 id="autres"><span class="pb-doc-num">01</span>Avant d’agir</h2><p>retouche</p>',
+    title: 'Execution — the gestures',
+    html: '<h2 id="autres"><span class="pb-doc-num">01</span>Before acting</h2><p>edit</p>',
     mtimeMs: 9999,
   }
   const vraiFetch = globalThis.fetch
@@ -4944,37 +4944,37 @@ test('Enregistrer envoie le texte et la version lues, puis met à jour le gate',
     return { ok: true, json: async () => enregistre }
   }
   try {
-    // Given l’execution en Écrire, une ligne ajoutée.
-    const retouche = '## Avant d’agir\n\nretouche\n'
+    // Given execution in Write, one line added.
+    const retouche = '## Before acting\n\nedit\n'
     const { tree, setters } = monterPlaybook(playbookStates({ mode: 'write', draft: retouche }))
-    assert.match(textOf(tree), /Brouillon non enregistré/)
+    assert.match(textOf(tree), /Unsaved draft/)
 
-    // When le bouton Enregistrer envoie le brouillon.
-    findAll(tree, 'button').find((node) => textOf(node) === 'Enregistrer').props.onClick()
+    // When the Save button sends the draft.
+    findAll(tree, 'button').find((node) => textOf(node) === 'Save').props.onClick()
     await tick()
     await tick()
 
-    // Then la requête porte le texte et la version lue.
+    // Then the request carries the text and the read version.
     assert.equal(appels[0].url, 'missions/api/playbooks/page')
     assert.equal(appels[0].options.method, 'POST')
     assert.equal(appels[0].options.headers['content-type'], 'application/json')
     assert.deepEqual(JSON.parse(appels[0].options.body), { page: 'execution', text: retouche, mtimeMs: 1234 })
 
-    // Then la réponse met à jour le document et le gate sans relire la page :
-    // le POST est le seul appel, et le nouveau compte de lignes et le HTML
-    // enregistré sont posés ensemble.
-    assert.equal(appels.length, 1, 'aucune relecture après l’enregistrement')
+    // Then the answer updates the document and the gate without rereading the page:
+    // the POST is the only call, and the new line count and the HTML
+    // saved are set together.
+    assert.equal(appels.length, 1, 'no reread after the save')
     const doc = setters.filter((value) => value && typeof value === 'object' && 'html' in value).at(-1)
     assert.equal(doc.lines, 201)
     assert.equal(doc.mtimeMs, 9999)
     assert.equal(doc.text, retouche)
     assert.equal(doc.html, enregistre.html)
 
-    // Then le badge tombe, le message nomme le fichier et l’heure, et Annuler
+    // Then the badge falls, the message names the file and the time, and Cancel
     // redevient inactif.
-    assert.equal(setters.includes(retouche), true, 'la nouvelle version enregistrée devient la référence')
+    assert.equal(setters.includes(retouche), true, 'the new saved version becomes the reference')
     const statut = setters.filter((value) => value && typeof value === 'object' && value.kind === 'ok').at(-1)
-    assert.match(statut.message, /Enregistré — playbook\/execution\.md à \d{2}:\d{2}$/)
+    assert.match(statut.message, /Saved — playbook\/execution\.md at \d{2}:\d{2}$/)
     const { tree: rendu } = monterPlaybook(playbookStates({
       mode: 'write',
       draft: retouche,
@@ -4982,16 +4982,16 @@ test('Enregistrer envoie le texte et la version lues, puis met à jour le gate',
       status: statut,
       doc: { ...PLAYBOOK_DOC, lines: 201, html: enregistre.html, mtimeMs: 9999 },
     }))
-    assert.doesNotMatch(textOf(rendu), /Brouillon non enregistré/)
-    assert.match(textOf(rendu), /201 lignes/)
-    const annuler = findAll(rendu, 'button').find((node) => textOf(node) === 'Annuler')
+    assert.doesNotMatch(textOf(rendu), /Unsaved draft/)
+    assert.match(textOf(rendu), /201 lines/)
+    const annuler = findAll(rendu, 'button').find((node) => textOf(node) === 'Cancel')
     assert.equal(annuler.props.disabled, true)
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('⌘S en mode Écrire enregistre comme le bouton', async () => {
+test('⌘S in Write mode saves like the button', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   const vraiAjout = globalThis.document.addEventListener
@@ -5004,101 +5004,101 @@ test('⌘S en mode Écrire enregistre comme le bouton', async () => {
     return { ok: true, json: async () => ({ ...PLAYBOOK_DOC, lines: 201, mtimeMs: 9999 }) }
   }
   try {
-    // Given la page en Écrire, une ligne ajoutée.
-    const { propres } = monterPlaybook(playbookStates({ mode: 'write', draft: '## Avant d’agir\n\nretouche\n' }))
+    // Given the page in Write mode, one line added.
+    const { propres } = monterPlaybook(playbookStates({ mode: 'write', draft: '## Before acting\n\nedit\n' }))
     const effet = propres.find(({ fn }) => String(fn).includes("'keydown'"))
-    assert.ok(effet, 'le mode Écrire arme un raccourci clavier')
+    assert.ok(effet, 'Write mode arms a keyboard shortcut')
     effet.fn()
-    assert.ok(raccourci, 'l’écouteur est posé sur le document')
+    assert.ok(raccourci, 'the listener is set on the document')
 
-    // When ⌘S est frappé.
+    // When ⌘S is pressed.
     let prevented = false
     raccourci({ metaKey: true, key: 's', preventDefault: () => { prevented = true } })
     await tick()
     await tick()
 
-    // Then le même enregistrement part que par le bouton.
+    // Then the same save leaves as through the button.
     assert.equal(prevented, true)
     assert.equal(appels[0].url, 'missions/api/playbooks/page')
     assert.equal(appels[0].options.method, 'POST')
-    assert.equal(JSON.parse(appels[0].options.body).text, '## Avant d’agir\n\nretouche\n')
+    assert.equal(JSON.parse(appels[0].options.body).text, '## Before acting\n\nedit\n')
   } finally {
     globalThis.fetch = vraiFetch
     globalThis.document.addEventListener = vraiAjout
   }
 })
 
-test('un brouillon non enregistré bloque le changement de page et le retour en lecture', () => {
-  // Given l’execution en Écrire, une ligne ajoutée.
-  const brouillon = '## Avant d’agir\n\nbrouillon local\n'
+test('an unsaved draft blocks the page change and the return to reading', () => {
+  // Given execution in Write, one line added.
+  const brouillon = '## Before acting\n\nlocal draft\n'
   const { tree, setters } = monterPlaybook(playbookStates({ mode: 'write', draft: brouillon }))
   const steps = findAll(tree, 'button').filter((node) => node.props.className === 'pb-step')
   setters.length = 0
 
-  // When un clic sur le workspace demande une autre page.
+  // When a click on the workspace requests another page.
   steps[4].props.onClick()
 
-  // Then rien ne s’ouvre : la question est posée dans la section, jamais dans
-  // une boîte système, et le brouillon reste affiché.
-  assert.deepEqual(setters, [{ page: 'workspace' }], 'la page demandée attend la réponse')
-  assert.equal(findAll(tree, 'textarea').length, 1, 'le panneau reste monté')
+  // Then nothing opens: the question is asked in the section, never in
+  // a system box, and the draft stays displayed.
+  assert.deepEqual(setters, [{ page: 'workspace' }], 'the requested page waits for the answer')
+  assert.equal(findAll(tree, 'textarea').length, 1, 'the panel stays mounted')
 
-  // Then les deux issues sont des boutons français.
+  // Then both outcomes are buttons.
   const { tree: question } = monterPlaybook(playbookStates({ mode: 'write', draft: brouillon, pending: { page: 'workspace' } }))
   const dialogue = findAll(question, 'div').find((node) => /pb-confirm\b/.test(node.props.className ?? ''))
-  assert.ok(dialogue, 'la confirmation vit dans la section')
+  assert.ok(dialogue, 'the confirmation lives in the section')
   assert.equal(dialogue.props.role, 'alertdialog')
-  assert.equal(dialogue.props['aria-label'], 'Modifications non enregistrées')
-  assert.match(textOf(dialogue), /modifications non enregistrées/)
-  assert.match(textOf(dialogue), /« workspace »/)
-  assert.ok(findAll(dialogue, 'button').some((node) => textOf(node) === 'Continuer l’édition'))
-  assert.ok(findAll(dialogue, 'button').some((node) => textOf(node) === 'Abandonner'))
+  assert.equal(dialogue.props['aria-label'], 'Unsaved changes')
+  assert.match(textOf(dialogue), /has unsaved changes/)
+  assert.match(textOf(dialogue), /"workspace"/)
+  assert.ok(findAll(dialogue, 'button').some((node) => textOf(node) === 'Keep editing'))
+  assert.ok(findAll(dialogue, 'button').some((node) => textOf(node) === 'Discard'))
 
-  // When « Continuer l’édition » est choisi.
+  // When “Keep editing” is chosen.
   const { tree: garde, setters: gardeSetters } = monterPlaybook(playbookStates({ mode: 'write', draft: brouillon, pending: { page: 'workspace' } }))
-  findAll(garde, 'button').find((node) => textOf(node) === 'Continuer l’édition').props.onClick()
+  findAll(garde, 'button').find((node) => textOf(node) === 'Keep editing').props.onClick()
 
-  // Then la question s’efface et la page ouverte ne bouge pas.
+  // Then the question fades and the open page does not move.
   assert.deepEqual(gardeSetters, [null])
 
-  // When « Abandonner » est choisi.
+  // When "Discard" is chosen.
   const { tree: abandon, setters: abandonSetters } = monterPlaybook(playbookStates({ mode: 'write', draft: brouillon, pending: { page: 'workspace' } }))
-  findAll(abandon, 'button').find((node) => textOf(node) === 'Abandonner').props.onClick()
+  findAll(abandon, 'button').find((node) => textOf(node) === 'Discard').props.onClick()
 
-  // Then la page demandée s’ouvre, le brouillon repart du fichier et le mode
-  // revient à la lecture.
+  // Then the requested page opens, the draft starts again from the file and the mode
+  // returns to reading.
   assert.deepEqual(abandonSetters, ['workspace', null, null, null, 'read', null, null])
 
-  // Given la page en Écrire avec un brouillon.
+  // Given the page in Write mode with a draft.
   const lecture = monterPlaybook(playbookStates({ mode: 'write', draft: brouillon }))
   lecture.setters.length = 0
 
-  // When le mode Lire est demandé.
-  findAll(lecture.tree, 'button').find((node) => textOf(node) === 'Lire').props.onClick()
+  // When Read mode is requested.
+  findAll(lecture.tree, 'button').find((node) => textOf(node) === 'Read').props.onClick()
 
-  // Then la même confirmation bloque le retour en lecture.
+  // Then the same confirmation blocks the return to reading.
   assert.deepEqual(lecture.setters, [{ mode: 'read' }])
   const { tree: retour } = monterPlaybook(playbookStates({ mode: 'write', draft: brouillon, pending: { mode: 'read' } }))
-  assert.match(textOf(retour), /repasser en lecture/)
+  assert.match(textOf(retour), /switch back to reading/)
   const { tree: renduLecture, setters: lectureSetters } = monterPlaybook(playbookStates({ mode: 'write', draft: brouillon, pending: { mode: 'read' } }))
-  findAll(renduLecture, 'button').find((node) => textOf(node) === 'Abandonner').props.onClick()
+  findAll(renduLecture, 'button').find((node) => textOf(node) === 'Discard').props.onClick()
   assert.deepEqual(lectureSetters, ['read', PLAYBOOK_DOC.text, null, null])
 
-  // Then jamais de boîte système : la question est du panneau.
+  // Then never a system box: the question is the panel's.
   const debut = SOURCE.indexOf('function PlaybookView')
   const fin = SOURCE.indexOf('function RepositoriesView')
   const source = SOURCE.slice(debut, fin)
   assert.equal(/\bconfirm\(/.test(source), false)
 })
 
-test('une page inconnue retombe sur la première, jamais sur un éditeur vide', () => {
-  // Given une session qui range une page que la liste ne porte plus.
+test('an unknown page falls back to the first, never to an empty editor', () => {
+  // Given a session that stores a page the list no longer carries.
   const framing = {
     ...PLAYBOOK_DOC,
     page: 'framing',
     file: 'playbook/framing.md',
     step: 'framing',
-    title: 'Framing — la fiche du dépôt',
+    title: 'Framing — the repository sheet',
     lines: 12,
     text: '# Framing\n',
     html: '<h1>Framing</h1>',
@@ -5112,43 +5112,43 @@ test('une page inconnue retombe sur la première, jamais sur un éditeur vide', 
     baseline: framing.text,
   }))
 
-  // Then la première page est ouverte, avec son en-tête.
+  // Then the first page is open, with its header.
   const steps = findAll(tree, 'button').filter((node) => node.props.className === 'pb-step')
   assert.equal(steps[0].props['aria-current'], 'true')
-  assert.match(textOf(tree), /Étape 1 sur 4 · Playbook/)
+  assert.match(textOf(tree), /Step 1 of 4 · Playbook/)
   assert.match(textOf(tree), /playbook\/framing\.md/)
-  assert.match(textOf(tree), /12 lignes/)
+  assert.match(textOf(tree), /12 lines/)
 })
 
-test('une page absente du disque se lit « fichier absent » dans le rail', () => {
-  // Given la liste où la review est absente, mais l’execution est ouverte.
+test('a page absent from disk reads “file absent” in the rail', () => {
+  // Given the list where review is absent, but execution is open.
   const pages = PLAYBOOK_VIEW_PAGES.map((entry) => (entry.page === 'review'
     ? { ...entry, exists: false, lines: 0, stateLine: { entry: null, exit: null } }
     : entry))
   const { tree } = monterPlaybook(playbookStates({ view: { loading: false, error: null, pages } }))
 
-  // Then le rail le dit, au lieu d’un état de parcours inventé.
+  // Then the rail says so, instead of an invented path state.
   const steps = findAll(tree, 'button').filter((node) => String(node.props.className).startsWith('pb-step'))
   assert.match(steps[2].props.className, /pb-step--missing/)
-  assert.match(textOf(steps[2]), /fichier absent/)
-  assert.doesNotMatch(textOf(steps[2]), /toutes les steps/)
+  assert.match(textOf(steps[2]), /file absent/)
+  assert.doesNotMatch(textOf(steps[2]), /every step/)
   assert.doesNotMatch(textOf(steps[2]), /ready →/)
 })
 
-test('la page ouverte se range dans la session sous missions.playbook-page', () => {
-  // Given la section ouverte sur l’execution.
+test('the open page is stored in the session under missions.playbook-page', () => {
+  // Given the section open on execution.
   const { propres, session } = monterPlaybook(playbookStates())
 
-  // When l’effet de session s’exécute.
+  // When the session effect runs.
   const ecriture = propres.find(({ fn }) => String(fn).includes('writePlaybookPage('))
-  assert.ok(ecriture, 'la page ouverte est écrite dans la session, pas seulement lue')
+  assert.ok(ecriture, 'the open page is written to the session, not merely read')
   ecriture.fn()
 
-  // Then la clé porte la page ouverte.
+  // Then the key carries the open page.
   assert.equal(session.entries.get('missions.playbook-page'), 'execution')
 })
 
-test('l’éditeur demande les cinq pages, puis la page choisie, au serveur', async () => {
+test('the editor asks for the five pages, then the chosen page, from the server', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
@@ -5159,15 +5159,15 @@ test('l’éditeur demande les cinq pages, puis la page choisie, au serveur', as
     return { ok: true, json: async () => PLAYBOOK_DOC }
   }
   try {
-    // Given la section montée sans page encore lue.
+    // Given the section mounted with no page read yet.
     const { propres } = monterPlaybook(playbookStates({ chosen: null, doc: null, draft: null, baseline: null }))
 
-    // When les effets de montage s’exécutent.
+    // When the mount effects run.
     for (const effect of propres) effect.fn()
     await tick()
     await tick()
 
-    // Then la liste est demandée, puis le texte de la page retenue.
+    // Then the list is requested, then the text of the retained page.
     assert.equal(appels[0], 'missions/api/playbooks')
     assert.match(appels[1], /^missions\/api\/playbooks\/page\?page=/)
     assert.match(appels[1], /framing/)
@@ -5176,7 +5176,7 @@ test('l’éditeur demande les cinq pages, puis la page choisie, au serveur', as
   }
 })
 
-test('une page illisible montre le refus du serveur et propose une page lisible', async () => {
+test('an unreadable page shows the server refusal and offers a readable page', async () => {
   const refus = 'playbook/execution.md is missing'
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
@@ -5191,81 +5191,81 @@ test('une page illisible montre le refus du serveur et propose une page lisible'
     return { ok: false, json: async () => ({ error: refus }) }
   }
   try {
-    // When la lecture de la page échoue.
+    // When the page read fails.
     const { propres, setters } = monterPlaybook(playbookStates({ doc: null, draft: null, baseline: null }))
     const lecture = propres.find(({ fn }) => String(fn).includes('PLAYBOOK_PAGE_URL'))
     lecture.fn()
     await tick()
     await tick()
 
-    // Then le refus du serveur remonte à la vue, tel qu’il est écrit.
-    assert.equal(setters.filter((value) => value === refus).at(-1), refus, 'le refus de lecture arrive à l’écran')
+    // Then the server refusal rises to the view, as written.
+    assert.equal(setters.filter((value) => value === refus).at(-1), refus, 'the read refusal reaches the screen')
 
-    // Then rendu, la page absente dit le refus et cesse d’attendre.
+    // Then rendered, the absent page says the refusal and stops waiting.
     const rendu = monterPlaybook(playbookStates({ doc: null, draft: null, baseline: null, pageError: refus }))
     assert.match(textOf(rendu.tree), /playbook\/execution\.md is missing/)
-    assert.doesNotMatch(textOf(rendu.tree), /Chargement de la page…/)
+    assert.doesNotMatch(textOf(rendu.tree), /Loading the page…/)
 
-    // Then la première page lisible s’ouvre d’un clic.
-    const retour = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'Ouvrir « framing »')
-    assert.ok(retour, 'une page illisible propose une page lisible')
+    // Then the first readable page opens with one click.
+    const retour = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'Open "framing"')
+    assert.ok(retour, 'an unreadable page offers a readable one')
     retour.props.onClick()
-    assert.ok(rendu.setters.includes('framing'), 'le clic ouvre la page proposée')
+    assert.ok(rendu.setters.includes('framing'), 'the click opens the proposed page')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('un refus du serveur s’affiche avec sa cause et n’écrit rien', async () => {
-  const manque = 'playbook/execution.md : section manquante « Les règles »'
+test('a server refusal shows with its cause and writes nothing', async () => {
+  const manque = 'playbook/execution.md: missing section “The rules”'
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: 'page invalid', errors: [manque] }) })
   try {
-    // Given l’execution en Écrire, une section retirée.
+    // Given execution in Write mode, one section removed.
     const { tree, setters } = monterPlaybook(playbookStates({ mode: 'write', draft: 'court\n' }))
 
-    // When Enregistrer envoie le brouillon fautif.
-    findAll(tree, 'button').find((node) => textOf(node) === 'Enregistrer').props.onClick()
+    // When Save sends the faulty draft.
+    findAll(tree, 'button').find((node) => textOf(node) === 'Save').props.onClick()
     await tick()
     await tick()
 
-    // Then le refus arrive avec la liste de checkPage.
+    // Then the refusal arrives with the checkPage list.
     const refus = setters.filter((value) => value && typeof value === 'object' && value.kind === 'error').at(-1)
     assert.deepEqual(refus, { kind: 'error', message: 'page invalid', errors: [manque] })
 
-    // Then rendu, le refus est une alerte et chaque manque un vrai texte,
-    // tandis que le gate reste celui de la version enregistrée.
+    // Then rendered, the refusal is an alert and each gap a real text,
+    // while the gate stays that of the saved version.
     const { tree: rendu } = monterPlaybook(playbookStates({ mode: 'write', draft: 'court\n', status: refus }))
     const alerte = findAll(rendu, 'div').find((node) => /pb-status pb-status--error/.test(node.props.className ?? ''))
     assert.equal(alerte.props.role, 'alert')
     assert.match(textOf(alerte), /page invalid/)
     assert.equal(textOf(findAll(alerte, 'li')[0]), manque)
     const budget = chipsOf(rendu).at(-1)
-    assert.equal(textOf(budget), '200 / 200 lignes — plafond atteint')
+    assert.equal(textOf(budget), '200 / 200 lines — cap reached')
     assert.match(budget.props.className, /pb-chip--warn/)
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('un conflit de version nomme le fichier changé et garde le brouillon', async () => {
+test('a version conflict names the changed file and keeps the draft', async () => {
   const conflit = 'playbook/execution.md changed since it was read'
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: conflit }) })
   try {
-    // Given l’execution en Écrire, une ligne ajoutée, la version de la lecture.
-    const brouillon = '## Avant d’agir\n\nretouche locale\n'
+    // Given execution in Write mode, one line added, the read version.
+    const brouillon = '## Before acting\n\nlocal edit\n'
     const { tree, setters } = monterPlaybook(playbookStates({ mode: 'write', draft: brouillon }))
 
-    // When Enregistrer rencontre un fichier modifié sur le disque.
-    findAll(tree, 'button').find((node) => textOf(node) === 'Enregistrer').props.onClick()
+    // When Save meets a file changed on disk.
+    findAll(tree, 'button').find((node) => textOf(node) === 'Save').props.onClick()
     await tick()
     await tick()
 
-    // Then le 409 nomme le fichier changé et le brouillon reste affiché.
+    // Then the 409 names the changed file and the draft stays displayed.
     const refus = setters.filter((value) => value && typeof value === 'object' && value.kind === 'error').at(-1)
     assert.equal(refus.message, conflit)
-    assert.deepEqual(setters.filter((value) => typeof value === 'string'), [], 'le brouillon n’est pas effacé')
+    assert.deepEqual(setters.filter((value) => typeof value === 'string'), [], 'the draft is not erased')
     const { tree: rendu } = monterPlaybook(playbookStates({ mode: 'write', draft: brouillon, status: refus }))
     assert.match(textOf(rendu), new RegExp(conflit.replace(/[/.]/g, '\\$&')))
     assert.equal(findAll(rendu, 'textarea').find((node) => node.props.className === 'pb-text').props.value, brouillon)
@@ -5274,43 +5274,43 @@ test('un conflit de version nomme le fichier changé et garde le brouillon', asy
   }
 })
 
-test('Annuler et Enregistrer restent fermés sans retouche, et s’ouvrent au premier caractère', () => {
-  const gestes = (tree) => findAll(tree, 'button').filter((node) => ['Annuler', 'Enregistrer', 'Enregistrement…'].includes(textOf(node)))
+test('Cancel and Save stay closed without an edit, and open on the first character', () => {
+  const gestes = (tree) => findAll(tree, 'button').filter((node) => ['Cancel', 'Save', 'Saving…'].includes(textOf(node)))
 
-  // Sans retouche, enregistrer n'aurait rien à écrire et annuler rien à rendre.
+  // Without an edit, saving would have nothing to write and cancel nothing to restore.
   const propre = monterPlaybook(playbookStates({ mode: 'write' }))
   assert.deepEqual(gestes(propre.tree).map((node) => node.props.disabled), [true, true])
 
-  // Un caractère de plus réveille les deux gestes.
-  const retouche = monterPlaybook(playbookStates({ mode: 'write', draft: '## Avant d’agir\n\nretouche\n' }))
+  // One more character wakes both gestures.
+  const retouche = monterPlaybook(playbookStates({ mode: 'write', draft: '## Before acting\n\nedit\n' }))
   assert.deepEqual(gestes(retouche.tree).map((node) => node.props.disabled), [false, false])
 
-  // Pendant l'envoi, les deux se referment — un second clic ne double pas l'écriture.
-  const envoi = monterPlaybook(playbookStates({ mode: 'write', draft: '## Avant d’agir\n\nretouche\n', saving: true }))
+  // During the send, both close again — a second click does not double the write.
+  const envoi = monterPlaybook(playbookStates({ mode: 'write', draft: '## Before acting\n\nedit\n', saving: true }))
   assert.deepEqual(gestes(envoi.tree).map((node) => node.props.disabled), [true, true])
 })
 
-test('Annuler rend le brouillon au dernier état enregistré', () => {
-  const { tree, setters } = monterPlaybook(playbookStates({ mode: 'write', draft: 'retouche non enregistrée\n' }))
-  findAll(tree, 'button').find((node) => textOf(node) === 'Annuler').props.onClick()
-  assert.deepEqual(setters, ['## Avant d’agir\n', { kind: 'ok', message: 'Modifications annulées.' }])
+test('Cancel returns the draft to the last saved state', () => {
+  const { tree, setters } = monterPlaybook(playbookStates({ mode: 'write', draft: 'unsaved edit\n' }))
+  findAll(tree, 'button').find((node) => textOf(node) === 'Cancel').props.onClick()
+  assert.deepEqual(setters, ['## Before acting\n', { kind: 'ok', message: 'Changes cancelled.' }])
 })
 
-test('la page Playbook a ses règles, l’onglet son glyphe dans les deux thèmes', () => {
-  // Le rail large fait 208 px, et l'étape courante porte la pastille pleine.
+test('the Playbook page has its rules, the tab its glyph in both themes', () => {
+  // The wide rail is 208 px, and the current step carries the full badge.
   assert.match(regle('.pb-path-layout'), /grid-template-columns: 208px minmax\(0, 1fr\)/)
   assert.match(regle('.pb-step[aria-current="true"] .pb-step-num'), /background: var\(--dsw-alias-label-primary/)
-  // Le document rendu et son éditeur monospace.
+  // The rendered document and its monospace editor.
   assert.match(regle('.pb-doc table'), /border-collapse: collapse/)
   assert.match(regle('.pb-text'), /font-family: var\(--dsw-font-mono/)
-  // Le refus liste ses manques en rouge.
+  // The refusal lists its gaps in red.
   assert.match(regle('.pb-errors'), /color: #a33a2a/)
-  // Un dessin par thème, et un seul : le glyphe suit le thème actif.
+  // One drawing per theme, and only one: the glyph follows the active theme.
   assert.equal((SOURCE.match(/playbook: \[/g) ?? []).length, 2)
   assert.match(SOURCE, /missions-tab-icon-\$\{id\}/)
 })
 
-test('sous Settings, le tick ne relit pas la liste des missions ouvertes', async () => {
+test('under Settings, the tick does not reread the open missions list', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   const vraiSetInterval = globalThis.setInterval
@@ -5328,29 +5328,29 @@ test('sous Settings, le tick ne relit pas la liste des missions ouvertes', async
     )
     api.apply(ctx)
     registered.main({})
-    // Les effets joués comme React les jouerait au montage : la lecture monte,
-    // le tick s'arme.
+    // The effects played as React would play them on mount: reading mounts,
+    // the tick arms.
     for (const effect of effects) effect.fn()
     await new Promise((done) => setTimeout(done, 0))
-    assert.deepEqual(appels.map((appel) => appel.url), ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count'], 'le montage lit l’ouvert et les trois pastilles')
+    assert.deepEqual(appels.map((appel) => appel.url), ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count'], 'the mount reads the open list and the three badges')
 
-    // Le tick suit le périmètre de la section : ni tracker, ni liste ouverte.
+    // The tick follows the section scope: neither tracker nor open list.
     const tickEffect = effects.find((effect) => String(effect.fn).includes('REFRESH_MS'))
-    assert.ok(tickEffect, 'le tick est armé')
-    assert.equal(tickEffect.deps[3], false, 'le tick dépend du périmètre lu, pas de l’onglet : ici Settings')
+    assert.ok(tickEffect, 'the tick is armed')
+    assert.equal(tickEffect.deps[3], false, 'the tick depends on the read scope, not the tab: here Settings')
 
     appels.length = 0
-    assert.ok(tick, 'le tick est un intervalle')
+    assert.ok(tick, 'the tick is an interval')
     tick()
     await new Promise((done) => setTimeout(done, 0))
-    assert.deepEqual(appels.map((appel) => appel.url), ['missions/api/repositories/count'], 'Settings ne relit que la pastille')
+    assert.deepEqual(appels.map((appel) => appel.url), ['missions/api/repositories/count'], 'Settings only rereads the badge')
   } finally {
     globalThis.fetch = vraiFetch
     globalThis.setInterval = vraiSetInterval
   }
 })
 
-test('ouvrir Done lit les closes une fois, sans toucher à la liste ouverte', async () => {
+test('opening Done reads the closed rows once, without touching the open list', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
@@ -5358,7 +5358,7 @@ test('ouvrir Done lit les closes une fois, sans toucher à la liste ouverte', as
     return { json: async () => ({ missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' }) }
   }
   try {
-    // Onglet Missions : le montage lit l'ouvert, l'effet de Done ne lit rien.
+    // Missions tab: the mount reads the open list, the Done effect reads nothing.
     const ouvert = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'missions' }))
     ouvert.api.apply(ouvert.ctx)
     ouvert.registered.main({})
@@ -5370,7 +5370,7 @@ test('ouvrir Done lit les closes une fois, sans toucher à la liste ouverte', as
     assert.deepEqual(appels, ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count'])
     assert.equal(doneOuvert.deps[0], 'missions')
 
-    // Onglet Done : les mêmes effets ne lisent que les closes.
+    // Done tab: the same effects read only the closed rows.
     appels.length = 0
     const done = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'done' }))
     done.api.apply(done.ctx)
@@ -5387,7 +5387,7 @@ test('ouvrir Done lit les closes une fois, sans toucher à la liste ouverte', as
   }
 })
 
-test('un clic sur l’onglet Repositories bascule le panneau et ferme le volet', () => {
+test('a click on the Repositories tab switches the panel and closes the drawer', () => {
   const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
   api.apply(ctx)
   const tree = registered.main({})
@@ -5407,31 +5407,31 @@ test('un clic sur l’onglet Repositories bascule le panneau et ferme le volet',
   }
   try {
     bouton.props.onClick()
-    // Le changement d'onglet écrit l'onglet puis vide la sélection du volet :
-    // un dépôt choisi dans l'onglet ne survit pas à un autre onglet.
+    // The tab change writes the tab then empties the drawer selection:
+    // a repository chosen in the tab does not survive another tab.
     assert.deepEqual(setters.slice(-2), ['repositories', null])
-    // Le clic ne relit pas le compte : la pastille a déjà sa valeur, et ce sont
-    // le montage et le tick qui la rafraîchissent. Le scan, lui, appartient au
-    // montage de la vue de l'onglet, joué séparément plus bas. Le seul appel du
-    // clic est le geste qu'il compte, jamais une lecture.
-    assert.equal(appels.includes('missions/api/repositories/count'), false, 'le clic ne relit pas le compte')
-    assert.deepEqual(appels, ['missions/api/usage'], 'le clic ne paie que le geste qu’il compte')
+    // The click does not reread the count: the badge already has its value, and it is
+    // the mount and the tick that refresh it. The scan belongs to the
+    // mount of the tab view, played separately below. The only call of the
+    // click is the gesture it counts, never a read.
+    assert.equal(appels.includes('missions/api/repositories/count'), false, 'the click does not reread the count')
+    assert.deepEqual(appels, ['missions/api/usage'], 'the click pays only the gesture it counts')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-/** La pastille d'un onglet, quelle qu'en soit la forme : le chiffre ou le loader. */
+/** A tab badge, whatever its form: the digit or the loader. */
 function pastilleDe(bouton) {
   return findAll(bouton, 'span').find((span) => String(span.props.className ?? '').split(' ').includes('missions-tab-count'))
 }
 
-/** La pastille d'un onglet encore en attente de son compte. */
+/** The badge of a tab still waiting for its count. */
 function pastilleEnAttente(bouton) {
   return findAll(bouton, 'span').find((span) => String(span.props.className ?? '').split(' ').includes('missions-tab-count-loader'))
 }
 
-test('l’onglet Repositories porte son compte, et une pastille en attente avant de le connaître', () => {
+test('the Repositories tab carries its count, and a pending badge before knowing it', () => {
   const panneau = (states) => {
     const { api, ctx, registered } = charger(undefined, states, memorySession())
     api.apply(ctx)
@@ -5439,66 +5439,66 @@ test('l’onglet Repositories porte son compte, et une pastille en attente avant
   }
   const onglet = (tree, id) => findAll(tree, 'button').find((button) => button.props.id === `missions-tab-${id}`)
 
-  // Compte lu : la pastille est celle de Missions — même classe, même style —
-  // et elle porte les dépôts de la racine, pas le total du scan (30 clones,
-  // 39 entrées sur ce poste).
+  // Count read: the badge is the Missions one — same class, same style —
+  // and it carries the root repositories, not the scan total (30 clones,
+  // 39 entries on this machine).
   const avec = panneau(repositoriesStates(scanReady(REPO_SCAN), null, 30))
   assert.equal(textOf(pastilleDe(onglet(avec, 'repositories'))), '30')
   assert.equal(SOURCE.includes("const REPOSITORIES_COUNT_URL = 'missions/api/repositories/count'"), true)
-  // Missions garde la sienne, sur la liste ouverte : deux comptes, deux sources.
+  // Missions keeps its own, on the open list: two counts, two sources.
   const ouvertes = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
   assert.equal(textOf(pastilleDe(onglet(avec, 'missions'))), String(ouvertes))
-  // Un compte prouvé ne porte pas de loader.
+  // A proven count carries no loader.
   assert.equal(pastilleEnAttente(onglet(avec, 'repositories')), undefined)
 
-  // Aucune réponse encore : la pastille est là, à sa place dans le template du
-  // chiffre, et porte le dessin de rafraîchissement du thème au lieu d'un 0 que
-  // rien ne prouve.
+  // No answer yet: the badge is there, at its place in the digit
+  // template, and carries the theme refresh drawing instead of a 0 that
+  // nothing proves it.
   const avant = panneau([EMPTY_BAR, vueSansReponse()])
   const attente = pastilleDe(onglet(avant, 'repositories'))
   assert.equal(attente.props.className, 'missions-tab-count missions-tab-count-loader')
-  assert.equal(attente.props.title, 'Loading…', 'la pastille en attente se nomme')
-  assert.equal(textOf(attente), '', 'aucun chiffre avant la première réponse')
+  assert.equal(attente.props.title, 'Loading…', 'the waiting badge has a name')
+  assert.equal(textOf(attente), '', 'no digit before the first answer')
 
-  // Le dessin est décoratif : le loader ne change ni le nom de l'onglet ni son
-  // rôle de tabulation.
+  // The drawing is decorative: the loader changes neither the tab name nor its
+  // tab role.
   const rendu = renderTree(onglet(avant, 'repositories'))
   const dessin = findAll(pastilleEnAttente(rendu), 'svg')
-  assert.equal(dessin.length, 1, 'la pastille en attente porte le dessin du thème')
-  assert.equal(dessin[0].props['aria-hidden'], 'true', 'le dessin ne double pas le nom')
-  assert.equal(textOf(rendu), 'Repositories', 'le loader n’ajoute aucun mot au nom')
+  assert.equal(dessin.length, 1, 'the pending badge carries the theme drawing')
+  assert.equal(dessin[0].props['aria-hidden'], 'true', 'the drawing does not double the name')
+  assert.equal(textOf(rendu), 'Repositories', 'the loader adds no word to the name')
   assert.equal(onglet(avant, 'repositories').props.role, 'tab')
   assert.equal(onglet(avant, 'repositories').props['aria-selected'], 'false')
 
   const missionsAttente = pastilleDe(onglet(avant, 'missions'))
   assert.equal(missionsAttente.props.className, 'missions-tab-count missions-tab-count-loader')
   assert.equal(missionsAttente.props.title, 'Loading…')
-  assert.equal(textOf(onglet(avant, 'missions')), 'Missions', 'aucun chiffre avant la première réponse')
+  assert.equal(textOf(onglet(avant, 'missions')), 'Missions', 'no digit before the first answer')
 })
 
-/** L'onglet d'une barre de test, par identifiant. */
+/** A tab of a test bar, by identifier. */
 function ongletDe(tree, id) {
   return findAll(tree, 'button').find((button) => button.props.id === `missions-tab-${id}`)
 }
 
-test('le montage sans réponse laisse la pastille de Missions en attente', () => {
-  // Given un panneau monté avant la première réponse de la liste ouverte
+test('mounting without an answer leaves the Missions badge pending', () => {
+  // Given a panel mounted before the first answer of the open list
   const tree = monter([EMPTY_BAR, vueSansReponse()], memorySession())
-  // When la barre est rendue
+  // When the bar is rendered
   const bouton = ongletDe(tree, 'missions')
-  // Then la pastille attend le compte, sans porter de chiffre
+  // Then the badge waits for the count, carrying no digit
   const pill = pastilleDe(bouton)
   assert.equal(pill.props.className, 'missions-tab-count missions-tab-count-loader')
   assert.equal(pill.props.title, 'Loading…')
   assert.equal(textOf(pill), '')
   const rendu = renderTree(bouton)
-  assert.equal(findAll(pastilleEnAttente(rendu), 'svg').length, 1, 'la pastille en attente porte le dessin du thème')
-  assert.equal(textOf(rendu), 'Missions', 'le loader n’ajoute aucun mot au nom')
+  assert.equal(findAll(pastilleEnAttente(rendu), 'svg').length, 1, 'the pending badge carries the theme drawing')
+  assert.equal(textOf(rendu), 'Missions', 'the loader adds no word to the name')
   assert.equal(bouton.props.role, 'tab')
   assert.equal(bouton.props['aria-selected'], 'true')
 })
 
-test('une première réponse entière et vide prouve le zéro de Missions', async () => {
+test('a first whole and empty answer proves the zero of Missions', async () => {
   const vraiFetch = globalThis.fetch
   const repondre = (payload) => async (url) => {
     const cible = String(url)
@@ -5507,17 +5507,17 @@ test('une première réponse entière et vide prouve le zéro de Missions', asyn
     return { ok: true, json: async () => payload }
   }
   try {
-    // Given un panneau monté avant la première réponse, et une réponse vide et entière
+    // Given a panel mounted before the first answer, and an empty and whole answer
     globalThis.fetch = repondre({ missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' })
     const { api, ctx, registered, effects, setters } = charger(undefined, [EMPTY_BAR, vueSansReponse()], memorySession())
     api.apply(ctx)
     registered.main({})
-    // When le montage lit la liste
+    // When the mount reads the list
     await effects.find((effect) => String(effect.fn).includes('loadDoneCount()') && String(effect.fn).includes('loadRepositoryCount()')).fn()
     await new Promise((done) => setTimeout(done, 0))
-    // Then la réponse entière publie un compte prouvé, vide, et la pastille affiche 0
+    // Then the whole answer publishes a proven, empty count, and the badge shows 0
     const publie = vuesPubliees(setters, vueSansReponse()).find((next) => next.workspaceId === 'w')
-    assert.ok(publie, 'la réponse entière prouve le compte')
+    assert.ok(publie, 'the whole answer proves the count')
     assert.equal(publie.count, 0)
     assert.deepEqual(publie.missions, [])
     const rendu = monter([EMPTY_BAR, publie], memorySession())
@@ -5528,7 +5528,7 @@ test('une première réponse entière et vide prouve le zéro de Missions', asyn
   }
 })
 
-test('une première réponse entière publie le compte de la liste ouverte', async () => {
+test('a first whole answer publishes the count of the open list', async () => {
   const vraiFetch = globalThis.fetch
   const repondre = (payload) => async (url) => {
     const cible = String(url)
@@ -5537,17 +5537,17 @@ test('une première réponse entière publie le compte de la liste ouverte', asy
     return { ok: true, json: async () => payload }
   }
   try {
-    // Given un panneau monté avant la première réponse, et la liste ouverte entière
+    // Given a panel mounted before the first answer, and the whole open list
     globalThis.fetch = repondre({ missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' })
     const { api, ctx, registered, effects, setters } = charger(undefined, [EMPTY_BAR, vueSansReponse()], memorySession())
     api.apply(ctx)
     registered.main({})
-    // When le montage lit la liste
+    // When the mount reads the list
     await effects.find((effect) => String(effect.fn).includes('loadDoneCount()') && String(effect.fn).includes('loadRepositoryCount()')).fn()
     await new Promise((done) => setTimeout(done, 0))
-    // Then la pastille publie le compte des missions ouvertes, sans loader
+    // Then the badge publishes the open missions count, without a loader
     const publie = vuesPubliees(setters, vueSansReponse()).find((next) => next.workspaceId === 'w')
-    assert.ok(publie, 'la réponse entière prouve le compte')
+    assert.ok(publie, 'the whole answer proves the count')
     const ouvertes = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
     assert.equal(publie.count, ouvertes)
     const rendu = monter([EMPTY_BAR, publie], memorySession())
@@ -5558,41 +5558,41 @@ test('une première réponse entière publie le compte de la liste ouverte', asy
   }
 })
 
-test('un premier échec de la liste laisse la pastille de Missions en attente, sans zéro', async () => {
+test('a first list failure leaves the Missions badge pending, without a zero', async () => {
   const vraiFetch = globalThis.fetch
-  // Given un panneau monté avant la première réponse, et une lecture qui échoue
+  // Given a panel mounted before the first answer, and a read that fails
   const { api, ctx, registered, effects, setters } = charger(undefined, [EMPTY_BAR, vueSansReponse(), 'missions'], memorySession())
   api.apply(ctx)
   registered.main({})
   try {
     globalThis.fetch = async () => { throw new Error('offline') }
-    // When le montage lit la liste
+    // When the mount reads the list
     await effects.find((effect) => String(effect.fn).includes('loadDoneCount()') && String(effect.fn).includes('loadRepositoryCount()')).fn()
     await new Promise((done) => setTimeout(done, 0))
-    // Then l'échec est publié sans prouver de compte, et la pastille attend toujours
+    // Then the failure is published without proving a count, and the badge still waits
     const echec = vuesPubliees(setters, vueSansReponse()).find((next) => next.errors.length > 0)
-    assert.ok(echec, 'l’échec de la liste est publié')
+    assert.ok(echec, 'the list failure is published')
     assert.equal(echec.count, null)
     assert.deepEqual(echec.missions, [])
     const enEchec = monter([EMPTY_BAR, echec, 'missions'], memorySession())
-    assert.equal(textOf(ongletDe(enEchec, 'missions')), 'Missions', 'aucun chiffre, pas même 0')
+    assert.equal(textOf(ongletDe(enEchec, 'missions')), 'Missions', 'no digit, not even 0')
     assert.equal(pastilleEnAttente(ongletDe(enEchec, 'missions')).props.className, 'missions-tab-count missions-tab-count-loader')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('le bandeau d’erreur d’une liste en échec reste celui de la vue', () => {
-  // Given une vue en échec, jamais prouvée
+test('the error banner of a failed list stays the view’s', () => {
+  // Given a failed view, never proven
   const vue = { ...vueSansReponse(), loading: false, errors: [{ project: 'panel', message: 'read failed' }] }
-  // When le panneau est rendu sur l'onglet Missions
+  // When the panel is rendered on the Missions tab
   const tree = monter([EMPTY_BAR, vue, 'missions'], memorySession())
-  // Then le bandeau vient de la vue, et la pastille attend sans le doubler
+  // Then the banner comes from the view, and the badge waits without doubling it
   assert.equal(findAll(tree, 'div').filter((node) => node.props.className === 'missions-errors').length, 1)
   assert.equal(pastilleEnAttente(ongletDe(tree, 'missions')).props.className, 'missions-tab-count missions-tab-count-loader')
 })
 
-test('le tick de 60 s retente la liste après un premier échec et publie le compte', async () => {
+test('the 60 s tick retries the list after a first failure and publishes the count', async () => {
   const vraiFetch = globalThis.fetch
   const vraiSetInterval = globalThis.setInterval
   let tick = null
@@ -5600,13 +5600,13 @@ test('le tick de 60 s retente la liste après un premier échec et publie le com
   const { api, ctx, registered, effects, setters } = charger(undefined, [EMPTY_BAR, vueSansReponse(), 'missions'], memorySession())
   api.apply(ctx)
   registered.main({})
-  // Given un panneau dont la première lecture a échoué, et le tick armé
+  // Given a panel whose first read failed, and the armed tick
   effects.find((effect) => String(effect.fn).includes('REFRESH_MS')).fn()
   try {
     globalThis.fetch = async () => { throw new Error('offline') }
     await effects.find((effect) => String(effect.fn).includes('loadDoneCount()') && String(effect.fn).includes('loadRepositoryCount()')).fn()
     await new Promise((done) => setTimeout(done, 0))
-    // When le tick relit la liste
+    // When the tick rereads the list
     globalThis.fetch = async (url) => {
       const cible = String(url)
       if (cible === 'missions/api/done/count') return { ok: true, json: async () => ({ count: 0, errors: [] }) }
@@ -5616,9 +5616,9 @@ test('le tick de 60 s retente la liste après un premier échec et publie le com
     setters.length = 0
     tick()
     await new Promise((done) => setTimeout(done, 0))
-    // Then la réponse entière prouve le compte des missions ouvertes
+    // Then the whole answer proves the open missions count
     const prouve = vuesPubliees(setters, vueSansReponse()).find((next) => next.workspaceId === 'w')
-    assert.ok(prouve, 'le tick publie le compte prouvé')
+    assert.ok(prouve, 'the tick publishes the proven count')
     const ouvertes = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
     assert.equal(prouve.count, ouvertes)
     const rendu = monter([EMPTY_BAR, prouve], memorySession())
@@ -5629,11 +5629,11 @@ test('le tick de 60 s retente la liste après un premier échec et publie le com
   }
 })
 
-test('le Refresh explicite garde le chiffre de Missions pendant la relecture', async () => {
+test('the explicit Refresh keeps the Missions digit during the reread', async () => {
   const vraiFetch = globalThis.fetch
   const ouvertes = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
   const prouve = { loading: false, count: ouvertes, missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }
-  // Given une liste déjà prouvée, son chiffre affiché, et le Refresh de la vue
+  // Given an already proven list, its digit displayed, and the view Refresh
   const avant = monter([EMPTY_BAR, prouve, 'missions'], memorySession())
   assert.equal(textOf(pastilleDe(ongletDe(avant, 'missions'))), String(ouvertes))
   const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, prouve, 'missions'], memorySession())
@@ -5642,11 +5642,11 @@ test('le Refresh explicite garde le chiffre de Missions pendant la relecture', a
   try {
     globalThis.fetch = async () => ({ ok: true, json: async () => ({ missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }) })
     setters.length = 0
-    // When le Refresh explicite relit la liste
+    // When the explicit Refresh rereads the list
     await findAll(tree, 'MissionsView')[0].props.onRefresh()
-    // Then l'état de chargement reste prouvé, et la pastille ne repasse pas par le loader
+    // Then the loading state stays proven, and the badge does not go through the loader again
     const pendant = setters.filter((next) => typeof next === 'function').map((update) => update(prouve)).find((next) => next.loading === true)
-    assert.ok(pendant, 'la relecture passe par l’état chargement')
+    assert.ok(pendant, 'the reread goes through the loading state')
     assert.equal(pendant.count, ouvertes)
     const enCours = monter([EMPTY_BAR, pendant, 'missions'], memorySession())
     assert.equal(textOf(pastilleDe(ongletDe(enCours, 'missions'))), String(ouvertes))
@@ -5657,7 +5657,7 @@ test('le Refresh explicite garde le chiffre de Missions pendant la relecture', a
   }
 })
 
-test('le tick silencieux relit la liste sans dé-prouver le compte de Missions', async () => {
+test('the silent tick rereads the list without un-proving the Missions count', async () => {
   const vraiFetch = globalThis.fetch
   const vraiSetInterval = globalThis.setInterval
   let tick = null
@@ -5667,18 +5667,18 @@ test('le tick silencieux relit la liste sans dé-prouver le compte de Missions',
   const { api, ctx, registered, effects, setters } = charger(undefined, [EMPTY_BAR, prouve, 'missions'], memorySession())
   api.apply(ctx)
   registered.main({})
-  // Given une liste déjà prouvée et le tick armé
+  // Given an already proven list and the armed tick
   effects.find((effect) => String(effect.fn).includes('REFRESH_MS')).fn()
   try {
     globalThis.fetch = async () => ({ ok: true, json: async () => ({ missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }) })
     setters.length = 0
-    // When le tick relit la liste en silence
+    // When the tick rereads the list silently
     tick()
-    // Then aucun état de chargement n'est publié, et la réponse prolonge le compte prouvé
+    // Then no loading state is published, and the answer extends the proven count
     assert.equal(setters.length, 0)
     await new Promise((done) => setTimeout(done, 0))
     const apres = vuesPubliees(setters, prouve).find((next) => next.count === ouvertes && next.missions.length === DASH_MISSIONS.length)
-    assert.ok(apres, 'la réponse entière prolonge le compte prouvé')
+    assert.ok(apres, 'the whole answer extends the proven count')
     const rendu = monter([EMPTY_BAR, apres], memorySession())
     assert.equal(textOf(pastilleDe(ongletDe(rendu, 'missions'))), String(ouvertes))
     assert.equal(pastilleEnAttente(ongletDe(rendu, 'missions')), undefined)
@@ -5688,7 +5688,7 @@ test('le tick silencieux relit la liste sans dé-prouver le compte de Missions',
   }
 })
 
-test('une relecture partielle laisse le chiffre de Missions déjà prouvé', async () => {
+test('a partial reread leaves the already proven Missions digit', async () => {
   const vraiFetch = globalThis.fetch
   const vraiSetInterval = globalThis.setInterval
   let tick = null
@@ -5698,20 +5698,20 @@ test('une relecture partielle laisse le chiffre de Missions déjà prouvé', asy
   const { api, ctx, registered, effects, setters } = charger(undefined, [EMPTY_BAR, prouve, 'missions'], memorySession())
   api.apply(ctx)
   registered.main({})
-  // Given une liste déjà prouvée et une relecture qui revient partielle
+  // Given an already proven list and a reread that comes back partial
   effects.find((effect) => String(effect.fn).includes('REFRESH_MS')).fn()
   try {
     globalThis.fetch = async () => ({
       ok: true,
-      json: async () => ({ missions: [DASH_MISSIONS[0]], errors: [{ project: 'socle', message: 'open missions: boom' }] }),
+      json: async () => ({ missions: [DASH_MISSIONS[0]], errors: [{ project: 'core', message: 'open missions: boom' }] }),
     })
     setters.length = 0
-    // When le tick silencieux relit la liste
+    // When the silent tick rereads the list
     tick()
     await new Promise((done) => setTimeout(done, 0))
-    // Then la réponse partielle laisse le compte publié et la pastille chiffrée
+    // Then the partial answer leaves the published count and the digit badge
     const partielle = vuesPubliees(setters, prouve).find((next) => next.errors.length > 0)
-    assert.ok(partielle, 'la réponse partielle est publiée avec ses erreurs')
+    assert.ok(partielle, 'the partial answer is published with its errors')
     assert.equal(partielle.count, ouvertes)
     const rendu = monter([EMPTY_BAR, partielle], memorySession())
     assert.equal(textOf(pastilleDe(ongletDe(rendu, 'missions'))), String(ouvertes))
@@ -5722,7 +5722,7 @@ test('une relecture partielle laisse le chiffre de Missions déjà prouvé', asy
   }
 })
 
-test('un Refresh explicite en échec laisse le chiffre de Missions déjà prouvé', async () => {
+test('an explicit Refresh in failure leaves the already proven Missions digit', async () => {
   const vraiFetch = globalThis.fetch
   const ouvertes = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
   const prouve = { loading: false, count: ouvertes, missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }
@@ -5730,14 +5730,14 @@ test('un Refresh explicite en échec laisse le chiffre de Missions déjà prouv�
   api.apply(ctx)
   const tree = registered.main({})
   try {
-    // Given une liste déjà prouvée, et un Refresh explicite qui échoue
+    // Given an already proven list, and an explicit Refresh that fails
     globalThis.fetch = async () => { throw new Error('offline') }
     setters.length = 0
-    // When le Refresh relit la liste
+    // When the Refresh rereads the list
     await findAll(tree, 'MissionsView')[0].props.onRefresh()
-    // Then l'échec est publié, le compte prouvé reste et la pastille reste chiffrée
+    // Then the failure is published, the proven count stays and the badge stays a digit
     const echec = vuesPubliees(setters, prouve).find((next) => next.errors.length > 0)
-    assert.ok(echec, 'l’échec du Refresh est publié')
+    assert.ok(echec, 'the Refresh failure is published')
     assert.equal(echec.count, ouvertes)
     const enEchec = monter([EMPTY_BAR, echec, 'missions'], memorySession())
     assert.equal(textOf(pastilleDe(ongletDe(enEchec, 'missions'))), String(ouvertes))
@@ -5748,8 +5748,8 @@ test('un Refresh explicite en échec laisse le chiffre de Missions déjà prouv�
 })
 
 /**
- * Les états du panneau pour la pastille de Done : le compte vit dans l'état de
- * la vue close, avec ses lignes et ses erreurs.
+ * The panel states for the Done badge: the count lives in the state of
+ * the closed view, with its rows and its errors.
  */
 function doneCountStates(count, { tab = 'missions', missions = [], errors = [] } = {}) {
   return [
@@ -5770,14 +5770,14 @@ function doneCountStates(count, { tab = 'missions', missions = [], errors = [] }
   ]
 }
 
-/** La pastille de l'onglet Done, telle que la barre la rend. */
+/** The Done tab badge, as the bar renders it. */
 function pastilleDone(tree) {
   const bouton = findAll(tree, 'button').find((node) => node.props.id === 'missions-tab-done')
   const span = pastilleDe(bouton)
   return span === undefined ? undefined : textOf(span)
 }
 
-/** Le lecteur du compte de Done, retrouvé par la route qu'il appelle. */
+/** The Done count reader, found by the route it calls. */
 function lecteurDeDone(effects) {
   for (const effect of effects) {
     const dep = (effect.deps ?? []).find((item) => typeof item === 'function' && String(item).includes('DONE_COUNT_URL'))
@@ -5786,31 +5786,31 @@ function lecteurDeDone(effects) {
   return null
 }
 
-test('l’onglet Done porte le compte lu au montage, sans ouvrir ses lignes', () => {
-  // Le compte publié s'affiche sur la barre, l'onglet resté fermé.
+test('the Done tab carries the count read on mount, without opening its rows', () => {
+  // The published count shows on the bar, the tab left closed.
   const deux = monter(doneCountStates(2), memorySession())
-  assert.equal(findAll(deux, 'MissionsView').length, 1, 'l’onglet Done reste fermé')
+  assert.equal(findAll(deux, 'MissionsView').length, 1, 'the Done tab stays closed')
   assert.equal(pastilleDone(deux), '2')
 
-  // Zéro est un compte prouvé : il s'affiche, il ne s'efface pas.
+  // Zero is a proven count: it shows, it is not erased.
   assert.equal(pastilleDone(monter(doneCountStates(0), memorySession())), '0')
 
-  // Aucun nombre encore : la pastille en attente porte le loader du thème,
-  // jamais un 0 que rien ne prouve.
+  // No number yet: the pending badge carries the theme loader,
+  // never a 0 that nothing proves.
   const attente = monter(doneCountStates(null), memorySession())
-  assert.equal(pastilleDone(attente), '', 'aucun chiffre avant la première réponse')
+  assert.equal(pastilleDone(attente), '', 'no digit before the first answer')
   const bouton = findAll(attente, 'button').find((node) => node.props.id === 'missions-tab-done')
   const loader = pastilleEnAttente(bouton)
   assert.equal(loader.props.className, 'missions-tab-count missions-tab-count-loader')
   assert.equal(loader.props.title, 'Loading…')
-  assert.equal(findAll(pastilleEnAttente(renderTree(bouton)), 'svg').length, 1, 'la pastille en attente porte le dessin du thème')
+  assert.equal(findAll(pastilleEnAttente(renderTree(bouton)), 'svg').length, 1, 'the pending badge carries the theme drawing')
 
-  // La pastille ne s'invente pas un compte : la vue close seule le porte, et le
-  // loader ne se dessine que tant que ce compte vaut `null`.
+  // The badge does not invent a count: the closed view alone carries it, and the
+  // loader draws only while that count is `null`.
   assert.match(SOURCE, /if \(entry\.badge === 'done'\) return typeof doneView\.count === 'number' \? \{ count: doneView\.count \} : \{ loading: true \}/)
 })
 
-test('le compte de Done est lu au montage, sur sa route, sans payer les lignes closes', async () => {
+test('the Done count is read on mount, on its route, without paying the closed rows', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
@@ -5825,32 +5825,32 @@ test('le compte de Done est lu au montage, sur sa route, sans payer les lignes c
     api.apply(ctx)
     registered.main({})
     const montage = effects.find((effect) => String(effect.fn).includes('loadDoneCount()'))
-    assert.ok(montage, 'le compte de Done est une dépendance de l’effet de montage')
+    assert.ok(montage, 'the Done count is a dependency of the mount effect')
     await montage.fn()
     await new Promise((done) => setTimeout(done, 0))
 
-    // Une seule route dédiée : le montage ne paie aucune ligne close.
+    // A single dedicated route: the mount pays no closed row.
     assert.deepEqual(appels, ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count'])
-    assert.equal(appels.some((url) => url.includes('done=1')), false, 'le montage ne lit aucune ligne close')
+    assert.equal(appels.some((url) => url.includes('done=1')), false, 'the mount reads no closed row')
 
-    // Le nombre lu est publié tel quel, prêt pour la pastille.
+    // The read number is published as is, ready for the badge.
     const publie = setters
       .filter((value) => typeof value === 'function')
       .map((update) => update({ count: null }))
       .find((next) => next.count === 2)
-    assert.ok(publie, 'le compte lu est publié dans la vue close')
+    assert.ok(publie, 'the read count is published in the closed view')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('un compte de Done raté ou partiel ne publie aucun nombre, et n’allume pas de bandeau', async () => {
+test('a failed or partial Done count publishes no number, and lights no banner', async () => {
   const vraiFetch = globalThis.fetch
   const { api, ctx, registered, effects, setters } = charger(undefined, doneCountStates(3), memorySession())
   api.apply(ctx)
   const tree = registered.main({})
   const lecture = lecteurDeDone(effects)
-  assert.ok(lecture, 'le compte de Done est une dépendance de l’effet de montage')
+  assert.ok(lecture, 'the Done count is a dependency of the mount effect')
 
   try {
     const lectures = [
@@ -5865,28 +5865,28 @@ test('un compte de Done raté ou partiel ne publie aucun nombre, et n’allume p
       }
       const avant = setters.length
       await lecture()
-      assert.equal(setters.length, avant, 'un échec ou un compte partiel ne pousse aucun nombre')
+      assert.equal(setters.length, avant, 'a failure or a partial count pushes no number')
     }
 
-    // La pastille garde le compte déjà prouvé, et aucune lecture de compte
-    // n'allume le bandeau : seules les listes le portent.
+    // The badge keeps the already proven count, and no count read
+    // lights the banner: only the lists carry it.
     assert.equal(pastilleDone(tree), '3')
     assert.equal(findAll(tree, 'div').filter((node) => node.props.className === 'missions-errors').length, 0)
 
-    // La lecture complète publie, zéro compris.
+    // The complete read publishes, zero included.
     globalThis.fetch = async () => ({ ok: true, json: async () => ({ count: 0, errors: [] }) })
     await lecture()
     const publie = setters
       .filter((value) => typeof value === 'function')
       .map((update) => update({ count: 3 }))
       .find((next) => next.count === 0)
-    assert.ok(publie, 'un zéro prouvé est publiable')
+    assert.ok(publie, 'a proven zero is publishable')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('ouvrir Done fixe la pastille au nombre de lignes closes, une lecture partielle la laisse', async () => {
+test('opening Done fixes the badge to the closed rows count, a partial read leaves it', async () => {
   const closed = DASH_MISSIONS.find((mission) => mission.key === 'MIS-6')
   const opened = DASH_MISSIONS.find((mission) => mission.key === 'MIS-1')
   const vraiFetch = globalThis.fetch
@@ -5895,11 +5895,11 @@ test('ouvrir Done fixe la pastille au nombre de lignes closes, une lecture parti
   api.apply(ctx)
   registered.main({})
   const ouverture = effects.find((effect) => String(effect.fn).includes("if (tab !== 'done')"))
-  assert.ok(ouverture, 'l’ouverture de Done paie sa lecture')
+  assert.ok(ouverture, 'opening Done pays its read')
 
   try {
-    // Le serveur promet le périmètre clos : le client ne compte que les lignes
-    // closes, et la pastille prend leur nombre, pas celui de la charge reçue.
+    // The server promises the closed scope: the client counts only the closed
+    // rows, and the badge takes their number, not that of the received load.
     globalThis.fetch = async (url) => {
       assert.equal(String(url), 'missions/api/list?done=1')
       return { ok: true, json: async () => ({ missions: [closed, opened], errors: [], workspaceId: 'w', workspaceRoot: '/w' }) }
@@ -5910,10 +5910,10 @@ test('ouvrir Done fixe la pastille au nombre de lignes closes, une lecture parti
       .filter((value) => typeof value === 'function')
       .map((update) => update({ missions: [], errors: [], count: 9 }))
       .find((next) => next.count === 1)
-    assert.ok(complete, 'une lecture complète fixe le compte aux lignes closes')
+    assert.ok(complete, 'a complete read fixes the count to the closed rows')
 
-    // Une lecture qui revient avec des erreurs n'a pas de compte à prouver :
-    // celui déjà affiché reste.
+    // A read that comes back with errors has no count to prove:
+    // the one already displayed stays.
     globalThis.fetch = async () => ({
       ok: true,
       json: async () => ({ missions: [closed], errors: [{ project: 'missions', message: 'done missions: boom' }] }),
@@ -5924,13 +5924,13 @@ test('ouvrir Done fixe la pastille au nombre de lignes closes, une lecture parti
       .filter((value) => typeof value === 'function')
       .map((update) => update({ missions: [], errors: [], count: 9 }))
       .find((next) => next.count === 9)
-    assert.ok(partielle, 'une lecture partielle laisse le compte publié')
+    assert.ok(partielle, 'a partial read leaves the published count')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-/** Le lecteur du compte tel que le panneau l'arme : une dépendance de son effet de montage. */
+/** The count reader as the panel arms it: a dependency of its mount effect. */
 function lecteurDeCompte(effects) {
   for (const effect of effects) {
     const dep = (effect.deps ?? []).find((item) => typeof item === 'function' && String(item).includes('REPOSITORIES_COUNT_URL'))
@@ -5939,7 +5939,7 @@ function lecteurDeCompte(effects) {
   return null
 }
 
-test('le compte est lu au montage, sur chaque onglet, et jamais le scan', async () => {
+test('the count is read on mount, on each tab, and never the scan', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
@@ -5949,22 +5949,22 @@ test('le compte est lu au montage, sur chaque onglet, et jamais le scan', async 
     return { ok: true, json: async () => ({ missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' }) }
   }
   try {
-    // La lecture n'attend pas l'onglet Repositories : c'est tout l'objet de la
-    // pastille. Sur les deux onglets du tracker, le compte part une fois, et le
-    // scan — qui coûte deux appels git par dépôt — pas du tout.
+    // The read does not wait for the Repositories tab: that is the whole point of the
+    // badge. On both tracker tabs, the count leaves once, and the
+    // scan — which costs two git calls per repository — not at all.
     for (const onglet of ['missions', 'done', 'repositories']) {
       appels.length = 0
       const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': onglet }))
       api.apply(ctx)
       registered.main({})
       const montage = effects.find((effect) => String(effect.fn).includes('loadRepositoryCount()') && String(effect.fn).includes('loadDoneCount()'))
-      assert.ok(montage, `le montage lit le compte (onglet ${onglet})`)
+      assert.ok(montage, `the mount reads the count (tab ${onglet})`)
       montage.fn()
       await new Promise((done) => setTimeout(done, 0))
       assert.deepEqual(
         appels,
         ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count'],
-        `onglet ${onglet} : le compte une fois, le scan jamais`,
+        `tab ${onglet}: the count once, the scan never`,
       )
       assert.equal(appels.filter((url) => url === 'missions/api/repositories').length, 0)
     }
@@ -5973,7 +5973,7 @@ test('le compte est lu au montage, sur chaque onglet, et jamais le scan', async 
   }
 })
 
-test('un échec du compte garde la pastille, sans bandeau, et le tick retente', async () => {
+test('a count failure keeps the badge, with no banner, and the tick retries', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   const vraiInterval = globalThis.setInterval
@@ -5988,33 +5988,33 @@ test('un échec du compte garde la pastille, sans bandeau, et le tick retente', 
   const { api, ctx, registered, effects, setters } = charger(undefined, repositoriesStates(scanReady(REPO_SCAN), null, 30), memorySession())
   api.apply(ctx)
   const tree = registered.main({})
-  assert.equal(pastille(tree), '30', 'une pastille déjà affichée part du compte connu')
+  assert.equal(pastille(tree), '30', 'an already displayed badge starts from the known count')
 
   const lecture = lecteurDeCompte(effects)
-  assert.ok(lecture, 'le compte est une dépendance de l’effet de montage')
+  assert.ok(lecture, 'the count is a dependency of the mount effect')
 
   try {
-    // Un échec ne pousse aucun compte : la pastille garde le sien, aucun 0
-    // n'est affiché, et une pastille n'allume pas de bandeau.
+    // A failure pushes no count: the badge keeps its own, no 0
+    // is displayed, and a badge lights no banner.
     globalThis.fetch = async (url) => { appels.push(String(url)); throw new Error('offline') }
     const avant = setters.length
     await lecture()
-    assert.equal(setters.length, avant, 'un échec ne pousse aucun compte')
-    assert.deepEqual(appels, ['missions/api/repositories/count'], 'le compte est relu, une fois')
-    assert.equal(pastille(tree), '30', 'la pastille garde sa valeur')
-    assert.equal(bandeaux(tree).length, 0, 'une pastille n’allume pas de bandeau')
+    assert.equal(setters.length, avant, 'a failure pushes no count')
+    assert.deepEqual(appels, ['missions/api/repositories/count'], 'the count is reread, once')
+    assert.equal(pastille(tree), '30', 'the badge keeps its value')
+    assert.equal(bandeaux(tree).length, 0, 'a badge lights no banner')
 
-    // Le tick de 60 s retente, quel que soit l'onglet : on arme l'intervalle et
-    // on joue son tour à la main, comme le demande la preuve.
+    // The 60 s tick retries, whatever the tab: the interval is armed and
+    // its turn is played by hand, as the proof asks.
     let tour = null
     globalThis.setInterval = (callback) => { tour = callback; return 1 }
     globalThis.clearInterval = () => {}
     const tick = effects.find((effect) => String(effect.fn).includes('setInterval'))
-    assert.ok(tick, 'le panneau arme son tick de 60 s')
+    assert.ok(tick, 'the panel arms its 60 s tick')
     const arreter = tick.fn()
-    assert.equal(typeof arreter, 'function', 'le tick se démonte avec le panneau')
+    assert.equal(typeof arreter, 'function', 'the tick unmounts with the panel')
 
-    // La relecture réussit : le compte est republié, toujours sans bandeau.
+    // The reread succeeds: the count is republished, still without a banner.
     globalThis.fetch = async (url) => {
       appels.push(String(url))
       if (String(url) === 'missions/api/repositories/count') return { ok: true, json: async () => ({ count: 31 }) }
@@ -6022,101 +6022,101 @@ test('un échec du compte garde la pastille, sans bandeau, et le tick retente', 
     }
     tour()
     await new Promise((done) => setTimeout(done, 0))
-    assert.ok(setters.includes(31), 'le tick republie le compte lu')
-    assert.equal(bandeaux(tree).length, 0, 'aucun bandeau après un échec puis un succès')
+    assert.ok(setters.includes(31), 'the tick republishes the read count')
+    assert.equal(bandeaux(tree).length, 0, 'no banner after a failure then a success')
   } finally {
     globalThis.fetch = vraiFetch
     globalThis.setInterval = vraiInterval
     globalThis.clearInterval = vraiClear
   }
 
-  // La valeur republiée est celle que la pastille affiche.
+  // The republished value is the one the badge shows.
   const apres = charger(undefined, repositoriesStates(scanReady(REPO_SCAN), null, 31), memorySession())
   apres.api.apply(apres.ctx)
   const arbre = apres.registered.main({})
   assert.equal(pastille(arbre), '31')
 })
 
-test('un premier échec du compte laisse la pastille en attente, sans zéro ni bandeau', async () => {
+test('a first count failure leaves the badge pending, without a zero or a banner', async () => {
   const vraiFetch = globalThis.fetch
   const ongletRepositories = (tree) => findAll(tree, 'button').find((button) => button.props.id === 'missions-tab-repositories')
   const bandeaux = (tree) => findAll(tree, 'div').filter((node) => node.props.className === 'missions-errors')
 
-  // Aucun compte prouvé : la pastille porte le loader dès le montage.
+  // No proven count: the badge carries the loader from the mount.
   const { api, ctx, registered, effects, setters } = charger(undefined, repositoriesStates(scanReady(REPO_SCAN), null, null), memorySession())
   api.apply(ctx)
   const tree = registered.main({})
   assert.equal(pastilleEnAttente(ongletRepositories(tree)).props.className, 'missions-tab-count missions-tab-count-loader')
   const lecture = lecteurDeCompte(effects)
-  assert.ok(lecture, 'le compte est une dépendance de l’effet de montage')
+  assert.ok(lecture, 'the count is a dependency of the mount effect')
 
   try {
-    // Le premier échec ne pousse aucun nombre : la pastille reste en attente,
-    // sans 0 et sans bandeau, jusqu'au tick suivant.
+    // The first failure pushes no number: the badge stays pending,
+    // without a 0 and without a banner, until the next tick.
     globalThis.fetch = async () => { throw new Error('offline') }
     const avant = setters.length
     await lecture()
-    assert.equal(setters.length, avant, 'un premier échec ne pousse aucun compte')
+    assert.equal(setters.length, avant, 'a first failure pushes no count')
     const attente = pastilleEnAttente(ongletRepositories(tree))
-    assert.equal(attente.props.className, 'missions-tab-count missions-tab-count-loader', 'le loader reste jusqu’au tick')
-    assert.equal(textOf(attente), '', 'aucun zéro n’est affiché')
-    assert.equal(textOf(ongletRepositories(tree)).includes('0'), false, 'aucun 0 ne prend la place du loader')
-    assert.equal(bandeaux(tree).length, 0, 'une pastille n’allume pas de bandeau')
+    assert.equal(attente.props.className, 'missions-tab-count missions-tab-count-loader', 'the loader stays until the tick')
+    assert.equal(textOf(attente), '', 'no zero is displayed')
+    assert.equal(textOf(ongletRepositories(tree)).includes('0'), false, 'no 0 takes the loader place')
+    assert.equal(bandeaux(tree).length, 0, 'a badge lights no banner')
 
-    // Le zéro prouvé, lui, se publie : la barre le rend en chiffre et le loader
-    // quitte la pastille.
+    // The proven zero, for its part, is published: the bar renders it as a digit and the loader
+    // leaves the badge.
     globalThis.fetch = async () => ({ ok: true, json: async () => ({ count: 0 }) })
     await lecture()
-    assert.ok(setters.includes(0), 'un zéro prouvé se publie')
+    assert.ok(setters.includes(0), 'a proven zero is published')
     const rendu = charger(undefined, repositoriesStates(scanReady(REPO_SCAN), null, 0), memorySession())
     rendu.api.apply(rendu.ctx)
     const arbre = rendu.registered.main({})
-    assert.equal(textOf(pastilleDe(ongletRepositories(arbre))), '0', 'le chiffre remplace le loader')
+    assert.equal(textOf(pastilleDe(ongletRepositories(arbre))), '0', 'the digit replaces the loader')
     assert.equal(pastilleEnAttente(ongletRepositories(arbre)), undefined)
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('la pastille en attente prend le template du chiffre et tourne', () => {
-  // Même pastille que le chiffre — la classe du compte — et la hauteur de son
-  // interligne : la barre ne saute pas quand le nombre arrive.
+test('the pending badge takes the digit template and turns', () => {
+  // Same badge as the digit — the count class — and the height of its
+  // line spacing: the bar does not jump when the number arrives.
   assert.match(regle('.missions-tab-count'), /min-width: 18px/)
   const attente = regle('.missions-tab-count-loader')
   assert.match(attente, /display: inline-flex/)
   assert.match(attente, /height: 1lh/)
-  // Elle tourne, et le dessin reste visible quand on demande moins de mouvement.
+  // It turns, and the drawing stays visible when less motion is requested.
   assert.match(regle('.missions-tab-count-loader svg'), /animation: missions-tab-count-spin 1\.1s linear infinite/)
   assert.match(SOURCE, /@keyframes missions-tab-count-spin \{ to \{ transform: rotate\(360deg\); \} \}/)
   assert.match(SOURCE, /@media \(prefers-reduced-motion: reduce\) \{ \.missions-tab-count-loader svg \{ animation: none; \} \}/)
-  // L'anneau manga garde ses 24 px : la pastille en attente est la même pastille.
+  // The manga ring keeps its 24 px: the pending badge is the same badge.
   const ring = regle('.missions-panel[data-skin="paper"] .missions-tab-count')
   assert.match(ring, /width: 24px/)
   assert.match(ring, /height: 24px/)
 })
 
-test('la rangée d’onglets défile plutôt que de couper un libellé', () => {
-  // Une troisième pastille peut déborder un panneau étroit : la rangée défile,
-  // et la barre de défilement qu'elle dessinerait reste masquée.
+test('the tab row scrolls rather than cutting a label', () => {
+  // A third badge can overflow a narrow panel: the row scrolls,
+  // and the scrollbar it would draw stays hidden.
   assert.match(regle('.missions-tabs'), /overflow-x: auto/)
   assert.match(regle('.missions-tabs'), /scrollbar-width: none/)
   assert.match(SOURCE, /\.missions-tabs::-webkit-scrollbar \{ display: none; \}/)
-  // La pastille ne gagne aucune règle propre : elle est celle de Missions, dans
-  // les deux thèmes.
+  // The badge gains no rule of its own: it is the Missions one, in
+  // both themes.
   assert.match(regle('.missions-tab-count'), /border-radius: 9px/)
   assert.match(regle('.missions-panel[data-skin="paper"] .missions-tab-count'), /background: var\(--skin-accent\)/)
   assert.doesNotMatch(SOURCE, /missions-tab-count--/)
 })
 
-/** Ouvre le menu d'un worktree et rend la liste après son état. */
+/** Opens a worktree menu and returns the list after its state. */
 function ouvrirMenuWorktree(rendu, name) {
   const bouton = findAll(rendu.inner, 'button').find((node) => node.props['aria-label'] === `Actions for the worktree ${name}`)
-  assert.ok(bouton, `le menu de ${name} est rendu`)
+  assert.ok(bouton, `the ${name} menu is rendered`)
   bouton.props.onClick()
   return rendu.rerendre()
 }
 
-/** Un item du menu d'un worktree, par son libellé exact. */
+/** A worktree menu item, by its exact label. */
 function itemWorktree(inner, label) {
   return findAll(inner, 'button').find((node) => (
     node.props.role === 'menuitem'
@@ -6124,14 +6124,14 @@ function itemWorktree(inner, label) {
   )) ?? null
 }
 
-/** Le nom des lignes de dépôt rendues, dans l'ordre. */
+/** The name of the rendered repository rows, in order. */
 function repositoryNames(inner) {
   return findAll(inner, 'button')
     .filter((node) => node.props['aria-label'] !== undefined && node.props['data-repository'] !== undefined)
     .map((node) => node.props['data-repository'])
 }
 
-/** Un scan de nettoyage : un worktree propre et fusionné, trois inéligibles. */
+/** A cleanup scan: one clean and merged worktree, three ineligible. */
 const CLEANUP_SCAN = {
   ...REPO_SCAN,
   count: 5,
@@ -6167,7 +6167,7 @@ test('should show only the chosen kind, and remember nothing in the session', ()
 
   assert.deepEqual(repositoryNames(apres), ['missions-gh20'])
   assert.equal(findAll(apres, 'button').find((node) => textOf(node) === 'Worktrees1').props['aria-pressed'], 'true')
-  assert.equal(session.entries.size, 0, 'le segment ne s’écrit pas dans la session')
+  assert.equal(session.entries.size, 0, 'the segment is not written to the session')
 
   // And the Clones segment leaves the worktree out.
   const clones = findAll(apres, 'button').find((node) => textOf(node) === 'Clones2')
@@ -6183,7 +6183,7 @@ test('should count and filter the states of the displayed kind only', () => {
 
   // When the state menu opens on the Worktrees segment.
   const select = findAll(apres, 'button').find((node) => String(node.props['aria-label'] ?? '').startsWith('Filter by state'))
-  assert.ok(select, 'le menu State est rendu')
+  assert.ok(select, 'the State menu is rendered')
   select.props.onClick()
   const withMenu = rendu.rerendre()
 
@@ -6234,14 +6234,14 @@ test('should confirm a worktree removal in a modal, then post once and reload', 
     await nextTurn()
 
     const post = spy.appels.find((appel) => appel.url === 'missions/api/repositories/remove')
-    assert.ok(post, 'la route de suppression est appelée')
+    assert.ok(post, 'the delete route is called')
     assert.equal(post.method, 'POST')
     assert.deepEqual(post.body, { name: 'missions-gh20' })
     assert.deepEqual(
       spy.appels.filter((appel) => appel.url === 'missions/api/usage').map((appel) => appel.body),
       [{ element: 'repository.action', detail: 'remove' }, { element: 'repository.remove', detail: 'missions-gh20' }],
     )
-    assert.ok(rendu.setters.some((value) => typeof value === 'function' && value(0) === 1), 'la liste est relue')
+    assert.ok(rendu.setters.some((value) => typeof value === 'function' && value(0) === 1), 'the list is reread')
   } finally {
     spy.restore()
   }
@@ -6270,7 +6270,7 @@ test('should bring a worktree into main after one modal, then report a partial s
     await nextTurn()
 
     const post = spy.appels.find((appel) => appel.url === 'missions/api/repositories/adopt')
-    assert.ok(post, 'la route de bascule est appelée')
+    assert.ok(post, 'the toggle route is called')
     assert.deepEqual(
       spy.appels.filter((appel) => appel.url === 'missions/api/usage').map((appel) => appel.body),
       [{ element: 'repository.action', detail: 'adopt' }, { element: 'repository.adopt', detail: 'missions-gh20' }],
@@ -6303,7 +6303,7 @@ test('should ask a second yes before deleting ignored entries with the folder', 
     // Then a second yes names the ignored entry and sends acceptIgnored.
     const second = rendu.rerendre()
     const dialog = findAll(second, 'div').find((node) => node.props.className === 'missions-confirm')
-    assert.ok(dialog, 'le second oui a sa modale')
+    assert.ok(dialog, 'the second yes has its modal')
     assert.match(textOf(dialog), /\.env/)
     findAll(dialog, 'button').find((node) => textOf(node) === 'Remove them too').props.onClick()
     await nextTurn()
@@ -6333,13 +6333,13 @@ test('should push a worktree branch without a modal, and disarm main', async () 
   try {
     const rendu = montrerRepositories(scanReady(scan))
     const apres = ouvrirMenuWorktree(rendu, 'on-main')
-    assert.equal(itemWorktree(apres, 'Push').props.disabled, true, 'main ne se pousse jamais')
+    assert.equal(itemWorktree(apres, 'Push').props.disabled, true, 'main is never pushed')
     const second = ouvrirMenuWorktree(rendu, 'missions-gh20')
     itemWorktree(second, 'Push').props.onClick()
     await nextTurn()
 
     const post = spy.appels.find((appel) => appel.url === 'missions/api/repositories/push')
-    assert.ok(post, 'la route de push est appelée')
+    assert.ok(post, 'the push route is called')
     assert.deepEqual(post.body, { name: 'missions-gh20' })
     assert.deepEqual(
       spy.appels.filter((appel) => appel.url === 'missions/api/usage').map((appel) => appel.body),
@@ -6362,7 +6362,7 @@ test('should clean up only the clean, merged worktrees, keeping their branches',
   try {
     const rendu = montrerRepositories(scanReady(CLEANUP_SCAN))
     const cleanup = findAll(rendu.inner, 'button').find((node) => textOf(node).startsWith('Clean up'))
-    assert.equal(textOf(cleanup), 'Clean up (1)', 'un seul worktree est éligible')
+    assert.equal(textOf(cleanup), 'Clean up (1)', 'a single worktree is eligible')
 
     // When Clean up is clicked, the modal lists the eligible worktree only.
     cleanup.props.onClick()
@@ -6469,7 +6469,7 @@ test('should cancel a worktree removal without writing or counting it', () => {
     findAll(avec, 'button').find((node) => textOf(node) === 'Cancel').props.onClick()
 
     // Then the modal is gone, no POST left, and nothing was counted.
-    spy.aucunGeste('annuler ne compte rien')
+    spy.aucunGeste('cancel counts nothing')
     assert.equal(spy.appels.filter((appel) => appel.url === 'missions/api/repositories/remove').length, 0)
   } finally {
     spy.restore()
@@ -6628,11 +6628,11 @@ function volet(states) {
   api.apply(ctx)
   const tree = registered.main({})
   const node = findAll(tree, 'RepositoryDrawer')[0]
-  assert.ok(node, 'le volet du dépôt choisi est monté')
+  assert.ok(node, 'the drawer of the chosen repository is mounted')
   return { tree, node, inner: renderTree(node), setters, effects }
 }
 
-test('History montre une page, le total de la branche, et charge la suivante', async () => {
+test('History shows a page, the branch total, and loads the next', async () => {
   const repository = REPO_SCAN.repositories[1]
   const detail = { ...repository, remote: 'https://github.com/daedalforge/missions.git', ahead: 1, behind: 0 }
   const page = (commits, hasMore) => ({
@@ -6646,7 +6646,7 @@ test('History montre une page, le total de la branche, et charge la suivante', a
     loading: false, more: false, error: null,
     data: page([
       { sha: 'a1b2c3d', date: REPO_NOW - 60 * 1000, subject: 'MIS-116: ajoute l’onglet' },
-      { sha: '5de99bc', date: REPO_NOW - 26 * HOUR, subject: 'MIS-114: empile les étiquettes' },
+      { sha: '5de99bc', date: REPO_NOW - 26 * HOUR, subject: 'MIS-114: stack the labels' },
     ], true),
   }
   const { inner } = volet([
@@ -6656,10 +6656,10 @@ test('History montre une page, le total de la branche, et charge la suivante', a
 
   const select = findAll(inner, 'select')[0]
   assert.deepEqual(findAll(inner, 'option').map((option) => option.props.value), ['main', 'feat/mis-116'])
-  assert.equal(select.props.value, 'feat/mis-116', 'le sélecteur montre la branche lue')
-  assert.match(textOf(inner), /3 094 commits on feat\/mis-116/, 'le total porte les milliers espacés')
+  assert.equal(select.props.value, 'feat/mis-116', 'the selector shows the read branch')
+  assert.match(textOf(inner), /3 094 commits on feat\/mis-116/, 'the total carries spaced thousands')
   assert.match(textOf(inner), /a1b2c3d/)
-  assert.match(textOf(inner), /MIS-114: empile les étiquettes/)
+  assert.match(textOf(inner), /MIS-114: stack the labels/)
   assert.equal(findAll(inner, 'li').filter((li) => li.props.className === 'missions-history-commit').length, 2)
 
   const appels = []
@@ -6669,23 +6669,23 @@ test('History montre une page, le total de la branche, et charge la suivante', a
     return { ok: true, json: async () => page([], false) }
   }
   try {
-    // Changer de branche repart de la première page, et le dit au serveur.
+    // Changing branch starts again from the first page, and says so to the server.
     await select.props.onChange({ target: { value: 'main' } })
     const commits = () => appels.filter((url) => String(url).includes('repositories/commits'))
     assert.match(commits()[0], /repositories\/commits\?name=missions&skip=0&branch=main/)
 
-    // « Show more » demande la page suivante de la branche affichée.
+    // “Show more” requests the next page of the displayed branch.
     const plus = findAll(inner, 'button').find((button) => textOf(button) === 'Show more')
-    assert.ok(plus, 'la page a une suite')
+    assert.ok(plus, 'the page has more')
     await plus.props.onClick()
-    assert.match(commits()[1], /skip=2/, 'la page suivante commence après les deux lignes lues')
-    assert.match(commits()[1], /branch=feat%2Fmis-116/, 'la branche choisie est conservée')
+    assert.match(commits()[1], /skip=2/, 'the next page starts after the two read rows')
+    assert.match(commits()[1], /branch=feat%2Fmis-116/, 'the chosen branch is kept')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('passer à History charge la branche par défaut, sans en imposer une', async () => {
+test('switching to History loads the default branch, without imposing one', async () => {
   const repository = REPO_SCAN.repositories[1]
   const detail = { ...repository, remote: 'https://github.com/daedalforge/missions.git', ahead: 1, behind: 0 }
   const { effects } = volet([
@@ -6701,17 +6701,17 @@ test('passer à History charge la branche par défaut, sans en imposer une', asy
   }
   try {
     const lecture = effects.find((effect) => Array.isArray(effect.deps) && effect.deps[0] === 'history' && effect.deps[1] === repository.name)
-    assert.ok(lecture, 'un effet lit History à son ouverture')
+    assert.ok(lecture, 'an effect reads History on opening')
     lecture.fn()
     await new Promise((done) => setImmediate(done))
   } finally {
     globalThis.fetch = vraiFetch
   }
 
-  assert.match(appels[0], /repositories\/commits\?name=missions&skip=0$/, 'la première page, sans branche imposée')
+  assert.match(appels[0], /repositories\/commits\?name=missions&skip=0$/, 'the first page, with no imposed branch')
 })
 
-test('Show more ajoute la page suivante au lieu de la remplacer', async () => {
+test('Show more adds the next page instead of replacing it', async () => {
   const repository = REPO_SCAN.repositories[1]
   const detail = { ...repository, remote: 'https://github.com/daedalforge/missions.git', ahead: 1, behind: 0 }
   const page = (commits, hasMore) => ({ branch: 'main', branches: ['main'], total: 3, hasMore, commits })
@@ -6739,21 +6739,21 @@ test('Show more ajoute la page suivante au lieu de la remplacer', async () => {
     globalThis.fetch = vraiFetch
   }
 
-  // Pendant la lecture, la page affichée reste sous le sélecteur : il ne
-  // disparaît pas sous le curseur qui vient de demander la suite.
+  // During the read, the displayed page stays under the selector: it does not
+  // disappear under the cursor that just asked for the rest.
   const pendant = setters[0](history)
   assert.equal(pendant.more, true)
   assert.equal(pendant.data, history.data)
 
-  // À l'arrivée, la page reçue s'ajoute à celle qu'on avait.
+  // On arrival, the received page is added to the one we had.
   const apres = setters[1]({ ...history, loading: true, more: true })
   assert.equal(apres.loading, false)
   assert.equal(apres.more, false)
   assert.deepEqual(apres.data.commits.map((commit) => commit.sha), ['a1b2c3d', '5de99bc', 'fffffff'])
-  assert.equal(apres.data.hasMore, false, 'la dernière page le dit')
+  assert.equal(apres.data.hasMore, false, 'the last page says so')
 })
 
-test('un échec de History est un bandeau, pas un chargement sans fin', () => {
+test('a History failure is a banner, not an endless load', () => {
   const repository = REPO_SCAN.repositories[1]
   const detail = { ...repository, remote: 'https://github.com/daedalforge/missions.git', ahead: 1, behind: 0 }
   const { inner } = volet([
@@ -6761,17 +6761,17 @@ test('un échec de History est un bandeau, pas un chargement sans fin', () => {
     'history', { loading: false, more: false, data: null, error: 'no local branch to read' }, null,
   ])
 
-  // La première lecture a échoué : rien à montrer, mais l'échec se dit — le
-  // sélecteur n'attend plus une lecture qui n'arrivera jamais.
+  // The first read failed: nothing to show, but the failure is said — the
+  // selector no longer waits for a read that will never come.
   const bandeau = findAll(inner, 'div').find((div) => div.props.className === 'missions-repos-error')
-  assert.ok(bandeau, 'l’échec est visible')
+  assert.ok(bandeau, 'the failure is visible')
   assert.equal(bandeau.props.role, 'alert')
   assert.match(textOf(bandeau), /no local branch to read/)
-  assert.doesNotMatch(textOf(inner), /Reading branches…/, 'le sélecteur ne lit plus indéfiniment')
-  assert.doesNotMatch(textOf(inner), /Loading…/, 'aucun chargement sans fin sous le bandeau')
+  assert.doesNotMatch(textOf(inner), /Reading branches…/, 'the selector no longer reads indefinitely')
+  assert.doesNotMatch(textOf(inner), /Loading…/, 'no endless load under the banner')
 })
 
-test('les onglets du volet basculent, et un autre dépôt ramène à Details', () => {
+test('the drawer tabs toggle, and another repository brings back Details', () => {
   const repository = REPO_SCAN.repositories[1]
   const detail = { ...repository, remote: 'https://github.com/daedalforge/missions.git', ahead: 1, behind: 0 }
   const { inner, setters, effects } = volet([
@@ -6781,18 +6781,18 @@ test('les onglets du volet basculent, et un autre dépôt ramène à Details', (
 
   const onglet = findAll(inner, 'button').find((button) => textOf(button) === 'History')
   onglet.props.onClick()
-  assert.equal(setters.at(-1), 'history', 'l’onglet choisi devient la section')
+  assert.equal(setters.at(-1), 'history', 'the chosen tab becomes the section')
 
-  // La remise à zéro ne dépend que du nom, et ouvre Details.
+  // The reset depends only on the name, and opens Details.
   const remise = effects.find((effect) => Array.isArray(effect.deps) && effect.deps.length === 1 && effect.deps[0] === repository.name)
-  assert.ok(remise, 'un effet écoute le changement de dépôt')
+  assert.ok(remise, 'an effect listens for the repository change')
   remise.fn()
-  assert.equal(setters.at(-1), 'details', 'un autre dépôt rouvre le volet sur Details')
+  assert.equal(setters.at(-1), 'details', 'another repository reopens the drawer on Details')
 })
 
 /**
- * Un serveur de test : la suppression et l'envoi répondent par la file donnée,
- * le relevé d'usage par un succès vide. Les appels sont gardés avec leur corps.
+ * A test server: deletion and send answer from the given queue,
+ * the usage record with an empty success. The calls are kept with their body.
  */
 test('should keep the repository drawer sections Details, Worktrees and History', () => {
   const repository = REPO_SCAN.repositories[1]
@@ -6819,27 +6819,27 @@ test('should keep the repository drawer sections Details, Worktrees and History'
   assert.match(SOURCE, /row\?\.main\?\.name === repository\.name \|\| row\?\.main\?\.path === repository\.path/)
 })
 
-test('un clic de ligne ouvre le volet, la croix et Échap le ferment', () => {
+test('a row click opens the drawer, the cross and Escape close it', () => {
   const repository = REPO_SCAN.repositories[1]
   const { tree, inner, effects, setters } = montrerRepositories(scanReady(REPO_SCAN), repository, memorySession())
 
-  // La ligne est un bouton, pas un dessin de bouton : son gestionnaire remet le
-  // dépôt au sélecteur du panneau, et le changement d'onglet le remet à `null`.
+  // The row is a button, not a drawing of a button: its handler sets the
+  // repository to the panel selector, and the tab change sets it back to `null`.
   const lignes = findAll(inner, 'button').filter((button) => button.props['data-repository'] !== undefined)
   assert.equal(lignes.length, 3)
   lignes[0].props.onClick()
-  assert.deepEqual(setters.slice(-1), [repository], 'le clic d’une ligne ouvre ce dépôt')
+  assert.deepEqual(setters.slice(-1), [repository], 'a row click opens this repository')
 
   const volet = findAll(tree, 'RepositoryDrawer')[0]
-  assert.ok(volet, 'le volet du dépôt choisi est monté')
+  assert.ok(volet, 'the drawer of the chosen repository is mounted')
   const fermer = findAll(renderTree(volet), 'button')
     .find((button) => button.props.className === 'missions-drawer-close')
-  assert.ok(fermer, 'le volet a sa croix')
+  assert.ok(fermer, 'the drawer has its cross')
   fermer.props.onClick()
-  assert.deepEqual(setters.slice(-1), [null], 'la croix ferme le volet')
+  assert.deepEqual(setters.slice(-1), [null], 'the cross closes the drawer')
 
-  // Échap est une vraie touche : le volet l'arme à son montage, la retire en
-  // partant, et seul `Escape` déclenche la fermeture.
+  // Escape is a real key: the drawer arms it on mount, removes it on
+  // leaving, and only `Escape` triggers the close.
   const ecoutes = new Map()
   const fauxDocument = {
     addEventListener: (type, callback) => { ecoutes.set(type, callback) },
@@ -6849,42 +6849,42 @@ test('un clic de ligne ouvre le volet, la croix et Échap le ferment', () => {
   globalThis.document = fauxDocument
   try {
     const touche = effects.find((effect) => /addEventListener\('keydown'/.test(String(effect.fn)) && /onClose\(\)/.test(String(effect.fn)))
-    assert.ok(touche, 'le volet arme Échap à son montage')
+    assert.ok(touche, 'the drawer arms Escape on mount')
     const avant = setters.length
     const retirer = touche.fn()
-    assert.equal(typeof retirer, 'function', 'le volet rend son désabonnement')
+    assert.equal(typeof retirer, 'function', 'the drawer returns its unsubscribe')
     ecoutes.get('keydown')({ key: 'Escape' })
-    assert.equal(setters.length, avant + 1, 'Échap passe par le sélecteur')
-    assert.deepEqual(setters.slice(-1), [null], 'Échap ferme le volet')
+    assert.equal(setters.length, avant + 1, 'Escape goes through the selector')
+    assert.deepEqual(setters.slice(-1), [null], 'Escape closes the drawer')
     retirer()
-    assert.equal(ecoutes.has('keydown'), false, 'la touche ne survit pas au volet')
+    assert.equal(ecoutes.has('keydown'), false, 'the key does not survive the drawer')
   } finally {
     if (vraiDocument === undefined) delete globalThis.document
     else globalThis.document = vraiDocument
   }
 })
 
-test('l’onglet Repositories a sa grille et ses deux thèmes', () => {
+test('the Repositories tab has its grid and its two themes', () => {
   assert.match(regle('.missions-repo-grid'), /grid-template-columns/)
   assert.match(regle('.missions-repo-grid'), /minmax\(0, 1\.55fr\)/)
   assert.match(regle('.missions-repo-state[data-dirty="true"]'), /font-weight: 600/)
   assert.match(regle('.missions-repo-state[data-error="true"]'), /#cf222e/)
 
-  // Le thème manga ne copie pas la grille : il l'habille de papier et d'encre.
+  // The manga theme does not copy the grid: it dresses it in paper and ink.
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-repo \{/)
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-repo-head \{/)
-  // La colonne du dernier commit cède la première quand le panneau rétrécit.
+  // The last commit column yields first when the panel narrows.
   assert.match(SOURCE, /@media \(max-width: 860px\) \{\s+\.missions-repo-grid \{ grid-template-columns: [^}]+\}\s+\.missions-col-commit \{ display: none; \}/)
 
-  // Un seul menu tient la cellule d'actions : l'en-tête et le créneau des
-  // clones réservent sa largeur, et la peau papier l'habille.
+  // A single menu holds the actions cell: the header and the clone
+  // slot reserve its width, and the paper skin dresses it.
   assert.ok(regle('.missions-repo-headmain').includes('width: 29px'))
   assert.ok(regle('.missions-repo-main-slot').includes('width: 29px'))
   assert.match(regle('.missions-repo-menu'), /width: 27px/)
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-repo-menu \{/)
 })
 
-/** Le volet d'un dépôt, monté avec les services que le panneau lui passe. */
+/** The drawer of a repository, mounted with the services the panel passes to it. */
 function voletDepot(repository, { services = undefined, note = null, moreOpen = false, detail = undefined, section = 'details', worktrees = null } = {}) {
   const state = detail ?? scanReady({ ...repository, remote: 'https://github.com/daedalforge/missions.git' })
   const { api, ctx, registered, setters } = charger(
@@ -6895,18 +6895,18 @@ function voletDepot(repository, { services = undefined, note = null, moreOpen = 
   api.apply(ctx)
   const tree = registered.main({})
   const node = findAll(tree, 'RepositoryDrawer')[0]
-  assert.ok(node, 'le volet du dépôt choisi est monté')
-  // Le rendu réel passe `services` et `workspaceId` au volet : le test les
-  // pose sur le même nœud.
+  assert.ok(node, 'the drawer of the chosen repository is mounted')
+  // The real render passes `services` and `workspaceId` to the drawer: the test sets them
+  // on the same node.
   const propose = services ? { ...node, props: { ...node.props, services, workspaceId: 'w' } } : node
   return { inner: renderTree(propose), setters }
 }
 
 /**
- * Le volet d'un dépôt, monté avec le détail que le test lui donne et les
- * services que le panneau lui passe. `repositoriesStates` fournit quinze états
- * au panneau puis le seizième au `detail` du volet ; `renderTree` invoque le
- * volet, c'est donc là que ses quatre derniers `useState` prennent la file.
+ * The drawer of a repository, mounted with the detail the test gives it and the
+ * services the panel passes to it. `repositoriesStates` provides fifteen states
+ * to the panel then the sixteenth to the drawer `detail`; `renderTree` invokes the
+ * drawer, so that is where its last four `useState` take the queue.
  */
 function voletSquash(repository, { detail, services = undefined, note = null, moreOpen = true } = {}) {
   const detailState = detail ?? scanReady({ ...repository, remote: 'https://github.com/daedalforge/missions.git' })
@@ -6918,7 +6918,7 @@ function voletSquash(repository, { detail, services = undefined, note = null, mo
   api.apply(ctx)
   const tree = registered.main({})
   const node = findAll(tree, 'RepositoryDrawer')[0]
-  assert.ok(node, 'le volet du dépôt choisi est monté')
+  assert.ok(node, 'the drawer of the chosen repository is mounted')
   const propose = services ? { ...node, props: { ...node.props, services, workspaceId: 'w' } } : node
   return { inner: renderTree(propose), setters }
 }
@@ -6927,10 +6927,10 @@ function boutonConflits(inner) {
   return findAll(inner, 'button').find((node) => node.props['aria-label'] === 'Resolve conflicts') ?? null
 }
 
-/** La rangée d'actions du pied : elle porte les deux gestes du dépôt. */
+/** The footer action row: it carries the repository's two gestures. */
 function actionsSquash(inner) {
   const actions = findAll(inner, 'div').filter((node) => node.props.className === 'missions-drawer-actions')
-  assert.equal(actions.length, 1, 'une seule rangée d’actions')
+  assert.equal(actions.length, 1, 'a single action row')
   return actions[0]
 }
 
@@ -6939,7 +6939,7 @@ function boutonSquash(inner) {
   const bouton = menu === undefined
     ? null
     : findAll(menu, 'button').find((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')).startsWith('Squash'))
-  assert.ok(bouton, 'le geste squash est dans More')
+  assert.ok(bouton, 'the squash gesture is in More')
   return bouton
 }
 
@@ -6948,9 +6948,9 @@ test('should keep Resolve conflicts named, and primary only on a conflict', () =
   for (const etat of REPO_SCAN.repositories) {
     const { inner } = voletDepot(etat)
     const bouton = boutonConflits(inner)
-    assert.ok(bouton, `le geste resolve est rendu pour ${etat.name}`)
+    assert.ok(bouton, `the resolve gesture is rendered for ${etat.name}`)
     assert.equal(textOf(bouton), 'Resolve conflicts')
-    assert.doesNotMatch(bouton.props.className, /missions-action--primary/, 'sans conflit, aucun primary')
+    assert.doesNotMatch(bouton.props.className, /missions-action--primary/, 'without a conflict, no primary')
   }
 
   // With an unmerged entry, the same gesture becomes the drawer's primary.
@@ -6969,7 +6969,7 @@ test('should keep Resolve conflicts named, and primary only on a conflict', () =
   )
 })
 
-test('un clic sur « Resolve conflicts » ouvre la session dans le workspace du dépôt', async () => {
+test('a click on “Resolve conflicts” opens the session in the repository workspace', async () => {
   const repository = REPO_SCAN.repositories[1]
   const ouverts = []
   const services = {
@@ -6994,15 +6994,15 @@ test('un clic sur « Resolve conflicts » ouvre la session dans le workspace du 
   const { inner } = voletDepot(repository, { services })
   await boutonConflits(inner).props.onClick()
 
-  assert.equal(ouverts.length, 1, 'un clic, une session')
-  assert.equal(ouverts[0].id, 'w-missions', 'l’identifiant est celui du workspace dont le chemin est le dépôt')
-  assert.match(ouverts[0].prompt, /Chemin : \/Users\/moi\/projects\/missions\./)
-  assert.match(ouverts[0].prompt, /Branche courante : feat\/mis-116\./)
-  assert.match(ouverts[0].prompt, /tu ne merges jamais la PR/)
-  assert.match(ouverts[0].prompt, /tu n’écris jamais sur main/)
+  assert.equal(ouverts.length, 1, 'one click, one session')
+  assert.equal(ouverts[0].id, 'w-missions', 'the id is that of the workspace whose path is the repository')
+  assert.match(ouverts[0].prompt, /Path: \/Users\/moi\/projects\/missions\./)
+  assert.match(ouverts[0].prompt, /Current branch: feat\/mis-116\./)
+  assert.match(ouverts[0].prompt, /you never merge the PR/)
+  assert.match(ouverts[0].prompt, /you never write on main/)
 })
 
-/** Le contrôleur qui nomme, rattaché au workspace du dépôt : un autre vient d'abord. */
+/** The naming controller, attached to the repository workspace: another comes first. */
 function servicesQuiNommentLeDepot(repository) {
   const { services, appels } = servicesQuiNomment()
   const autre = { workspaceId: 'w-autre', path: `${REPO_SCAN.root}/autre` }
@@ -7016,36 +7016,36 @@ function servicesQuiNommentLeDepot(repository) {
   }
 }
 
-test('un clic sur « Resolve conflicts » crée, nomme, préremplit et ouvre la session du dépôt', async () => {
-  // Given le volet du dépôt `missions` et un contrôleur de sessions qui nomme
+test('a click on “Resolve conflicts” creates, names, prefills and opens the repository session', async () => {
+  // Given the `missions` repository drawer and a session controller that names
   const repository = REPO_SCAN.repositories[1]
   const { services, appels } = servicesQuiNommentLeDepot(repository)
   const { inner } = voletDepot(repository, { services })
 
-  // When le geste « Resolve conflicts » part
+  // When the “Resolve conflicts” gesture leaves
   await boutonConflits(inner).props.onClick()
 
-  // Then la session naît dans le workspace dont le chemin est le dépôt, sous
-  // le titre du dépôt, avant que son brouillon soit posé et qu'elle soit ouverte
-  assert.deepEqual(appels.created, [{ workspaceId: 'w-depot' }], 'le workspace est choisi par son chemin')
+  // Then the session is born in the workspace whose path is the repository, under
+  // the repository title, before its draft is set and it is opened
+  assert.deepEqual(appels.created, [{ workspaceId: 'w-depot' }], 'the workspace is chosen by its path')
   assert.deepEqual(appels.renamed, ['missions - Fix conflicts'])
   assert.deepEqual(appels.prompted, [repositoryConflictPrompt(repository)])
-  assert.deepEqual(appels.opened, ['s-nouvelle'])
-  assert.deepEqual(appels.ordre, ['rename', 'open'], 'le nom est posé avant l’ouverture')
-  assert.deepEqual(appels.startSession, [], 'le chemin nommant remplace startSession')
+  assert.deepEqual(appels.opened, ['s-new'])
+  assert.deepEqual(appels.ordre, ['rename', 'open'], 'the name is set before the opening')
+  assert.deepEqual(appels.startSession, [], 'the naming path replaces startSession')
 })
 
-test('le nom de la session de conflits suit le dépôt dont le volet est ouvert', async () => {
-  // Given le volet du dépôt `zeta`, distinct de `missions`
+test('the conflict session name follows the repository whose drawer is open', async () => {
+  // Given the `zeta` repository drawer, distinct from `missions`
   const repository = REPO_SCAN.repositories[0]
   const { services, appels } = servicesQuiNommentLeDepot(repository)
   const { inner } = voletDepot(repository, { services })
 
-  // When le geste « Resolve conflicts » part
+  // When the “Resolve conflicts” gesture leaves
   await boutonConflits(inner).props.onClick()
 
-  // Then le titre suit le nom du dépôt, jamais une valeur figée, et le
-  // workspace reste celui de ce dépôt
+  // Then the title follows the repository name, never a fixed value, and the
+  // workspace stays that of this repository
   assert.deepEqual(appels.created, [{ workspaceId: 'w-depot' }])
   assert.deepEqual(appels.renamed, ['zeta - Fix conflicts'])
 })
@@ -7100,11 +7100,11 @@ test('should open the squash session from More, without sending it', async () =>
   const { inner } = voletSquash(repository, { services })
   await boutonSquash(inner).props.onClick()
 
-  assert.equal(ouverts.length, 1, 'un clic, une session')
-  assert.equal(ouverts[0].id, 'w-missions', 'l’identifiant est celui du workspace dont le chemin est le dépôt')
-  assert.equal(envoye, false, 'le prompt est posé dans le composeur, jamais envoyé')
-  assert.match(ouverts[0].prompt, /Chemin : \/Users\/moi\/projects\/missions\./)
-  assert.match(ouverts[0].prompt, /Branche courante : feat\/mis-116\./)
+  assert.equal(ouverts.length, 1, 'one click, one session')
+  assert.equal(ouverts[0].id, 'w-missions', 'the id is that of the workspace whose path is the repository')
+  assert.equal(envoye, false, 'the prompt is set in the composer, never sent')
+  assert.match(ouverts[0].prompt, /Path: \/Users\/moi\/projects\/missions\./)
+  assert.match(ouverts[0].prompt, /Current branch: feat\/mis-116\./)
   assert.match(ouverts[0].prompt, /git reset --soft/)
 })
 
@@ -7121,7 +7121,7 @@ test('should say a refused squash session without losing the prompt', async () =
   const bouton = boutonSquash(inner)
   await bouton.props.onClick()
 
-  assert.ok(setters.includes('Session not opened: workspace/not-found'), 'l’échec est dit en une ligne')
+  assert.ok(setters.includes('Session not opened: workspace/not-found'), 'the failure is said in one line')
   await bouton.props.onClick()
   assert.equal(envois.length, 2)
   assert.equal(envois[0], envois[1])
@@ -7149,7 +7149,7 @@ test('should count Squash once, and every worktree action with its name', async 
         { url: 'missions/api/usage', method: 'POST', body: { element: 'repository.action', detail: 'squash' } },
         { url: 'missions/api/usage', method: 'POST', body: { element: 'repository.squash' } },
       ],
-      'le geste et son action, une fois chacun',
+      'the gesture and its action, once each',
     )
     spy.appels.length = 0
   } finally {
@@ -7157,7 +7157,7 @@ test('should count Squash once, and every worktree action with its name', async 
   }
 })
 
-test('le bouton des conflits compte « repository.resolve », un seul POST', async () => {
+test('the conflicts button counts “repository.resolve”, a single POST', async () => {
   const spy = espionUsage()
   try {
     const repository = REPO_SCAN.repositories[1]
@@ -7190,7 +7190,7 @@ test('should offer the local checkout only in ready-for-prod, as a More danger',
     const rendu = monterVoletClosure({ ...MISSION, state, updatedAt: MISSION.updated })
     const more = findAll(rendu.tree, 'button').find((node) => textOf(node) === 'More')
     if (more === undefined) continue
-    assert.equal(itemDeMore(ouvrirMore(rendu), 'Close the local checkout'), null, `aucune closure en ${state}`)
+    assert.equal(itemDeMore(ouvrirMore(rendu), 'Close the local checkout'), null, `no closure in ${state}`)
   }
 
   // Then ready-for-prod carries it in More, marked as a danger.
@@ -7206,7 +7206,7 @@ test('should offer the local checkout only in ready-for-prod, as a More danger',
   assert.equal(itemDeMore(ouvrirMore(sans), 'Close the local checkout').props.disabled, true)
 })
 
-/* Tolgee: le geste n'apparaît que pour un projet qui déclare ses locales. */
+/* Tolgee: the gesture only appears for a project that declares its locales. */
 
 const TRANSLATIONS = {
   locales: ['fr', 'en'],
@@ -7214,7 +7214,7 @@ const TRANSLATIONS = {
   reference: 'fr',
 }
 
-/** Le bouton de l'import Tolgee, nommé par son libellé accessible. */
+/** The Tolgee import button, named by its accessible label. */
 function boutonTolgee(tree) {
   return boutonGeste(tree, 'Tolgee import')
 }
@@ -7231,7 +7231,7 @@ test('should offer the Tolgee import only in More, for a translated mission at w
     assert.equal(labels.includes('Tolgee import'), expected, `Tolgee en ${state}`)
     const sans = monterVolet({ ...MISSION, state, translations: null, updatedAt: MISSION.updated })
     const sansLabels = moreItemsOf(sans).map((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')))
-    assert.equal(sansLabels.includes('Tolgee import'), false, `aucun import sans locales en ${state}`)
+    assert.equal(sansLabels.includes('Tolgee import'), false, `no import without locales in ${state}`)
   }
 })
 
@@ -7265,8 +7265,8 @@ test('should import the diff from More and render the report', async () => {
     const apres = rendu.rerendre()
     const bilan = findAll(apres, 'p').find((node) => node.props.className === 'missions-tolgee-note')
     assert.ok(bilan)
-    assert.match(textOf(bilan), /2 clé\(s\) manquante\(s\) en en, de/)
-    assert.match(textOf(bilan), /fichier écrit dans missions\/MIS-42\/import-tolgee\.xliff/)
+    assert.match(textOf(bilan), /2 missing key\(s\) in en, de/)
+    assert.match(textOf(bilan), /file written to missions\/MIS-42\/import-tolgee\.xliff/)
     const liste = findAll(apres, 'div').find((node) => node.props.className === 'missions-tolgee')
     assert.ok(liste)
     assert.match(textOf(liste), /greet/)
@@ -7289,9 +7289,9 @@ test('should say when no translation key is missing, without a file', async () =
 
     const apres = rendu.rerendre()
     const note = findAll(apres, 'p').find((node) => node.props.className === 'missions-tolgee-note')
-    assert.match(textOf(note), /1 clé\(s\) sans valeur fr à écrire d’abord — aucun fichier écrit\./)
+    assert.match(textOf(note), /1 key\(s\) without a fr value to write first — no file written\./)
     const liste = findAll(apres, 'div').find((node) => node.props.className === 'missions-tolgee')
-    assert.match(textOf(liste), /À écrire en fr d’abord/)
+    assert.match(textOf(liste), /To write in fr first/)
     assert.match(textOf(liste), /newKey/)
   } finally {
     globalThis.fetch = vrai
@@ -7323,8 +7323,8 @@ test('should wire the Tolgee route, its More item and its report', () => {
   assert.match(SOURCE, /const TOLGEE_URL = 'missions\/api\/tolgee'/)
   assert.match(SOURCE, /label: 'Tolgee import'/)
   assert.match(SOURCE, /body: JSON\.stringify\(\{ key: mission\.key, project: mission\.project \?\? null \}\)/)
-  assert.match(SOURCE, /Clés de traduction du diff/)
-  assert.match(SOURCE, /À écrire en fr d’abord/)
+  assert.match(SOURCE, /Translation keys of the diff/)
+  assert.match(SOURCE, /To write in fr first/)
   assert.match(SOURCE, /manque en \$\{entry\.missing\.join\(', '\)\}/)
   assert.match(SOURCE, /entry\.occurrences \?\? \[\]\)\.join/)
   assert.match(SOURCE, /className: 'missions-tolgee'/)
@@ -7332,18 +7332,18 @@ test('should wire the Tolgee route, its More item and its report', () => {
   assert.match(SOURCE, /mission\.translations && stateInRange\(mission\.state, 'in-progress', 'in-review'\)/)
 })
 
-/* Usage: le relevé se lit dans un onglet, et chaque geste s'y compte. */
+/* Usage: the record is read in a tab, and each gesture counts there. */
 
 const DAY = 86_400_000
 const USAGE_NOW = Date.now()
-// Le relevé garde des dates ISO : c'est ce que la route renvoie, tel quel.
+// The record keeps ISO dates: this is what the route returns, as is.
 const USAGE_AGO = (days) => new Date(USAGE_NOW - days * DAY).toISOString()
 
 /**
- * Un relevé tel que la route le renvoie : quatre gestes déclarés, un retiré.
+ * A record as the route returns it: four declared gestures, one removed.
  *
- * Le retiré pèse le total, donc la part des autres : c'est ce qui fait tenir
- * les quatre verdicts dans le même relevé.
+ * The removed one weighs on the total, hence on the others' share: it is what holds
+ * the four verdicts in the same record.
  */
 const USAGE_LOADED = {
   version: 1,
@@ -7360,13 +7360,13 @@ const USAGE_LOADED = {
 }
 
 /**
- * Le panneau monté sur la section Usage de Settings, avec le relevé déjà lu :
- * les états de la barre, l'onglet, la section, puis celui que `UsageTab`
- * consomme en se montant.
+ * The panel mounted on the Usage section of Settings, with the record already read:
+ * the bar states, the tab, the section, then the one `UsageTab`
+ * consumes on mount.
  */
 /**
- * Le panneau monté sur une section de Settings, sans aucune autre fiche : de
- * quoi prouver que le volet vide ne revient sous aucune des trois sections.
+ * The panel mounted on a Settings section, with no other sheet: from
+ * what to prove that the empty drawer does not return under any of the three sections.
  */
 function monterSection(section) {
   const { api, ctx, registered } = charger(
@@ -7395,10 +7395,10 @@ function monterSection(section) {
 }
 
 /**
- * Le panneau monté sur Settings, avec le relevé déjà lu : les états de la
- * barre, l'onglet, la section, puis ceux que la vue consomme en se montant.
- * `selected` garde une mission choisie hors de l'onglet, pour prouver qu'elle
- * n'ouvre pas de fiche sous Settings.
+ * The panel mounted on Settings, with the record already read: the states of the
+ * bar, the tab, the section, then those the view consumes on mounting.
+ * `selected` keeps a mission chosen outside the tab, to prove that it
+ * does not open a sheet under Settings.
  */
 function monterUsage(releve = USAGE_LOADED, selected = null) {
   const { api, ctx, registered, setters, effects } = charger(
@@ -7416,16 +7416,16 @@ function monterUsage(releve = USAGE_LOADED, selected = null) {
       { loading: false, missions: [], errors: [], workspaceId: null, workspaceRoot: null, count: null },
       '',
       { ...EMPTY_BAR.filters, state: ['done'] },
-      // Le compte des dépôts de la pastille, lu au montage et gardé dans le panneau.
+      // The repository count of the badge, read on mount and kept in the panel.
       null,
-      // Le quatorzième état est la section de Settings, restaurée avec l'onglet.
+      // The fourteenth state is the Settings section, restored with the tab.
       'usage',
-          // L'index des checklists de l'arbre, avant celui de `UsageTab`.
+          // The tree checklist index, before the `UsageTab` one.
       null,
-      // Le tiroir de création, fermé : `UsageTab` vient après.
+      // The creation drawer, closed: `UsageTab` comes after.
       false,
-      // La couche d'infobulle, éteinte au repos, puis la pastille de Tasks,
-      // sans nombre avant sa route : `UsageTab` vient après.
+      // The tooltip layer, off at rest, then the Tasks badge,
+      // with no number before its route: `UsageTab` comes after.
       null,
       null,
       { loading: false, usage: releve, error: null },
@@ -7435,19 +7435,19 @@ function monterUsage(releve = USAGE_LOADED, selected = null) {
   api.apply(ctx)
   const tree = registered.main({})
   const tab = findAll(tree, 'UsageTab')[0]
-  assert.ok(tab, 'l’onglet Usage porte sa vue')
+  assert.ok(tab, 'the Usage tab carries its view')
   return { tree, tab, inner: renderTree(tab), setters, effects }
 }
 
-test('chaque geste du registre est émis par un endroit du panneau, et rien d’autre', () => {
+test('each gesture of the registry is emitted by one place in the panel, and nothing else', () => {
   const known = new Set(USAGE_ELEMENTS.map((element) => element.id))
-  // Les identifiants écrits en clair : s'ils sortent du registre, c'est une
-  // faute de frappe que la route refusera en 400 au premier clic.
+  // The identifiers written in plain text: if they leave the registry, it is a
+  // typo the route will refuse with a 400 on the first click.
   const staticIds = [...SOURCE.matchAll(/track\('([a-z][a-z.\-]*)'/g)].map((match) => match[1])
-  assert.ok(staticIds.length > 20, 'le panneau compte ses gestes')
-  for (const id of staticIds) assert.ok(known.has(id), `geste inconnu du registre : ${id}`)
+  assert.ok(staticIds.length > 20, 'the panel counts its gestures')
+  for (const id of staticIds) assert.ok(known.has(id), `gesture unknown to the registry: ${id}`)
 
-  // Les familles dynamiques : une seule écriture pour toutes leurs valeurs.
+  // The dynamic families: a single write for all their values.
   const families = {
     tab: /track\(`tab\.\$\{viewed\}`\)/,
     filter: /track\(`filter\.\$\{key\}`/,
@@ -7456,18 +7456,18 @@ test('chaque geste du registre est émis par un endroit du panneau, et rien d’
     'workflow.arc': /track\(exists \? 'workflow\.arc\.update' : 'workflow\.arc\.add'\)/,
   }
   for (const [family, pattern] of Object.entries(families)) {
-    assert.match(SOURCE, pattern, `la famille ${family} est comptée depuis un seul point`)
+    assert.match(SOURCE, pattern, `the ${family} family is counted from a single place`)
   }
 
-  // Chaque identifiant du registre est donc émis, soit en clair, soit par sa
-  // famille : aucun geste déclaré ne reste sans compteur.
+  // Every registry identifier is therefore emitted, either in plain text or by its
+  // family: no declared gesture stays without a counter.
   // The tab families are enumerated: a new tab without its registry entry is
   // an id the route refuses, so the list is checked rather than presumed.
   for (const [name, pattern] of [['DRAWER_TABS', /DRAWER_TABS = \[([\s\S]*?)\n    \]/], ['REPOSITORY_TABS', /REPOSITORY_TABS = \[([\s\S]*?)\n    \]/]]) {
     const block = SOURCE.match(pattern)?.[1] ?? ''
     const ids = [...block.matchAll(/\{ id: '([^']+)'/g)].map((match) => match[1])
-    assert.ok(ids.length > 0, `${name} déclare ses onglets`)
-    for (const id of ids) assert.ok(known.has(`repository.tab.${id}`) || known.has(`mission.tab.${id}`), `${name} ${id} est déclaré`)
+    assert.ok(ids.length > 0, `${name} declares its tabs`)
+    for (const id of ids) assert.ok(known.has(`repository.tab.${id}`) || known.has(`mission.tab.${id}`), `${name} ${id} is declared`)
   }
 
   const covered = (id) => staticIds.includes(id) || Object.keys(families).some((family) => id.startsWith(`${family}.`))
@@ -7475,16 +7475,16 @@ test('chaque geste du registre est émis par un endroit du panneau, et rien d’
   assert.deepEqual(orphans, [])
 })
 
-test('chaque adresse client passe par le préfixe des routes du panneau', () => {
+test('each client address goes through the panel routes prefix', () => {
   const urls = [...SOURCE.matchAll(/[A-Z_]+_URL = '([^']+)'/g)].map((match) => match[1])
   assert.ok(urls.length >= 14)
-  for (const url of urls) assert.ok(url.startsWith('missions/api/'), `adresse hors du préfixe : ${url}`)
-  // Et aucune adresse complète ne s'écrit ailleurs que dans ces constantes.
+  for (const url of urls) assert.ok(url.startsWith('missions/api/'), `address outside the prefix: ${url}`)
+  // And no full address is written anywhere but in those constants.
   assert.doesNotMatch(SOURCE, /fetch\('/)
   assert.doesNotMatch(SOURCE, /readRoute\('/)
 })
 
-test('l’onglet Usage lit le relevé une fois, et ne monte pas la liste', async () => {
+test('the Usage tab reads the record once, and does not mount the list', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
@@ -7493,9 +7493,9 @@ test('l’onglet Usage lit le relevé une fois, et ne monte pas la liste', async
   }
   try {
     const { tree, effects } = monterUsage()
-    assert.equal(findAll(tree, 'MissionsView').length, 0, 'la liste ne se monte pas sous Usage')
+    assert.equal(findAll(tree, 'MissionsView').length, 0, 'the list does not mount under Usage')
 
-    // L'onglet arme un seul effet : la lecture du relevé, et rien d'autre.
+    // The tab arms a single effect: reading the record, and nothing else.
     const avant = effects.length
     const node = findAll(tree, 'UsageTab')[0]
     renderTree(node)
@@ -7504,57 +7504,57 @@ test('l’onglet Usage lit le relevé une fois, et ne monte pas la liste', async
     await new Promise((done) => setTimeout(done, 0))
     assert.deepEqual(appels, ['missions/api/usage'])
 
-    // La colonne du volet dit d'où vient le chiffre, et qu'il n'ordonne rien.
+    // The drawer column says where the digit comes from, and that it orders nothing.
     assert.match(textOf(tree), /A recommendation is a reading of the counts, not an order/)
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('le relevé se lit comme un rapport : gestes rangés, verdicts, jamais utilisés', () => {
+test('the record reads like a report: sorted gestures, verdicts, never used', () => {
   const { inner } = monterUsage()
   const texte = textOf(inner)
 
-  // Le total compte les retirés, et la fenêtre part de `startedAt`.
+  // The total counts the removed ones, and the window starts at `startedAt`.
   assert.match(texte, /100 gestures counted/)
   assert.match(texte, /40 days · since/)
   assert.match(texte, /Most used/)
   const top = findAll(inner, 'li').filter((li) => li.props.className === 'missions-usage-top-item')
   assert.deepEqual(top.map((li) => textOf(li.children[1])), ['Usage tab', 'Filter by state', 'Declare branch and base'])
 
-  // Les quatre verdicts se lisent avec le compte qui les a produits.
+  // The four verdicts read with the count that produced them.
   assert.match(texte, /Grow/)
   assert.match(texte, /Keep/)
   assert.match(texte, /Improve/)
   assert.match(texte, /Remove/)
-  // Le détail retenu s'affiche, les jamais utilisés se comptent, et le geste
-  // retiré garde son compte dans une section à part.
-  assert.match(texte, /in-review ×4/)
+  // The retained detail shows, the never used ones count, and the removed
+  // gesture keeps its count in a separate section.
+  assert.match(texte, /in-review \u00d74/)
   assert.match(texte, /Never used \(61\)/)
   assert.match(texte, /Retired/)
   assert.match(texte, /old.gesture/)
   assert.match(texte, /Missions tab/)
 })
 
-test('un relevé absent, vide ou corrompu ne se confondent pas', () => {
-  // Aucun fichier : le panneau n'a jamais rien compté ici, donc aucun verdict.
+test('an absent, empty or corrupt record are not confused', () => {
+  // No file: the panel never counted anything here, so no verdict.
   const vide = monterUsage(null)
   assert.match(textOf(vide.inner), /No tally on this machine yet/)
   assert.match(textOf(vide.inner), /gestures it counts will show up here/)
 
-  // Un fichier lisible mais vide : tout est déclaré, rien n'est utilisé, et la
-  // porte n'est pas franchie — donc une recommandation serait un mensonge.
+  // A readable but empty file: everything is declared, nothing is used, and the
+  // door is not crossed — so a recommendation would be a lie.
   const zero = monterUsage({ version: 1, startedAt: USAGE_AGO(2), elements: {} })
   assert.match(textOf(zero.inner), /0 gestures counted/)
   assert.match(textOf(zero.inner), /Never used \(64\)/)
   assert.match(textOf(zero.inner), /No verdict yet: the tally needs 7 days and 20 gestures/)
 
-  // Un fichier illisible se dit corrompu, il ne se fait pas passer pour vide.
+  // An unreadable file says corrupted, it does not pass for empty.
   const casse = monterUsage({ version: 1, startedAt: null, updatedAt: null, broken: true, elements: {} })
   assert.match(textOf(casse.inner), /could not be read/)
 })
 
-test('chaque geste compte une fois, et un relevé qui échoue ne casse aucun clic', async () => {
+test('each gesture counts once, and a failed record breaks no click', async () => {
   const calls = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url, init = {}) => {
@@ -7566,17 +7566,17 @@ test('chaque geste compte une fois, et un relevé qui échoue ne casse aucun cli
     api.apply(ctx)
     const tree = registered.main({})
     const bouton = findAll(tree, 'button').find((node) => node.props.id === 'missions-tab-settings')
-    assert.ok(bouton, 'la barre porte l’onglet Settings')
+    assert.ok(bouton, 'the bar carries the Settings tab')
 
     bouton.props.onClick()
-    // Settings ouvre sa section Usage : le geste reste `tab.usage` au registre.
-    assert.deepEqual(setters.slice(-2), ['settings', null], 'le clic ouvre Settings')
+    // Settings opens its Usage section: the gesture stays `tab.usage` in the registry.
+    assert.deepEqual(setters.slice(-2), ['settings', null], 'the click opens Settings')
     assert.deepEqual(calls, [{ url: 'missions/api/usage', method: 'POST', body: { element: 'tab.usage' }, keepalive: true }])
   } finally {
     globalThis.fetch = vraiFetch
   }
 
-  // Le relevé tombe : le geste qu'il comptait se fait quand même.
+  // The record fails: the gesture it counted happens anyway.
   globalThis.fetch = () => { throw new Error('offline') }
   try {
     const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
@@ -7590,7 +7590,7 @@ test('chaque geste compte une fois, et un relevé qui échoue ne casse aucun cli
   }
 })
 
-test('la recherche se compte quand on la quitte, pas à chaque frappe', () => {
+test('the search counts when it is left, not on every keystroke', () => {
   const calls = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url, init = {}) => {
@@ -7606,10 +7606,10 @@ test('la recherche se compte quand on la quitte, pas à chaque frappe', () => {
 
     input.props.onChange({ target: { value: 'm' } })
     input.props.onChange({ target: { value: 'mis' } })
-    assert.deepEqual(calls, [], 'aucun POST par frappe')
+    assert.deepEqual(calls, [], 'no POST per keystroke')
 
-    // Trois mesures, une par question : le geste, la longueur de la requête et
-    // la famille qu'elle a trouvée.
+    // Three measures, one per question: the gesture, the query length and
+    // the family it found.
     input.props.onBlur({ target: { value: 'mis' } })
     assert.deepEqual(calls, [
       { url: 'missions/api/usage', body: { element: 'filter.search', detail: 'mis' } },
@@ -7621,7 +7621,7 @@ test('la recherche se compte quand on la quitte, pas à chaque frappe', () => {
   }
 })
 
-test('le montage et le tick de rafraîchissement ne comptent rien', async () => {
+test('the mount and the refresh tick count nothing', async () => {
   const calls = []
   const vraiFetch = globalThis.fetch
   const vraiSetInterval = globalThis.setInterval
@@ -7635,46 +7635,46 @@ test('le montage et le tick de rafraîchissement ne comptent rien', async () => 
     const { api, ctx, registered, effects } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'missions' }))
     api.apply(ctx)
     registered.main({})
-    // Les effets du panneau joués comme React les jouerait au montage.
+    // The panel effects played as React would play them on mount.
     for (const effect of effects) effect.fn()
     await new Promise((done) => setTimeout(done, 0))
-    // Le montage lit la liste et les trois comptes de pastilles, et ne compte
-    // rien. L'onglet Missions lit en plus l'index des checklists de l'arbre :
-    // cinq lectures au montage, aucune n'est un geste compté.
-    assert.deepEqual(calls.map((call) => call.method), ['GET', 'GET', 'GET', 'GET', 'GET'], 'le montage lit la liste, les trois comptes et l’index, sans compter')
+    // The mount reads the list and the three badge counts, and counts
+    // nothing. The Missions tab also reads the tree checklist index:
+    // five reads on mount, none is a counted gesture.
+    assert.deepEqual(calls.map((call) => call.method), ['GET', 'GET', 'GET', 'GET', 'GET'], 'the mount reads the list, the three counts and the index, without counting')
     assert.deepEqual(calls.map((call) => call.url), ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count', 'missions/api/checklist-index'])
 
-    assert.ok(tick, 'le tick de 60 s est armé')
+    assert.ok(tick, 'the 60 s tick is armed')
     calls.length = 0
     tick()
     await new Promise((done) => setTimeout(done, 0))
-    assert.deepEqual(calls.map((call) => call.method), ['GET', 'GET'], 'le tick rafraîchit, sans compter')
+    assert.deepEqual(calls.map((call) => call.method), ['GET', 'GET'], 'the tick refreshes, without counting')
   } finally {
     globalThis.fetch = vraiFetch
     globalThis.setInterval = vraiSetInterval
   }
 })
 
-test('Usage se place avant Workflows dans les sections de Settings, et ses verdicts ont leurs deux thèmes', () => {
+test('Usage sits before Workflows in the Settings sections, and its verdicts have their two themes', () => {
   const start = SOURCE.indexOf('const SETTINGS_VIEWS = [')
   const sections = SOURCE.slice(start, SOURCE.indexOf(']', start))
   assert.ok(sections.indexOf("'usage'") < sections.indexOf("'workflows'"))
 
-  // Chaque verdict a sa règle, dans le thème par défaut comme dans le manga.
+  // Each verdict has its rule, in the default theme as in manga.
   for (const verdict of ['grow', 'keep', 'improve', 'remove', 'none']) {
-    assert.ok(regle(`.missions-usage-verdict--${verdict}`).length > 0, `règle absente : ${verdict}`)
+    assert.ok(regle(`.missions-usage-verdict--${verdict}`).length > 0, `missing rule: ${verdict}`)
   }
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-usage-verdict--grow/)
 })
 
 // ---------------------------------------------------------------------------
-// Chaque geste se paie un POST, et un seul : le relevé compte des clics, pas
-// des intentions. Les tests ci-dessous cliquent chaque gestionnaire rendu et
-// lisent la requête qui part vraiment — la lecture statique des `track('…')`
-// ne prouve pas qu'un bouton est câblé.
+// Each gesture costs one POST, and only one: the record counts clicks, not
+// intentions. The tests below click each rendered handler and
+// read the request that really leaves — the static reading of `track('…')`
+// does not prove that a button is wired.
 // ---------------------------------------------------------------------------
 
-/** Un `fetch` espion : les GET répondent `{}`, les POST sont relevés. */
+/** A spy `fetch`: GETs answer `{}`, POSTs are recorded. */
 function espionUsage() {
   const appels = []
   const vraiFetch = globalThis.fetch
@@ -7689,27 +7689,27 @@ function espionUsage() {
   return {
     appels,
     postes: () => appels.filter((appel) => appel.url === 'missions/api/usage' && appel.method === 'POST'),
-    /** Un clic, un POST — avec le corps exact que le registre attend. */
+    /** A click, a POST — with the exact body the registry expects. */
     geste(element, detail) {
       const postes = this.postes()
-      assert.equal(postes.length, 1, `un seul POST pour ${element}, pas ${postes.length}`)
+      assert.equal(postes.length, 1, `a single POST for ${element}, not ${postes.length}`)
       assert.deepEqual(
         postes[0].body,
         detail === undefined ? { element } : { element, detail },
-        `le corps de ${element} nomme le geste et son détail`,
+        `the body of ${element} names the gesture and its detail`,
       )
       appels.length = 0
     },
-    /** Un clic qui compte plusieurs mesures : la liste exacte, dans l'ordre. */
+    /** A click that counts several measures: the exact list, in order. */
     gestes(paires) {
       const postes = this.postes()
       assert.deepEqual(postes.map((poste) => poste.body.element), paires.map(([element]) => element))
       paires.forEach(([element, detail], index) => {
-        assert.equal(postes[index].body.detail, detail, `le détail de ${element}`)
+        assert.equal(postes[index].body.detail, detail, `the detail of ${element}`)
       })
       appels.length = 0
     },
-    /** Un clic que le relevé ne compte pas. */
+    /** A click the record does not count. */
     aucunGeste(raison) {
       assert.deepEqual(this.postes(), [], raison)
       appels.length = 0
@@ -7720,11 +7720,11 @@ function espionUsage() {
   }
 }
 
-/** Clique une case du menu d'un `ChecklistFilter`, menu ouvert comme React le ferait. */
+/** Clicks a box of a `ChecklistFilter` menu, opened as React would. */
 function cliquerCaseFiltre(brut, queue, label, index = 0) {
-  // Les filtres ne sont pas encore résolus : on rend le
-  // composant une fois pour obtenir son `ChecklistFilter`, que l'on rend ensuite
-  // menu ouvert, comme le clic du chip l'aurait posé.
+  // The filters are not resolved yet: the
+  // component once to get its `ChecklistFilter`, which we then render
+  // open menu is rendered, as the chip click would have set it.
   const nom = {
     Priority: 'PriorityFilter',
     Type: 'TypeFilter',
@@ -7732,19 +7732,19 @@ function cliquerCaseFiltre(brut, queue, label, index = 0) {
     Repository: 'ProjectFilter',
   }[label]
   const conteneur = findAll(brut, nom)[0]
-  assert.ok(conteneur, `le filtre ${label} est monté`)
+  assert.ok(conteneur, `the ${label} filter is mounted`)
   const filtre = conteneur.fn({ ...conteneur.props, children: conteneur.children })
-  assert.equal(filtre.type, 'ChecklistFilter', `le filtre ${label} passe par le menu à cases`)
-  // Le chip pose `open === true` ; le faux React ne relance pas le rendu, le
-  // test rejoue donc ce rendu avec l'état que le clic aurait posé.
+  assert.equal(filtre.type, 'ChecklistFilter', `the ${label} filter goes through the checkbox menu`)
+  // The chip sets `open === true`; the fake React does not rerun the render, the
+  // test therefore replays this render with the state the click would have set.
   queue.push(true)
   const ouvert = renderTree(filtre)
   const cases = findAll(ouvert, 'input').filter((node) => node.props.type === 'checkbox')
-  assert.ok(cases.length > index, `le menu ${label} a ses cases`)
+  assert.ok(cases.length > index, `the ${label} menu has its boxes`)
   return { ouvert, caisse: cases[index] }
 }
 
-test('chaque onglet de la barre compte son geste, sauf celui déjà ouvert', () => {
+test('each tab of the bar counts its gesture, except the one already open', () => {
   const spy = espionUsage()
   try {
     const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
@@ -7753,16 +7753,16 @@ test('chaque onglet de la barre compte son geste, sauf celui déjà ouvert', () 
     const onglets = findAll(tree, 'button').filter((node) => node.props.className === 'missions-tab')
     assert.equal(onglets.length, 5, 'cinq onglets : missions, done, tasks, repositories, settings')
 
-    // L'onglet où l'on est déjà ne compte rien : un geste, pas un état.
+    // The tab we are already on counts nothing: a gesture, not a state.
     const courant = onglets.find((node) => node.props.id === 'missions-tab-missions')
     courant.props.onClick()
-    spy.aucunGeste('cliquer l’onglet déjà ouvert ne compte rien')
+    spy.aucunGeste('clicking the already open tab counts nothing')
 
     for (const onglet of onglets) {
       const id = onglet.props.id.replace('missions-tab-', '')
       if (id === 'missions') continue
       onglet.props.onClick()
-      // Settings compte la section qu'il ouvre : le registre garde `tab.usage`.
+      // Settings counts the section it opens: the registry keeps `tab.usage`.
       spy.geste(id === 'settings' ? 'tab.usage' : `tab.${id}`)
     }
   } finally {
@@ -7770,11 +7770,11 @@ test('chaque onglet de la barre compte son geste, sauf celui déjà ouvert', () 
   }
 })
 
-test('chaque filtre de la barre compte un seul POST, avec son détail', () => {
+test('each filter of the bar counts a single POST, with its detail', () => {
   const spy = espionUsage()
   try {
-    // Les chips Epic et Project ont besoin de valeurs à offrir : chaque mission
-    // reçoit l'épic de son groupe, comme la vraie lecture le ferait.
+    // The Epic and Project chips need values to offer: each mission
+    // receives its group's epic, as the real read would.
     const missions = DASH_MISSIONS.map((mission) => ({
       ...mission,
       epic: mission.state === 'ready' ? 'Missions v1' : 'Socle',
@@ -7794,13 +7794,13 @@ test('chaque filtre de la barre compte un seul POST, avec son détail', () => {
     const tree = registered.main({})
     const vueNode = findAll(tree, 'MissionsView')[0]
     const view = renderTree(vueNode)
-    // Le même rendu, non résolu : les filtres à cases y sont encore des composants,
-    // posés dans la colonne par le workbench.
+    // The same render, unresolved: the checkbox filters are still components,
+    // set in the column by the workbench.
     const vueOut = vueNode.fn({ ...vueNode.props, children: vueNode.children })
     const brut = findAll(vueOut, 'Workbench')[0].props.filters
 
-    // Cocher une deuxième valeur laisse la première cochée : le POST porte la
-    // liste entière, pas la dernière case cliquée.
+    // Checking a second value leaves the first checked: the POST carries the
+    // whole list, not the last box clicked.
     const type = cliquerCaseFiltre(brut, queue, 'Type', 1)
     type.caisse.props.onChange()
     spy.geste('filter.type', 'bug,story')
@@ -7815,10 +7815,10 @@ test('chaque filtre de la barre compte un seul POST, avec son détail', () => {
     repository.caisse.props.onChange()
     spy.geste('filter.project', optionRepository.props['data-state'])
 
-    // L'onglet Missions filtre par état par sa bande : un segment par état,
-    // jamais une somme — le clic envoie la liste ordonnée.
+    // The Missions tab filters by state through its band: one segment per state,
+    // never a sum — the click sends the ordered list.
     const bande = findAll(view, 'div').find((node) => node.props.className === 'missions-band')
-    assert.ok(bande, 'la bande d’états est rendue')
+    assert.ok(bande, 'the state band is rendered')
     const segment = findAll(bande, 'button').find((node) => node.props['data-state'] === 'in-progress')
     segment.props.onClick()
     spy.geste('filter.state', 'in-progress')
@@ -7829,14 +7829,14 @@ test('chaque filtre de la barre compte un seul POST, avec son détail', () => {
     spy.geste('filter.priority', optionPriorite.props['data-state'])
 
     const interrupteur = findAll(view, 'button').find((node) => node.props.role === 'switch')
-    assert.ok(interrupteur, 'l’interrupteur « Missing » est rendu')
+    assert.ok(interrupteur, 'the “Missing” switch is rendered')
     interrupteur.props.onClick()
     spy.geste('filter.missing', 'any')
 
-    // La barre a des filtres actifs : le bouton de nettoyage est là, et son
-    // détail dit l'onglet.
+    // The bar has active filters: the cleaning button is there, and its
+    // detail says the tab.
     const nettoyer = findAll(view, 'button').find((node) => node.props.className === 'missions-clear')
-    assert.ok(nettoyer, 'le bouton de nettoyage est rendu avec un filtre actif')
+    assert.ok(nettoyer, 'the cleaning button is rendered with an active filter')
     nettoyer.props.onClick()
     spy.geste('filter.clear', 'open')
   } finally {
@@ -7844,7 +7844,7 @@ test('chaque filtre de la barre compte un seul POST, avec son détail', () => {
   }
 })
 
-test('thème, recherche, rafraîchissement, reprise et ouverture de mission comptent leur geste', async () => {
+test('theme, search, refresh, retry and mission opening count their gesture', async () => {
   const spy = espionUsage()
   try {
     const { api, ctx, registered } = charger(
@@ -7857,36 +7857,36 @@ test('thème, recherche, rafraîchissement, reprise et ouverture de mission comp
     const view = renderTree(findAll(tree, 'MissionsView')[0])
 
     const themeSelect = findAll(tree, 'ThemeSelect')[0]
-    assert.ok(themeSelect, 'le sélecteur de thème est monté')
+    assert.ok(themeSelect, 'the theme selector is mounted')
     const theme = findAll(renderTree(themeSelect), 'select').find((node) => node.props['aria-label'] === 'Theme')
-    assert.ok(theme, 'le sélecteur de thème est rendu')
+    assert.ok(theme, 'the theme selector is rendered')
     theme.props.onChange({ target: { value: 'manga' } })
     spy.geste('action.theme', 'manga')
 
     const recherche = findAll(view, 'input').find((node) => node.props.type === 'search')
     recherche.props.onChange({ target: { value: 'mi' } })
-    spy.aucunGeste('aucun POST par frappe')
-    // La requête se mesure en trois questions : le geste, sa longueur, la
-    // famille trouvée.
+    spy.aucunGeste('no POST per keystroke')
+    // The query is measured in three questions: the gesture, its length, the
+    // family found.
     recherche.props.onBlur({ target: { value: 'mis' } })
     spy.gestes([['filter.search', 'mis'], ['search.q', '2-3'], ['search.family', 'mission']])
 
     const rafraichir = findAll(view, 'button').find((node) => node.props['aria-label'] === 'Refresh')
-    assert.ok(rafraichir, 'le bouton de rafraîchissement est rendu')
+    assert.ok(rafraichir, 'the refresh button is rendered')
     await rafraichir.props.onClick()
     spy.geste('list.refresh', 'open')
 
     const ligne = findAll(view, 'div').find((node) => node.props.className === 'missions-tree-row')
-    assert.ok(ligne, 'les lignes de l’arbre sont rendues')
+    assert.ok(ligne, 'the tree rows are rendered')
     ligne.props.onClick()
-    // Un clic ouvre : le surlignage suit la ligne, la fiche monte.
+    // A click opens: the highlight follows the row, the sheet mounts.
     spy.gestes([['preview.kind', 'mission'], ['mission.open', 'row']])
   } finally {
     spy.restore()
   }
 })
 
-test('une liste en échec offre une reprise qui compte le geste, dans les deux onglets', async () => {
+test('a failed list offers a retry that counts the gesture, in both tabs', async () => {
   const spy = espionUsage()
   const echec = (missions = []) => ({ loading: false, missions, errors: [{ project: 'missions', message: 'boom' }], workspaceId: 'w', workspaceRoot: '/w' })
   try {
@@ -7900,10 +7900,10 @@ test('une liste en échec offre une reprise qui compte le geste, dans les deux o
       const { api, ctx, registered } = charger(undefined, etats, memorySession())
       api.apply(ctx)
       const tree = registered.main({})
-      // Le bandeau vit dans le panneau, au-dessus de la vue : il porte la
-      // reprise des deux lectures, la liste comme le journal.
+      // The banner lives in the panel, above the view: it carries the
+      // retry of both reads, the list and the journal.
       const reprise = findAll(tree, 'button').find((node) => node.props.className === 'missions-retry')
-      assert.ok(reprise, `le bandeau de reprise est rendu pour ${onglet}`)
+      assert.ok(reprise, `the retry banner is rendered for ${onglet}`)
       await reprise.props.onClick()
       spy.geste('list.retry', onglet === 'done' ? 'done' : 'open')
     }
@@ -7912,53 +7912,53 @@ test('une liste en échec offre une reprise qui compte le geste, dans les deux o
   }
 })
 
-test('sans `fetch`, le panneau ne compte rien et le geste passe quand même', () => {
+test('without `fetch`, the panel counts nothing and the gesture still happens', () => {
   const vraiFetch = globalThis.fetch
-  // Le vrai navigateur peut ne pas exposer `fetch` : le compteur doit se taire,
-  // pas casser le panneau.
+  // The real browser may not expose `fetch`: the counter must stay silent,
+  // not break the panel.
   delete globalThis.fetch
   try {
     const { api, ctx, registered, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
     api.apply(ctx)
     const tree = registered.main({})
     const onglet = findAll(tree, 'button').find((node) => node.props.id === 'missions-tab-settings')
-    assert.ok(onglet, 'la barre porte l’onglet Settings')
-    assert.doesNotThrow(() => onglet.props.onClick(), 'un clic sans `fetch` ne lève pas')
-    assert.deepEqual(setters.slice(-2), ['settings', null], 'le clic ouvre quand même sa section')
+    assert.ok(onglet, 'the bar carries the Settings tab')
+    assert.doesNotThrow(() => onglet.props.onClick(), 'a click without `fetch` does not throw')
+    assert.deepEqual(setters.slice(-2), ['settings', null], 'the click still opens its section')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-/** Le volet avec ses dix-huit états, préremplis si le test en a besoin. */
+/** The drawer with its eighteen states, prefilled if the test needs it. */
 function monterVoletAvec(mission, etatsVolet = []) {
   const view = { loading: false, missions: [mission], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   const vide = { loading: false, missions: [], errors: [], workspaceId: null, workspaceRoot: null, count: null }
   const panneau = [
     EMPTY_BAR, view, 'missions', '', { ...EMPTY_BAR.filters }, mission,
     'default', null, EMPTY_BAR, vide, '', { ...EMPTY_BAR.filters, state: ['done'] }, null,
-    // La section de Settings, restaurée avec l'onglet : le volet vient après.
+    // The Settings section, restored with the tab: the drawer comes after.
     'usage',
-    // L'index des checklists de l'arbre, avant le volet comme dans le panneau.
+    // The tree checklist index, before the drawer as in the panel.
     null,
-    // Le tiroir de création, fermé : la vue de l'arbre puis le volet viennent après.
+    // The creation drawer, closed: the tree view then the drawer come after.
     false,
-    // La couche d'infobulle, éteinte au repos, puis la pastille de Tasks.
+    // The tooltip layer, off at rest, then the Tasks badge.
     null,
     null,
   ]
-  // La vue de l'arbre consomme son état (le curseur) avant le volet.
+  // The tree view consumes its state (the cursor) before the drawer.
   const { api, ctx, registered, setters, queue, resetHooks } = charger(undefined, [...panneau, null, ...etatsVolet], memorySession())
   api.apply(ctx)
   const rendu = registered.main({})
   const vue = findAll(rendu, 'MissionsView')[0]
-  assert.ok(vue, 'la vue Missions est montée')
+  assert.ok(vue, 'the Missions view is mounted')
   const vueOut = vue.fn({ ...vue.props, children: vue.children.length === 1 ? vue.children[0] : vue.children })
-  assert.ok(findAll(vueOut, 'Workbench')[0], 'la vue Missions monte son workbench')
-  // Le volet est monté par le panneau, à côté de la vue : il consomme ses
-  // états après elle, pas dans son arbre.
+  assert.ok(findAll(vueOut, 'Workbench')[0], 'the Missions view mounts its workbench')
+  // The drawer is mounted by the panel, beside the view: it consumes its
+  // states after it, not in its tree.
   const noeud = findAll(rendu, 'MissionDrawer')[0]
-  assert.ok(noeud, 'le volet est monté')
+  assert.ok(noeud, 'the drawer is mounted')
   const rerendre = () => {
     resetHooks()
     queue.length = 0
@@ -7968,7 +7968,7 @@ function monterVoletAvec(mission, etatsVolet = []) {
     const vue = findAll(next, 'MissionsView')[0]
     vue.fn({ ...vue.props, children: vue.children.length === 1 ? vue.children[0] : vue.children })
     const node = findAll(next, 'MissionDrawer')[0]
-    assert.ok(node, 'le volet reste monté')
+    assert.ok(node, 'the drawer stays mounted')
     return { inner: renderTree(node), setters, queue, rerendre }
   }
   return { inner: renderTree(noeud), setters, queue, rerendre }
@@ -7986,12 +7986,12 @@ test('should count each drawer tab, the priority, the estimation and the tracker
     }
 
     const priorite = findAll(inner, 'select').find((node) => node.props.className === 'missions-priority-select')
-    assert.ok(priorite, 'le sélecteur de priorité est rendu')
+    assert.ok(priorite, 'the priority selector is rendered')
     priorite.props.onChange({ target: { value: 'urgent' } })
     spy.geste('mission.priority', 'urgent')
 
     const estimation = findAll(inner, 'select').find((node) => node.props.className === 'missions-points-select')
-    assert.ok(estimation, 'le sélecteur de points est rendu')
+    assert.ok(estimation, 'the points selector is rendered')
     estimation.props.onChange({ target: { value: '5' } })
     spy.geste('mission.points', '5')
 
@@ -7999,7 +7999,7 @@ test('should count each drawer tab, the priority, the estimation and the tracker
     const base = monterVoletAvec({ ...MISSION, url: 'https://github.com/daedalforge/missions/issues/42' })
     const ouvert = ouvrirMore({ tree: base.inner, rerendre: () => base.rerendre().inner })
     const tracker = findAll(ouvert, 'a').find((node) => node.props.role === 'menuitem' && textOf(node).startsWith('Open on the tracker'))
-    assert.ok(tracker, 'le lien du tracker est dans More')
+    assert.ok(tracker, 'the tracker link is in More')
     tracker.props.onClick()
     spy.gestes([['mission.action.more', 'tracker'], ['mission.open-tracker', undefined]])
   } finally {
@@ -8012,17 +8012,17 @@ test('should count the block, the declaration, the sessions and the feedback onc
   try {
     // The block asks for its reason: the form is armed as the toggle would leave it.
     const arme = monterVoletAvec(MISSION, [
-      null, MISSION.branch, MISSION.base, false, null, null, null, 'details', false, true, 'Le serveur de test est tombé',
+      null, MISSION.branch, MISSION.base, false, null, null, null, 'details', false, true, 'The test server is down',
     ])
     const bloquer = findAll(arme.inner, 'button').find((node) => node.props.className === 'missions-blocked-apply')
-    assert.ok(bloquer, 'le bouton « Bloquer » est rendu dès que le formulaire est armé')
+    assert.ok(bloquer, 'the “Block” button is rendered as soon as the form is armed')
     await bloquer.props.onClick()
     spy.geste('mission.block', 'block')
 
     // Declaring a branch: the mission has none yet, so the form is dirty.
     const neuve = monterVoletAvec({ ...MISSION, branch: null, base: null })
     const enregistrer = findAll(neuve.inner, 'button').find((node) => node.props.className === 'missions-declare-save')
-    assert.ok(enregistrer, 'le bouton de déclaration est rendu')
+    assert.ok(enregistrer, 'the declaration button is rendered')
     assert.equal(enregistrer.props.disabled, false)
     await enregistrer.props.onClick()
     spy.geste('mission.declare')
@@ -8041,7 +8041,7 @@ test('should count the block, the declaration, the sessions and the feedback onc
     // The validation session is a rare gesture: it counts its item and its session.
     const aValider = monterVoletAvec({ ...MISSION, state: 'ready' })
     const valider = itemDeMore(ouvrirMore({ tree: aValider.inner, rerendre: () => aValider.rerendre().inner }), 'Validate the mission')
-    assert.ok(valider, 'la validation est offerte en More')
+    assert.ok(valider, 'the validation is offered in More')
     await valider.props.onClick().catch(() => {})
     spy.gestes([['mission.action.more', 'validate'], ['mission.validation-session', undefined]])
   } finally {
@@ -8055,13 +8055,13 @@ test('should count the local checkout once, on the modal confirm', async () => {
     const rendu = monterVoletAvec({ ...MISSION, state: 'ready-for-prod' })
     const ouvert = ouvrirMore({ tree: rendu.inner, rerendre: () => rendu.rerendre().inner })
     const fermer = itemDeMore(ouvert, 'Close the local checkout')
-    assert.ok(fermer, 'le geste de closure est rendu en ready-for-prod')
+    assert.ok(fermer, 'the closure gesture is rendered in ready-for-prod')
     fermer.props.onClick()
     spy.geste('mission.action.more', 'close-checkout')
 
     const avec = rendu.rerendre()
     const dialog = findAll(avec.inner, 'div').find((node) => node.props.className === 'missions-confirm')
-    assert.ok(dialog, 'la closure ouvre sa modale')
+    assert.ok(dialog, 'the closure opens its modal')
     await findAll(dialog, 'button').find((node) => textOf(node) === 'Close the checkout').props.onClick()
     spy.gestes([['mission.action', 'close-checkout'], ['mission.close-checkout', undefined]])
   } finally {
@@ -8069,19 +8069,19 @@ test('should count the local checkout once, on the modal confirm', async () => {
   }
 })
 
-test('ouvrir un dépôt et ses onglets, sa branche, sa page suivante comptent un seul POST', async () => {
+test('opening a repository and its tabs, its branch, its next page count a single POST', async () => {
   const spy = espionUsage()
   const repository = REPO_SCAN.repositories[1]
   const detail = { ...repository, remote: 'https://github.com/daedalforge/missions.git', ahead: 1, behind: 0 }
   try {
-    // La ligne de dépôt est un bouton : le clic ouvre le volet et compte le dépôt.
+    // The repository row is a button: the click opens the drawer and counts the repository.
     const lignes = montrerRepositories(scanReady(REPO_SCAN)).inner
     const ligne = findAll(lignes, 'button').find((node) => node.props['data-repository'] !== undefined)
-    assert.ok(ligne, 'la ligne de dépôt est cliquable')
+    assert.ok(ligne, 'the repository row is clickable')
     ligne.props.onClick()
     spy.geste('repository.open', ligne.props['data-repository'])
 
-    // Les trois onglets du volet du dépôt.
+    // The three tabs of the repository drawer.
     const onglets = volet([
       ...repositoriesStates(scanReady(detail), repository),
       'details', null, null,
@@ -8091,11 +8091,11 @@ test('ouvrir un dépôt et ses onglets, sa branche, sa page suivante comptent un
       spy.geste(`repository.tab.${textOf(onglet).trim().toLowerCase()}`)
     }
 
-    // La page de commits : changer de branche compte, et « Show more » aussi.
+    // The commits page: changing branch counts, and so does “Show more”.
     const history = {
       loading: false,
-      // `more` est l'état « page en cours » : au repos il est faux, et c'est
-      // `data.hasMore` qui dit qu'il reste des commits.
+      // `more` is the “page in progress” state: at rest it is false, and it is
+      // `data.hasMore` that says commits remain.
       more: false,
       data: { branch: 'main', branches: ['main', 'feat/x'], commits: [{ sha: 'abc1234', date: REPO_NOW, subject: 'main' }], hasMore: true },
       error: null,
@@ -8105,12 +8105,12 @@ test('ouvrir un dépôt et ses onglets, sa branche, sa page suivante comptent un
       'history', history, null,
     ]).inner
     const branche = findAll(lecture, 'select').find((node) => node.props['aria-label'] === 'Branch')
-    assert.ok(branche, 'le sélecteur de branche est rendu')
+    assert.ok(branche, 'the branch selector is rendered')
     branche.props.onChange({ target: { value: 'main' } })
     spy.geste('repository.branch', 'main')
 
     const plus = findAll(lecture, 'button').find((node) => textOf(node).trim() === 'Show more')
-    assert.ok(plus, 'le bouton de page suivante est rendu')
+    assert.ok(plus, 'the next page button is rendered')
     plus.props.onClick()
     spy.geste('repository.more')
   } finally {
@@ -8118,7 +8118,7 @@ test('ouvrir un dépôt et ses onglets, sa branche, sa page suivante comptent un
   }
 })
 
-test('chaque geste du graphe de workflows compte un seul POST', async () => {
+test('each workflow graph gesture counts a single POST', async () => {
   const spy = espionUsage()
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   try {
@@ -8126,7 +8126,7 @@ test('chaque geste du graphe de workflows compte un seul POST', async () => {
       const { api, ctx, registered, queue } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'workflows' }))
       api.apply(ctx)
       const vue = findAll(registered.main({}), 'WorkflowsView')[0]
-      assert.ok(vue, 'l’onglet Workflows est monté')
+      assert.ok(vue, 'the Workflows tab is mounted')
       const etats = workflowStates(review, chosen)
       if (arc) etats[6] = arc
       queue.push(...etats)
@@ -8134,31 +8134,31 @@ test('chaque geste du graphe de workflows compte un seul POST', async () => {
     }
     const bouton = (graph, texte, classe) => {
       const noeud = findAll(graph, 'button').find((node) => (classe ? node.props.className === classe : textOf(node).trim() === texte))
-      assert.ok(noeud, `le bouton ${texte ?? classe} est rendu`)
+      assert.ok(noeud, `the ${texte ?? classe} button is rendered`)
       return noeud
     }
 
     const graph = monterGraphe()
     const carte = findAll(graph, 'button').find((node) => /missions-card--pick/.test(node.props.className ?? ''))
-    assert.ok(carte, 'la carte du workflow est rendue')
+    assert.ok(carte, 'the workflow card is rendered')
     carte.props.onClick()
     spy.geste('workflow.step', 'review')
 
-    bouton(graph, 'Recharger').props.onClick()
+    bouton(graph, 'Reload').props.onClick()
     spy.geste('workflow.reload')
 
-    bouton(graph, 'Enregistrer').props.onClick()
+    bouton(graph, 'Save').props.onClick()
     spy.geste('workflow.save')
 
-    // Sans geste choisi, la carte propose l'ajout ; avec, elle propose le retrait.
-    bouton(graph, 'Ajouter un geste').props.onClick()
+    // Without a chosen gesture, the card offers the add; with one, it offers the remove.
+    bouton(graph, 'Add a step').props.onClick()
     spy.geste('workflow.gesture.add')
 
-    const choisi = monterGraphe('decider')
-    bouton(choisi, 'Supprimer le geste').props.onClick()
+    const choisi = monterGraphe('decide')
+    bouton(choisi, 'Delete the step').props.onClick()
     spy.geste('workflow.gesture.remove')
 
-    // Un couple libre : l'arc s'ajoute. Le même couple : il se met à jour.
+    // A free pair: the arc is added. The same pair: it is updated.
     const pris = new Set((review.edges ?? []).map((edge) => `${edge.from}→${edge.to}`))
     let libre = null
     for (const depart of review.nodes) {
@@ -8167,13 +8167,13 @@ test('chaque geste du graphe de workflows compte un seul POST', async () => {
       }
       if (libre) break
     }
-    assert.ok(libre, 'le modèle de review a un couple libre pour un nouvel arc')
-    bouton(monterGraphe(null, { ...libre, when: '' }), 'Ajouter l’arc').props.onClick()
+    assert.ok(libre, 'the review model has a free pair for a new arc')
+    bouton(monterGraphe(null, { ...libre, when: '' }), 'Add the arc').props.onClick()
     spy.geste('workflow.arc.add')
 
     const existant = review.edges[0]
     const miseAJour = monterGraphe(null, { from: existant.from, to: existant.to, when: 'encore' })
-    bouton(miseAJour, 'Mettre à jour l’arc').props.onClick()
+    bouton(miseAJour, 'Update the arc').props.onClick()
     spy.geste('workflow.arc.update')
 
     bouton(miseAJour, null, 'wf-arc-del').props.onClick({ stopPropagation() {} })
@@ -8194,17 +8194,17 @@ test('should offer Archive as the text primary only in done', () => {
   // Given every state but done.
   for (const state of ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod', 'blocked', null]) {
     const { tree } = monterVoletArchive({ ...MISSION, state, updatedAt: MISSION.updated })
-    assert.equal(boutonArchive(tree), null, `aucun bouton d’archive pour ${state}`)
+    assert.equal(boutonArchive(tree), null, `no archive button for ${state}`)
   }
 
   // Then done carries it as the named primary, and no session survives.
   const { tree } = monterVoletArchive()
   const bouton = boutonArchive(tree)
-  assert.ok(bouton, 'le bouton doit être rendu en done')
+  assert.ok(bouton, 'the button must be rendered in done')
   assert.match(bouton.props.className, /missions-action--primary/)
   assert.equal(textOf(bouton), 'Archive')
   assert.equal(bouton.props.disabled, false)
-  assert.equal(boutonSession(tree), null, 'une mission done ne joue aucune session')
+  assert.equal(boutonSession(tree), null, 'a done mission plays no session')
   // No other icon in the bar carries the archive.
   assert.equal(findAll(tree, 'button').some((node) => node.props.className.includes('missions-action--icon')), false)
 
@@ -8268,7 +8268,7 @@ test('should report a refused archive and reopen its modal on the next click', a
   }
 })
 
-test('archiver retire la ligne de Done et referme le volet', async () => {
+test('archiving removes the Done row and closes the drawer', async () => {
   const calls = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
@@ -8286,19 +8286,19 @@ test('archiver retire la ligne de Done et referme le volet', async () => {
 
     drawer.props.onArchived({ key: 'MIS-42', folder: 'MIS-42' })
 
-    // Le volet est refermé.
-    assert.ok(setters.includes(null), 'le volet doit se refermer')
-    // La ligne quittée les deux copies de la liste, sans attendre le serveur.
+    // The drawer is closed again.
+    assert.ok(setters.includes(null), 'the drawer must close')
+    // The left row leaves both list copies, without waiting for the server.
     const filtered = setters
       .filter((value) => typeof value === 'function')
       .map((update) => update({ missions: [{ key: 'MIS-42' }, { key: 'MIS-1' }] }))
     assert.ok(filtered.every((next) => next.missions.length === 1 && next.missions[0].key === 'MIS-1'))
-    // La pastille perd la mission archivée tout de suite, elle aussi.
+    // The badge loses the archived mission at once too.
     const pastille = setters
       .filter((value) => typeof value === 'function')
       .map((update) => update({ missions: [{ key: 'MIS-42' }, { key: 'MIS-1' }], count: 3 }))
       .find((next) => next.count === 2)
-    assert.ok(pastille, 'la pastille décroît sans attendre la relecture')
+    assert.ok(pastille, 'the badge decreases without waiting for the reread')
     assert.deepEqual(calls, ['missions/api/list?done=1&refresh=1'])
   } finally {
     globalThis.fetch = vraiFetch
@@ -8307,19 +8307,19 @@ test('archiver retire la ligne de Done et referme le volet', async () => {
 
 const WORKFLOW_STATES = ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod', 'done']
 
-/** Une entrée de la liste, telle que la route la rend. */
+/** A list entry, as the route returns it. */
 function workflowEntry(over = {}) {
   return {
     workflow: 'framing',
     kind: 'step',
     title: 'Framing',
     document: 'workflows/framing.md',
-    summary: 'Comprendre le ticket.',
+    summary: 'Understand the ticket.',
     entry: 'to-refine',
     exit: ['ready'],
     nodes: [
-      { id: 'lire', label: 'Lire le ticket', section: "Ce qu'on fait", writer: 'session' },
-      { id: 'ecrire', label: 'Écrire la fiche', section: "Ce qu'on fait", writer: 'session' },
+      { id: 'lire', label: 'Read the ticket', section: 'What we do', writer: 'session' },
+      { id: 'ecrire', label: 'Write the sheet', section: 'What we do', writer: 'session' },
     ],
     edges: [
       { from: 'to-refine', to: 'lire' },
@@ -8327,7 +8327,7 @@ function workflowEntry(over = {}) {
       { from: 'ecrire', to: 'ready' },
     ],
     counts: { nodes: 2, edges: 3 },
-    headings: ["Ce qu'on fait"],
+    headings: ['What we do'],
     errors: [],
     orphanSections: [],
     file: 'workflows/model/framing.yml',
@@ -8336,31 +8336,31 @@ function workflowEntry(over = {}) {
   }
 }
 
-/** Le flow de découpe, tel que le serveur le rend au panneau. */
+/** The splitting flow, as the server returns it to the panel. */
 function actionFlowEntry(over = {}) {
   return {
     kind: 'action-flow',
     flow: 'splitting',
-    title: 'Split une PR trop grosse',
-    description: 'Transformer une PR trop grosse en plusieurs PR empilées.',
+    title: 'Split an oversized PR',
+    description: 'Turn an oversized PR into several stacked PRs.',
     workflow: 'review',
     action: 'split',
-    section: 'Quand la PR est trop grosse',
+    section: 'When the PR is too big',
     writer: 'session',
-    entry: ['la PR est trop grosse pour une review sérieuse', 'la mission tient en une paire'],
+    entry: ['the PR is too big for a serious review', 'the mission fits in one pair'],
     steps: [
-      'Retrouver la PR',
-      'Lire les commits',
-      'Proposer les bornes',
-      'Créer les branches',
-      'Pousser et ouvrir les PR',
-      'Retargéter la PR',
-      'Écrire branches:',
+      'Find the PR',
+      'Read the commits',
+      'Propose the bounds',
+      'Create the branches',
+      'Push and open the PRs',
+      'Retarget the PR',
+      'Write branches:',
       'Consigner au journal',
     ],
-    gate: 'le requester a confirmé le splitting',
-    forbidden: ['merger une PR', 'fermer une PR ou le ticket', 'poser un libellé', 'approuver une PR', 'écrire sur main', 'force-push', 'créer un commit nouveau'],
-    proof: 'la liste branches écrite par la route',
+    gate: 'the requester confirmed the split',
+    forbidden: ['merge a PR', 'close a PR or the ticket', 'set a label', 'approve a PR', 'write on main', 'force-push', 'create a new commit'],
+    proof: 'the branches list written by the route',
     counts: { entry: 2, steps: 8, forbidden: 7 },
     local: false,
     file: 'workflows/model/actions/splitting.yml',
@@ -8369,33 +8369,33 @@ function actionFlowEntry(over = {}) {
   }
 }
 
-/** Le workflow des statuses, l'autre genre de modèle. */
+/** The statuses workflow, the other kind of model. */
 function statusesEntry() {
   return {
     workflow: 'statuses',
     kind: 'statuses',
-    title: 'Statuses des missions',
+    title: 'Mission statuses',
     document: 'workflows/statuses.md',
-    summary: 'Les six états canoniques et les huit transitions qui les relient.',
+    summary: 'The six canonical states and the eight transitions that link them.',
     entry: 'to-refine',
     exit: ['done'],
     nodes: [
-      { id: 'to-refine', label: 'À cadrer', description: 'Rien n’est décidé.', tracker: 'statut natif Backlog' },
-      { id: 'ready', label: 'Prête', description: 'Le framing est validé.', tracker: 'statut natif Todo' },
-      { id: 'in-progress', label: 'En cours', description: 'La branche est poussée.', tracker: 'statut natif In progress' },
-      { id: 'in-review', label: 'En review', description: 'La PR est ouverte.', tracker: 'statut natif In review' },
-      { id: 'ready-for-prod', label: 'Prête à partir', description: 'La PR est approuvée.', tracker: 'label ready-for-prod' },
-      { id: 'done', label: 'Terminée', description: 'Merge fait.', tracker: 'statut natif Done ou issue fermée' },
+      { id: 'to-refine', label: 'To frame', description: 'Nothing is decided.', tracker: 'native status Backlog' },
+      { id: 'ready', label: 'Ready', description: 'The framing is validated.', tracker: 'native status Todo' },
+      { id: 'in-progress', label: 'In progress', description: 'The branch is pushed.', tracker: 'native status In progress' },
+      { id: 'in-review', label: 'In review', description: 'The PR is open.', tracker: 'native status In review' },
+      { id: 'ready-for-prod', label: 'Ready to ship', description: 'The PR is approved.', tracker: 'label ready-for-prod' },
+      { id: 'done', label: 'Done', description: 'Merge done.', tracker: 'native status Done or closed issue' },
     ],
     edges: [
-      { from: 'to-refine', to: 'ready', when: 'framing validé', writer: 'session' },
-      { from: 'ready', to: 'in-progress', when: 'branche poussée', writer: 'session' },
-      { from: 'in-progress', to: 'in-review', when: 'PR ouverte et complète', writer: 'session' },
+      { from: 'to-refine', to: 'ready', when: 'framing validated', writer: 'session' },
+      { from: 'ready', to: 'in-progress', when: 'branch pushed', writer: 'session' },
+      { from: 'in-progress', to: 'in-review', when: 'PR open and complete', writer: 'session' },
       { from: 'in-progress', to: 'to-refine', when: 'framing faux', writer: 'requester' },
-      { from: 'in-review', to: 'ready-for-prod', when: 'review approuvée', writer: 'session' },
-      { from: 'in-review', to: 'in-progress', when: 'changements demandés', writer: 'requester' },
-      { from: 'in-review', to: 'to-refine', when: 'diff hors périmètre', writer: 'requester' },
-      { from: 'ready-for-prod', to: 'done', when: 'merge et ticket fermé', writer: 'requester' },
+      { from: 'in-review', to: 'ready-for-prod', when: 'review approved', writer: 'session' },
+      { from: 'in-review', to: 'in-progress', when: 'changes requested', writer: 'requester' },
+      { from: 'in-review', to: 'to-refine', when: 'diff out of scope', writer: 'requester' },
+      { from: 'ready-for-prod', to: 'done', when: 'merged and ticket closed', writer: 'requester' },
     ],
     counts: { nodes: 6, edges: 8 },
     headings: [],
@@ -8406,7 +8406,7 @@ function statusesEntry() {
   }
 }
 
-/** Le panneau monté sur Workflows, avec la liste et l'entrée voulues. */
+/** The panel mounted on Workflows, with the wanted list and entry. */
 function montrerWorkflows(workflows, options = {}) {
   const actionFlows = options.actionFlows ?? []
   const activeFlow = actionFlows.find((flow) => `action-flow:${flow.flow}` === options.step) ?? null
@@ -8416,7 +8416,7 @@ function montrerWorkflows(workflows, options = {}) {
   const { api, ctx, registered, queue, setters } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'workflows' }))
   api.apply(ctx)
   const vue = findAll(registered.main({}), 'WorkflowsView')[0]
-  assert.ok(vue, 'l’onglet Workflows est monté')
+  assert.ok(vue, 'the Workflows tab is mounted')
   const model = options.draft ?? activeModel
   queue.push(...WORKFLOW_HOOKS.map((name) => {
     if (name in options) return options[name]
@@ -8425,7 +8425,7 @@ function montrerWorkflows(workflows, options = {}) {
     if (name === 'draft') return model
     if (name === 'baseline') return activeModel
     if (name === 'exitText') return (model.exit ?? []).join(', ')
-    if (name === 'tab') return options.tab ?? 'graphe'
+    if (name === 'tab') return options.tab ?? 'graph'
     if (name === 'form') return { title: '', description: '', kind: 'step' }
     if (name === 'arc') return { from: '', to: '', when: '' }
     if (name === 'status' || name === 'chosen' || name === 'selectedArc') return null
@@ -8434,7 +8434,7 @@ function montrerWorkflows(workflows, options = {}) {
   return { rendered: renderTree(vue), setters, queue }
 }
 
-test('la liste des workflows montre genre, résumé, compteurs et entrée → sorties', () => {
+test('the workflow list shows kind, summary, counts and entry → exits', () => {
   const { rendered, setters } = montrerWorkflows([workflowEntry(), statusesEntry()])
 
   const cartes = findAll(rendered, 'button').filter((node) => /missions-card--pick/.test(node.props.className ?? ''))
@@ -8444,78 +8444,78 @@ test('la liste des workflows montre genre, résumé, compteurs et entrée → so
   assert.equal(cartes[1].props['data-kind'], 'statuses')
   assert.match(textOf(cartes[0]), /Framing/)
   assert.match(textOf(cartes[0]), /steps/)
-  assert.match(textOf(cartes[0]), /Comprendre le ticket/)
-  assert.match(textOf(cartes[0]), /2 gestes · 3 arcs/)
-  assert.match(textOf(cartes[1]), /6 états · 8 événements/)
+  assert.match(textOf(cartes[0]), /Understand the ticket/)
+  assert.match(textOf(cartes[0]), /2 steps · 3 arcs/)
+  assert.match(textOf(cartes[1]), /6 states · 8 events/)
   assert.match(textOf(cartes[1]), /to-refine/)
   assert.match(textOf(cartes[1]), /done/)
 
   cartes[1].props.onClick()
-  assert.equal(setters.at(-1), 'statuses', 'le clic choisit le workflow')
+  assert.equal(setters.at(-1), 'statuses', 'the click chooses the workflow')
 })
 
-test('le workflow des statuses dessine six états, huit événements et sa légende', () => {
+test('the statuses workflow draws six states, eight events and its legend', () => {
   const { rendered } = montrerWorkflows([workflowEntry(), statusesEntry()], { step: 'statuses' })
 
   const nodes = findAll(rendered, 'g').filter((node) => node.props['data-node'])
   assert.deepEqual(nodes.map((node) => node.props['data-node']), WORKFLOW_STATES)
-  assert.ok(nodes.every((node) => node.props['data-kind'] === 'etat'), 'les points sont des états')
+  assert.ok(nodes.every((node) => node.props['data-kind'] === 'state'), 'the points are states')
   const links = findAll(rendered, 'g').filter((node) => node.props.className === 'wf-link-group')
-  assert.equal(links.length, 8, 'les huit transitions sont des arcs')
-  assert.match(textOf(rendered), /arc retour/, 'la légende dit le retour')
+  assert.equal(links.length, 8, 'the eight transitions are arcs')
+  assert.match(textOf(rendered), /back arc/, 'the legend says the return')
   assert.match(textOf(rendered), /initial/)
   assert.match(textOf(rendered), /terminal/)
 
   const table = findAll(rendered, 'table').find((node) => node.props.className === 'wf-map-table')
-  assert.ok(table, 'le mapping tracker est là')
-  assert.equal(findAll(table, 'tr').length, 7, 'un en-tête et six états')
-  assert.match(textOf(table), /statut natif Done ou issue fermée/)
+  assert.ok(table, 'the tracker mapping is there')
+  assert.equal(findAll(table, 'tr').length, 7, 'a header and six states')
+  assert.match(textOf(table), /native status Done or closed issue/)
 })
 
-test('un état de statuses se modifie par son libellé et sa description, le reste est en lecture seule', () => {
+test('a status state is edited by its label and its description, the rest is read-only', () => {
   const { rendered, setters } = montrerWorkflows([statusesEntry()], { step: 'statuses', chosen: 'in-review' })
 
   const titres = findAll(rendered, 'div').filter((node) => node.props.className === 'wf-card-title')
-  assert.equal(textOf(titres[0]), 'État')
+  assert.equal(textOf(titres[0]), 'State')
   const champs = findAll(rendered, 'input')
-  const libelle = champs.find((input) => input.props.value === 'En review')
-  assert.ok(libelle, 'le libellé de l’état est un champ')
+  const libelle = champs.find((input) => input.props.value === 'In review')
+  assert.ok(libelle, 'the state label is a field')
   libelle.props.onChange({ target: { value: 'En relecture' } })
   const miseAJour = setters.at(-2)
   const draft = typeof miseAJour === 'function' ? miseAJour(modelOf(statusesEntry())) : miseAJour
   assert.equal(draft.nodes.find((node) => node.id === 'in-review').label, 'En relecture')
-  const description = findAll(rendered, 'textarea').find((node) => node.props.value === 'La PR est ouverte.')
-  assert.ok(description, 'la description est un champ')
-  assert.match(textOf(rendered), /Identifiant/)
-  assert.match(textOf(rendered), /Rôle/)
+  const description = findAll(rendered, 'textarea').find((node) => node.props.value === 'The PR is open.')
+  assert.ok(description, 'the description is a field')
+  assert.match(textOf(rendered), /Identifier/)
+  assert.match(textOf(rendered), /Role/)
   assert.match(textOf(rendered), /Tracker/)
-  assert.match(textOf(rendered), /lecture seule/)
-  const carteEtat = findAll(rendered, 'div').find((node) => node.props.className === 'wf-card' && textOf(node).includes('Identifiant'))
-  assert.equal(findAll(carteEtat, 'select').length, 0, 'id, rôle et tracker ne sont pas des selects')
+  assert.match(textOf(rendered), /read-only/)
+  const carteEtat = findAll(rendered, 'div').find((node) => node.props.className === 'wf-card' && textOf(node).includes('Identifier'))
+  assert.equal(findAll(carteEtat, 'select').length, 0, 'id, role and tracker are not selects')
 })
 
-test('un événement montre départ et arrivée en lecture seule et s’édite par ses quatre champs', () => {
+test('an event shows start and end read-only and is edited by its four fields', () => {
   const { rendered, setters } = montrerWorkflows([statusesEntry()], {
     step: 'statuses',
     selectedArc: { from: 'in-review', to: 'in-progress' },
   })
 
   const titres = findAll(rendered, 'div').filter((node) => node.props.className === 'wf-card-title')
-  assert.equal(textOf(titres[0]), 'Événement')
-  assert.match(textOf(rendered), /Dein-review/)
-  assert.match(textOf(rendered), /Versin-progress/)
-  assert.match(textOf(rendered), /changements demandés/)
-  const quand = findAll(rendered, 'input').find((input) => input.props.value === 'changements demandés')
-  quand.props.onChange({ target: { value: 'la review demande un correctif' } })
+  assert.equal(textOf(titres[0]), 'Event')
+  assert.match(textOf(rendered), /Fromin-review/)
+  assert.match(textOf(rendered), /Toin-progress/)
+  assert.match(textOf(rendered), /changes requested/)
+  const quand = findAll(rendered, 'input').find((input) => input.props.value === 'changes requested')
+  quand.props.onChange({ target: { value: 'the review asks for a fix' } })
   const miseAJour = setters.at(-2)
   const draft = typeof miseAJour === 'function' ? miseAJour(modelOf(statusesEntry())) : miseAJour
-  assert.equal(draft.edges.find((edge) => edge.from === 'in-review' && edge.to === 'in-progress').when, 'la review demande un correctif')
+  assert.equal(draft.edges.find((edge) => edge.from === 'in-review' && edge.to === 'in-progress').when, 'the review asks for a fix')
   const ecrivain = findAll(rendered, 'select').find((select) => select.props.value === 'requester')
-  assert.ok(ecrivain, 'l’écrivain de l’arc est un select')
-  assert.match(textOf(rendered), /lecture seule/)
+  assert.ok(ecrivain, 'the arc writer is a select')
+  assert.match(textOf(rendered), /read-only/)
 })
 
-test('Enregistrer envoie le brouillon entier à la route du modèle', async () => {
+test('Save sends the whole draft to the model route', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url, options) => {
@@ -8524,7 +8524,7 @@ test('Enregistrer envoie le brouillon entier à la route du modèle', async () =
   }
   try {
     const { rendered } = montrerWorkflows([statusesEntry()], { step: 'statuses' })
-    findAll(rendered, 'button').find((node) => textOf(node).trim() === 'Enregistrer').props.onClick()
+    findAll(rendered, 'button').find((node) => textOf(node).trim() === 'Save').props.onClick()
     await new Promise((done) => setTimeout(done, 0))
     const envois = appels.filter((appel) => String(appel.url).includes('workflows/model'))
     assert.equal(envois.length, 1)
@@ -8539,53 +8539,53 @@ test('Enregistrer envoie le brouillon entier à la route du modèle', async () =
   }
 })
 
-test('Annuler rend le brouillon au fichier lu, sans rien poster', async () => {
+test('Cancel returns the draft to the read file, without posting anything', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (...args) => { appels.push(args); return { ok: true, json: async () => ({}) } }
   try {
     const { rendered, setters } = montrerWorkflows([statusesEntry()], { step: 'statuses', chosen: 'done' })
-    const annuler = findAll(rendered, 'button').find((node) => textOf(node).trim() === 'Annuler')
-    assert.ok(annuler, 'Annuler est rendu')
+    const annuler = findAll(rendered, 'button').find((node) => textOf(node).trim() === 'Cancel')
+    assert.ok(annuler, 'Cancel is rendered')
     annuler.props.onClick()
     const draft = setters.findLast((value) => value && typeof value === 'object' && value.workflow === 'statuses')
-    assert.equal(draft.nodes.find((node) => node.id === 'done').label, 'Terminée')
-    assert.equal(appels.length, 0, 'Annuler n’écrit rien')
+    assert.equal(draft.nodes.find((node) => node.id === 'done').label, 'Done')
+    assert.equal(appels.length, 0, 'Cancel writes nothing')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('un action flow est une entrée de la liste, avec son badge et son lien', () => {
-  // Given : un workflow homonyme du flow, et le flow de découpe.
+test('an action flow is a list entry, with its badge and its link', () => {
+  // Given: a workflow homonymous with the flow, and the splitting flow.
   const { rendered, setters } = montrerWorkflows([workflowEntry({ workflow: 'splitting', title: 'Splitting' })], {
     actionFlows: [actionFlowEntry()],
     step: 'action-flow:splitting',
   })
 
-  // Then : les deux entrées partagent la liste, le flow porte son badge et son lien.
+  // Then: the two entries share the list, the flow carries its badge and its link.
   const cartes = findAll(rendered, 'button').filter((node) => /missions-card--pick/.test(node.props.className ?? ''))
-  assert.equal(cartes.length, 2, 'les workflows puis les flows, une seule liste')
+  assert.equal(cartes.length, 2, 'the workflows then the flows, a single list')
   const flow = cartes.find((node) => node.props['data-flow'] === 'splitting')
-  assert.ok(flow, 'le flow a sa carte')
+  assert.ok(flow, 'the flow has its card')
   assert.equal(flow.props['data-kind'], 'action-flow')
-  assert.equal(flow.props['aria-pressed'], true, 'la carte du flow ouvert est pressée')
+  assert.equal(flow.props['aria-pressed'], true, 'the card of the open flow is pressed')
   assert.match(textOf(flow), /Action flow/)
   assert.match(textOf(flow), /review/)
   assert.match(textOf(flow), /split/)
   assert.match(textOf(flow), /8 steps/)
   const workflow = cartes.find((node) => node.props['data-workflow'] === 'splitting')
-  assert.ok(workflow, 'le workflow homonyme garde sa carte')
-  assert.equal(workflow.props['aria-pressed'], false, 'le flow ouvert ne presse pas le workflow homonyme')
+  assert.ok(workflow, 'the homonymous workflow keeps its card')
+  assert.equal(workflow.props['aria-pressed'], false, 'the open flow does not press the homonymous workflow')
 
-  // When / Then : le clic choisit la clé de son type, flow préfixé.
+  // When / Then: the click chooses the key of its type, flow prefixed.
   workflow.props.onClick()
   assert.equal(setters.at(-1), 'splitting')
   flow.props.onClick()
-  assert.equal(setters.at(-1), 'action-flow:splitting', 'la clé préfixée distingue un flow homonyme')
+  assert.equal(setters.at(-1), 'action-flow:splitting', 'the prefixed key distinguishes a homonymous flow')
 })
 
-test('la fiche d’un action flow porte Informations et Procédure, et sa procédure se lit en listes', () => {
+test('the action flow sheet carries Information and Procedure, and its procedure reads as lists', () => {
   const { rendered } = montrerWorkflows([workflowEntry()], {
     actionFlows: [actionFlowEntry()],
     step: 'action-flow:splitting',
@@ -8593,24 +8593,24 @@ test('la fiche d’un action flow porte Informations et Procédure, et sa procé
   })
 
   const onglets = findAll(rendered, 'button').filter((node) => node.props.role === 'tab')
-  assert.deepEqual(onglets.map(textOf), ['Informations', 'Procédure'])
+  assert.deepEqual(onglets.map(textOf), ['Information', 'Procedure'])
   assert.equal(onglets[1].props['aria-selected'], 'true')
 
   const text = textOf(rendered)
-  for (const rubrique of ['Conditions d’entrée', 'Steps', 'Gate', 'Interdits', 'Preuve de sortie']) {
+  for (const rubrique of ['Entry conditions', 'Steps', 'Gate', 'Interdictions', 'Exit proof']) {
     assert.match(text, new RegExp(rubrique), rubrique)
   }
-  assert.match(text, /lecture seule/)
+  assert.match(text, /read-only/)
   const valeurs = findAll(rendered, 'input').map((node) => node.props.value)
   for (const condition of actionFlowEntry().entry) assert.ok(valeurs.includes(condition), condition)
   for (const interdit of actionFlowEntry().forbidden) assert.ok(valeurs.includes(interdit), interdit)
-  for (const libelle of ['Ajouter une condition', 'Ajouter une étape', 'Ajouter un interdit']) {
+  for (const libelle of ['Add a condition', 'Add a step', 'Add an interdiction']) {
     assert.ok(findAll(rendered, 'button').some((node) => textOf(node) === libelle), libelle)
   }
-  assert.equal(findAll(rendered, 'svg').length, 0, 'un flow n’a pas de graphe')
+  assert.equal(findAll(rendered, 'svg').length, 0, 'a flow has no graph')
 })
 
-test('les informations d’un flow éditent le titre et montrent le lien en lecture seule', () => {
+test('the information of a flow edits the title and shows the link read-only', () => {
   const { rendered, setters } = montrerWorkflows([workflowEntry()], {
     actionFlows: [actionFlowEntry()],
     step: 'action-flow:splitting',
@@ -8618,24 +8618,24 @@ test('les informations d’un flow éditent le titre et montrent le lien en lect
   })
 
   const champs = findAll(rendered, 'input')
-  assert.equal(champs.some((node) => node.props.value === 'review'), false, 'le workflow ne s’édite pas')
-  assert.equal(champs.some((node) => node.props.value === 'split'), false, 'l’action ne s’édite pas')
+  assert.equal(champs.some((node) => node.props.value === 'review'), false, 'the workflow is not edited')
+  assert.equal(champs.some((node) => node.props.value === 'split'), false, 'the action is not edited')
   const codes = findAll(rendered, 'code').map(textOf)
-  for (const valeur of ['splitting', 'review', 'split', 'Quand la PR est trop grosse', 'session']) {
+  for (const valeur of ['splitting', 'review', 'split', 'When the PR is too big', 'session']) {
     assert.ok(codes.includes(valeur), valeur)
   }
 
-  const titre = champs.find((node) => node.props.value === 'Split une PR trop grosse')
-  assert.ok(titre, 'le titre s’édite')
-  titre.props.onChange({ target: { value: 'Split autrement' } })
+  const titre = champs.find((node) => node.props.value === 'Split an oversized PR')
+  assert.ok(titre, 'the title is edited')
+  titre.props.onChange({ target: { value: 'Split differently' } })
   const draft = setters
     .filter((value) => typeof value === 'function')
     .map((update) => update(actionFlowModelOf(actionFlowEntry())))
     .findLast((value) => value?.kind === 'action-flow')
-  assert.equal(draft.title, 'Split autrement')
+  assert.equal(draft.title, 'Split differently')
 })
 
-test('les steps d’un flow s’ajoutent, se suppriment et se réordonnent', () => {
+test('the steps of a flow are added, removed and reordered', () => {
   const base = actionFlowModelOf(actionFlowEntry())
   const { rendered, setters } = montrerWorkflows([workflowEntry()], {
     actionFlows: [actionFlowEntry()],
@@ -8655,22 +8655,22 @@ test('les steps d’un flow s’ajoutent, se suppriment et se réordonnent', () 
     return null
   }
 
-  findAll(rendered, 'button').find((node) => node.props['aria-label'] === 'Descendre l’étape 1').props.onClick()
-  assert.deepEqual(dernierBrouillon().steps.slice(0, 2), ['Lire les commits', 'Retrouver la PR'], 'descendre échange deux steps')
+  findAll(rendered, 'button').find((node) => node.props['aria-label'] === 'Move step 1' && textOf(node) === '↓').props.onClick()
+  assert.deepEqual(dernierBrouillon().steps.slice(0, 2), ['Read the commits', 'Find the PR'], 'moving down swaps two steps')
 
-  findAll(rendered, 'button').find((node) => textOf(node) === 'Ajouter une étape').props.onClick()
+  findAll(rendered, 'button').find((node) => textOf(node) === 'Add a step').props.onClick()
   assert.equal(dernierBrouillon().steps.length, 9)
-  assert.equal(dernierBrouillon().steps.at(-1), 'Nouvelle étape')
+  assert.equal(dernierBrouillon().steps.at(-1), 'New step')
 
-  findAll(rendered, 'button').find((node) => node.props['aria-label'] === 'Supprimer étape 1').props.onClick()
+  findAll(rendered, 'button').find((node) => node.props['aria-label'] === 'Remove step 1').props.onClick()
   assert.equal(dernierBrouillon().steps.length, 7)
-  assert.equal(dernierBrouillon().steps[0], 'Lire les commits')
+  assert.equal(dernierBrouillon().steps[0], 'Read the commits')
 })
 
-test('Enregistrer poste un action flow sur sa route et met la liste à jour', async () => {
+test('Save posts an action flow to its route and updates the list', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
-  const relu = actionFlowEntry({ title: 'Split autrement', steps: ['Lire les commits', 'Retrouver la PR'], gate: 'bornes confirmées' })
+  const relu = actionFlowEntry({ title: 'Split differently', steps: ['Read the commits', 'Find the PR'], gate: 'confirmed bounds' })
   globalThis.fetch = async (url, options) => {
     appels.push({ url: String(url), options })
     return { ok: true, json: async () => ({ flow: 'splitting', file: 'workflows/model/actions/splitting.yml', local: false, entry: relu }) }
@@ -8683,7 +8683,7 @@ test('Enregistrer poste un action flow sur sa route et met la liste à jour', as
       draft: actionFlowModelOf(relu),
     })
 
-    findAll(rendered, 'button').find((node) => textOf(node).trim() === 'Enregistrer').props.onClick()
+    findAll(rendered, 'button').find((node) => textOf(node).trim() === 'Save').props.onClick()
     await new Promise((done) => setTimeout(done, 0))
 
     const envois = appels.filter((appel) => String(appel.url).includes('action-flows/model'))
@@ -8692,21 +8692,21 @@ test('Enregistrer poste un action flow sur sa route et met la liste à jour', as
     const body = JSON.parse(envois[0].options.body)
     assert.equal(body.flow, 'splitting')
     assert.equal(body.model.kind, 'action-flow')
-    assert.deepEqual(body.model.steps.slice(0, 2), ['Lire les commits', 'Retrouver la PR'])
-    assert.equal(body.model.gate, 'bornes confirmées')
-    assert.equal('local' in body.model, false, 'le rangement ne part pas dans le YAML')
+    assert.deepEqual(body.model.steps.slice(0, 2), ['Read the commits', 'Find the PR'])
+    assert.equal(body.model.gate, 'confirmed bounds')
+    assert.equal('local' in body.model, false, 'the storage does not leave in the YAML')
 
     const vues = setters
       .filter((value) => typeof value === 'function')
       .map((update) => update({ workflows: [workflowEntry()], actionFlows: [actionFlowEntry()], writers: [], states: [] }))
       .filter((value) => value && Array.isArray(value.actionFlows))
-    assert.ok(vues.some((vue) => vue.actionFlows[0].title === 'Split autrement'), 'la liste relit l’entrée enregistrée')
+    assert.ok(vues.some((vue) => vue.actionFlows[0].title === 'Split differently'), 'the list rereads the saved entry')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('Annuler rend le flow au fichier lu, sans rien poster', async () => {
+test('Cancel returns the flow to the read file, without posting anything', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (...args) => { appels.push(args); return { ok: true, json: async () => ({}) } }
@@ -8715,49 +8715,49 @@ test('Annuler rend le flow au fichier lu, sans rien poster', async () => {
       actionFlows: [actionFlowEntry()],
       step: 'action-flow:splitting',
       tab: 'procedure',
-      draft: actionFlowModelOf(actionFlowEntry({ title: 'Brouillon', steps: ['une seule étape'] })),
+      draft: actionFlowModelOf(actionFlowEntry({ title: 'Draft', steps: ['a single step'] })),
     })
 
-    findAll(rendered, 'button').find((node) => textOf(node).trim() === 'Annuler').props.onClick()
-    const base = actionFlowModelOf(actionFlowEntry({ title: 'Brouillon', steps: ['une seule étape'] }))
+    findAll(rendered, 'button').find((node) => textOf(node).trim() === 'Cancel').props.onClick()
+    const base = actionFlowModelOf(actionFlowEntry({ title: 'Draft', steps: ['a single step'] }))
     const draft = setters
       .map((value) => (typeof value === 'function' ? value(base) : value))
       .findLast((value) => value?.kind === 'action-flow')
-    assert.equal(draft.title, 'Split une PR trop grosse')
+    assert.equal(draft.title, 'Split an oversized PR')
     assert.equal(draft.steps.length, 8)
-    assert.equal(appels.length, 0, 'Annuler n’écrit rien')
+    assert.equal(appels.length, 0, 'Cancel writes nothing')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('la création dans le panneau ne demande que le titre, la description et le type', async () => {
+test('the creation in the panel only asks for the title, the description and the type', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (...args) => { appels.push(args); return { ok: true, json: async () => ({}) } }
   try {
     const { rendered, setters } = montrerWorkflows([workflowEntry()], { creating: true, tab: 'infos' })
-    assert.match(textOf(rendered), /Nouveau workflow/)
-    assert.match(textOf(rendered), /la clé et le document s’en déduisent/)
-    assert.match(textOf(rendered), /280 caractères/)
-    assert.equal(findAll(rendered, 'form').length, 1, 'un seul formulaire : celui du panneau')
-    assert.equal(findAll(rendered, 'div').some((node) => /wf-modal/.test(node.props.className ?? '')), false, 'aucune modale')
+    assert.match(textOf(rendered), /New workflow/)
+    assert.match(textOf(rendered), /follow from it/)
+    assert.match(textOf(rendered), /280 characters/)
+    assert.equal(findAll(rendered, 'form').length, 1, 'a single form: the panel one')
+    assert.equal(findAll(rendered, 'div').some((node) => /wf-modal/.test(node.props.className ?? '')), false, 'no modal')
 
     const formulaire = findAll(rendered, 'form')[0]
     formulaire.props.onSubmit({ preventDefault() {} })
     const erreurs = setters.at(-1)
-    assert.equal(erreurs.title, 'Le titre est obligatoire.')
-    assert.equal(erreurs.key, undefined, 'aucun champ clé : il ne peut pas manquer')
-    assert.equal(erreurs.document, undefined, 'aucun champ document : il ne peut pas manquer')
-    assert.equal(appels.length, 0, 'un formulaire vide n’écrit rien')
+    assert.equal(erreurs.title, 'The title is required.')
+    assert.equal(erreurs.key, undefined, 'no key field: it cannot be missing')
+    assert.equal(erreurs.document, undefined, 'no document field: it cannot be missing')
+    assert.equal(appels.length, 0, 'an empty form writes nothing')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-// --- Peau illustrée (MIS-170) ---------------------------------------------
-// Un seul thème illustré : la structure vit une fois sous data-skin="paper",
-// le thème n'apporte que ses tokens et ses rares variantes de décor.
+// --- Illustrated skin (MIS-170) ------------------------------------------
+// A single illustrated theme: the structure lives once under data-skin="paper",
+// the theme only brings its tokens and its rare decor variants.
 
 const SANS_IMAGES = SOURCE.replace(/[A-Za-z0-9+/=]{200,}/g, '')
 
@@ -8815,81 +8815,81 @@ function themeDuStockage(storage) {
   const { api, ctx, registered } = charger(storage, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
   api.apply(ctx)
   const panneau = findAll(registered.main({}), 'div').find((node) => node.props.className === 'missions-panel')
-  assert.ok(panneau, 'le panneau est monté')
+  assert.ok(panneau, 'the panel is mounted')
   return panneau.props['data-theme']
 }
 
-test('le thème illustré est unique et sa peau reste partagée', () => {
-  // Given les deux thèmes rendus
+test('the illustrated theme is unique and its skin stays shared', () => {
+  // Given both themes rendered
   const manga = JSON.stringify(renduTheme('manga', { 'missions.tab': 'missions' }))
   const defaut = JSON.stringify(renduTheme('default'))
 
-  // When la peau sombre surcharge la peau claire
+  // When the dark skin overrides the light skin
   const clairs = new Set([...paletteDe(MANGA_CLAIR).keys()])
   const sombres = [...paletteDe(MANGA_SOMBRE).keys()]
 
-  // Then la peau n'est demandée que par Naruto
+  // Then the skin is requested only by Naruto
   assert.match(manga, /"data-skin":"paper"/)
   assert.doesNotMatch(defaut, /"data-skin"/)
 
-  // Then le bloc sombre ne nomme que des tokens déjà définis en clair
-  assert.ok(clairs.size > 0, 'la palette claire porte ses tokens')
-  for (const nom of sombres) assert.ok(clairs.has(nom), `token sombre inconnu : ${nom}`)
+  // Then the dark block names only tokens already defined in light
+  assert.ok(clairs.size > 0, 'the light palette carries its tokens')
+  for (const nom of sombres) assert.ok(clairs.has(nom), `unknown dark token: ${nom}`)
 
-  // Then la structure vit sous data-skin et aucune règle de thème ne la recopie
+  // Then the structure lives under data-skin and no theme rule copies it
   for (const classe of CLASSES_PARTAGEES) {
-    assert.match(SOURCE, new RegExp(`\\.missions-panel\\[data-skin="paper"\\] \\.${classe}[ ,{]`), `${classe} absente de la peau`)
-    assert.doesNotMatch(SOURCE, new RegExp(`\\[data-theme="manga"\\] \\.${classe}\\b`), `${classe} dupliquée par thème`)
+    assert.match(SOURCE, new RegExp(`\\.missions-panel\\[data-skin="paper"\\] \\.${classe}[ ,{]`), `${classe} absent from the skin`)
+    assert.doesNotMatch(SOURCE, new RegExp(`\\[data-theme="manga"\\] \\.${classe}\\b`), `${classe} duplicated by theme`)
   }
   assert.doesNotMatch(SOURCE, /\[data-skin="paper"\]\[data-theme="manga"\] \.missions-(card|group|toolbar|tabs|tab-count|drawer-tabs)\b/)
 })
 
-test('la palette Naruto garde les textes lisibles, clair comme sombre', () => {
-  // Given la palette claire et sa surcharge sombre
+test('the Naruto palette keeps texts readable, light as dark', () => {
+  // Given the light palette and its dark override
   const claire = paletteDe(MANGA_CLAIR)
   const sombre = new Map([...claire, ...paletteDe(MANGA_SOMBRE)])
 
-  // When chaque couple texte / fond est mesuré
+  // When each text / background pair is measured
   const paires = ['ink|page', 'ink-2|page-2', 'ink-3|page']
 
-  // Then les textes restent au-dessus des seuils, dans les deux variantes
+  // Then the texts stay above the thresholds, in both variants
   for (const [nom, tokens] of [['clair', claire], ['sombre', sombre]]) {
     for (const [index, paire] of paires.entries()) {
       const [encre, fond] = paire.split('|')
-      assert.ok(tokens.get(encre) && tokens.get(fond), `${nom} : token manquant pour ${encre} sur ${fond}`)
+      assert.ok(tokens.get(encre) && tokens.get(fond), `${nom}: token missing for ${encre} on ${fond}`)
       const ratio = contraste(tokens.get(encre), tokens.get(fond))
-      assert.ok(ratio >= SEUILS_CONTRASTE[index], `${nom} : ${encre} sur ${fond} sous le seuil (${ratio.toFixed(2)})`)
+      assert.ok(ratio >= SEUILS_CONTRASTE[index], `${nom}: ${encre} on ${fond} under the threshold (${ratio.toFixed(2)})`)
     }
   }
 
-  // Then le thème sombre suit les deux attributs que le host pose
-  assert.ok(SOURCE.includes(MANGA_SOMBRE), 'la variante sombre vise root')
-  assert.ok(SOURCE.includes(`body[data-ds-dark-theme] .missions-panel[data-skin="paper"][data-theme="manga"]`), 'la variante sombre vise body')
+  // Then the dark theme follows the two attributes the host sets
+  assert.ok(SOURCE.includes(MANGA_SOMBRE), 'the dark variant targets root')
+  assert.ok(SOURCE.includes(`body[data-ds-dark-theme] .missions-panel[data-skin="paper"][data-theme="manga"]`), 'the dark variant targets body')
 })
 
-test('la peau partagée ne porte aucun constant de Konoha', () => {
-  // Given les règles de la peau, sans aucune variante de thème
+test('the shared skin carries no Konoha constant', () => {
+  // Given the skin rules, without any theme variant
   const partagees = reglesDeTheme().filter(({ selector }) => selector.includes('[data-skin="paper"]') && !selector.includes('[data-theme='))
   const texte = partagees.map(({ selector, body }) => `${selector} {${body}}`).join('\n')
 
-  // When la part de la peau dans le bloc de thème est mesurée
-  assert.ok(partagees.length > 50, 'la peau partagée est bien le gros du bloc de thème')
+  // When the skin's share in the theme block is measured
+  assert.ok(partagees.length > 50, 'the shared skin is indeed the bulk of the theme block')
 
-  // Then elle ne contient ni image, ni glyphe, ni teinte propre à Naruto
-  assert.doesNotMatch(texte, /data:image|webp/i, 'aucune image embarquée dans la peau')
-  assert.doesNotMatch(texte, /Naruto|忍/, 'aucun glyphe ni nom de Konoha dans la peau')
-  assert.doesNotMatch(texte, /#f2a26f|#a85526|#fbf4e6|#aec7a7/i, 'aucune teinte Naruto en dur dans la peau')
+  // Then it contains no image, glyph or hue specific to Naruto
+  assert.doesNotMatch(texte, /data:image|webp/i, 'no embedded image in the skin')
+  assert.doesNotMatch(texte, /Naruto|忍/, 'no Konoha glyph or name in the skin')
+  assert.doesNotMatch(texte, /#f2a26f|#a85526|#fbf4e6|#aec7a7/i, 'no hard-coded Naruto hue in the skin')
 })
 
-test('le thème Naruto garde sa photo, son kicker et son glyphe', () => {
-  // Given le thème Naruto monté sur la vue Missions
+test('the Naruto theme keeps its photo, its kicker and its glyph', () => {
+  // Given the Naruto theme mounted on the Missions view
   const flat = JSON.stringify(renduTheme('manga', { 'missions.tab': 'missions' }))
 
-  // When le panneau est rendu
+  // When the panel is rendered
   assert.match(flat, /"data-theme":"manga"/)
   assert.match(flat, /"data-skin":"paper"/)
 
-  // Then le décor de Konoha est intact : photo, kicker et marque
+  // Then the Konoha decor is intact: photo, kicker and mark
   assert.match(flat, /missions-hero-photo/)
   assert.match(flat, /data:image\/webp/)
   assert.match(flat, /Konoha · mission log/)
@@ -8902,33 +8902,33 @@ const PORTRAIT_HERO = '.missions-panel[data-skin="paper"] .missions-hero-avatar'
 const BULLE_HERO = '.missions-panel[data-skin="paper"] .missions-hero-bubble'
 const AIR_HERO = '.missions-panel[data-skin="paper"] .missions-hero-air'
 
-/** Le corps de la règle de peau, en tête de ligne : le bloc sombre la précède. */
+/** The body of the skin rule, at the start of the line: the dark block precedes it. */
 function regleDePeau(selector) {
   const at = SOURCE.indexOf(`\n${selector} {`)
-  assert.ok(at >= 0, `règle de peau absente : ${selector}`)
+  assert.ok(at >= 0, `skin rule missing: ${selector}`)
   return SOURCE.slice(at + selector.length + 1, SOURCE.indexOf('}', at))
 }
 
-test('le cadre ceinture le bandeau et porte la photo', () => {
-  // Given le bandeau de Naruto rendu
+test('the frame surrounds the banner and carries the photo', () => {
+  // Given the rendered Naruto banner
   const arbre = arbreTheme('manga', { 'missions.tab': 'missions' })
   const hero = findAll(arbre, 'div').find((node) => node.props.className === 'missions-hero')
-  assert.ok(hero, 'le bandeau est monté')
+  assert.ok(hero, 'the banner is mounted')
 
-  // When ses enfants et les règles du cadre sont lus
+  // When its children and the frame rules are read
   const enfants = hero.children.map((node) => node.props.className)
   const cadre = regle(CADRE_HERO)
   const photo = regleDePeau(PHOTO_HERO)
 
-  // Then la photo vit dans un cadre unique, premier enfant du bandeau
+  // Then the photo lives in a single frame, the banner's first child
   assert.deepEqual(enfants, ['missions-hero-frame', 'missions-hero-air', 'missions-hero-bubble', 'missions-hero-avatar'])
   const image = hero.children[0].children
-  assert.equal(image.length, 1, 'le cadre ne porte que la photo')
+  assert.equal(image.length, 1, 'the frame carries only the photo')
   assert.equal(image[0].type, 'img')
   assert.equal(image[0].props.className, 'missions-hero-photo')
   assert.match(image[0].props.src, /^data:image\/webp;base64,/)
 
-  // Then le cadre ceinture le bandeau au même liseré des deux côtés
+  // Then the frame surrounds the banner with the same border on both sides
   assert.match(cadre, /position: absolute/)
   assert.match(cadre, /inset: 9px 9px 0/)
   assert.match(cadre, /box-sizing: border-box/)
@@ -8939,7 +8939,7 @@ test('le cadre ceinture le bandeau et porte la photo', () => {
   assert.match(cadre, /border-radius: 6px/)
   assert.match(cadre, /filter: saturate\(\.62\) contrast\(1\) brightness\(1\.08\)/)
 
-  // Then la photo remplit le cadre, sans bordure, filtre ni débordement propre
+  // Then the photo fills the frame, with no border, filter or overflow of its own
   assert.match(photo, /position: absolute/)
   assert.match(photo, /inset: 0/)
   assert.match(photo, /width: 100%/)
@@ -8950,61 +8950,61 @@ test('le cadre ceinture le bandeau et porte la photo', () => {
   assert.doesNotMatch(photo, /border/)
 })
 
-test('le thème sombre filtre le cadre, bordure comprise', () => {
-  // Given les deux variantes sombres que le host pose sur le panneau
-  // When la règle du filtre sombre du bandeau est relue
+test('the dark theme filters the frame, border included', () => {
+  // Given the two dark variants the host sets on the panel
+  // When the banner's dark filter rule is reread
   const sombre = SOURCE.match(/[^}]*\{ filter: saturate\(\.45\) brightness\(\.55\) contrast\(1\.02\); \}/)
 
-  // Then le filtre porte sur le cadre, qui tient la bordure, jamais sur la photo
-  assert.ok(sombre, 'la règle sombre du bandeau existe')
+  // Then the filter applies to the frame, which holds the border, never to the photo
+  assert.ok(sombre, 'the banner’s dark rule exists')
   assert.match(sombre[0], /\.missions-hero-frame/)
   assert.doesNotMatch(sombre[0], /\.missions-hero-photo/)
   assert.match(sombre[0], /:root\[data-ds-dark-theme\]/)
   assert.match(sombre[0], /body\[data-ds-dark-theme\]/)
 })
 
-test('la dérive de la caméra dure quatorze secondes, avec sa réserve de framing', () => {
-  // Given le bundle construit et son bloc de thème
-  // When la règle de la photo et le keyframes de la dérive sont extraits
+test('the camera drift lasts fourteen seconds, with its framing reserve', () => {
+  // Given the built bundle and its theme block
+  // When the photo rule and the drift keyframes are extracted
   const photo = regleDePeau(PHOTO_HERO)
   const derive = ligneDe('@keyframes missions-hero-drift')
 
-  // Then la photo est cadrée en réserve, puis dérive d'un bord à l'autre
+  // Then the photo is framed with reserve, then drifts from one edge to the other
   assert.match(photo, /--hero-scale: 1\.12/)
   assert.match(photo, /--hero-pan: 4%/)
-  // Then la réserve du zoom couvre le pan : aucun bord ne peut apparaître
+  // Then the zoom reserve covers the pan: no edge can appear
   const echelle = Number(photo.match(/--hero-scale: ([\d.]+)/)[1])
   const pan = Number(photo.match(/--hero-pan: ([\d.]+)%/)[1])
-  assert.ok(pan <= (echelle - 1) * 50, 'la réserve couvre le pan')
+  assert.ok(pan <= (echelle - 1) * 50, 'the reserve covers the pan')
   assert.match(photo, /transform: scale\(var\(--hero-scale\)\)/)
   assert.match(photo, /animation: missions-hero-drift 14s ease-in-out infinite alternate/)
 
-  // Then l'aller-retour revient exactement au départ : le raccord est invisible
+  // Then the round trip returns exactly to the start: the seam is invisible
   assert.match(derive, /from \{ transform: scale\(var\(--hero-scale, 1\.12\)\) translateX\(calc\(-1 \* var\(--hero-pan, 4%\)\)\); \}/)
   assert.match(derive, /to \{ transform: scale\(var\(--hero-scale, 1\.12\)\) translateX\(var\(--hero-pan, 4%\)\); \}/)
 })
 
-test('les docks étroits gardent une amplitude minimale', () => {
-  // Given les deux paliers de largeur du bandeau
-  // Then le pan ne descend pas sous 28 px et le zoom grandit pour le couvrir
+test('narrow docks keep a minimum amplitude', () => {
+  // Given the two width steps of the banner
+  // Then the pan does not go below 28 px and the zoom grows to cover it
   assert.match(SOURCE, /--hero-scale: 1\.28; --hero-pan: max\(6%, 28px\)/)
   assert.match(SOURCE, /--hero-scale: 1\.36; --hero-pan: max\(6%, 28px\)/)
 })
 
-test('le portrait, la pastille et la bulle s’alignent sur l’anneau', () => {
-  // Given le bandeau de Konoha monté sous la peau papier
+test('the portrait, the badge and the bubble align on the ring', () => {
+  // Given the Konoha banner mounted under the paper skin
   const arbre = arbreTheme('manga', { 'missions.tab': 'missions' })
   const hero = findAll(arbre, 'div').find((node) => node.props.className === 'missions-hero')
 
-  // When les règles du portrait et de la bulle sont extraites
+  // When the portrait and bubble rules are extracted
   const portrait = regle(PORTRAIT_HERO)
   const bulle = regle(BULLE_HERO)
 
-  // Then aucune des deux ne porte d'animation : le décor bouge, pas eux
+  // Then neither carries an animation: the decor moves, not them
   assert.doesNotMatch(portrait, /animation/)
   assert.doesNotMatch(bulle, /animation/)
 
-  // Then leur géométrie partage l'axe de l'anneau et le centre du cercle
+  // Then their geometry shares the ring axis and the circle center
   assert.match(portrait, /right: 21px; bottom: 10\.5px; width: 112px; height: 112px/)
   assert.match(portrait, /box-shadow: 0 0 0 1\.5px var\(--skin-ink\), 4px 4px 0 var\(--skin-shadow\)/)
   assert.match(bulle, /right: 149px; bottom: 69\.5px/)
@@ -9012,11 +9012,11 @@ test('le portrait, la pastille et la bulle s’alignent sur l’anneau', () => {
   assert.match(bulle, /box-shadow: 2px 2px 0 var\(--skin-shadow\)/)
   assert.match(regle(`${BULLE_HERO}::after`), /right: -7px; bottom: calc\(50% - 6\.25px\)/)
 
-  // Then la pastille s'aligne sur le bord droit de l'anneau
+  // Then the badge aligns on the ring's right edge
   const actions = regle('.missions-panel[data-skin="paper"] .missions-head--hero .missions-actions')
   assert.match(actions, /right: 19px/)
 
-  // Then la bulle garde son texte : un titre et un sous-titre, intacts
+  // Then the bubble keeps its text: a title and a subtitle, intact
   const bulleNode = hero.children.find((node) => node.props.className === 'missions-hero-bubble')
   assert.deepEqual(bulleNode.children.map((node) => node.type), ['b', 'span'])
   assert.match(textOf(bulleNode.children[0]), /^\d+ missions?!$/)
@@ -9027,33 +9027,33 @@ test('le portrait, la pastille et la bulle s’alignent sur l’anneau', () => {
   assert.doesNotMatch(regle(`${BULLE_HERO} span`), /animation/)
 })
 
-test('le bandeau étroit garde l’anneau à neuf pixels du bord', () => {
-  // Given le palier de largeur étroite du bandeau
+test('the narrow banner keeps the ring nine pixels from the edge', () => {
+  // Given the narrow width step of the banner
   const debut = SOURCE.indexOf('@container (max-width: 760px) {')
-  assert.ok(debut >= 0, 'le palier étroit existe')
+  assert.ok(debut >= 0, 'the narrow step exists')
 
-  // When son bloc de règles est extrait jusqu'à l'accolade de fermeture
+  // When its rule block is extracted up to the closing brace
   const bloc = SOURCE.slice(debut, SOURCE.indexOf('\n}', debut) + 2)
 
-  // Then le bandeau et la coiffe raccourcissent ensemble
+  // Then the banner and the head shortening together
   assert.match(bloc, /\.missions-hero \{ height: 150px; \}/)
 
-  // Then le portrait rétrécit sans reprendre l'ancrage de peau
+  // Then the portrait shrinks without taking back the skin anchor
   assert.match(bloc, /\.missions-hero-avatar \{ width: 84px; height: 84px; \}/)
   assert.doesNotMatch(bloc, /missions-hero-avatar \{[^}]*(?:right|bottom):/)
 
-  // Then la bulle disparaît et la pastille garde son bord, sans reprise locale
+  // Then the bubble disappears and the badge keeps its edge, without a local override
   assert.match(bloc, /\.missions-hero-bubble \{ display: none; \}/)
   assert.doesNotMatch(bloc, /missions-actions/)
 })
 
-test('la brume glisse d’une tuile entière par cycle', () => {
-  // Given la couche de brume du cadre et son keyframes
-  // When la règle du pseudo-élément et la translation sont lues
+test('the mist slides one whole tile per cycle', () => {
+  // Given the frame mist layer and its keyframes
+  // When the pseudo-element rule and the translation are read
   const brume = regle(`${CADRE_HERO}::before`)
   const glisse = ligneDe('@keyframes missions-hero-mist')
 
-  // Then deux nappes tuilées horizontalement, d’une période par cycle
+  // Then two layers tiled horizontally, one period per cycle
   assert.match(brume, /width: 200%/)
   assert.match(brume, /background-size: 50% 100%, 25% 100%/)
   assert.match(brume, /background-repeat: repeat-x/)
@@ -9061,39 +9061,39 @@ test('la brume glisse d’une tuile entière par cycle', () => {
   assert.match(brume, /mask-image: linear-gradient\(#000 0 62%/)
   assert.match(brume, /animation: missions-hero-mist 60s linear infinite/)
 
-  // Then la translation vaut une tuile de chaque nappe : le cycle se referme
+  // Then the translation is one tile of each layer: the cycle closes
   assert.match(glisse, /from \{ transform: translate3d\(0, 0, 0\); \}/)
   assert.match(glisse, /to \{ transform: translate3d\(-50%, 0, 0\); \}/)
 })
 
-test('la lumière balaie le cadre puis s’éteint hors champ', () => {
-  // Given la couche de lumière du cadre et son keyframes
-  // When la règle du pseudo-élément et la traversée sont lues
+test('the light sweeps the frame then goes out off-screen', () => {
+  // Given the frame light layer and its keyframes
+  // When the pseudo-element rule and the crossing are read
   const lumiere = regle(`${CADRE_HERO}::after`)
   const balayage = ligneDe('@keyframes missions-hero-sweep')
 
-  // Then la bande est décorative et traversée en moins de la moitié du cycle
+  // Then the band is decorative and crossed in less than half the cycle
   assert.match(lumiere, /pointer-events: none/)
   assert.match(lumiere, /mix-blend-mode: screen/)
   assert.match(lumiere, /animation: missions-hero-sweep 12s linear infinite/)
   assert.match(balayage, /0% \{ transform: translateX\(-130%\); \}/)
   assert.match(balayage, /45% \{ transform: translateX\(130%\); \}/)
 
-  // Then elle finit hors champ à droite et repart hors champ à gauche
+  // Then it ends off-screen on the right and starts again off-screen on the left
   assert.match(balayage, /100% \{ transform: translateX\(130%\); \}/)
 })
 
-test('neuf poussières montent et s\'effacent aux deux bouts du cycle', () => {
-  // Given le bandeau de Naruto rendu
+test('nine dust motes rise and fade at both ends of the cycle', () => {
+  // Given the rendered Naruto banner
   const arbre = arbreTheme('manga', { 'missions.tab': 'missions' })
   const hero = findAll(arbre, 'div').find((node) => node.props.className === 'missions-hero')
 
-  // When la couche d'air et son keyframes sont lus
+  // When the air layer and its keyframes are read
   const air = hero.children.find((node) => node.props.className === 'missions-hero-air')
   const grain = regle(`${AIR_HERO} i`)
   const montee = ligneDe('@keyframes missions-hero-mote')
 
-  // Then neuf grains, chacun avec sa position et son retard, sur la cadence unique de la couche
+  // Then nine grains, each with its position and its delay, on the layer's single cadence
   assert.equal(air.children.length, 9)
   for (const node of air.children) {
     assert.equal(node.type, 'i')
@@ -9102,115 +9102,115 @@ test('neuf poussières montent et s\'effacent aux deux bouts du cycle', () => {
     assert.equal(node.props.style.animationDuration, undefined)
   }
 
-  // Then chacun monté dans sa propre boucle, invisible aux deux extrémités
+  // Then each mounted in its own loop, invisible at both ends
   const retards = air.children.map((node) => node.props.style.animationDelay)
-  assert.equal(new Set(retards).size, 9, 'chaque grain a son propre retard')
+  assert.equal(new Set(retards).size, 9, 'each grain has its own delay')
   assert.match(grain, /width: 3px; height: 3px/)
-  // Then la poussière garde sa couleur claire en thème sombre, où --skin-page est noir
+  // Then the dust keeps its light color in dark theme, where --skin-page is black
   assert.match(grain, /background: rgb\(255 249 235 \/ \.82\)/)
   assert.match(grain, /animation: missions-hero-mote 9s linear infinite/)
   assert.match(montee, /0% \{ transform: translate3d\(0, 16px, 0\) scale\(\.7\); opacity: 0; \}/)
   assert.match(montee, /100% \{ transform: translate3d\(6px, -54px, 0\) scale\(1\.05\); opacity: 0; \}/)
 })
 
-test('les animations du bandeau ne touchent que transform et opacity', () => {
-  // Given les quatre keyframes du décor
+test('the banner animations only touch transform and opacity', () => {
+  // Given the four keyframes of the decor
   const keyframes = ['missions-hero-drift', 'missions-hero-mist', 'missions-hero-sweep', 'missions-hero-mote']
 
-  // When chaque keyframe est lue
-  // Then aucune ne déplace une propriété de mise en page, de peinture ou d'ombre
+  // When each keyframe is read
+  // Then none moves a layout, paint or shadow property
   for (const nom of keyframes) {
     const bloc = ligneDe(`@keyframes ${nom}`)
-    assert.ok(bloc.includes(`@keyframes ${nom}`), `keyframe absent : ${nom}`)
+    assert.ok(bloc.includes(`@keyframes ${nom}`), `keyframe missing: ${nom}`)
     assert.doesNotMatch(bloc, /(?:^|[\s;{])(width|height|top|left|margin|box-shadow|filter)\s*:/)
   }
 })
 
-test('la cadence des poussières est la même dans le CSS et le markup', () => {
-  // Given la période nommée dans le bloc du markup et la déclaration CSS
+test('the dust cadence is the same in the CSS and the markup', () => {
+  // Given the period named in the markup block and the CSS declaration
   const bloc = SOURCE.slice(SOURCE.indexOf('const HERO_MOTES = '), SOURCE.indexOf('const THEME_CSS = '))
   const periode = Number(bloc.match(/period: (\d+),/)[1])
   const declaration = ligneDe('animation: missions-hero-mote')
 
-  // Then le CSS anime les poussières sur cette période
+  // Then the CSS animates the dust on that period
   assert.match(declaration, new RegExp(`animation: missions-hero-mote ${periode}s linear infinite`))
 })
 
-test('le mouvement réduit coupe les quatre animations du bandeau', () => {
-  // Given le bloc de mouvement réduit dédié au bandeau
+test('reduced motion cuts the four banner animations', () => {
+  // Given the reduced-motion block dedicated to the banner
   const at = SOURCE.indexOf(`@media (prefers-reduced-motion: reduce) {\n  ${PHOTO_HERO}`)
-  assert.ok(at >= 0, 'le bandeau a son propre bloc de mouvement réduit')
+  assert.ok(at >= 0, 'the banner has its own reduced-motion block')
 
-  // When les sélecteurs coupés sont lus
+  // When the cut selectors are read
   const bloc = SOURCE.slice(at, SOURCE.indexOf('\n}', at))
 
-  // Then la photo revient au framing d'origine, sans zoom ni dérive
+  // Then the photo returns to its original framing, without zoom or drift
   assert.match(bloc, /{ animation: none; transform: none; }/)
 
-  // Then la brume, la lumière et les poussières s'arrêtent aussi
+  // Then the mist, the light and the dust stop too
   for (const selecteur of [`${CADRE_HERO}::before`, `${CADRE_HERO}::after`, `${AIR_HERO} i`]) {
-    assert.ok(bloc.includes(selecteur), `animation non coupée : ${selecteur}`)
+    assert.ok(bloc.includes(selecteur), `animation not cut: ${selecteur}`)
   }
 })
 
-test('les animations du bandeau ne vivent que sous la peau papier', () => {
-  // Given toutes les règles du bloc de thème
+test('the banner animations only live under the paper skin', () => {
+  // Given all the rules of the theme block
   const regles = reglesDeTheme()
 
-  // When celles qui déclarent une animation du bandeau sont retenues
+  // When those declaring a banner animation are kept
   const animees = regles.filter(({ body }) => /animation: missions-hero-/.test(body))
 
-  // Then chaque déclaration est portée par la peau papier, jamais la peau nue
-  assert.ok(animees.length >= 3, 'les trois animations sont déclarées')
+  // Then each declaration is carried by the paper skin, never the bare skin
+  assert.ok(animees.length >= 3, 'the three animations are declared')
   for (const { selector } of animees) {
     assert.ok(selector.startsWith('.missions-panel[data-skin="paper"] '), `animation hors peau : ${selector}`)
   }
 })
 
-test('le thème Default ne monte ni bandeau ni animation', () => {
-  // Given le thème Default
-  // When le panneau est rendu
+test('the Default theme mounts neither banner nor animation', () => {
+  // Given the Default theme
+  // When the panel is rendered
   const flat = JSON.stringify(renduTheme('default'))
 
-  // Then il ne porte ni le décor de Konoha, ni ses animations
+  // Then it carries neither the Konoha decor nor its animations
   assert.doesNotMatch(flat, /missions-hero/)
   assert.doesNotMatch(flat, /missions-hero-drift|missions-hero-mist|missions-hero-sweep|missions-hero-mote/)
 })
 
-test('la source ne garde aucune trace du thème Noël', () => {
-  // Given la source et le bundle, images embarquées mises de côté
+test('the source keeps no trace of the Christmas theme', () => {
+  // Given the source and the bundle, embedded images set aside
   const sources = [SANS_IMAGES, SANS_IMAGES.replace(/\s+/g, ' ')]
 
-  // When chaque motif du thème supprimé est cherché
-  const motifs = [/noel/i, /noël/i, /snow/i, /flocon/i, /❄/, /missions-hero-scene/, /missions-empty-scene/, /missions-snowflake-turn/]
+  // When each pattern of the removed theme is searched
+  const motifs = [/noel/i, /no\u00ebl/i, /snow/i, /flocon/i, /❄/, /missions-hero-scene/, /missions-empty-scene/, /missions-snowflake-turn/]
 
-  // Then aucun n'apparaît
+  // Then none appears
   for (const source of sources) {
     for (const motif of motifs) assert.doesNotMatch(source, motif, `trace restante : ${motif}`)
   }
 })
 
-test('le sélecteur de thème propose Default puis Naruto', () => {
+test('the theme selector offers Default then Naruto', () => {
   // Given
   const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'])
   api.apply(ctx)
   const themeSelect = findAll(registered.main({}), 'ThemeSelect')[0]
-  assert.ok(themeSelect, 'le sélecteur de thème est monté')
+  assert.ok(themeSelect, 'the theme selector is mounted')
 
   // When
   const select = findAll(renderTree(themeSelect), 'select').find((node) => node.props['aria-label'] === 'Theme')
 
   // Then
-  assert.ok(select, 'le select « Theme » est rendu')
+  assert.ok(select, 'the “Theme” select is rendered')
   assert.deepEqual(select.children.map((option) => option.props.value), ['default', 'manga'])
   assert.deepEqual(select.children.map((option) => textOf(option)), ['Default', 'Naruto'])
   assert.equal(select.props.value, 'default')
 })
 
-test('THEMES déclare les deux thèmes dans l’ordre', () => {
+test('THEMES declares the two themes in order', () => {
   // Given
   const debut = SOURCE.indexOf('const THEMES = [')
-  assert.ok(debut >= 0, 'THEMES est déclaré')
+  assert.ok(debut >= 0, 'THEMES is declared')
 
   // When
   const bloc = SOURCE.slice(debut, SOURCE.indexOf('\n    ]', debut))
@@ -9220,19 +9220,19 @@ test('THEMES déclare les deux thèmes dans l’ordre', () => {
   assert.deepEqual(entrees, [['default', 'Default'], ['manga', 'Naruto']])
 })
 
-test('un thème noel stocké retombe sur Default, sélecteur compris', () => {
-  // Given un stockage qui garde encore l'identifiant du thème supprimé
+test('a stored noel theme falls back to Default, selector included', () => {
+  // Given a storage still keeping the removed theme identifier
   const stockage = { getItem: () => 'noel', setItem: () => {} }
   const { api, ctx, registered } = charger(stockage, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession())
   api.apply(ctx)
   const tree = registered.main({})
 
-  // When le panneau et son sélecteur lisent ce stockage
+  // When the panel and its selector read that storage
   const panneau = findAll(tree, 'div').find((node) => node.props.className === 'missions-panel')
   const select = findAll(renderTree(findAll(tree, 'ThemeSelect')[0]), 'select')
     .find((node) => node.props['aria-label'] === 'Theme')
 
-  // Then le thème courant est Default, sans peau illustrée
+  // Then the current theme is Default, without an illustrated skin
   assert.equal(panneau.props['data-theme'], 'default')
   assert.equal(panneau.props['data-skin'], undefined)
   assert.equal(select.props.value, 'default')
@@ -9240,7 +9240,7 @@ test('un thème noel stocké retombe sur Default, sélecteur compris', () => {
   assert.equal(themeDuStockage(stockage), 'default')
 })
 
-test('un thème stocké inconnu retombe sur Default', () => {
+test('an unknown stored theme falls back to Default', () => {
   // Given
   const stockage = { getItem: () => 'sapin', setItem: () => {} }
 
@@ -9251,7 +9251,7 @@ test('un thème stocké inconnu retombe sur Default', () => {
   assert.equal(theme, 'default')
 })
 
-test('un stockage absent laisse le panneau en Default', () => {
+test('an absent storage leaves the panel in Default', () => {
   // Given
   const stockage = undefined
 
@@ -9262,7 +9262,7 @@ test('un stockage absent laisse le panneau en Default', () => {
   assert.equal(theme, 'default')
 })
 
-test('un stockage qui échoue laisse le panneau en Default', () => {
+test('a failing storage leaves the panel in Default', () => {
   // Given
   const stockage = { getItem: () => { throw new Error('blocked') }, setItem: () => {} }
 
@@ -9273,7 +9273,7 @@ test('un stockage qui échoue laisse le panneau en Default', () => {
   assert.equal(theme, 'default')
 })
 
-test('changer de thème écrit missions.theme et compte le geste', () => {
+test('changing theme writes missions.theme and counts the gesture', () => {
   // Given
   const ecritures = []
   const stockage = { getItem: () => 'manga', setItem: (cle, valeur) => ecritures.push([cle, valeur]) }
@@ -9289,7 +9289,7 @@ test('changer de thème écrit missions.theme et compte le geste', () => {
 
     // Then
     assert.deepEqual(ecritures, [['missions.theme', 'default']])
-    assert.ok(setters.includes('default'), 'le thème courant redevient Default')
+    assert.ok(setters.includes('default'), 'the current theme becomes Default again')
     spy.geste('action.theme', 'default')
   } finally {
     spy.restore()
@@ -9297,10 +9297,10 @@ test('changer de thème écrit missions.theme et compte le geste', () => {
 })
 
 /*
- * L'archivage en lot : la liste Done archive exactement les lignes affichées,
- * en deux clics, et le refus d'une ligne ne défait pas les autres. Le harnais
- * monte le panneau sur l'onglet Done ; le bouton et sa note vivent dans
- * `MissionsView`, qui les tient d'un composant sans état propre au-dessus du
+ * Batch archiving: the Done list archives exactly the displayed rows,
+ * in two clicks, and one row's refusal does not undo the others. The harness
+ * mounts the panel on the Done tab; the button and its note live in
+ * `MissionsView`, which holds them from a stateless component above the
  * panneau.
  */
 const BATCH_DONE = [
@@ -9309,7 +9309,7 @@ const BATCH_DONE = [
   { key: 'MIS-3', title: 'beta three', state: 'done', type: 'story', priority: 'low', project: 'missions', projectName: 'Missions', updatedAt: '2026-11-09T10:00:00Z' },
 ]
 
-/** Le panneau sur Done : la liste, le compte du badge et la sélection du volet. */
+/** The panel on Done: the list, the badge count and the drawer selection. */
 function monterDoneBatch(missions, { count = missions.length, selected = null, query = '' } = {}) {
   const view = { loading: false, missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   const doneView = { loading: false, missions, errors: [], workspaceId: 'w', workspaceRoot: '/w', count }
@@ -9333,7 +9333,7 @@ function monterDoneBatch(missions, { count = missions.length, selected = null, q
   return { setters, arbre, rendu }
 }
 
-/** Le panneau monté sur Done, avec l'index des checklists et le volet. */
+/** The panel mounted on Done, with the checklist index and the drawer. */
 function monterDone({ query = '', filters = {}, checklists = null, selected = null, missions = BATCH_DONE } = {}) {
   const ouverte = { loading: false, missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   const close = { loading: false, missions, errors: [], workspaceId: 'w', workspaceRoot: '/w', count: missions.length }
@@ -9360,23 +9360,23 @@ function monterDone({ query = '', filters = {}, checklists = null, selected = nu
   harness.api.apply(harness.ctx)
   const tree = harness.registered.main({})
   const vue = findAll(tree, 'MissionsView')[0]
-  assert.ok(vue, 'la vue Done est montée')
+  assert.ok(vue, 'the Done view is mounted')
   return { ...harness, tree, vue }
 }
 
-/** Le bouton du lot, quel que soit son état, dans la barre de la liste. */
+/** The batch button, whatever its state, in the list bar. */
 function boutonLot(tree) {
   return findAll(tree, 'button').find((node) => /missions-batch-btn/.test(node.props.className ?? '')) ?? null
 }
 
-/** La dernière note posée par le geste de lot : elle voyage dans l'état du composant. */
+/** The last note set by the batch gesture: it travels in the component state. */
 function noteLot(setters) {
   return setters
     .filter((value) => value && typeof value === 'object' && 'note' in value)
     .at(-1)?.note ?? null
 }
 
-/** Un faux `fetch` qui répond à la route de lot et note chaque requête. */
+/** A fake `fetch` that answers the batch route and records each request. */
 function fauxFetchLot(reponse) {
   const appels = []
   const vrai = globalThis.fetch
@@ -9391,32 +9391,32 @@ function fauxFetchLot(reponse) {
   return { appels, rendre: () => { globalThis.fetch = vrai } }
 }
 
-test('le bouton de lot n’existe qu’en Done et compte les lignes affichées', () => {
-  // La liste ouverte ne reçoit pas la prop : aucun bouton de lot.
+test('the batch button only exists in Done and counts the displayed rows', () => {
+  // The open list does not receive the prop: no batch button.
   const ouvert = renderTree(monter([EMPTY_BAR, openView(DASH_MISSIONS.filter((mission) => mission.state !== 'done')), 'missions']))
-  assert.equal(boutonLot(ouvert), null, 'la liste ouverte ne porte pas le geste de lot')
+  assert.equal(boutonLot(ouvert), null, 'the open list does not carry the batch gesture')
 
-  // Done le porte, compté sur les lignes de l'arbre : trois done, la
+  // Done carries it, counted on the tree rows: three done, the
   // recherche en garde deux.
   const { arbre } = monterDoneBatch(BATCH_DONE, { query: 'alpha' })
   const bouton = boutonLot(arbre())
-  assert.ok(bouton, 'Done porte le bouton de lot')
+  assert.ok(bouton, 'Done carries the batch button')
   assert.equal(bouton.props['aria-label'], 'Archive 2 missions')
   assert.equal(bouton.props.title, 'Archive 2 missions')
   assert.equal(bouton.props.disabled, false)
 
-  // Zéro ligne affichée : le bouton reste, désactivé, et ne nomme aucune ligne.
+  // Zero rows displayed: the button stays, disabled, and names no row.
   const vide = boutonLot(arbre({ query: 'zzz' }))
-  assert.ok(vide, 'le bouton reste dans la barre')
+  assert.ok(vide, 'the button stays in the bar')
   assert.equal(vide.props.disabled, true)
   assert.equal(vide.props['aria-label'], 'Archive 0 missions')
-  // L'arbre réutilise son `emptyText` sous une requête sans ligne : Done
-  // hérite donc de son propre texte, et non du texte générique des filtres.
-  // Comportement de l'arbre, consigné dans la fiche, pas une régression.
+  // The tree reuses its `emptyText` under a query with no row: Done
+  // therefore inherits its own text, not the generic filter text.
+  // Tree behavior, recorded in the sheet, not a regression.
   assert.match(textOf(renderTree({ ...arbre({ query: 'zzz' }) })), /No done mission declared on this machine\./)
 })
 
-test('le lot confirmé n’envoie que les clés affichées', async () => {
+test('the confirmed batch sends only the displayed keys', async () => {
   const fetchLot = fauxFetchLot(null)
   try {
     const { arbre } = monterDoneBatch(BATCH_DONE, { query: 'alpha' })
@@ -9425,14 +9425,14 @@ test('le lot confirmé n’envoie que les clés affichées', async () => {
     await bouton.props.onClick()
 
     const envois = fetchLot.appels.filter((appel) => appel.url === 'missions/api/archive-batch')
-    assert.equal(envois.length, 1, 'un seul envoi pour le lot')
-    assert.deepEqual(envois[0].body, { keys: ['MIS-1', 'MIS-2'], projects: { 'MIS-1': 'missions', 'MIS-2': 'missions' } }, 'les clés envoyées sont exactement les lignes visibles')
+    assert.equal(envois.length, 1, 'a single send for the batch')
+    assert.deepEqual(envois[0].body, { keys: ['MIS-1', 'MIS-2'], projects: { 'MIS-1': 'missions', 'MIS-2': 'missions' } }, 'the sent keys are exactly the visible rows')
   } finally {
     fetchLot.rendre()
   }
 })
 
-test('deux clics : le premier arme sans requête, le second envoie une fois', async () => {
+test('two clicks: the first arms without a request, the second sends once', async () => {
   const fetchLot = fauxFetchLot({
     reponse: {
       ok: true,
@@ -9451,62 +9451,62 @@ test('deux clics : le premier arme sans requête, le second envoie une fois', as
     const bouton = boutonLot(arbre())
 
     await bouton.props.onClick()
-    assert.equal(fetchLot.appels.filter((appel) => appel.url === 'missions/api/archive-batch').length, 0, 'le premier clic n’envoie rien')
+    assert.equal(fetchLot.appels.filter((appel) => appel.url === 'missions/api/archive-batch').length, 0, 'the first click sends nothing')
     const arme = noteLot(setters)
-    assert.match(arme.text, /missions\/archives\//, 'la note dit où vont les dossiers')
+    assert.match(arme.text, /missions\/archives\//, 'the note says where the folders go')
     assert.match(arme.text, /Click again to confirm/)
 
-    // Le rendu suivant porte l'état armé : le libellé et l'infobulle nomment la
-    // confirmation, et le bouton garde les deux clés.
+    // The next render carries the armed state: the label and the tooltip name the
+    // confirmation, and the button keeps both keys.
     const confirme = boutonLot(arbre())
     assert.equal(confirme.props['aria-label'], 'Confirm — archive 2 missions')
     assert.match(confirme.props.className, /missions-batch-btn--armed/)
 
-    // Le même nœud, pas un rendu neuf : un composant remonté repart d'un garde
-    // vierge, comme le fait un remontage React — c'est le même geste qui doit
-    // se souvenir du premier clic.
+    // The same node, not a new render: a remounted component starts from a fresh
+    // guard, as a React remount does — it is the same gesture that must
+    // remember the first click.
     await bouton.props.onClick()
-    assert.equal(fetchLot.appels.filter((appel) => appel.url === 'missions/api/archive-batch').length, 1, 'le second clic envoie une fois')
+    assert.equal(fetchLot.appels.filter((appel) => appel.url === 'missions/api/archive-batch').length, 1, 'the second click sends once')
     assert.match(noteLot(setters).text, /Archived 2 mission folders to missions\/archives\/\./)
   } finally {
     fetchLot.rendre()
   }
 })
 
-test('un changement de liste entre les deux clics réarme au lieu d’envoyer', async () => {
+test('a list change between the two clicks re-arms instead of sending', async () => {
   const fetchLot = fauxFetchLot(null)
   try {
     const { setters, arbre } = monterDoneBatch(BATCH_DONE, { query: 'alpha' })
     await boutonLot(arbre()).props.onClick()
     assert.match(noteLot(setters).text, /This moves 2 mission folders/)
 
-    // La recherche est vidée : la liste affichée passe de deux à trois lignes.
+    // The search is emptied: the displayed list goes from two to three rows.
     const suivant = boutonLot(arbre({ query: '' }))
-    assert.doesNotMatch(suivant.props.className, /missions-batch-btn--armed/, 'le bouton n’est plus en état de confirmation')
+    assert.doesNotMatch(suivant.props.className, /missions-batch-btn--armed/, 'the button is no longer in the confirmation state')
     await suivant.props.onClick()
 
-    assert.equal(fetchLot.appels.filter((appel) => appel.url === 'missions/api/archive-batch').length, 0, 'aucune clé de l’ancienne liste n’est envoyée')
-    assert.match(noteLot(setters).text, /This moves 3 mission folders/, 'le clic a armé la nouvelle liste')
+    assert.equal(fetchLot.appels.filter((appel) => appel.url === 'missions/api/archive-batch').length, 0, 'no key of the old list is sent')
+    assert.match(noteLot(setters).text, /This moves 3 mission folders/, 'the click armed the new list')
 
     const arme = boutonLot(arbre({ query: '' }))
     assert.match(arme.props.className, /missions-batch-btn--armed/)
     assert.equal(arme.props['aria-label'], 'Confirm — archive 3 missions')
 
-    // La même garde vaut pour une relecture silencieuse : une ligne close de
-    // plus dans la lecture Done change la liste affichée sans toucher aux
-    // filtres, et le clic suivant arme la nouvelle liste.
+    // The same guard applies to a silent reread: one more closed row
+    // in the Done read changes the displayed list without touching the
+    // filters, and the next click arms the new list.
     const ferme = { ...BATCH_DONE[2], key: 'MIS-4', title: 'delta four' }
     const rafraichi = boutonLot(arbre({ query: '', missions: [...BATCH_DONE, ferme] }))
     assert.doesNotMatch(rafraichi.props.className, /missions-batch-btn--armed/)
     await rafraichi.props.onClick()
-    assert.equal(fetchLot.appels.filter((appel) => appel.url === 'missions/api/archive-batch').length, 0, 'un rafraîchissement silencieux n’est jamais confirmé à l’aveugle')
+    assert.equal(fetchLot.appels.filter((appel) => appel.url === 'missions/api/archive-batch').length, 0, 'a silent refresh is never confirmed blindly')
     assert.match(noteLot(setters).text, /This moves 4 mission folders/)
   } finally {
     fetchLot.rendre()
   }
 })
 
-test('le refus partiel se dit et laisse les refusées dans la liste', async () => {
+test('a partial refusal is said and leaves the refused rows in the list', async () => {
   const fetchLot = fauxFetchLot({
     reponse: {
       ok: true,
@@ -9527,12 +9527,12 @@ test('le refus partiel se dit et laisse les refusées dans la liste', async () =
     assert.equal(note.error, true)
     assert.match(note.text, /Archived 1 of 2; 1 refused: MIS-2 \(MIS-2 is not done\)/)
 
-    // Seule la ligne archived quitte la liste : celle qui a refusé reste.
+    // Only the archived row leaves the list: the one that refused stays.
     const restants = setters
       .filter((value) => typeof value === 'function')
       .map((update) => update({ missions: [{ key: 'MIS-1' }, { key: 'MIS-2' }, { key: 'MIS-3' }], count: 3 }))
       .filter((next) => next && Array.isArray(next.missions) && next.missions.length === 2)
-    assert.ok(restants.length >= 1, 'le retrait suit les seules archivées')
+    assert.ok(restants.length >= 1, 'the removal follows only the archived ones')
     for (const restant of restants) {
       assert.deepEqual(restant.missions.map((mission) => mission.key), ['MIS-2', 'MIS-3'])
     }
@@ -9541,7 +9541,7 @@ test('le refus partiel se dit et laisse les refusées dans la liste', async () =
   }
 })
 
-test('un échec de la route ne retire aucune ligne et laisse le bouton réarmable', async () => {
+test('a route failure removes no row and leaves the button re-armable', async () => {
   const fetchLot = fauxFetchLot({ reponse: { ok: false, status: 502, json: async () => ({ error: 'done missions: token missing' }) } })
   try {
     const { setters, arbre } = monterDoneBatch(BATCH_DONE)
@@ -9553,9 +9553,9 @@ test('un échec de la route ne retire aucune ligne et laisse le bouton réarmabl
     assert.equal(note.error, true)
     assert.match(note.text, /Archive failed: done missions: token missing/)
     const retire = setters.filter((value) => typeof value === 'function' && value({ missions: [{ key: 'MIS-1' }] }).missions.length === 0)
-    assert.equal(retire.length, 0, 'aucune ligne n’est retirée')
+    assert.equal(retire.length, 0, 'no row is removed')
 
-    // Un échec réarme : le clic suivant redemande confirmation sans envoyer.
+    // A failure re-arms: the next click asks for confirmation again without sending.
     await boutonLot(arbre()).props.onClick()
     assert.equal(fetchLot.appels.filter((appel) => appel.url === 'missions/api/archive-batch').length, 1)
     assert.match(noteLot(setters).text, /Click again to confirm/)
@@ -9564,7 +9564,7 @@ test('un échec de la route ne retire aucune ligne et laisse le bouton réarmabl
   }
 })
 
-test('le lot retire les lignes, décrémente le compte et referme le volet', async () => {
+test('the batch removes the rows, decrements the count and closes the drawer', async () => {
   const fetchLot = fauxFetchLot({
     reponse: {
       ok: true,
@@ -9579,7 +9579,7 @@ test('le lot retire les lignes, décrémente le compte et referme le volet', asy
     },
   })
   try {
-    // Le volet montre une mission du lot : il doit se refermer avec elle.
+    // The drawer shows a mission of the batch: it must close with it.
     const { setters, arbre } = monterDoneBatch(BATCH_DONE, { count: 4, selected: BATCH_DONE[0] })
     const bouton = boutonLot(arbre())
     await bouton.props.onClick()
@@ -9588,23 +9588,23 @@ test('le lot retire les lignes, décrémente le compte et referme le volet', asy
     const reduits = setters
       .filter((value) => typeof value === 'function')
       .map((update) => update({ missions: BATCH_DONE.map((mission) => ({ key: mission.key })), count: 4 }))
-    // Chaque reducer du retrait rend la même liste amputée : la vue et le volet
-    // lisent les mêmes clés archivées.
+    // Each removal reducer returns the same trimmed list: the view and the drawer
+    // read the same archived keys.
     const retraits = reduits.filter((next) => next && Array.isArray(next.missions) && next.missions.length === 1)
-    assert.ok(retraits.length >= 2, 'la vue et le compte suivent les deux archivées')
+    assert.ok(retraits.length >= 2, 'the view and the count follow the two archived ones')
     for (const retrait of retraits) {
-      assert.deepEqual(retrait.missions.map((mission) => mission.key), ['MIS-3'], 'les lignes archivées quittent les deux copies')
+      assert.deepEqual(retrait.missions.map((mission) => mission.key), ['MIS-3'], 'the archived rows leave both copies')
     }
-    assert.ok(reduits.some((next) => next.count === 2), 'le compte Done décroît du nombre archivé')
+    assert.ok(reduits.some((next) => next.count === 2), 'the Done count decreases by the archived number')
 
-    // Le volet ouvert sur une mission archivée est refermé ; un updater rend null.
+    // The drawer open on an archived mission is closed; an updater returns null.
     const fermeture = setters
       .filter((value) => typeof value === 'function')
       .map((update) => update({ missions: [], count: 4, key: 'MIS-1' }))
       .some((next) => next === null)
-    assert.equal(fermeture, true, 'le volet se referme sur la mission archivée')
+    assert.equal(fermeture, true, 'the drawer closes on the archived mission')
 
-    // Une seule relecture silencieuse de Done, sans attendre.
+    // A single silent reread of Done, without waiting.
     const relues = fetchLot.appels.filter((appel) => appel.url === 'missions/api/list?done=1&refresh=1')
     assert.equal(relues.length, 1)
   } finally {
@@ -9612,25 +9612,25 @@ test('le lot retire les lignes, décrémente le compte et referme le volet', asy
   }
 })
 
-test('le lot se compte au clic confirmé seulement, avec son nombre de clés', async () => {
+test('the batch counts on the confirmed click only, with its key count', async () => {
   const fetchLot = fauxFetchLot(null)
   try {
     const { arbre } = monterDoneBatch(BATCH_DONE, { query: 'alpha' })
     const bouton = boutonLot(arbre())
     await bouton.props.onClick()
     const usageArme = fetchLot.appels.filter((appel) => appel.url === 'missions/api/usage')
-    assert.equal(usageArme.length, 0, 'l’armement ne compte rien')
+    assert.equal(usageArme.length, 0, 'arming counts nothing')
 
     await bouton.props.onClick()
     const usage = fetchLot.appels.filter((appel) => appel.url === 'missions/api/usage')
-    assert.equal(usage.length, 1, 'un seul POST d’usage')
+    assert.equal(usage.length, 1, 'a single usage POST')
     assert.deepEqual(usage[0].body, { element: 'mission.archive.batch', detail: '2' })
   } finally {
     fetchLot.rendre()
   }
 })
 
-test('le bouton dit son état, sa note est une région de statut, et l’envoi le désactive', async () => {
+test('the button says its state, its note is a status region, and the send disables it', async () => {
   let resoudre
   const reponseLot = new Promise((resolve) => { resoudre = resolve })
   const vrai = globalThis.fetch
@@ -9645,15 +9645,15 @@ test('le bouton dit son état, sa note est une région de statut, et l’envoi l
     const bouton = boutonLot(arbre())
     await bouton.props.onClick()
     const arme = boutonLot(arbre())
-    // La note est une région de statut, et le bouton armé reste actif.
+    // The note is a status region, and the armed button stays active.
     const notes = findAll(arbre(), 'p').filter((node) => node.props.role === 'status')
     assert.ok(notes.some((node) => /Click again to confirm/.test(textOf(node))))
     assert.equal(arme.props.disabled, false)
 
-    // L'envoi en cours désactive le bouton et l'annonce.
+    // The send in progress disables the button and announces it.
     const envoi = bouton.props.onClick()
     const enCours = boutonLot(arbre())
-    assert.equal(enCours.props.disabled, true, 'le bouton est inactif pendant l’envoi')
+    assert.equal(enCours.props.disabled, true, 'the button is inactive during the send')
     assert.equal(enCours.props.title, 'Archiving…')
     assert.equal(enCours.props['aria-label'], 'Archiving…')
     assert.equal(enCours.props['aria-busy'], 'true')
@@ -9666,7 +9666,7 @@ test('le bouton dit son état, sa note est une région de statut, et l’envoi l
   }
 })
 
-test('un lot d’une seule archivée ne referme pas le volet d’une autre mission', async () => {
+test('a batch of a single archived one does not close another mission drawer', async () => {
   const fetchLot = fauxFetchLot({
     reponse: {
       ok: true,
@@ -9678,69 +9678,69 @@ test('un lot d’une seule archivée ne referme pas le volet d’une autre missi
     },
   })
   try {
-    // Given : le volet montre une mission que le lot n'archive pas.
+    // Given: the drawer shows a mission the batch does not archive.
     const { setters, arbre } = monterDoneBatch(BATCH_DONE, { count: 4, selected: BATCH_DONE[2] })
     const bouton = boutonLot(arbre())
 
-    // When : les deux clics du lot archivent une seule ligne.
+    // When: the two clicks of the batch archive a single row.
     await bouton.props.onClick()
     await bouton.props.onClick()
 
-    // Then : la sélection survit au geste de la liste.
+    // Then: the selection survives the list gesture.
     const fermetures = setters
       .filter((value) => typeof value === 'function')
       .map((update) => update({ missions: [], count: 4, key: 'MIS-3' }))
       .filter((next) => next === null)
-    assert.equal(fermetures.length, 0, 'le volet garde une mission hors du lot')
+    assert.equal(fermetures.length, 0, 'the drawer keeps a mission outside the batch')
   } finally {
     fetchLot.rendre()
   }
 })
 
-test('la carte et la tête du détail portent la pastille Local, et seulement pour un local', () => {
+test('the card and the detail head carry the Local badge, and only for a local one', () => {
   const local = montrerWorkflows([workflowEntry({ local: true })], { tab: 'infos' })
   const carte = findAll(local.rendered, 'button').find((node) => /missions-card--pick/.test(node.props.className ?? ''))
   const pastilles = findAll(carte, 'span').filter((node) => node.props.className === 'wf-pick-local')
-  assert.equal(pastilles.length, 1, 'la carte porte la pastille')
+  assert.equal(pastilles.length, 1, 'the card carries the badge')
   assert.equal(textOf(pastilles[0]), 'Local')
   const tete = findAll(local.rendered, 'div').find((node) => node.props.className === 'wf-detail-head')
-  assert.ok(tete, 'la tête du détail est rendue')
-  assert.match(textOf(tete), /Local/, 'la tête du détail porte la pastille')
+  assert.ok(tete, 'the detail head is rendered')
+  assert.match(textOf(tete), /Local/, 'the detail head carries the badge')
 
   const versionne = montrerWorkflows([workflowEntry({ local: false })]).rendered
   const carteVersionnee = findAll(versionne, 'button').find((node) => /missions-card--pick/.test(node.props.className ?? ''))
   assert.equal(findAll(carteVersionnee, 'span').filter((node) => node.props.className === 'wf-pick-local').length, 0)
-  assert.match(regle('.wf-pick-local'), /color: #8250df/, 'la pastille locale a sa teinte, distincte du type')
+  assert.match(regle('.wf-pick-local'), /color: #8250df/, 'the local badge has its hue, distinct from the type')
   assert.match(regle('.wf-pick-summary'), /white-space: pre-line/)
   assert.match(regle('.wf-pick-summary'), /-webkit-line-clamp: 2/)
 })
 
-test('Informations rend la description en textarea et le versionnement en switch', () => {
+test('Information renders the description as a textarea and versioning as a switch', () => {
   const { rendered, setters } = montrerWorkflows([workflowEntry({ local: false })], { tab: 'infos' })
   const description = findAll(rendered, 'textarea')[0]
-  assert.ok(description, 'la description est un textarea')
+  assert.ok(description, 'the description is a textarea')
   assert.ok(Number(description.props.rows) >= 3)
   assert.equal(description.props.maxLength, 280)
 
   const versionne = findAll(rendered, 'button').find((node) => node.props.role === 'switch')
-  assert.ok(versionne, 'le switch est dans Informations')
-  assert.equal(versionne.props['aria-checked'], 'true', 'versionné par défaut')
+  assert.ok(versionne, 'the switch is in Information')
+  assert.equal(versionne.props['aria-checked'], 'true', 'versioned by default')
 
   const avant = setters.length
   versionne.props.onClick()
   const misesAJour = setters.slice(avant).filter((value) => typeof value === 'function')
-  assert.ok(misesAJour.length, 'le basculement marque le brouillon')
+  assert.ok(misesAJour.length, 'the switch marks the draft')
   const bascule = misesAJour[0](modelOf(workflowEntry({ local: false })))
-  assert.equal(bascule.local, true, 'décocher range en local')
-  assert.notDeepEqual(bascule, modelOf(workflowEntry({ local: false })), 'le brouillon devient sale')
+  assert.equal(bascule.local, true, 'unchecking stores locally')
+  assert.notDeepEqual(bascule, modelOf(workflowEntry({ local: false })), 'the draft becomes dirty')
 
   const local = montrerWorkflows([workflowEntry({ local: true })], { tab: 'infos' }).rendered
   const switchLocal = findAll(local, 'button').find((node) => node.props.role === 'switch')
-  assert.equal(switchLocal.props['aria-checked'], 'false', 'un local n’est pas coché versionné')
+  assert.equal(switchLocal.props['aria-checked'], 'false', 'a local one is not checked versioned')
 })
 
 // ---------------------------------------------------------------------------
-// L'arbre de l'onglet Missions : douze missions, un épic et une checklist.
+// The Missions tab tree: twelve missions, one epic and one checklist.
 // ---------------------------------------------------------------------------
 
 const ARBRE_EPIC = { ...MISSION, key: 'MIS-2', title: 'Workflows skeleton', type: 'epic', state: 'in-progress', epic: null }
@@ -9775,10 +9775,10 @@ const ARBRE_CHECKLISTS = {
 }
 
 /**
- * Le panneau monté sur l'onglet Missions, avec ses dix-huit états puis les deux
- * hooks de la vue : le curseur et l'aperçu. `noeud` rend l'arbre non résolu,
- * pour le rejouer avec une autre requête ou un autre curseur sans remonter le
- * panneau ; `arbre` le résout.
+ * The panel mounted on the Missions tab, with its eighteen states then the two
+ * view hooks: the cursor and the preview. `noeud` returns the unresolved tree,
+ * to replay it with another query or another cursor without remounting the
+ * panel; `arbre` resolves it.
  */
 function monterArbre({ query = '', filters = {}, checklists = ARBRE_CHECKLISTS, missions = ARBRE_MISSIONS } = {}) {
   const view = { loading: false, missions, errors: [], workspaceId: 'w', workspaceRoot: '/w' }
@@ -9799,30 +9799,30 @@ function monterArbre({ query = '', filters = {}, checklists = ARBRE_CHECKLISTS, 
     null,
     'usage',
     checklists,
-    // La couche d'infobulle, éteinte au repos.
+    // The tooltip layer, off at rest.
     null,
-    // Le curseur de l'arbre, seul état de la vue.
+    // The tree cursor, the view's only state.
     null,
   ]
   const harness = charger(undefined, etats, memorySession())
   harness.api.apply(harness.ctx)
   const tree = harness.registered.main({})
   const vue = findAll(tree, 'MissionsView')[0]
-  assert.ok(vue, 'la vue Missions est montée')
+  assert.ok(vue, 'the Missions view is mounted')
 
   const noeud = (patch = {}, vuePatch = {}) => {
     const brut = vue.fn({ ...vue.props, ...vuePatch })
     const wb = findAll(brut, 'Workbench')[0]
-    assert.ok(wb, "l'arbre est monté")
-    // Le curseur et la fiche sont des états : sans patch, le rendu part du
-    // repos, ce qui garde un test indépendant du rendu précédent.
+    assert.ok(wb, "the tree is mounted")
+    // The cursor and the sheet are states: without a patch, the render starts from
+    // rest, which keeps a test independent from the previous render.
     return { ...wb, props: { ...wb.props, cursor: null, drawerOpen: false, ...patch } }
   }
   const arbre = (patch = {}, vuePatch = {}) => renderTree(noeud(patch, vuePatch))
   return { ...harness, tree, vue, noeud, arbre }
 }
 
-// La bande d'états : le nom et le nombre de chaque segment, dans l'ordre rendu.
+// The state band: the name and the number of each segment, in rendered order.
 function bandOf(rendu) {
   return findAll(rendu, 'button')
     .filter((node) => node.props.className === 'missions-band-seg')
@@ -9832,47 +9832,47 @@ function bandOf(rendu) {
     })
 }
 
-test('les deux onglets montent le même arbre générique, jamais une carte', () => {
-  // Un seul Workbench dans la source, monté une seule fois : le composant est
-  // générique, il sert Missions et Done, et la carte de mission n'existe plus.
+test('the two tabs mount the same generic tree, never a card', () => {
+  // A single Workbench in the source, mounted once: the component is
+  // generic, it serves Missions and Done, and the mission card no longer exists.
   assert.equal((SOURCE.match(/function Workbench\(/g) ?? []).length, 1)
   assert.equal((SOURCE.match(/h\(Workbench, \{/g) ?? []).length, 1)
-  assert.doesNotMatch(SOURCE, /MissionCard/, 'la carte de mission a quitté le bundle')
-  assert.doesNotMatch(SOURCE, /missions-card--mission/, 'sa coque aussi')
+  assert.doesNotMatch(SOURCE, /MissionCard/, 'the mission card left the bundle')
+  assert.doesNotMatch(SOURCE, /missions-card--mission/, 'its shell too')
 
   const { arbre } = monterArbre()
   const rendu = arbre()
 
-  // Aucune carte ne vient doubler l'arbre : la carte de mission n'existe plus.
+  // No card comes to double the tree: the mission card no longer exists.
   assert.deepEqual(findAll(rendu, 'MissionCard'), [])
   assert.deepEqual(findAll(rendu, 'Card'), [])
   const cartes = findAll(rendu, 'div').filter((node) => String(node.props.className ?? '').split(' ').includes('missions-card'))
   assert.deepEqual(cartes, [])
 
-  // Un seul niveau : douze missions à plat, aucun en-tête de groupe.
+  // A single level: twelve missions flat, no group header.
   const lignes = findAll(rendu, 'div').filter((node) => node.props.role === 'treeitem')
-  assert.equal(lignes.length, 12, 'les douze missions sont dans la liste')
-  assert.ok(lignes.every((node) => node.props['aria-level'] === 1), 'chaque ligne est un élément de premier niveau')
+  assert.equal(lignes.length, 12, 'the twelve missions are in the list')
+  assert.ok(lignes.every((node) => node.props['aria-level'] === 1), 'each row is a top-level element')
   assert.deepEqual(
     findAll(rendu, 'div').filter((node) => node.props.className === 'missions-wb-group'),
     [],
-    'plus aucun groupe : l’épic est une référence, pas une section',
+    'no more group: the epic is a reference, not a section',
   )
   assert.equal(findAll(rendu, 'button').filter((node) => node.props['data-view'] !== undefined).length, 0)
 
-  // Done monte le même arbre, plat, avec ses trois closes.
+  // Done mounts the same tree, flat, with its three closed rows.
   const done = renderTree(monterDone().vue)
   const lignesDone = findAll(done, 'div').filter((node) => node.props.role === 'treeitem')
-  assert.equal(lignesDone.length, 3, 'les trois closes sont dans l’arbre de Done')
-  assert.ok(lignesDone.every((node) => node.props['aria-level'] === 1), 'Done ne groupe pas non plus')
+  assert.equal(lignesDone.length, 3, 'the three closed ones are in the Done tree')
+  assert.ok(lignesDone.every((node) => node.props['aria-level'] === 1), 'Done does not group either')
   assert.deepEqual(
     findAll(done, 'div').filter((node) => String(node.props.className ?? '').split(' ').includes('missions-card')),
     [],
-    'aucune carte dans Done',
+    'no card in Done',
   )
 })
 
-test('la liste plate ne lit que les lignes qu’on lui donne', () => {
+test('the flat list only reads the rows given to it', () => {
   const { noeud } = monterArbre()
   const rang = { type: 'span', fn: null, props: { className: 'spec-row' }, children: ['A custom row'] }
   const rendu = renderTree(noeud({
@@ -9887,32 +9887,32 @@ test('la liste plate ne lit que les lignes qu’on lui donne', () => {
     renderRow: () => rang,
   }))
 
-  // Aucun champ de mission n'est lu : la ligne est celle du rendu fourni, telle
-  // quelle, et la liste ne fabrique pas d'en-tête.
+  // No mission field is read: the row is that of the provided render, as
+  // which one, and the list fabricates no header.
   assert.match(textOf(rendu), /A custom row/)
   assert.doesNotMatch(textOf(rendu), /MIS-/)
   assert.deepEqual(findAll(rendu, 'div').filter((node) => node.props.className === 'missions-wb-group'), [])
 })
 
-test('le champ est la barre de l’arbre et son compte nomme une famille, jamais un total', () => {
+test('the field is the tree bar and its count names a family, never a total', () => {
   const { arbre } = monterArbre({ query: '206' })
   const rendu = arbre()
 
   const champ = findAll(rendu, 'input').find((node) => node.props.type === 'search')
-  assert.ok(champ, 'le champ de l’arbre est rendu')
+  assert.ok(champ, 'the tree field is rendered')
   const colonne = findAll(rendu, 'div').find((node) => node.props.className === 'missions-wb-column')
-  assert.ok(colonne, "la colonne de l'arbre est rendue")
-  assert.ok(findAll(colonne, 'input').includes(champ), 'le champ vit dans la colonne de l’arbre')
+  assert.ok(colonne, "the tree column is rendered")
+  assert.ok(findAll(colonne, 'input').includes(champ), 'the field lives in the tree column')
 
-  // La barre de l'ancienne liste ne double plus le champ.
+  // The old list bar no longer doubles the field.
   assert.deepEqual(findAll(rendu, 'label').filter((node) => node.props.className === 'missions-search'), [])
   assert.equal(textOf(findAll(rendu, 'span').find((node) => node.props.className === 'missions-wb-kbd')), '⌘K')
 
-  // Une famille, un compte : la clé répond, le compte dit « 1 of 12 ».
+  // One family, one count: the key answers, the count says “1 of 12”.
   const compte = findAll(rendu, 'span').find((node) => node.props.className === 'missions-wb-count')
   assert.equal(textOf(compte), '1 of 12 · esc')
 
-  // Échap vide la requête sans quitter l'arbre ni ouvrir quoi que ce soit.
+  // Escape empties the query without leaving the tree or opening anything.
   const efface = []
   const ouverts = []
   const vide = arbre({ query: 'abc', onQuery: (value) => efface.push(value) }, { onSelect: (...args) => ouverts.push(args) })
@@ -9921,8 +9921,8 @@ test('le champ est la barre de l’arbre et son compte nomme une famille, jamais
   assert.deepEqual(ouverts, [])
 })
 
-test('⌘K met le focus dans le champ, la touche seule ne prend rien', () => {
-  // Given: l'arbre monté, son effet de raccourci collecté.
+test('⌘K focuses the field, the key alone takes nothing', () => {
+  // Given: the tree mounted, its shortcut effect collected.
   const { arbre, effects } = monterArbre()
   arbre()
   const ecoutes = new Map()
@@ -9934,70 +9934,70 @@ test('⌘K met le focus dans le champ, la touche seule ne prend rien', () => {
   globalThis.document = fauxDocument
   try {
     const raccourcis = effects.filter((effect) => /addEventListener\('keydown'/.test(String(effect.fn)) && /toLowerCase\(\) !== 'k'/.test(String(effect.fn)))
-    assert.equal(raccourcis.length, 1, 'un seul effet arme ⌘K')
+    assert.equal(raccourcis.length, 1, 'a single effect arms ⌘K')
 
-    // When: l'effet s'arme, comme au montage du composant.
+    // When: the effect arms, as on mounting the component.
     const retirer = raccourcis[0].fn()
-    assert.equal(typeof retirer, 'function', 'le raccourci rend son désabonnement')
+    assert.equal(typeof retirer, 'function', 'the shortcut returns its unsubscribe')
     const touche = ecoutes.get('keydown')
-    assert.ok(touche, 'le raccourci écoute le document')
+    assert.ok(touche, 'the shortcut listens on the document')
 
-    // Then: avec un modificateur, la touche est prise à la page...
+    // Then: with a modifier, the key is taken from the page...
     let empeche = 0
     touche({ key: 'k', metaKey: true, preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 1, '⌘K prend la touche')
+    assert.equal(empeche, 1, '⌘K takes the key')
     touche({ key: 'K', ctrlKey: true, preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 2, 'Ctrl+K prend la touche, quelle que soit la casse')
-    // ...sans modificateur ou sur une autre touche, elle reste à la page.
+    assert.equal(empeche, 2, 'Ctrl+K takes the key, whatever the case')
+    // ...without a modifier or on another key, it stays with the page.
     touche({ key: 'k', preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 2, 'la touche seule ne prend rien')
+    assert.equal(empeche, 2, 'the key alone takes nothing')
     touche({ key: 'j', metaKey: true, preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 2, 'une autre touche modifiée ne prend rien')
+    assert.equal(empeche, 2, 'another modified key takes nothing')
     retirer()
-    assert.equal(ecoutes.has('keydown'), false, 'le raccourci ne survit pas au composant')
+    assert.equal(ecoutes.has('keydown'), false, 'the shortcut does not survive the component')
   } finally {
     if (vraiDocument === undefined) delete globalThis.document
     else globalThis.document = vraiDocument
   }
 })
 
-test('la ligne active est annoncée par le champ focalisé, pas par l’arbre', () => {
-  // Given: le curseur posé sur une mission, tel que le clavier le déplace.
+test('the active row is announced by the focused field, not by the tree', () => {
+  // Given: the cursor set on a mission, as the keyboard moves it.
   const { arbre } = monterArbre()
 
-  // When: l'arbre est rendu.
+  // When: the tree is rendered.
   const rendu = arbre({ cursor: 'mission:MIS-206' })
 
-  // Then: le champ porte la référence de la ligne active, vers un nœud qui
-  // existe ; le conteneur de l'arbre, lui, ne la porte plus.
+  // Then: the field carries the reference of the active row, toward a node that
+  // exists; the tree container itself no longer carries it.
   const champ = findAll(rendu, 'input').find((node) => node.props.type === 'search')
   assert.equal(champ.props['aria-activedescendant'], 'missions-wb-mission-MIS-206')
   const arbreDiv = findAll(rendu, 'div').find((node) => node.props.role === 'tree')
-  assert.ok(arbreDiv, "l'arbre est rendu")
-  assert.equal(arbreDiv.props['aria-activedescendant'], undefined, "l'arbre ne porte pas l'annonce")
+  assert.ok(arbreDiv, 'the tree is rendered')
+  assert.equal(arbreDiv.props['aria-activedescendant'], undefined, "the tree does not carry the announcement")
   const ligne = findAll(rendu, 'div').find((node) => node.props.id === champ.props['aria-activedescendant'])
-  assert.ok(ligne, 'la référence désigne une ligne rendue')
-  assert.equal(ligne.props.role, 'treeitem', 'la ligne annoncée est un élément d’arbre')
+  assert.ok(ligne, 'the reference designates a rendered row')
+  assert.equal(ligne.props.role, 'treeitem', 'the announced row is a tree element')
 
-  // Sans curseur, aucune ligne n'est annoncée.
+  // Without a cursor, no row is announced.
   const repos = findAll(arbre({ cursor: null }), 'input').find((node) => node.props.type === 'search')
   assert.equal(repos.props['aria-activedescendant'], undefined)
 })
 
-test('une clé ou une ligne de checklist trouve sa mission, deux ancres au plus', () => {
+test('a key or a checklist row finds its mission, two anchors at most', () => {
   const { arbre } = monterArbre()
 
-  // « 206 » : la clé sans son préfixe, et rien d'autre.
+  // “206”: the key without its prefix, and nothing else.
   const cle = arbre({ query: '206' })
   const lignesCle = findAll(cle, 'div').filter((node) => node.props.className === 'missions-tree-row')
   assert.equal(lignesCle.length, 1)
   assert.match(textOf(lignesCle[0]), /MIS-206/)
 
-  // « session » : la ligne de checklist porte la mission, avec son ancre et ses
-  // comptes. Trois lignes répondent, deux sont montrées, la troisième est « +1 ».
+  // “session”: the checklist row carries the mission, with its anchor and its
+  // counts. Three rows answer, two are shown, the third is “+1”.
   const session = arbre({ query: 'session' })
   const ligne = findAll(session, 'div').find((node) => node.props.className === 'missions-tree-row')
-  assert.ok(ligne, 'la mission de la ligne trouvée est dans l’arbre')
+  assert.ok(ligne, 'the mission of the found row is in the tree')
   assert.match(textOf(ligne), /MIS-206/)
   const ancres = findAll(ligne, 'div').filter((node) => node.props.className === 'missions-tree-anchor')
   assert.equal(ancres.length, 2)
@@ -10006,27 +10006,27 @@ test('une clé ou une ligne de checklist trouve sa mission, deux ancres au plus'
   assert.match(textOf(findAll(ligne, 'div').find((node) => node.props.className === 'missions-tree-overflow')), /\+2/)
 })
 
-test('une requête ne fait plus d’un épic un résultat : la liste reste plate', () => {
+test('a query no longer makes an epic a result: the list stays flat', () => {
   const { arbre } = monterArbre({ query: 'workflows' })
   const rendu = arbre()
 
-  // « workflows » ne répond que par le titre de la mission épic : pas de
-  // groupe, pas d'entrée de lot, pas de compte d'épic.
+  // “workflows” only answers through the epic mission title: no
+  // group, no batch entry, no epic count.
   const lignes = findAll(rendu, 'div').filter((node) => node.props.className === 'missions-tree-row')
-  assert.equal(lignes.length, 1, 'une seule mission répond')
+  assert.equal(lignes.length, 1, 'a single mission answers')
   assert.match(textOf(lignes[0]), /MIS-2/)
   assert.deepEqual(
     findAll(rendu, 'div').filter((node) => node.props.className === 'missions-wb-group'),
     [],
-    'aucun groupe de lot n’est rendu',
+    'no batch group is rendered',
   )
   const compte = findAll(rendu, 'span').find((node) => node.props.className === 'missions-wb-count')
   assert.equal(textOf(compte), '1 of 12 · esc')
 })
 
-test('la colonne d’épic montre la clé courte, ou une cellule vide', () => {
-  // Given les missions du lot sous l'épic tel que les trackers le composent,
-  // et un épic dont la clé n'est pas elle-même dans la liste (le cas Jira).
+test('the epic column shows the short key, or an empty cell', () => {
+  // Given the batch missions under the epic as the trackers compose it,
+  // and an epic whose key is not itself in the list (the Jira case).
   const composees = [
     ...ARBRE_MISSIONS.map((mission) => (
       mission.epic === 'MIS-2' ? { ...mission, epic: 'MIS-2 · Workflows skeleton' } : mission
@@ -10035,23 +10035,23 @@ test('la colonne d’épic montre la clé courte, ou une cellule vide', () => {
   ]
   const { arbre } = monterArbre({ missions: composees })
 
-  // When la liste est rendue.
+  // When the list is rendered.
   const rendu = arbre()
   const ligne = (cle) => findAll(rendu, 'div').find((node) => node.props.className === 'missions-tree-row' && textOf(node).includes(cle))
   const ref = (cle) => findAll(ligne(cle), 'span').find((span) => span.props.className === 'missions-tree-epic-ref')
 
-  // Then la colonne ne garde que la clé courte : le titre reste dans le groupe,
-  // et le curseur annonce déjà cette clé.
+  // Then the column keeps only the short key: the title stays in the group,
+  // and the cursor already announces this key.
   assert.equal(textOf(ref('MIS-201')), 'MIS-2')
   assert.equal(textOf(ref('MIS-212')), 'MIS-6')
   assert.doesNotMatch(textOf(ligne('MIS-201')), /Workflows skeleton/)
 
-  // Then une mission sans épic garde sa cellule, vide : la colonne ne se décale
-  // pas d'une ligne à l'autre.
-  assert.ok(ref('MIS-205'), 'la cellule existe même vide')
+  // Then a mission without an epic keeps its cell, empty: the column does not shift
+  // from one row to the next.
+  assert.ok(ref('MIS-205'), 'the cell exists even when empty')
   assert.equal(textOf(ref('MIS-205')), '')
 
-  // Then la clé garde sa teinte tertiaire, sa police mono et sa largeur fixe.
+  // Then the key keeps its tertiary hue, its mono font and its fixed width.
   const colonne = regle('.missions-tree-epic-ref')
   assert.match(colonne, /width: 52px/)
   assert.match(colonne, /color: var\(--dsw-alias-label-tertiary/)
@@ -10059,86 +10059,86 @@ test('la colonne d’épic montre la clé courte, ou une cellule vide', () => {
   assert.match(colonne, /text-overflow: ellipsis/)
 })
 
-test('une valeur d’épic sans séparateur s’affiche une fois, sans clé inventée', () => {
-  // Given le lot rangé sous une valeur d'épic sans séparateur (Jira sans summary).
+test('an epic value without a separator shows once, with no invented key', () => {
+  // Given the batch stored under an epic value without a separator (Jira without summary).
   const simples = ARBRE_MISSIONS.map((mission) => (
     mission.epic === 'MIS-2' ? { ...mission, epic: 'SO-483' } : mission
   ))
   const { arbre } = monterArbre({ missions: simples })
 
-  // When la liste est rendue.
+  // When the list is rendered.
   const rendu = arbre()
   const ligne = findAll(rendu, 'div').find((node) => node.props.className === 'missions-tree-row' && textOf(node).includes('SO-483'))
-  assert.ok(ligne, 'la mission du lot est rendue')
+  assert.ok(ligne, 'the batch mission is rendered')
 
-  // Then la valeur paraît une seule fois : ni titre, ni clé en double.
+  // Then the value appears once only: neither title nor key twice.
   assert.equal(textOf(ligne).split('SO-483').length - 1, 1)
 })
 
-test('une ligne dit ses points, et rien quand la mission n’en porte pas', () => {
-  // Given trois missions : cinq points, un point, aucun point.
+test('a row says its points, and nothing when the mission carries none', () => {
+  // Given three missions: five points, one point, no point.
   const liste = [
-    { ...MISSION, key: 'MIS-401', title: 'Cinq points', points: 5 },
-    { ...MISSION, key: 'MIS-402', title: 'Un point', points: 1 },
-    { ...MISSION, key: 'MIS-403', title: 'Sans point', points: null },
+    { ...MISSION, key: 'MIS-401', title: 'Five points', points: 5 },
+    { ...MISSION, key: 'MIS-402', title: 'One point', points: 1 },
+    { ...MISSION, key: 'MIS-403', title: 'No points', points: null },
   ]
   const { arbre } = monterArbre({ missions: liste })
 
-  // When la liste plate est rendue.
+  // When the flat list is rendered.
   const rendu = arbre()
   const ligne = (cle) => findAll(rendu, 'div').find((node) => node.props.className === 'missions-tree-row' && textOf(node).includes(cle))
   const suffixe = (cle) => findAll(ligne(cle), 'span').find((span) => span.props.className === 'missions-tree-points')
 
-  // Then les points se lisent en texte, au pluriel de la ligne de Done.
+  // Then the points read as text, in the plural of the Done row.
   assert.equal(textOf(suffixe('MIS-401')), '5 pts')
   assert.equal(textOf(suffixe('MIS-402')), '1 pt')
-  assert.equal(textOf(ligne('MIS-401')).split(' pts').length - 1, 1, 'le suffixe n’est pas doublé')
+  assert.equal(textOf(ligne('MIS-401')).split(' pts').length - 1, 1, 'the suffix is not doubled')
 
-  // Then une mission sans points ne porte aucun suffixe : ni « null pts »,
+  // Then a mission without points carries no suffix: neither “null pts”,
   // ni « 0 pts ».
-  assert.equal(suffixe('MIS-403'), undefined, 'aucun nœud de points sans points')
+  assert.equal(suffixe('MIS-403'), undefined, 'no points node without points')
   assert.doesNotMatch(textOf(ligne('MIS-403')), /\d+ pt/)
 })
 
-test('la ligne lit ses points entre la priorité et la clé', () => {
-  // Given deux missions de l'onglet, l'une à cinq points, l'autre sans point.
+test('the row reads its points between the priority and the key', () => {
+  // Given two missions of the tab, one with five points, the other with none.
   const liste = [
-    { ...MISSION, key: 'MIS-431', title: 'Cinq points', points: 5 },
-    { ...MISSION, key: 'MIS-432', title: 'Sans point', points: null },
+    { ...MISSION, key: 'MIS-431', title: 'Five points', points: 5 },
+    { ...MISSION, key: 'MIS-432', title: 'No points', points: null },
   ]
   const { arbre } = monterArbre({ missions: liste })
 
-  // When la liste plate est rendue.
+  // When the flat list is rendered.
   const rendu = arbre()
   const rangs = (cle) => findAll(rendu, 'div')
     .find((node) => node.props.className === 'missions-tree-row' && textOf(node).includes(cle))
     .children.map((node) => node?.props?.className)
 
-  // Then les points se lisent entre la priorité et la clé, dans l'ordre où la
-  // liste se trie.
+  // Then the points read between the priority and the key, in the order the
+  // list sorts.
   const avecPoints = rangs('MIS-431')
-  assert.ok(avecPoints.indexOf('missions-tree-prio') < avecPoints.indexOf('missions-tree-points'), 'la priorité précède les points')
-  assert.ok(avecPoints.indexOf('missions-tree-points') < avecPoints.indexOf('missions-tree-key'), 'les points précèdent la clé')
+  assert.ok(avecPoints.indexOf('missions-tree-prio') < avecPoints.indexOf('missions-tree-points'), 'the priority precedes the points')
+  assert.ok(avecPoints.indexOf('missions-tree-points') < avecPoints.indexOf('missions-tree-key'), 'the points precede the key')
   assert.deepEqual(avecPoints.slice(0, 3), ['missions-tree-prio', 'missions-tree-points', 'missions-tree-key'])
 
-  // Then sans point, la clé suit la priorité : aucune cellule vide ne
+  // Then without points, the key follows the priority: no empty cell
   // s'intercale.
   const sansPoints = rangs('MIS-432')
   assert.deepEqual(sansPoints.slice(0, 2), ['missions-tree-prio', 'missions-tree-key'])
-  assert.equal(sansPoints.includes('missions-tree-points'), false, 'aucun nœud de points sans point')
+  assert.equal(sansPoints.includes('missions-tree-points'), false, 'no points node without points')
 })
 
-test('la ligne épinglée et bloquée garde l’ordre de ses cellules', () => {
-  // Given une mission de l'onglet, épinglée, bloquée et porteuse de points.
-  const liste = [{ ...MISSION, key: 'MIS-441', title: 'Épinglée', pinned: true, blocked: true, points: 3 }]
+test('the pinned and blocked row keeps the order of its cells', () => {
+  // Given a mission of the tab, pinned, blocked and carrying points.
+  const liste = [{ ...MISSION, key: 'MIS-441', title: 'Pinned', pinned: true, blocked: true, points: 3 }]
   const { arbre } = monterArbre({ missions: liste })
 
-  // When la ligne est rendue.
+  // When the row is rendered.
   const ligne = findAll(arbre(), 'div').find((node) => node.props.className === 'missions-tree-row')
-  assert.ok(ligne, 'la ligne est rendue')
+  assert.ok(ligne, 'the row is rendered')
 
-  // Then l'ordre des cellules reste priorité, punaise, points, clé, épic, titre,
-  // blocked, âge : la punaise reste une préférence locale, collée à la priorité.
+  // Then the cell order stays priority, pin, points, key, epic, title,
+  // blocked, age: the pin stays a local preference, stuck to the priority.
   assert.deepEqual(ligne.children.map((node) => node?.props?.className), [
     'missions-tree-prio',
     'missions-tree-pin',
@@ -10151,26 +10151,26 @@ test('la ligne épinglée et bloquée garde l’ordre de ses cellules', () => {
   ])
 })
 
-test('la priorité de la ligne parvient au lecteur d’écran', () => {
-  // Given deux missions de l'onglet, l'une de priorité haute, l'autre sans
-  // priorité connue.
+test('the row priority reaches the screen reader', () => {
+  // Given two missions of the tab, one high priority, the other with no
+  // known priority.
   const liste = [
-    { ...MISSION, key: 'MIS-411', title: 'Priorité haute', priority: 'high' },
-    { ...MISSION, key: 'MIS-412', title: 'Sans priorité', priority: null },
+    { ...MISSION, key: 'MIS-411', title: 'High priority', priority: 'high' },
+    { ...MISSION, key: 'MIS-412', title: 'No priority', priority: null },
   ]
   const { arbre } = monterArbre({ missions: liste })
 
-  // When la liste plate est rendue.
+  // When the flat list is rendered.
   const rendu = arbre()
   const ligne = (cle) => findAll(rendu, 'div').find((node) => node.props.className === 'missions-tree-row' && textOf(node).includes(cle))
   const conteneur = (cle) => findAll(ligne(cle), 'span').find((span) => span.props.className === 'missions-tree-prio')
   const repere = (cle) => findAll(ligne(cle), 'span').find((span) => span.props.className === 'missions-prio')
 
-  // Then le conteneur du repère ne cache plus le niveau au lecteur d'écran.
-  assert.equal(conteneur('MIS-411').props['aria-hidden'], undefined, 'le niveau n’est plus masqué')
+  // Then the marker container no longer hides the level from the screen reader.
+  assert.equal(conteneur('MIS-411').props['aria-hidden'], undefined, 'the level is no longer hidden')
   assert.equal(conteneur('MIS-412').props['aria-hidden'], undefined)
 
-  // Then le repère porte son nom et son infobulle, comme sur la carte.
+  // Then the marker carries its name and its tooltip, as on the card.
   assert.equal(repere('MIS-411').props.role, 'img')
   assert.equal(repere('MIS-411').props['aria-label'], 'Priority: High')
   assert.equal(repere('MIS-411').props.title, 'Priority: High')
@@ -10178,8 +10178,8 @@ test('la priorité de la ligne parvient au lecteur d’écran', () => {
   assert.equal(repere('MIS-412').props.title, 'No priority')
 })
 
-test('une mission épinglée porte sa punaise et passe devant, sous une requête aussi', () => {
-  // Given trois missions, dont une épinglée et priorités inverses.
+test('a pinned mission carries its pin and goes first, under a query too', () => {
+  // Given three missions, one pinned and with reversed priorities.
   const liste = [
     { ...MISSION, key: 'MIS-301', title: 'Alpha one', priority: 'low', pinned: true },
     { ...MISSION, key: 'MIS-302', title: 'Bravo', priority: 'normal', pinned: false },
@@ -10190,33 +10190,33 @@ test('une mission épinglée porte sa punaise et passe devant, sous une requête
     .filter((node) => node.props.className === 'missions-tree-row')
     .map((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-tree-key')))
 
-  // Then l'épingle passe devant l'urgence du tri.
+  // Then the pin goes before the urgency of the sort.
   assert.deepEqual(cles(arbre()), ['MIS-301', 'MIS-303', 'MIS-302'])
 
-  // Then sous une requête qui trouve l'épingle et une autre mission, l'épingle
-  // reste devant : l'ordre est appliqué aux lignes trouvées, pas seulement au repos.
+  // Then under a query that finds the pin and another mission, the pin
+  // stays ahead: the order is applied to the found rows, not only at rest.
   assert.deepEqual(cles(arbre({ query: 'alpha' })), ['MIS-301', 'MIS-303'])
 
-  // Then seule la ligne épinglée porte la punaise, décorative et non cliquable.
+  // Then only the pinned row carries the pin, decorative and not clickable.
   const ligne = findAll(arbre(), 'div').find((node) => node.props.className === 'missions-tree-row' && textOf(node).includes('MIS-301'))
   const pin = findAll(ligne, 'svg').find((node) => node.props.className === 'missions-tree-pin')
-  assert.ok(pin, 'la ligne épinglée porte sa punaise')
+  assert.ok(pin, 'the pinned row carries its pin')
   assert.equal(pin.props['aria-label'], 'Pinned')
   assert.equal(pin.props.focusable, 'false')
-  assert.equal(pin.props.onClick, undefined, 'la punaise ne prend pas le clic de la ligne')
+  assert.equal(pin.props.onClick, undefined, 'the pin does not take the row click')
   const autre = findAll(arbre(), 'div').find((node) => node.props.className === 'missions-tree-row' && textOf(node).includes('MIS-303'))
   assert.deepEqual(findAll(autre, 'svg').filter((node) => node.props.className === 'missions-tree-pin'), [])
 })
 
-test('le pied compte les missions ouvertes, sans note de groupe', () => {
+test('the footer counts the open missions, without a group note', () => {
   const { arbre } = monterArbre()
   const pied = findAll(arbre(), 'div').find((node) => node.props.className === 'missions-wb-foot')
-  assert.ok(pied, 'le pied est rendu')
+  assert.ok(pied, 'the footer is rendered')
   assert.match(textOf(pied), /12 open/)
   assert.doesNotMatch(textOf(pied), /Group by Epic/)
 })
 
-test('les flèches déplacent le surlignage sans ouvrir, Entrée ouvre', () => {
+test('the arrows move the highlight without opening, Enter opens', () => {
   const { noeud, arbre } = monterArbre()
   const deplacements = []
   const noter = (entry) => deplacements.push(entry.id)
@@ -10225,7 +10225,7 @@ test('les flèches déplacent le surlignage sans ouvrir, Entrée ouvre', () => {
 
   const repos = renderTree(noeud({ onCursor: noter, onActivate: noterOuverture }))
   repos.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} })
-  assert.deepEqual(deplacements, ['mission:MIS-2'], 'la liste plate commence par la première mission')
+  assert.deepEqual(deplacements, ['mission:MIS-2'], 'the flat list starts with the first mission')
 
   const suivant = renderTree(noeud({ cursor: 'mission:MIS-2', onCursor: noter, onActivate: noterOuverture }))
   suivant.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} })
@@ -10234,67 +10234,67 @@ test('les flèches déplacent le surlignage sans ouvrir, Entrée ouvre', () => {
   const retour = renderTree(noeud({ cursor: 'mission:MIS-201', onCursor: noter, onActivate: noterOuverture }))
   retour.props.onKeyDown({ key: 'ArrowUp', preventDefault() {} })
   assert.equal(deplacements[2], 'mission:MIS-2')
-  // Aucune flèche ne pose l'ancien curseur de lot : il n'existe plus.
+  // No arrow sets the old batch cursor: it no longer exists.
   assert.ok(deplacements.every((id) => id.startsWith('mission:') || id.startsWith('action:')))
 
-  // Les flèches ne montent pas la fiche : elles déplacent le surlignage seul.
-  assert.deepEqual(ouverts, [], 'surligner n’ouvre pas')
+  // The arrows do not raise the sheet: they move the highlight alone.
+  assert.deepEqual(ouverts, [], 'highlighting does not open')
 
-  // Entrée, elle, ouvre la mission surlignée, depuis la ligne.
+  // Enter, for its part, opens the highlighted mission, from the row.
   const entrees = []
   const arbreEntree = arbre({ cursor: 'mission:MIS-201' }, { onSelect: (mission, from) => entrees.push([mission.key, from]) })
   arbreEntree.props.onKeyDown({ key: 'Enter', preventDefault() {} })
   assert.deepEqual(entrees, [['MIS-201', 'row']])
 })
 
-test('un clic sur une ligne l’ouvre et la surligne', () => {
-  // Given l'arbre monté, l'ouverture du panneau espionnée.
+test('a click on a row opens it and highlights it', () => {
+  // Given the tree mounted, the panel opening spied.
   const { arbre, setters } = monterArbre()
   const ouverts = []
   const rendu = arbre({}, { onSelect: (mission, from) => ouverts.push([mission.key, from]) })
   const ligne = findAll(rendu, 'div').find((node) => node.props.className === 'missions-tree-row' && textOf(node).includes('MIS-206'))
-  assert.ok(ligne, 'la ligne de la mission est rendue')
+  assert.ok(ligne, 'the mission row is rendered')
 
-  // When le clic tombe sur la ligne.
+  // When the click falls on the row.
   ligne.props.onClick()
 
-  // Then le curseur suit le clic et la fiche s'ouvre sur la mission de la ligne :
-  // le clic ouvre, il ne retient plus le geste pour l'aperçu.
-  assert.equal(setters[0], 'mission:MIS-206', 'le clic déplace le surlignage')
-  assert.equal(setters.length, 1, 'le clic ne pose plus d’aperçu')
-  assert.deepEqual(ouverts, [['MIS-206', 'row']], 'le clic monte la fiche')
+  // Then the cursor follows the click and the sheet opens on the mission of the row:
+  // the click opens, it no longer retains the gesture for the preview.
+  assert.equal(setters[0], 'mission:MIS-206', 'the click moves the highlight')
+  assert.equal(setters.length, 1, 'the click no longer sets a preview')
+  assert.deepEqual(ouverts, [['MIS-206', 'row']], 'the click raises the brief')
 })
 
-test('les actions passent avant les missions et se déclenchent au clavier', () => {
+test('the actions come before the missions and trigger from the keyboard', () => {
   const { arbre, noeud } = monterArbre()
 
   const declare = arbre({ query: 'declare' })
   const actions = findAll(declare, 'button').filter((node) => node.props.className === 'missions-wb-action')
   assert.deepEqual(actions.map(textOf), ['Declare a mission', 'Declare from a tracker key'])
 
-  // Elles sont rendues avant les missions, et aucune mission ne répond.
-  // « key » trouve les deux actions et une ligne de checklist : les deux blocs
-  // sont rendus, les actions d'abord.
+  // They are rendered before the missions, and no mission answers.
+  // “key” finds the two actions and one checklist row: the two blocks
+  // are rendered, the actions first.
   const deux = arbre({ query: 'key' })
   const blocs = findAll(deux, 'div').filter((node) => ['missions-wb-actions', 'missions-wb-rows missions-wb-rows--flat'].includes(node.props.className))
-  assert.equal(blocs[0].props.className, 'missions-wb-actions', 'les actions passent avant la liste')
-  assert.equal(blocs[1].props.className, 'missions-wb-rows missions-wb-rows--flat', 'la liste suit, à plat')
-  assert.ok(findAll(blocs[1], 'div').some((node) => node.props.className === 'missions-tree-row'), 'la liste porte ses lignes')
+  assert.equal(blocs[0].props.className, 'missions-wb-actions', 'the actions come before the list')
+  assert.equal(blocs[1].props.className, 'missions-wb-rows missions-wb-rows--flat', 'the list follows, flat')
+  assert.ok(findAll(blocs[1], 'div').some((node) => node.props.className === 'missions-tree-row'), 'the list carries its rows')
   assert.deepEqual(findAll(declare, 'div').filter((node) => node.props.className === 'missions-wb-group'), [],
-    'plus de groupe : la liste est plate même quand une action répond')
+    'no more group: the list is flat even when an action answers')
   assert.equal(findAll(declare, 'div').filter((node) => node.props.className === 'missions-tree-row').length, 0)
   assert.equal(
     textOf(findAll(declare, 'span').find((node) => node.props.className === 'missions-wb-count')),
     '0 of 12 · 2 actions · esc',
   )
 
-  // Une action ne se montre que si elle correspond : la requête d'un épic n'en
-  // offre aucune, et le repos non plus.
+  // An action only shows if it matches: the query of an epic does not
+  // offers none, and neither does rest.
   assert.equal(findAll(arbre({ query: 'workflows' }), 'button').filter((node) => node.props.className === 'missions-wb-action').length, 0)
   assert.equal(findAll(arbre(), 'button').filter((node) => node.props.className === 'missions-wb-action').length, 0)
 
-  // Le surlignage descend jusqu'aux actions, et Entrée déclenche celle qui est
-  // surlignée : aucune fiche ne s'interpose.
+  // The highlight goes down to the actions, and Enter triggers the one
+  // highlighted: no sheet comes in between.
   const captures = []
   const surActions = renderTree(noeud({ query: 'declare', onCursor: (entry) => captures.push(entry) }))
   surActions.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} })
@@ -10306,19 +10306,19 @@ test('les actions passent avant les missions et se déclenchent au clavier', () 
     cursor: 'action:declare-mission',
     onAction: (action, entry) => declenchees.push([action.id, entry.kind]),
   }))
-  assert.equal(findAll(surAction, 'aside').length, 0, 'aucun volet ne tient la place')
+  assert.equal(findAll(surAction, 'aside').length, 0, 'no drawer holds the place')
   surAction.props.onKeyDown({ key: 'Enter', preventDefault() {} })
   assert.deepEqual(declenchees, [['declare-mission', 'action']])
 })
 
-test('au repos, la bande compte les missions du portefeuille', () => {
-  // Given la fixture de douze missions, une prête et deux en review.
+test('at rest, the band counts the portfolio missions', () => {
+  // Given the twelve-mission fixture, one ready and two in review.
   const { arbre } = monterArbre()
 
-  // When la vue rend la bande, sans requête ni filtre.
+  // When the view renders the band, with no query or filter.
   const bande = bandOf(arbre())
 
-  // Then les trois états du workflow gardent leur ordre et leurs comptes.
+  // Then the three workflow states keep their order and their counts.
   assert.deepEqual(bande, [
     ['ready', '1'],
     ['in progress', '9'],
@@ -10326,14 +10326,14 @@ test('au repos, la bande compte les missions du portefeuille', () => {
   ])
 })
 
-test('une requête par titre réduit la bande au compte qu’elle montre', () => {
-  // Given la fixture de douze missions.
+test('a query by title reduces the band to the count it shows', () => {
+  // Given the twelve-mission fixture.
   const { arbre } = monterArbre()
 
-  // When la requête ne garde que « Workflows skeleton ».
+  // When the query only keeps “Workflows skeleton”.
   const bande = bandOf(arbre({}, { query: 'workflows' }))
 
-  // Then seule la mission en cours entre dans la bande, les autres à zéro.
+  // Then only the in-progress mission enters the band, the others at zero.
   assert.deepEqual(bande, [
     ['ready', '0'],
     ['in progress', '1'],
@@ -10341,14 +10341,14 @@ test('une requête par titre réduit la bande au compte qu’elle montre', () =>
   ])
 })
 
-test('une mission trouvée par sa checklist compte dans la bande', () => {
-  // Given la fixture dont la checklist de MIS-206 porte « session key ».
+test('a mission found by its checklist counts in the band', () => {
+  // Given the fixture whose MIS-206 checklist carries “session key”.
   const { arbre } = monterArbre()
 
-  // When la requête ne correspond qu'à cette ligne de checklist.
+  // When the query only matches this checklist row.
   const bande = bandOf(arbre({}, { query: 'session' }))
 
-  // Then sa mission, en review, entre dans la bande.
+  // Then its mission, in review, enters the band.
   assert.deepEqual(bande, [
     ['ready', '0'],
     ['in progress', '0'],
@@ -10356,14 +10356,14 @@ test('une mission trouvée par sa checklist compte dans la bande', () => {
   ])
 })
 
-test('un filtre d’épopée réduit la bande aux missions qu’il montre', () => {
-  // Given la fixture et les quatre lots qui portent l'épic MIS-2.
+test('an epic filter reduces the band to the missions it shows', () => {
+  // Given the fixture and the four batches that carry the MIS-2 epic.
   const { arbre } = monterArbre()
 
-  // When la vue rend la bande sous le filtre d'épopée MIS-2.
+  // When the view renders the band under the MIS-2 epic filter.
   const bande = bandOf(arbre({}, { filters: { epic: 'MIS-2' } }))
 
-  // Then la bande somme les quatre missions du lot, pas l'épic qui les porte.
+  // Then the band sums the four missions of the batch, not the epic that carries them.
   assert.deepEqual(bande, [
     ['ready', '1'],
     ['in progress', '2'],
@@ -10371,14 +10371,14 @@ test('un filtre d’épopée réduit la bande aux missions qu’il montre', () =
   ])
 })
 
-test('un état que les filtres excluent reste affiché à zéro', () => {
-  // Given la fixture et le filtre de type « epic ».
+test('a state the filters exclude stays displayed at zero', () => {
+  // Given the fixture and the “epic” type filter.
   const { arbre } = monterArbre()
 
-  // When la vue rend la bande sous ce filtre.
+  // When the view renders the band under that filter.
   const bande = bandOf(arbre({}, { filters: { type: 'epic' } }))
 
-  // Then les trois segments gardent leur nom et leur ordre, l'épic comptée seule.
+  // Then the three segments keep their name and their order, the epic counted alone.
   assert.deepEqual(bande, [
     ['ready', '0'],
     ['in progress', '1'],
@@ -10386,14 +10386,14 @@ test('un état que les filtres excluent reste affiché à zéro', () => {
   ])
 })
 
-test('sélectionner des états laisse les comptes de la bande intacts', () => {
-  // Given la fixture, montée avec deux états sélectionnés.
+test('selecting states leaves the band counts intact', () => {
+  // Given the fixture, mounted with two selected states.
   const { arbre } = monterArbre({ filters: { state: ['ready', 'in-review'] } })
 
-  // When la vue rend la bande sous cette sélection.
+  // When the view renders the band under that selection.
   const bande = bandOf(arbre())
 
-  // Then ses segments comptent le portefeuille, et Clear retrouve le repos.
+  // Then its segments count the portfolio, and Clear finds rest again.
   assert.deepEqual(bande, [
     ['ready', '1'],
     ['in progress', '9'],
@@ -10402,15 +10402,15 @@ test('sélectionner des états laisse les comptes de la bande intacts', () => {
   assert.deepEqual(bandOf(arbre({}, { filters: EMPTY_BAR.filters })), bandOf(arbre()))
 })
 
-test('une mission dont l’état n’est pas du workflow compte dans « unknown state »', () => {
-  // Given la fixture plus une mission que le tracker n'a pas su classer.
-  const inconnue = { ...ARBRE_EPIC, key: 'MIS-999', title: 'État inconnu', state: null }
+test('a mission whose state is not from the workflow counts in “unknown state”', () => {
+  // Given the fixture plus a mission the tracker could not classify.
+  const inconnue = { ...ARBRE_EPIC, key: 'MIS-999', title: 'Unknown state', state: null }
   const { arbre } = monterArbre({ missions: [...ARBRE_MISSIONS, inconnue] })
 
-  // When la vue rend la bande.
+  // When the view renders the band.
   const bande = bandOf(arbre())
 
-  // Then son segment la compte, comme la liste la montre.
+  // Then its segment counts it, as the list shows it.
   assert.deepEqual(bande, [
     ['ready', '1'],
     ['in progress', '9'],
@@ -10419,197 +10419,197 @@ test('une mission dont l’état n’est pas du workflow compte dans « unknown 
   ])
 })
 
-test('l’arbre tient dans la largeur et ses titres sont ellipsés', () => {
+test('the tree fits the width and its titles are ellipsized', () => {
   const colonne = regle('.missions-wb-column')
   assert.match(colonne, /min-width: 0/)
 
-  // L'indentation de l'arbre est de 12 px, une ligne de titre ne se coupe pas.
+  // The tree indent is 12 px, a title row does not wrap.
   assert.match(regle('.missions-tree-row'), /margin-left: 12px/)
   const titre = regle('.missions-tree-title')
   assert.match(titre, /text-overflow: ellipsis/)
   assert.match(titre, /white-space: nowrap/)
 
-  // La peau papier reste lisible : la référence d'épic prend la teinte du thème.
+  // The paper skin stays readable: the epic reference takes the theme hue.
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-tree-epic-ref,/)
-  // Plus aucune règle ne nomme l'épic d'autrefois.
+  // No rule names the old epic anymore.
   assert.doesNotMatch(SOURCE, /\.missions-tree-epic-name/)
   assert.doesNotMatch(SOURCE, /\.missions-tree-epic \{/)
 })
 
-test('au repos, la grille du workbench n’a qu’une colonne', () => {
-  // Given la grille du workbench et l'onglet Missions monté au repos.
+test('at rest, the workbench grid has only one column', () => {
+  // Given the workbench grid and the Missions tab mounted at rest.
   const grille = regle('.missions-workbench')
   const { arbre } = monterArbre()
   const rendu = arbre()
 
-  // Then une seule piste, pleine largeur : le workbench ne porte pas de moitié
-  // droite, son volet vit à côté de lui, dans le panneau (MIS-11).
+  // Then a single track, full width: the workbench carries no right
+  // half, its drawer lives beside it, in the panel (MIS-11).
   assert.match(grille, /grid-template-columns: minmax\(0, 1fr\)/)
-  assert.doesNotMatch(grille, /minmax\(340px, 1fr\)/, 'la liste ne partage plus la largeur')
-  assert.doesNotMatch(SOURCE, /data-preview/, 'plus de grille à deux colonnes selon l’aperçu')
-  assert.doesNotMatch(SOURCE, /data-drawer/, 'le workbench ne se replie plus à l’ouverture d’une fiche')
+  assert.doesNotMatch(grille, /minmax\(340px, 1fr\)/, 'the list no longer shares the width')
+  assert.doesNotMatch(SOURCE, /data-preview/, 'no more two-column grid depending on the preview')
+  assert.doesNotMatch(SOURCE, /data-drawer/, 'the workbench no longer folds on opening a sheet')
 
-  // Then l'arbre n'a ni fiche ni aperçu : aucun aside monté.
+  // Then the tree has neither sheet nor preview: no aside mounted.
   assert.equal(findAll(rendu, 'aside').length, 0)
   assert.equal(findAll(rendu, 'MissionDrawer').length, 0)
 
-  // Then plus de bascule sous 900 px : une colonne est déjà le seul cas.
+  // Then no more toggle under 900 px: one column is already the only case.
   assert.doesNotMatch(SOURCE, /@media \(max-width: 900px\) \{\s*\n\s*\.missions-workbench/)
   assert.doesNotMatch(SOURCE, /@media \(max-width: 900px\) \{\s*\n\s*\.missions-panel\[data-skin="paper"\] \.missions-wb-column/)
 })
 
-test('les filtres vivent dans la colonne, sous le champ et au-dessus de la bande', () => {
+test('the filters live in the column, under the field and above the band', () => {
   const { vue } = monterArbre()
   const rendu = renderTree(vue)
 
   const colonne = findAll(rendu, 'div').find((node) => node.props.className === 'missions-wb-column')
-  assert.ok(colonne, 'la colonne est rendue')
+  assert.ok(colonne, 'the column is rendered')
   const filtres = findAll(colonne, 'div').find((node) => node.props.className === 'missions-wb-filters')
-  assert.ok(filtres, 'la barre de filtres est dans la colonne')
+  assert.ok(filtres, 'the filter bar is in the column')
   const rang = (classe) => colonne.children.findIndex((node) => node?.props?.className === classe)
-  assert.ok(rang('missions-wb-field') < rang('missions-wb-filters'), 'les filtres passent sous le champ')
-  assert.ok(rang('missions-wb-filters') < rang('missions-band'), 'les filtres passent au-dessus de la bande')
+  assert.ok(rang('missions-wb-field') < rang('missions-wb-filters'), 'the filters pass under the field')
+  assert.ok(rang('missions-wb-filters') < rang('missions-band'), 'the filters pass above the band')
 
-  // Les mêmes filtres, mêmes libellés : la barre du dessus n'en garde aucun.
+  // The same filters, same labels: the top bar keeps none of them.
   const libelles = findAll(filtres, 'span')
     .filter((node) => node.props.className === 'missions-select-label')
     .map(textOf)
   assert.deepEqual(libelles, ['Type', 'Epic', 'Repository', 'Priority'])
-  // L'ordre est fixe : plus aucun select de tri dans la barre.
-  assert.deepEqual(findAll(filtres, 'select'), [], 'la barre ne porte plus de select de tri')
+  // The order is fixed: no more sort select in the bar.
+  assert.deepEqual(findAll(filtres, 'select'), [], 'the bar no longer carries a sort select')
   assert.doesNotMatch(textOf(filtres), /Sort/)
   assert.match(textOf(filtres), /Priority/)
   assert.match(textOf(filtres), /Missing/)
 
   const toolbar = findAll(rendu, 'div').find((node) => node.props.className === 'missions-toolbar')
-  assert.ok(toolbar, 'la barre du dessus reste')
+  assert.ok(toolbar, 'the top bar remains')
   assert.match(textOf(toolbar), /Outline/)
   assert.ok(findAll(toolbar, 'button').some((node) => node.props['aria-label'] === 'Refresh'), 'Refresh reste au-dessus')
   assert.equal(findAll(toolbar, 'div').filter((node) => node.props.className === 'missions-filters').length, 0)
-  assert.deepEqual(findAll(toolbar, 'select'), [], 'aucun filtre ne reste au-dessus du workbench')
+  assert.deepEqual(findAll(toolbar, 'select'), [], 'no filter stays above the workbench')
 })
 
-test('les lignes de mission sont aérées et séparées par un filet', () => {
+test('the mission rows are aired and separated by a rule', () => {
   const ligne = regle('.missions-tree-row')
   assert.match(ligne, /min-height: 38px/)
   assert.match(ligne, /box-sizing: border-box/)
-  // Le filet sépare deux lignes voisines : ni avant la première, ni après la dernière.
+  // The rule separates two neighboring rows: neither before the first nor after the last.
   assert.match(SOURCE, /\.missions-wb-row \+ \.missions-wb-row > \.missions-tree-row \{ border-top: 1px solid/)
 
   const { arbre } = monterArbre()
   const groupe = findAll(arbre(), 'div').find((node) => /missions-wb-rows/.test(String(node.props.className ?? '')) && node.children.length > 1)
   assert.ok(groupe, 'un groupe porte au moins deux missions')
-  assert.ok(groupe.children.every((node) => node?.props?.className === 'missions-wb-row'), 'chaque rang est une ligne voisine')
+  assert.ok(groupe.children.every((node) => node?.props?.className === 'missions-wb-row'), 'each rank is a neighboring row')
 })
 
-test('la ligne garde sa hauteur et ses titres une fois les points ajoutés', () => {
-  // Then la classe des points suit la facture de l'âge : discrète, tabulaire,
-  // insécable, et pas plus grosse que lui.
+test('the row keeps its height and its titles once the points are added', () => {
+  // Then the points class follows the age invoice: discreet, tabular,
+  // unbreakable, and no bigger than it.
   const points = regle('.missions-tree-points')
   assert.match(points, /flex: none/)
   assert.match(points, /font-variant-numeric: tabular-nums/)
   assert.match(points, /white-space: nowrap/)
   assert.match(points, /font-size: 9\.5px/)
 
-  // Then sous 900 px, le texte se resserre au lieu de pousser le titre.
+  // Then under 900 px, the text tightens instead of pushing the title.
   const compact = SOURCE.slice(SOURCE.indexOf('@media (max-width: 900px)'))
   assert.match(compact.slice(0, compact.indexOf('\n}')), /\.missions-tree-points \{ font-size: 9px; \}/)
 
-  // Then la peau papier nomme la même teinte que l'âge.
+  // Then the paper skin names the same hue as the age.
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-tree-points/)
 
-  // Then la ligne garde ses 38 px, et son titre son ellipse.
+  // Then the row keeps its 38 px, and its title its ellipsis.
   assert.match(regle('.missions-tree-row'), /min-height: 38px/)
   assert.match(regle('.missions-tree-title'), /min-width: 0/)
   assert.match(regle('.missions-tree-title'), /text-overflow: ellipsis/)
 
-  // Then dans la ligne, les points passent avant l'âge, une seule fois.
-  const { arbre } = monterArbre({ missions: [{ ...MISSION, key: 'MIS-421', title: 'Ligne dense', points: 3 }] })
+  // Then in the row, the points come before the age, once only.
+  const { arbre } = monterArbre({ missions: [{ ...MISSION, key: 'MIS-421', title: 'Dense row', points: 3 }] })
   const ligne = findAll(arbre(), 'div').find((node) => node.props.className === 'missions-tree-row')
   const rangs = ligne.children.map((node) => node?.props?.className)
   assert.equal(rangs.filter((classe) => classe === 'missions-tree-points').length, 1)
-  assert.ok(rangs.indexOf('missions-tree-points') < rangs.indexOf('missions-tree-age'), 'les points passent avant l’âge')
+  assert.ok(rangs.indexOf('missions-tree-points') < rangs.indexOf('missions-tree-age'), 'the points come before the age')
 })
 
-test('les missions épinglées gardent le haut de la liste quand elle défile', () => {
-  // La feuille : le bloc se colle au haut de la zone qui défile, et la peau
-  // papier lui donne sa page opaque pour couvrir les rangs qui passent dessous.
+test('pinned missions keep the top of the list when it scrolls', () => {
+  // The sheet: the block sticks to the top of the scrolling area, and the skin
+  // paper gives it its opaque page to cover the ranks passing underneath.
   const collant = regle('.missions-wb-pins')
   assert.match(collant, /position: sticky/)
   assert.match(collant, /top: 0/)
   assert.match(collant, /z-index: 2/)
-  // La bande se détache du reste de la liste : elle porte son propre air sous
-  // les épinglées, une règle plus marquée que les séparateurs de rangs et une
-  // ombre douce, au lieu de se fondre dans la première ligne du dessous.
-  assert.match(collant, /padding-bottom: 8px/, 'la bande garde son air sous les épinglées')
-  assert.match(collant, /border-bottom: 1px solid var\(--dsw-alias-border-l2/, 'une règle plus marquée ferme la bande')
-  assert.match(collant, /box-shadow: 0 8px 10px -10px/, 'la bande se soulève de la liste')
-  assert.doesNotMatch(SOURCE, /\.missions-wb-pins \.missions-tree-row:last-child/, 'la bande ne se fond plus dans les séparateurs de rangs')
+  // The band detaches from the rest of the list: it carries its own air under
+  // the pinned ones, a stronger rule than the rank separators and a
+  // soft shadow, instead of blending into the first row below.
+  assert.match(collant, /padding-bottom: 8px/, 'the band keeps its air under the pinned ones')
+  assert.match(collant, /border-bottom: 1px solid var\(--dsw-alias-border-l2/, 'a stronger rule closes the band')
+  assert.match(collant, /box-shadow: 0 8px 10px -10px/, 'the band lifts off the list')
+  assert.doesNotMatch(SOURCE, /\.missions-wb-pins \.missions-tree-row:last-child/, 'the band no longer blends into the rank separators')
   assert.match(SOURCE, /\.missions-panel\[data-skin="paper"\] \.missions-wb-pins \{ background: var\(--skin-page\); border-bottom: 1\.5px solid var\(--skin-ink\); box-shadow: none; \}/)
 
-  // La zone qui défile n'a pas d'air en haut : cet air (2 px) est une marge
-  // hors du défilement, sinon les rangs passent dans la bande au-dessus du
+  // The scrolling area has no air at the top: that air (2 px) is a margin
+  // outside the scroll, otherwise the ranks pass into the band above
   // bloc collant.
   const zone = regle('.missions-wb-tree')
-  assert.match(zone, /margin-top: 2px/, 'l’air du haut reste hors de la zone qui défile')
-  assert.match(zone, /padding: 0 6px 10px/, 'la zone qui défile commence à ras du bloc')
-  assert.doesNotMatch(zone, /padding: 2px/, 'aucun rang ne défile au-dessus de la bande')
+  assert.match(zone, /margin-top: 2px/, 'the top air stays outside the scrolling area')
+  assert.match(zone, /padding: 0 6px 10px/, 'the scrolling area starts flush with the block')
+  assert.doesNotMatch(zone, /padding: 2px/, 'no rank scrolls above the band')
 
-  // Sans épingle, aucun bloc : la liste reste une seule colonne de rangs.
+  // Without a pin, no block: the list stays a single column of ranks.
   const sans = monterArbre()
   assert.deepEqual(
     findAll(sans.arbre(), 'div').filter((node) => node.props.className === 'missions-wb-pins'),
     [],
-    'aucun bloc collant sans épingle',
+    'no sticky block without a pin',
   )
 
-  // Avec une épingle, le bloc ouvre la liste et ne porte qu'elle.
-  const missions = [{ ...MISSION, key: 'MIS-1', title: 'Ticket épinglé', pinned: true }, ...ARBRE_RESTE]
+  // With a pin, the block opens the list and carries only it.
+  const missions = [{ ...MISSION, key: 'MIS-1', title: 'Pinned ticket', pinned: true }, ...ARBRE_RESTE]
   const { arbre } = monterArbre({ missions })
   const rendu = arbre()
   const blocs = findAll(rendu, 'div').filter((node) => node.props.className === 'missions-wb-pins')
-  assert.equal(blocs.length, 1, 'un seul bloc collant')
+  assert.equal(blocs.length, 1, 'a single sticky block')
   const dedans = findAll(blocs[0], 'div').filter((node) => node.props.className === 'missions-tree-row')
-  assert.equal(dedans.length, 1, 'le bloc ne porte que les épinglées')
+  assert.equal(dedans.length, 1, 'the block carries only the pinned ones')
   assert.match(textOf(dedans[0]), /MIS-1/)
-  assert.equal(dedans[0].props.role, 'treeitem', 'la ligne reste un élément de la liste')
+  assert.equal(dedans[0].props.role, 'treeitem', 'the row stays a list element')
   const liste = findAll(rendu, 'div').find((node) => String(node.props.className ?? '').includes('missions-wb-rows--flat'))
-  assert.ok(liste, 'la liste plate est rendue')
-  assert.equal(liste.children[0].props.className, 'missions-wb-pins', 'le bloc passe avant les autres rangs')
+  assert.ok(liste, 'the flat list is rendered')
+  assert.equal(liste.children[0].props.className, 'missions-wb-pins', 'the block comes before the other ranks')
 })
 
-test('ouvrir une mission monte sa fiche dans le volet de l’onglet, sans second panneau', () => {
-  // Given l'onglet Missions monté sur une mission choisie.
+test('opening a mission mounts its sheet in the tab drawer, without a second panel', () => {
+  // Given the Missions tab mounted on a chosen mission.
   const { tree } = monterVolet(ARBRE_CHECK)
 
-  // Then la fiche est un seul aside, de la famille du volet de Done : le même
-  // composant, la même largeur, et plus de rendu en ligne dans l'arbre.
+  // Then the sheet is a single aside, of the Done drawer family: the same
+  // component, the same width, and no more inline render in the tree.
   const asides = findAll(tree, 'aside')
-  assert.equal(asides.length, 1, 'un seul volet de détail')
+  assert.equal(asides.length, 1, 'a single detail drawer')
   const fiche = asides[0]
   assert.match(fiche.props.className, /(^|\s)missions-drawer(\s|$)/)
   assert.equal(fiche.props['aria-label'], `Mission ${ARBRE_CHECK.key}`)
-  assert.equal(fiche.props['data-inline'], undefined, 'la fiche n’est plus rendue dans l’arbre')
+  assert.equal(fiche.props['data-inline'], undefined, 'the sheet is no longer rendered in the tree')
 
-  // Then elle porte la fiche entière : ses onglets, son titre, ses gestes.
+  // Then it carries the whole sheet: its tabs, its title, its gestures.
   assert.equal(findAll(fiche, 'div').filter((node) => node.props.className === 'missions-drawer-tabs').length, 1)
   assert.equal(findAll(fiche, 'h2').length, 1)
   assert.equal(textOf(findAll(fiche, 'h2')[0]), ARBRE_CHECK.title)
 
-  // Then l'arbre, lui, garde sa colonne et ses lignes, sans moitié droite.
+  // Then the tree, for its part, keeps its column and its rows, with no right half.
   const { workbench } = monterVolet(ARBRE_CHECK)
   const colonne = findAll(workbench, 'div').find((node) => node.props.className === 'missions-wb-column')
-  assert.ok(colonne, 'la colonne de l’arbre reste')
+  assert.ok(colonne, 'the tree column stays')
   assert.equal(findAll(colonne, 'div').filter((node) => node.props.className === 'missions-tree-row').length > 0, true)
-  assert.equal(findAll(workbench, 'aside').length, 0, 'l’arbre ne rend aucun volet')
+  assert.equal(findAll(workbench, 'aside').length, 0, 'the tree renders no drawer')
 })
 
-test('au repos, l’onglet Missions monte sa liste et son volet vide', () => {
-  // Given l'onglet Missions monté sans sélection.
+test('at rest, the Missions tab mounts its list and its empty drawer', () => {
+  // Given the Missions tab mounted without a selection.
   const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions'])
 
-  // Then la liste est seule à porter des lignes, la fiche ne se monte pas, et
-  // le volet vide reprend la place du volet de Done (MIS-11).
+  // Then the list alone carries rows, the sheet does not mount, and
+  // the empty drawer takes back the place of the Done drawer (MIS-11).
   assert.equal(findAll(tree, 'MissionDrawer').length, 0)
   const asides = findAll(tree, 'aside')
   assert.equal(asides.length, 1)
@@ -10618,37 +10618,37 @@ test('au repos, l’onglet Missions monte sa liste et son volet vide', () => {
   const restes = findAll(tree, 'div').filter((node) => /missions-wb-preview/.test(String(node.props.className ?? '')))
   assert.deepEqual(restes, [])
 
-  // Then le corps passe avant le volet, et garde la largeur restante.
+  // Then the body comes before the drawer, and keeps the remaining width.
   const contenu = findAll(tree, 'div').find((node) => node.props.className === 'missions-content')
   const enfants = contenu.children.filter((enfant) => enfant !== null && enfant !== undefined)
   assert.equal(enfants.length, 2)
   assert.equal(enfants[0].props.className, 'missions-body')
   assert.equal(enfants[1].props.className, 'missions-drawer missions-drawer--empty')
 
-  // Then l'arbre rend ses lignes dans une grille à une piste.
+  // Then the tree renders its rows in a single-track grid.
   const rendu = renderTree(findAll(tree, 'MissionsView')[0])
   assert.ok(findAll(rendu, 'div').filter((node) => node.props.className === 'missions-tree-row').length > 0)
   assert.match(regle('.missions-workbench'), /grid-template-columns: minmax\(0, 1fr\)/)
 })
 
-test('la fiche garde la largeur du volet Done, 380 px et 404 px en papier', () => {
-  // Given le volet de détail et celui de Done : une seule et même classe.
+test('the sheet keeps the Done drawer width, 380 px and 404 px on paper', () => {
+  // Given the detail drawer and the Done one: one and the same class.
   const volet = regle('.missions-drawer')
 
-  // Then la fiche prend la largeur du volet, pas la moitié de l'onglet.
+  // Then the sheet takes the drawer width, not half the tab.
   assert.match(volet, /flex: none/)
   assert.match(volet, /width: 380px/)
   assert.match(volet, /max-width: 46%/)
-  assert.doesNotMatch(volet, /width: 50%/, 'la fiche ne prend pas la moitié')
+  assert.doesNotMatch(volet, /width: 50%/, 'the sheet does not take half')
 
-  // Then la peau papier élargit les deux volets de la même façon.
+  // Then the paper skin widens both drawers in the same way.
   assert.match(
     SOURCE,
     /\.missions-panel\[data-skin="paper"\] \.missions-drawer \{ position: relative; width: 404px; max-width: 46%;/,
   )
 
-  // Then volet fermé, la même largeur lui reste et le corps prend le reste :
-  // le volet vide reprend la place de la fiche (MIS-11).
+  // Then drawer closed, the same width remains for it and the body takes the rest:
+  // the empty drawer takes back the sheet place (MIS-11).
   assert.match(regle('.missions-content'), /display: flex/)
   assert.match(regle('.missions-body'), /flex: 1/)
   assert.match(regle('.missions-body'), /min-width: 0/)
@@ -10656,28 +10656,28 @@ test('la fiche garde la largeur du volet Done, 380 px et 404 px en papier', () =
   assert.match(regle('.missions-drawer--empty'), /border-left: 1px dashed/)
 })
 
-test('la fiche se ferme par sa croix, et Échap ne vide pas la requête tant qu’elle est ouverte', () => {
-  // Given le volet monté par le panneau, avec la croix espionnée.
+test('the sheet closes via its cross, and Escape does not empty the query while it is open', () => {
+  // Given the drawer mounted by the panel, with the cross spied.
   const fermetures = []
   const { tree } = monterVolet(ARBRE_CHECK, { onClose: () => fermetures.push('close') })
   const croix = findAll(tree, 'button').find((node) => node.props.className === 'missions-drawer-close')
-  assert.ok(croix, 'la croix du volet est montée')
+  assert.ok(croix, 'the drawer cross is mounted')
 
-  // When la croix est cliquée.
+  // When the cross is clicked.
   croix.props.onClick()
 
-  // Then le volet demande sa fermeture, la fiche ne se referme pas seule.
+  // Then the drawer asks for its close, the sheet does not close itself.
   assert.deepEqual(fermetures, ['close'])
 
-  // Then Échap rend d'abord la fermeture au volet : la requête reste posée.
+  // Then Escape first hands the close to the drawer: the query stays set.
   const { arbre } = monterArbre()
   const efface = []
   const ouverte = arbre({ query: '20', onQuery: (value) => efface.push(value), drawerOpen: true })
   ouverte.props.onKeyDown({ key: 'Escape', preventDefault() {} })
-  assert.deepEqual(efface, [], 'Échap est au volet, pas au champ')
+  assert.deepEqual(efface, [], 'Escape is for the drawer, not the field')
 
-  // Then le volet fermé, le même Échap vide la requête et la liste reprend la
-  // largeur : plus aucun aside.
+  // Then the drawer closed, the same Escape empties the query and the list resumes the
+  // width: no more aside.
   const fermee = arbre({ query: '20', onQuery: (value) => efface.push(value), drawerOpen: false })
   fermee.props.onKeyDown({ key: 'Escape', preventDefault() {} })
   assert.deepEqual(efface, [''])
@@ -10685,9 +10685,9 @@ test('la fiche se ferme par sa croix, et Échap ne vide pas la requête tant qu�
 })
 
 /**
- * Le tiroir de création, monté comme le panneau le monte : l'onglet Missions
- * ouvert et `creating` vrai. Le panneau consomme ses vingt états, le tiroir les
- * siens — le même ordre à chaque rendu, donc les setters retombent juste.
+ * The creation drawer, mounted as the panel mounts it: the Missions tab
+ * open and `creating` true. The panel consumes its twenty states, the drawer its
+ * own — the same order on each render, so the setters fall back correctly.
  */
 const CREATE_OPTIONS = {
   status: 'to-refine',
@@ -10706,7 +10706,7 @@ const CREATE_MISSION = {
   key: 'MIS-42',
   project: 'missions',
   projectName: 'Workspace missions',
-  title: 'Créer une mission',
+  title: 'Create a mission',
   state: 'to-refine',
   type: 'story',
   priority: 'high',
@@ -10732,10 +10732,10 @@ function etatsCreation({ title = '', description = '', epic = '', options = CREA
     'usage',
     null,
     true,
-    // La couche d'infobulle, éteinte au repos, puis la pastille de Tasks.
+    // The tooltip layer, off at rest, then the Tasks badge.
     null,
     null,
-    // Le tiroir : options lues, board et dépôt choisis, puis le formulaire.
+    // The drawer: options read, board and repository chosen, then the form.
     options,
     null,
     'mis',
@@ -10761,7 +10761,7 @@ function monterCreation(reglages = {}) {
   const monter = () => {
     const rendu = charge.registered.main({})
     const noeud = findAll(rendu, 'MissionCreateDrawer')[0]
-    assert.ok(noeud, 'le panneau monte le tiroir de création')
+    assert.ok(noeud, 'the panel mounts the creation drawer')
     return noeud
   }
   const node = monter()
@@ -10770,7 +10770,7 @@ function monterCreation(reglages = {}) {
   const inner = renderTree({ ...node, props: {
     ...node.props,
     onClose: () => close.push('close'),
-    // Le vrai rappel du panneau suit : c'est lui qui relit la liste.
+    // The panel's real callback follows: it is what rereads the list.
     onCreated: (value) => { created.push(value); node.props.onCreated(value) },
   } })
   const rerendre = () => {
@@ -10782,28 +10782,28 @@ function monterCreation(reglages = {}) {
   return { ...charge, node, inner, close, created, rerendre, etats }
 }
 
-test('le bouton « Create a mission » vit dans la barre des Missions seulement', () => {
+test('the “Create a mission” button lives in the Missions bar only', () => {
   const { api, ctx, registered } = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'])
   api.apply(ctx)
   const vue = findAll(registered.main({}), 'MissionsView')[0]
-  assert.ok(vue, 'la vue Missions est montée')
+  assert.ok(vue, 'the Missions view is mounted')
 
   const clique = []
   const avec = renderTree({ ...vue, props: { ...vue.props, onNew: () => clique.push('new') } })
   const bouton = findAll(avec, 'button').find((node) => node.props['aria-label'] === 'Create a mission')
-  assert.ok(bouton, 'le bouton porte son nom accessible')
+  assert.ok(bouton, 'the button carries its accessible name')
   assert.equal(bouton.props['data-tip'], 'Create a mission')
   assert.equal(bouton.props.disabled, undefined)
   bouton.props.onClick()
   assert.deepEqual(clique, ['new'])
 
-  // Done ne passe pas la prop : aucune vue ne crée une mission par accident.
+  // Done does not pass the prop: no view creates a mission by accident.
   const sans = renderTree({ ...vue, props: { ...vue.props, onNew: null } })
   assert.equal(findAll(sans, 'button').some((node) => node.props['aria-label'] === 'Create a mission'), false)
-  assert.equal((SOURCE.match(/onNew: /g) ?? []).length, 1, 'un seul onglet passe le geste')
+  assert.equal((SOURCE.match(/onNew: /g) ?? []).length, 1, 'a single tab passes the gesture')
 })
 
-test('le tiroir montre les sept champs et les deux lignes du serveur', () => {
+test('the drawer shows the seven fields and the two server rows', () => {
   const { inner, close, effects } = monterCreation()
   const labels = findAll(inner, 'label')
     .filter((node) => node.props.className === 'wf-field')
@@ -10817,8 +10817,8 @@ test('le tiroir montre les sept champs et les deux lignes du serveur', () => {
   assert.match(texte, /MIS-1 · Fondations/)
 
   const create = findAll(inner, 'button').find((node) => textOf(node) === 'Create')
-  assert.equal(create.props.disabled, true, 'titre vide : Créer est désactivé')
-  // Même forcé, le formulaire vide ne part pas : aucun POST n'est émis.
+  assert.equal(create.props.disabled, true, 'empty title: Create is disabled')
+  // Even forced, the empty form does not leave: no POST is emitted.
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url) => { appels.push(String(url)); throw new Error('fetch inattendu') }
@@ -10832,13 +10832,13 @@ test('le tiroir montre les sept champs et les deux lignes du serveur', () => {
   annuler.props.onClick()
   assert.deepEqual(close, ['close'])
 
-  // Échap ferme : l'effet du tiroir écoute la touche.
+  // Escape closes: the drawer effect listens for the key.
   const vraiDocument = globalThis.document
   const listeners = {}
   globalThis.document = { addEventListener: (name, fn) => { listeners[name] = fn }, removeEventListener: () => {} }
   try {
     const escape = effects.find((effect) => String(effect.fn).includes("'Escape'") && /onClose/.test(String(effect.fn)))
-    assert.ok(escape, 'le tiroir écoute Échap')
+    assert.ok(escape, 'the drawer listens for Escape')
     escape.fn()
     listeners.keydown({ key: 'Escape' })
     assert.deepEqual(close, ['close', 'close'])
@@ -10847,25 +10847,25 @@ test('le tiroir montre les sept champs et les deux lignes du serveur', () => {
   }
 })
 
-test('changer de board recharge ses listes et remet l’epic à « No epic »', () => {
+test('changing board reloads its lists and sets the epic back to “No epic”', () => {
   const { inner, setters, rerendre } = monterCreation({ epic: '1' })
 
   const board = findAll(inner, 'select').find((node) => node.props['aria-label'] === 'Project')
   board.props.onChange({ target: { value: 'leg' } })
-  assert.ok(setters.includes('leg'), 'la board choisie est posée')
-  assert.ok(setters.includes(''), 'l’epic revient à « No epic »')
+  assert.ok(setters.includes('leg'), 'the chosen board is set')
+  assert.ok(setters.includes(''), 'the epic returns to “No epic”')
 
   const apres = rerendre()
   const boardApres = findAll(apres, 'select').find((node) => node.props['aria-label'] === 'Project')
   assert.equal(boardApres.props.value, 'leg')
   const epicApres = findAll(apres, 'select').find((node) => node.props['aria-label'] === 'Epic')
   assert.equal(epicApres.props.value, '')
-  // L'effet des épics ne part qu'une fois une board choisie, et la nomme.
+  // The epics effect only leaves once a board is chosen, and names it.
   assert.match(SOURCE, /if \(!trackerId\) return undefined/)
   assert.match(SOURCE, /CREATE_EPICS_URL\}\?tracker=\$\{encodeURIComponent\(trackerId\)\}/)
 })
 
-test('créer envoie le canonique une seule fois, puis relit la liste et ouvre la ligne', async () => {
+test('creating sends the canonical once, then rereads the list and opens the row', async () => {
   const appels = []
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async (url, init = {}) => {
@@ -10880,31 +10880,31 @@ test('créer envoie le canonique une seule fois, puis relit la liste et ouvre la
     throw new Error(`appel inattendu : ${cible}`)
   }
   try {
-    const { inner, setters, created } = monterCreation({ title: 'Créer une mission', description: 'Le formulaire.', epic: '1' })
+    const { inner, setters, created } = monterCreation({ title: 'Create a mission', description: 'The form.', epic: '1' })
     const form = findAll(inner, 'form')[0]
     form.props.onSubmit({ preventDefault() {} })
     form.props.onSubmit({ preventDefault() {} })
     await new Promise((done) => setTimeout(done, 10))
 
-    assert.equal(appels.filter((appel) => appel.method === 'POST').length, 1, 'un double clic ne crée qu’une mission')
+    assert.equal(appels.filter((appel) => appel.method === 'POST').length, 1, 'a double click creates only one mission')
     assert.deepEqual(appels[0], {
       url: 'missions/api/create',
       method: 'POST',
-      body: { tracker: 'mis', project: 'missions', title: 'Créer une mission', description: 'Le formulaire.', type: 'story', priority: 'normal', epic: '1' },
+      body: { tracker: 'mis', project: 'missions', title: 'Create a mission', description: 'The form.', type: 'story', priority: 'normal', epic: '1' },
     })
-    assert.equal(appels[1].url, 'missions/api/list?refresh=1', 'la liste est relue avant tout détail')
+    assert.equal(appels[1].url, 'missions/api/list?refresh=1', 'the list is reread before any detail')
     assert.deepEqual(created, [CREATE_MISSION])
-    assert.deepEqual(setters.at(-1), CREATE_MISSION, 'la mission créée est sélectionnée par sa clé')
+    assert.deepEqual(setters.at(-1), CREATE_MISSION, 'the created mission is selected by its key')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('un refus affiche son message, garde la saisie et n’ouvre aucun tiroir', async () => {
+test('a refusal shows its message, keeps the input and opens no drawer', async () => {
   const vraiFetch = globalThis.fetch
   globalThis.fetch = async () => ({ ok: false, status: 502, json: async () => ({ error: 'GitHub: validation failed' }) })
   try {
-    const { inner, setters, created, rerendre } = monterCreation({ title: 'Créer une mission' })
+    const { inner, setters, created, rerendre } = monterCreation({ title: 'Create a mission' })
     findAll(inner, 'form')[0].props.onSubmit({ preventDefault() {} })
     await new Promise((done) => setTimeout(done, 10))
 
@@ -10912,14 +10912,14 @@ test('un refus affiche son message, garde la saisie et n’ouvre aucun tiroir', 
     assert.ok(setters.includes('GitHub: validation failed'))
     const apres = rerendre()
     assert.match(textOf(apres), /GitHub: validation failed/)
-    assert.equal(findAll(apres, 'input').find((node) => node.props['aria-label'] === 'Title').props.value, 'Créer une mission')
+    assert.equal(findAll(apres, 'input').find((node) => node.props['aria-label'] === 'Title').props.value, 'Create a mission')
     assert.equal(findAll(apres, 'button').find((node) => textOf(node) === 'Create').props.disabled, false)
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('un avertissement de création se lit, puis la ligne s’ouvre sur fermeture', async () => {
+test('a creation warning reads, then the row opens on closing', async () => {
   const avertissement = 'the issue was created, but its mission folder could not be written: EACCES'
   const appels = []
   const vraiFetch = globalThis.fetch
@@ -10935,17 +10935,17 @@ test('un avertissement de création se lit, puis la ligne s’ouvre sur fermetur
     throw new Error(`appel inattendu : ${cible}`)
   }
   try {
-    // Given le tiroir monté, dont la création répond 201 avec un avertissement.
-    const montage = monterCreation({ title: 'Créer une mission' })
+    // Given the drawer mounted, whose creation answers 201 with a warning.
+    const montage = monterCreation({ title: 'Create a mission' })
     findAll(montage.inner, 'form')[0].props.onSubmit({ preventDefault() {} })
     await new Promise((done) => setTimeout(done, 10))
 
-    // Then aucune ligne ne s'ouvre, et l'avertissement est l'état du tiroir.
-    assert.deepEqual(montage.created, [], 'aucune ligne ouverte tant que l’avertissement est affiché')
+    // Then no row opens, and the warning is the drawer state.
+    assert.deepEqual(montage.created, [], 'no row open while the warning is displayed')
     const etat = montage.setters.filter((value) => value && typeof value === 'object' && 'warning' in value).at(-1)
     assert.match(etat.warning, new RegExp(avertissement.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
 
-    // Then le formulaire rendu gèle et dit ce qui n'a pas été écrit.
+    // Then the rendered form freezes and says what was not written.
     const etats = montage.etats
     etats[etats.length - 1] = etat
     montage.resetHooks()
@@ -10953,22 +10953,22 @@ test('un avertissement de création se lit, puis la ligne s’ouvre sur fermetur
     montage.queue.push(...etats)
     const apres = renderTree(findAll(montage.registered.main({}), 'MissionCreateDrawer')[0])
     assert.match(textOf(apres), /its mission folder could not be written/)
-    assert.equal(findAll(apres, 'button').some((node) => textOf(node) === 'Create'), false, 'le formulaire ne peut plus être rejoué')
+    assert.equal(findAll(apres, 'button').some((node) => textOf(node) === 'Create'), false, 'the form can no longer be replayed')
     assert.equal(findAll(apres, 'input').find((node) => node.props['aria-label'] === 'Title').props.disabled, true)
 
     // When on ferme.
     findAll(apres, 'button').find((node) => textOf(node) === 'Close').props.onClick()
     await new Promise((done) => setTimeout(done, 10))
 
-    // Then la ligne créée est relue, sans avoir rejoué la création.
-    assert.equal(appels.filter((appel) => appel.method === 'POST').length, 1, 'un seul POST de création')
-    assert.ok(appels.some((appel) => appel.url === 'missions/api/list?refresh=1'), 'la liste est relue à la fermeture')
+    // Then the created row is reread, without replaying the creation.
+    assert.equal(appels.filter((appel) => appel.method === 'POST').length, 1, 'a single creation POST')
+    assert.ok(appels.some((appel) => appel.url === 'missions/api/list?refresh=1'), 'the list is reread on closing')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('une réponse de liste périmée ne retire pas la ligne créée', async () => {
+test('a stale list answer does not remove the created row', async () => {
   const vraiFetch = globalThis.fetch
   let liberer = null
   const retenue = new Promise((resolve) => { liberer = resolve })
@@ -10980,8 +10980,8 @@ test('une réponse de liste périmée ne retire pas la ligne créée', async () 
     if (cible === 'missions/api/create') return { ok: true, status: 201, json: async () => CREATE_MISSION }
     if (cible === 'missions/api/list' || cible === 'missions/api/list?refresh=1') {
       lectures += 1
-      // La première lecture, celle du montage, reste en vol : elle répond la
-      // page d'avant la création quand le test la libère.
+      // The first read, the mount one, stays in flight: it answers the
+      // page before the creation when the test releases it.
       if (lectures === 1) {
         await retenue
         return { ok: true, json: async () => ({ missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' }) }
@@ -10991,34 +10991,34 @@ test('une réponse de liste périmée ne retire pas la ligne créée', async () 
     throw new Error(`appel inattendu : ${cible}`)
   }
   try {
-    // Given un panneau monté dont la lecture de liste est retenue
-    const { inner, setters, effects, created } = monterCreation({ title: 'Créer une mission' })
+    // Given a mounted panel whose list read is held
+    const { inner, setters, effects, created } = monterCreation({ title: 'Create a mission' })
     const montage = effects.find((effect) => String(effect.fn).includes('loadDoneCount()') && String(effect.fn).includes('loadRepositoryCount()'))
     montage.fn()
     await new Promise((done) => setTimeout(done, 0))
-    assert.equal(lectures, 1, 'la lecture de montage est en vol')
+    assert.equal(lectures, 1, 'the mount read is in flight')
 
-    // When la création répond, puis la liste rafraîchie porte la clé
+    // When the creation answers, then the refreshed list carries the key
     findAll(inner, 'form')[0].props.onSubmit({ preventDefault() {} })
     await new Promise((done) => setTimeout(done, 10))
     assert.deepEqual(created, [CREATE_MISSION])
 
-    // Then la réponse périmée arrive sans retirer la ligne, et le tiroir reste
-    // ouvert : la lecture neuve garde la main sur la vue.
+    // Then the stale answer arrives without removing the row, and the drawer stays
+    // open: the fresh read keeps control of the view.
     liberer()
     await new Promise((done) => setTimeout(done, 10))
     const vue = vuesPubliees(setters, vueSansReponse()).at(-1)
     assert.deepEqual(vue.missions.map((mission) => mission.key), ['MIS-42'])
-    assert.deepEqual(setters.at(-1), CREATE_MISSION, 'le tiroir reste ouvert sur la ligne créée')
+    assert.deepEqual(setters.at(-1), CREATE_MISSION, 'the drawer stays open on the created row')
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-/* Infobulles : une couche au panneau, un `data-tip` par geste muet, pas de title. */
+/* Tooltips: one layer in the panel, one `data-tip` per mute gesture, no title. */
 
-/** Un déclencheur factice : le harnais n'a pas de DOM, la couche ne lit que
- * `closest`, `getAttribute`, `matches`, `isConnected` et le rectangle. */
+/** A fake trigger: the harness has no DOM, the layer only reads
+ * `closest`, `getAttribute`, `matches`, `isConnected` and the rectangle. */
 function declencheurFactice({
   nom = 'Refresh',
   rect = { top: 120, left: 40, width: 34, height: 34 },
@@ -11042,35 +11042,35 @@ function declencheurFactice({
   }
 }
 
-/** Le panneau monté sur la liste, prêt à recevoir ses événements. */
+/** The panel mounted on the list, ready to receive its events. */
 function panneauPourInfobulle() {
   const charge = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions', '', { ...EMPTY_BAR.filters }])
   charge.api.apply(charge.ctx)
   return { ...charge, panneau: charge.registered.main({}) }
 }
 
-test('une seule infobulle, montée à la racine du panneau et éteinte au repos', () => {
-  // Given le panneau monté sur la liste, rien de survolé
+test('a single tooltip, mounted at the panel root and off at rest', () => {
+  // Given the panel mounted on the list, nothing hovered
   const tree = monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions', '', { ...EMPTY_BAR.filters }])
 
-  // When on cherche la couche d'infobulle
+  // When the tooltip layer is searched
   const couches = findAll(tree, 'div').filter((node) => node.props.role === 'tooltip')
   const panneau = findAll(tree, 'div').find((node) => node.props.className === 'missions-panel')
 
-  // Then une seule, enfant de la racine, et invisible
-  assert.equal(couches.length, 1, 'une seule couche, toujours la même')
-  assert.ok(panneau.children.includes(couches[0]), 'la couche est enfant de la racine du panneau')
-  assert.equal(couches[0].props['data-shown'], 'false', 'aucune infobulle au repos')
+  // Then a single one, child of the root, and invisible
+  assert.equal(couches.length, 1, 'a single layer, always the same')
+  assert.ok(panneau.children.includes(couches[0]), 'the layer is a child of the panel root')
+  assert.equal(couches[0].props['data-shown'], 'false', 'no tooltip at rest')
   assert.equal(couches[0].props['aria-hidden'], 'true')
   assert.equal(textOf(couches[0]), '')
-  // Aucun portail : la couche reste dans le composant qui la déclare.
+  // No portal: the layer stays in the component that declares it.
   assert.doesNotMatch(SOURCE, /createPortal/)
   assert.doesNotMatch(SOURCE, /document\.body/)
   assert.doesNotMatch(SOURCE, /@deepseek-ai\/dsh-client-ui-primitives/)
 })
 
-test('chaque bouton à icône seule, dans tous les volets, est nommé par un data-tip', () => {
-  // Given les huit arbres qui portent un bouton sans texte visible
+test('each single-icon button, in every drawer, is named by a data-tip', () => {
+  // Given the eight trees that carry a button with no visible text
   const arbres = [
     monter([EMPTY_BAR, openView(DASH_MISSIONS), 'missions', '', { ...EMPTY_BAR.filters }]),
     monterVolet({ ...MISSION, state: 'in-review', translations: TRANSLATIONS, updatedAt: MISSION.updated }).tree,
@@ -11082,46 +11082,46 @@ test('chaque bouton à icône seule, dans tous les volets, est nommé par un dat
     voletDepot(REPO_SCAN.repositories[1]).inner,
   ]
 
-  // When on parcourt chaque bouton muet
+  // When each mute button is walked
   let muets = 0
   for (const arbre of arbres) {
     for (const bouton of findAll(arbre, 'button')) {
       if (textOf(bouton).trim() !== '') continue
       muets += 1
-      // Then il est nommé par l'infobulle, jamais par le title natif
-      assert.equal(bouton.props.title, undefined, `${nomDuGeste(bouton)} ne porte plus de title natif`)
+      // Then it is named by the tooltip, never by the native title
+      assert.equal(bouton.props.title, undefined, `${nomDuGeste(bouton)} no longer carries a native title`)
       const nom = infobulleDe(arbre, bouton)
-      assert.equal(typeof nom, 'string', `${nomDuGeste(bouton)} porte une infobulle`)
+      assert.equal(typeof nom, 'string', `${nomDuGeste(bouton)} carries a tooltip`)
       assert.notEqual(nom.trim(), '')
     }
   }
-  assert.ok(muets >= 5, 'l’inventaire monte les gestes muets restants')
+  assert.ok(muets >= 5, 'the inventory mounts the remaining mute gestures')
 })
 
-test('l’éditeur de workflow nomme ses deux boutons à icône seule', () => {
-  // Given l'éditeur ouvert sur le graphe, un arc par ligne
-  const graphe = montrerWorkflows([workflowEntry()], { tab: 'graphe' }).rendered
+test('the workflow editor names its two single-icon buttons', () => {
+  // Given the editor open on the graph, one arc per line
+  const graphe = montrerWorkflows([workflowEntry()], { tab: 'graph' }).rendered
 
-  // When on lit le geste qui retire un arc
+  // When the gesture that removes an arc is read
   const retirer = findAll(graphe, 'button').find((node) => node.props.className === 'wf-arc-del')
 
-  // Then il porte son nom accessible et son infobulle, sans title
-  assert.ok(retirer, 'le graphe rend le retrait d’arc')
-  assert.equal(nomDuGeste(retirer), 'Supprimer l’arc')
-  assert.equal(infobulleDe(graphe, retirer), 'Supprimer l’arc')
-  assert.equal(retirer.props.title, undefined, 'plus de title natif')
+  // Then it carries its accessible name and its tooltip, without a title
+  assert.ok(retirer, 'the graph renders the arc removal')
+  assert.equal(nomDuGeste(retirer), 'Delete the arc')
+  assert.equal(infobulleDe(graphe, retirer), 'Delete the arc')
+  assert.equal(retirer.props.title, undefined, 'no more native title')
 
-  // Given la création ouverte sur son formulaire
+  // Given the creation open on its form
   const creation = montrerWorkflows([workflowEntry()], { tab: 'infos', creating: true }).rendered
 
-  // When on lit la croix du tiroir
+  // When the drawer cross is read
   const fermer = findAll(creation, 'button').find((node) => node.props.className === 'missions-drawer-close')
 
-  // Then elle dit ce qu'elle ferme, et rien d'autre
-  assert.ok(fermer, 'la création rend sa croix')
-  assert.equal(nomDuGeste(fermer), 'Fermer la création')
-  assert.equal(infobulleDe(creation, fermer), 'Fermer la création')
-  assert.equal(fermer.props.title, undefined, 'plus de title natif')
+  // Then it says what it closes, and nothing else
+  assert.ok(fermer, 'the creation renders its cross')
+  assert.equal(nomDuGeste(fermer), 'Close the creation')
+  assert.equal(infobulleDe(creation, fermer), 'Close the creation')
+  assert.equal(fermer.props.title, undefined, 'no more native title')
 })
 
 test('should say why a mission gesture is disarmed, on its title and its note', () => {
@@ -11134,7 +11134,7 @@ test('should say why a mission gesture is disarmed, on its title and its note', 
   assert.equal(session.props.disabled, true)
   assert.equal(session.props.title, 'branch is not declared, set it below or in the mission folder')
   assert.equal(session.props['aria-describedby'], 'missions-session-blocked')
-  assert.equal(nomDuGeste(session), 'Start a session — execution', 'le nom accessible ne bouge pas')
+  assert.equal(nomDuGeste(session), 'Start a session — execution', 'the accessible name does not move')
 
   // A mission without a tracker link simply has no tracker item in More.
   const sansTracker = monterVolet({ ...MISSION, url: null, updatedAt: MISSION.updated })
@@ -11165,86 +11165,86 @@ test('should say why a worktree action is closed, in its menu description', () =
   assert.match(textOf(squash), /Reading the repository…/)
 })
 
-test('la racine du panneau arme le survol', async () => {
-  // Given le panneau monté sur la liste
+test('the panel root arms the hover', async () => {
+  // Given the panel mounted on the list
   const { panneau, setters } = panneauPourInfobulle()
 
-  // Then les écouteurs du pointeur sont posés sur la racine, pas sur chaque bouton
+  // Then the pointer listeners are set on the root, not on each button
   for (const nom of ['onPointerOver', 'onPointerOut', 'onPointerDown']) {
-    assert.equal(typeof panneau.props[nom], 'function', `la racine écoute ${nom}`)
+    assert.equal(typeof panneau.props[nom], 'function', `the root listens for ${nom}`)
   }
 
   const { declencheur, cible } = declencheurFactice()
 
-  // When le pointeur entre dans le déclencheur
+  // When the pointer enters the trigger
   panneau.props.onPointerOver({ target: cible })
 
-  // Then l'infobulle attend son délai, puis lit le nom du déclencheur
-  assert.equal(setters.length, 0, 'le survol n’ouvre pas tout de suite')
+  // Then the tooltip waits for its delay, then reads the trigger name
+  assert.equal(setters.length, 0, 'the hover does not open at once')
   await new Promise((done) => setTimeout(done, 160))
-  assert.equal(setters.at(-1).text, 'Refresh', 'le survol ouvre l’infobulle')
+  assert.equal(setters.at(-1).text, 'Refresh', 'the hover opens the tooltip')
   assert.deepEqual(setters.at(-1).trigger, { top: 120, left: 40, width: 34, height: 34 })
 
-  // When le pointeur bouge dans le déclencheur
+  // When the pointer moves inside the trigger
   panneau.props.onPointerOut({ target: cible, relatedTarget: declencheur })
-  // Then la bulle reste
-  assert.equal(setters.at(-1).text, 'Refresh', 'un mouvement dans le déclencheur ne referme pas')
+  // Then the bubble stays
+  assert.equal(setters.at(-1).text, 'Refresh', 'a movement inside the trigger does not close it')
 
-  // When le pointeur sort vers l'extérieur
+  // When the pointer leaves toward the outside
   panneau.props.onPointerOut({ target: cible, relatedTarget: null })
-  // Then la bulle se referme
+  // Then the bubble closes
   assert.equal(setters.at(-1), null, 'sortir referme')
 
-  // When un clic tombe sur la racine, bulle ouverte
+  // When a click falls on the root, bubble open
   panneau.props.onPointerOver({ target: cible })
   await new Promise((done) => setTimeout(done, 160))
   panneau.props.onPointerDown()
-  // Then le clic referme avant que le geste ne déplace le panneau
+  // Then the click closes before the gesture moves the panel
   assert.equal(setters.at(-1), null, 'un clic referme')
 
-  // When le pointeur entre dans une zone sans geste, bulle ouverte
+  // When the pointer enters a zone without a gesture, bubble open
   panneau.props.onPointerOver({ target: cible })
   panneau.props.onPointerOver({ target: { closest: () => null } })
-  // Then la bulle ne survit pas hors de son déclencheur
-  assert.equal(setters.at(-1), null, 'hors de tout geste, la bulle se referme')
+  // Then the bubble does not survive outside its trigger
+  assert.equal(setters.at(-1), null, 'outside any gesture, the bubble closes')
 })
 
-test('la racine du panneau arme le focus et Échap', () => {
-  // Given le panneau monté et un déclencheur atteint au clavier
+test('the panel root arms focus and Escape', () => {
+  // Given the panel mounted and a trigger reached from the keyboard
   const { panneau, setters, effects } = panneauPourInfobulle()
 
-  // Then les écouteurs du focus sont posés sur la racine
+  // Then the focus listeners are set on the root
   for (const nom of ['onFocusIn', 'onFocusOut']) {
-    assert.equal(typeof panneau.props[nom], 'function', `la racine écoute ${nom}`)
+    assert.equal(typeof panneau.props[nom], 'function', `the root listens for ${nom}`)
   }
 
   const { cible } = declencheurFactice()
 
-  // When le focus arrive au clavier
+  // When the focus arrives from the keyboard
   panneau.props.onFocusIn({ target: cible })
-  // Then l'infobulle s'ouvre sans attendre
-  assert.equal(setters.at(-1).text, 'Refresh', 'le focus ouvre sans délai')
+  // Then the tooltip opens without waiting
+  assert.equal(setters.at(-1).text, 'Refresh', 'focus opens without delay')
 
-  // When le focus sort de la racine
+  // When the focus leaves the root
   panneau.props.onFocusOut({ target: cible, relatedTarget: null })
-  // Then la bulle se referme
+  // Then the bubble closes
   assert.equal(setters.at(-1), null)
 
-  // When un clic pose le focus sur un bouton, qui n'est alors pas `:focus-visible`
+  // When a click focuses a button, which is then not `:focus-visible`
   const souris = declencheurFactice({ focusMatches: () => false })
   panneau.props.onFocusIn({ target: souris.cible })
-  // Then rien ne s'ouvre : le clic n'appelle pas d'infobulle
-  assert.equal(setters.at(-1), null, 'le focus d’un clic n’ouvre rien')
+  // Then nothing opens: the click does not call a tooltip
+  assert.equal(setters.at(-1), null, 'the focus of a click opens nothing')
 
-  // When le focus clavier entre dans un bouton enveloppé : le conteneur qui
-  // porte `data-tip` est un `span` qui ne matche jamais `:focus-visible`, mais
-  // c'est le bouton focalisé qui décide
+  // When keyboard focus enters a wrapped button: the container that
+  // carrying `data-tip` is a `span` that never matches `:focus-visible`, but
+  // it is the focused button that decides
   const enveloppe = declencheurFactice({ matches: () => false, focusMatches: () => true })
   panneau.props.onFocusIn({ target: enveloppe.cible })
-  // Then l'infobulle s'ouvre quand même
-  assert.equal(setters.at(-1).text, 'Refresh', 'le bouton focalisé décide, pas le conteneur')
+  // Then the tooltip opens anyway
+  assert.equal(setters.at(-1).text, 'Refresh', 'the focused button decides, not the container')
 
-  // When Échap tombe sur le document, bulle ouverte au clavier
+  // When Escape falls on the document, bubble open from the keyboard
   assert.match(SOURCE, /const TIP_DELAY = 120/)
   const ecoutes = new Map()
   const vraiDocument = globalThis.document
@@ -11254,78 +11254,78 @@ test('la racine du panneau arme le focus et Échap', () => {
   }
   try {
     const touche = effects.find((effect) => /addEventListener\('keydown'/.test(String(effect.fn)) && /dropTip/.test(String(effect.fn)))
-    assert.ok(touche, 'Échap est armé pour la couche')
+    assert.ok(touche, 'Escape is armed for the layer')
     panneau.props.onFocusIn({ target: cible })
     const retirer = touche.fn()
     ecoutes.get('keydown')({ key: 'Escape' })
-    // Then la touche referme sans déplacer le focus
-    assert.equal(setters.at(-1), null, 'Échap referme')
+    // Then the key closes without moving the focus
+    assert.equal(setters.at(-1), null, 'Escape closes')
     retirer()
-    assert.equal(ecoutes.has('keydown'), false, 'la touche ne survit pas au panneau')
+    assert.equal(ecoutes.has('keydown'), false, 'the key does not survive the panel')
   } finally {
     globalThis.document = vraiDocument
   }
 })
 
-test('un déclencheur démonté n’ouvre pas d’infobulle', async () => {
-  // Given un déclencheur que le survol a quitté, puis que le panneau a démonté
+test('a removed trigger opens no tooltip', async () => {
+  // Given a trigger the hover left, then that the panel unmounted
   const { panneau, setters } = panneauPourInfobulle()
   const { cible } = declencheurFactice({ isConnected: false })
 
-  // When le pointeur entre puis attend le délai
+  // When the pointer enters then waits for the delay
   panneau.props.onPointerOver({ target: cible })
   await new Promise((done) => setTimeout(done, 160))
 
-  // Then rien ne s'ouvre : un nœud détaché n'a pas de boîte où se poser
-  assert.equal(setters.length, 0, 'un déclencheur détaché n’ouvre rien')
+  // Then nothing opens: a detached node has no box to land in
+  assert.equal(setters.length, 0, 'a detached trigger opens nothing')
 })
 
-test('la couche se pose depuis le rectangle du déclencheur, jamais au jugé', () => {
-  // Given le bundle livré
-  // When on lit l'effet de placement
-  // Then il passe par la fonction pure, avec les boîtes mesurées du panneau et
-  // de la couche, et la couche reste inerte sous le pointeur
+test('the layer sets itself from the trigger rectangle, never by guesswork', () => {
+  // Given the delivered bundle
+  // When the placement effect is read
+  // Then it goes through the pure function, with the measured panel boxes and
+  // layer, and the layer stays inert under the pointer
   assert.match(SOURCE, /const placed = placeTooltip\(tip\.trigger, panel\.getBoundingClientRect\(\), layer\.getBoundingClientRect\(\), TIP_GAP\)/)
   assert.match(regle('.missions-tip'), /pointer-events: none/)
 })
 
-test('la couche a sa règle dans les deux thèmes, sans couleur en dur', () => {
-  // Given les règles du bundle
-  // When on lit la règle de la couche
-  // Then elle se pose en absolu, au-dessus du contenu, et ne prend pas le pointeur
+test('the layer has its rule in both themes, with no hard-coded color', () => {
+  // Given the bundle rules
+  // When the layer rule is read
+  // Then it positions itself absolutely, above the content, and does not take the pointer
   const base = regle('.missions-tip')
   assert.match(base, /position: absolute/)
   assert.match(base, /z-index: 40/)
   assert.match(regle('.missions-tip[data-shown="true"]'), /opacity: 1/)
   assert.match(regle('.missions-tip-anchor'), /display: inline-flex/)
-  // La face rendue par `placeTooltip` est consommée par la feuille.
+  // The face rendered by `placeTooltip` is consumed by the stylesheet.
   assert.match(regle('.missions-tip[data-side="top"]'), /transform-origin: 50% 100%/)
   assert.match(regle('.missions-tip[data-side="bottom"]'), /transform-origin: 50% 0/)
-  // Aucune couleur en dur : les deux thèmes passent par leurs variables.
+  // No hard-coded color: both themes go through their variables.
   assert.doesNotMatch(base, /#[0-9a-fA-F]{3,6}\b/)
   assert.match(base, /var\(--dsw-alias-border-l2/)
   const papier = regle('.missions-panel[data-skin="paper"] .missions-tip')
   assert.match(papier, /border: 1\.5px solid var\(--skin-ink\)/)
   assert.match(papier, /background: var\(--skin-page-2\)/)
-  // Le thème sombre ne réécrit que l'ombre.
+  // The dark theme rewrites only the shadow.
   assert.match(SOURCE, /:root\[data-ds-dark-theme\] \.missions-tip,\s+body\[data-ds-dark-theme\] \.missions-tip \{/)
-  // Les transitions se coupent pour qui les refuse.
+  // Transitions are cut for those who refuse them.
   assert.match(SOURCE, /@media \(prefers-reduced-motion: reduce\) \{\s*\.missions-tip \{ transition: none; \}/)
 })
 
-test('la peau papier dessine la pastille du switch en shuriken à quatre lames', () => {
-  // Given les règles papier de la pastille et de son trou
+test('the paper skin draws the switch badge as a four-blade shuriken', () => {
+  // Given the paper rules of the badge and its hole
   const pastille = regleDePeau('.missions-panel[data-skin="paper"] .missions-switch-thumb')
   const trou = regleDePeau('.missions-panel[data-skin="paper"] .missions-switch-thumb::after')
 
-  // When la forme et le trou se lisent
-  // Then la pastille est l'étoile à quatre lames de la maquette, à l'encre
+  // When the shape and the hole are read
+  // Then the badge is the four-blade star of the mockup, in ink
   assert.match(pastille, /clip-path: polygon\(50% 0%, 72\.6% 27\.4%, 100% 50%, 72\.6% 72\.6%, 50% 100%, 27\.4% 72\.6%, 0% 50%, 27\.4% 27\.4%\)/)
   assert.match(pastille, /background: var\(--skin-ink\)/)
-  // Le rond de 12 px et son ombre ont quitté la pastille : la forme porte le sens
+  // The 12 px round and its shadow left the badge: the shape carries the meaning
   assert.match(pastille, /border-radius: 0/)
   assert.match(pastille, /box-shadow: none/)
-  // Le trou central est un rond de 4 px, peint par un pseudo-élément centré
+  // The center hole is a 4 px round, painted by a centered pseudo-element
   assert.match(trou, /width: 4px/)
   assert.match(trou, /height: 4px/)
   assert.match(trou, /border-radius: 50%/)
@@ -11333,8 +11333,8 @@ test('la peau papier dessine la pastille du switch en shuriken à quatre lames',
   assert.match(trou, /margin: auto/)
 })
 
-test('le switch papier ne peint qu’avec les tokens du thème', () => {
-  // Given chaque règle papier qui touche le switch
+test('the paper switch paints only with the theme tokens', () => {
+  // Given each paper rule that touches the switch
   const selecteurs = [
     '.missions-panel[data-skin="paper"] .missions-switch',
     '.missions-panel[data-skin="paper"] .missions-switch-track',
@@ -11347,70 +11347,70 @@ test('le switch papier ne peint qu’avec les tokens du thème', () => {
     '.missions-panel[data-skin="paper"] .missions-blocked .missions-switch[aria-checked="true"] .missions-switch-thumb::after',
   ]
 
-  // When les corps de ces règles sont lus
+  // When the bodies of these rules are read
   const corps = selecteurs.map((selecteur) => regleDePeau(selecteur))
 
-  // Then aucune ne porte de couleur en dur : ni hexadécimal, ni fonction
+  // Then none carries a hard-coded color: neither hexadecimal nor function
   for (const [index, texte] of corps.entries()) {
-    assert.doesNotMatch(texte, /#[0-9a-fA-F]{3,8}\b/, `couleur en dur dans ${selecteurs[index]}`)
-    assert.doesNotMatch(texte, /\b(?:rgb|rgba|hsl|hsla)\(/, `couleur en dur dans ${selecteurs[index]}`)
+    assert.doesNotMatch(texte, /#[0-9a-fA-F]{3,8}\b/, `hard-coded color in ${selecteurs[index]}`)
+    assert.doesNotMatch(texte, /\b(?:rgb|rgba|hsl|hsla)\(/, `hard-coded color in ${selecteurs[index]}`)
   }
-  // et chaque teinte posée vient d'un token --skin- du thème
+  // and each hue set comes from a `--skin-` token of the theme
   for (const [index, texte] of corps.entries()) {
     for (const [, valeur] of texte.matchAll(/(?:background|border|border-color|color):\s*([^;]+);/g)) {
-      assert.match(valeur, /var\(--skin-/, `teinte hors tokens dans ${selecteurs[index]}`)
+      assert.match(valeur, /var\(--skin-/, `hue outside tokens in ${selecteurs[index]}`)
     }
   }
 })
 
-test('seul le volet Bloqué garde le rouge du danger sur le switch', () => {
-  // Given la règle de l'état actif ordinaire et celle du volet bloqué
+test('only the Blocked drawer keeps the danger red on the switch', () => {
+  // Given the ordinary active state rule and the blocked drawer one
   const actif = regleDePeau('.missions-panel[data-skin="paper"] .missions-switch[aria-checked="true"] .missions-switch-track')
   const bloque = regleDePeau('.missions-panel[data-skin="paper"] .missions-blocked .missions-switch[aria-checked="true"] .missions-switch-track')
   const trou = regleDePeau('.missions-panel[data-skin="paper"] .missions-blocked .missions-switch[aria-checked="true"] .missions-switch-thumb::after')
   const pastille = regleDePeau('.missions-panel[data-skin="paper"] .missions-switch[aria-checked="true"] .missions-switch-thumb')
 
-  // When leurs déclarations se lisent
-  // Then l'activation ordinaire prend l'accent orange et le bord encre
+  // When their declarations are read
+  // Then ordinary activation takes the orange accent and the ink border
   assert.match(actif, /background: var\(--skin-accent\)/)
   assert.match(actif, /border-color: var\(--skin-ink\)/)
-  // et le volet bloqué garde le rouge, trou de la pastille compris
+  // and the blocked drawer keeps the red, badge hole included
   assert.match(bloque, /background: var\(--skin-danger\)/)
   assert.match(bloque, /border-color: var\(--skin-danger-strong\)/)
   assert.match(trou, /background: var\(--skin-danger\)/)
-  // La pastille active reste à l'encre d'accent : elle contraste sur les deux
-  // pistes actives, orange comme rouge, dans les deux thèmes.
+  // The active badge stays in accent ink: it contrasts on both
+  // active tracks, orange as red, in both themes.
   assert.match(pastille, /background: var\(--skin-accent-ink\)/)
 })
 
-test('le switch garde son markup : un bouton nommé, une piste et une pastille', () => {
-  // Given le composant Switch de la base
+test('the switch keeps its markup: a named button, a track and a badge', () => {
+  // Given the base Switch component
   const debut = SOURCE.indexOf('function Switch({ label, checked, onChange, disabled = false })')
-  assert.ok(debut >= 0, 'le composant Switch est celui de la base')
+  assert.ok(debut >= 0, 'the Switch component is the base one')
   const corps = SOURCE.slice(debut, SOURCE.indexOf('function ', debut + 1))
 
-  // When son corps se lit
-  // Then il reste un button[role=switch] avec son état, sa piste et sa pastille
+  // When its body is read
+  // Then a button[role=switch] remains with its state, its track and its badge
   assert.match(corps, /role: 'switch'/)
   assert.match(corps, /'aria-checked': checked \? 'true' : 'false'/)
   assert.match(corps, /className: 'missions-switch'/)
   assert.match(corps, /className: 'missions-switch-track'/)
   assert.match(corps, /className: 'missions-switch-thumb'/)
   assert.match(corps, /className: 'missions-switch-label'/)
-  // et le dessin n'a ajouté aucun attribut au markup : pas de forme portée en dur
+  // and the drawing added no attribute to the markup: no shape carried in hard
   assert.doesNotMatch(corps, /clip-path|shuriken|data-form/)
 })
 
-test('le mouvement réduit coupe la transition du switch papier', () => {
-  // Given la media query du panneau
+test('reduced motion cuts the transition of the paper switch', () => {
+  // Given the panel media query
   const at = SOURCE.indexOf('@media (prefers-reduced-motion: reduce) { .missions-switch-track, .missions-switch-thumb { transition: none; } }')
 
-  // When la règle se cherche dans la source
-  // Then elle coupe la piste et la pastille, celles que la peau papier anime
-  assert.ok(at >= 0, 'la media query couvre la piste et la pastille')
+  // When the rule is searched in the source
+  // Then it cuts the track and the badge, those the paper skin animates
+  assert.ok(at >= 0, 'the media query covers the track and the badge')
 
-  // et le bloc papier ne rallume aucune transition que cette media query ne
-  // couperait pas.
+  // and the paper block re-lights no transition that this media query does not
+  // would not cut.
   const papier = SOURCE.slice(
     SOURCE.indexOf('.missions-panel[data-skin="paper"] .missions-switch {'),
     SOURCE.indexOf('.missions-panel[data-skin="paper"] .missions-clear {'),
@@ -11424,7 +11424,7 @@ test('should offer the split in More only in review, for a one-pair mission', ()
   ))
 
   for (const state of ['to-refine', 'ready', 'in-progress', 'ready-for-prod', 'done', 'blocked', null]) {
-    assert.equal(labelsOf({ ...MISSION, state, updatedAt: MISSION.updated }).includes('Split into several PRs'), false, `aucune découpe pour ${state}`)
+    assert.equal(labelsOf({ ...MISSION, state, updatedAt: MISSION.updated }).includes('Split into several PRs'), false, `no split for ${state}`)
   }
   assert.equal(labelsOf({ ...MISSION, state: 'in-review', updatedAt: MISSION.updated }).includes('Split into several PRs'), true)
 
@@ -11463,13 +11463,13 @@ test('should disarm the split with the session lock and open its prompt from Mor
   await itemDeMore(ouvrirMore(rendu), 'Split into several PRs').props.onClick()
 
   assert.equal(captures.length, 1)
-  assert.match(captures[0], /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
-  assert.match(captures[0], /Étape en cours : review \(statut in-review\)\./)
-  assert.match(captures[0], /Tu ne fais que la découpe de la PR/)
-  assert.match(captures[0], /Branche : fix\/mis-42 ; base : main\./)
+  assert.match(captures[0], /^Work on mission MIS-42 — Reload onglet mission\./)
+  assert.match(captures[0], /Current step: review \(status in-review\)\./)
+  assert.match(captures[0], /You only do the PR split/)
+  assert.match(captures[0], /Branch: fix\/mis-42; base: main\./)
 })
 
-test('le volet d’une mission découpée affiche la liste et masque l’éditeur', () => {
+test('the drawer of a split mission shows the list and hides the editor', () => {
   const paires = [
     { branch: 'fix/mis-42-p1', base: 'main' },
     { branch: 'fix/mis-42-p2', base: 'fix/mis-42-p1' },
@@ -11478,27 +11478,27 @@ test('le volet d’une mission découpée affiche la liste et masque l’éditeu
   const { tree } = monterVolet({ ...MISSION, state: 'in-review', branches: paires, updatedAt: MISSION.updated })
 
   const liste = findAll(tree, 'ul').find((node) => node.props.className === 'missions-pairs-list')
-  assert.ok(liste, 'la liste des paires est rendue')
+  assert.ok(liste, 'the pairs list is rendered')
   assert.equal(findAll(liste, 'li').length, 3)
   const items = findAll(liste, 'li')
-  assert.match(textOf(items[0]), /fix\/mis-42-p1 sur main/)
-  assert.match(textOf(items[0]), /base de mission/)
-  assert.match(textOf(items[1]), /fix\/mis-42-p2 sur fix\/mis-42-p1/)
-  assert.doesNotMatch(textOf(items[1]), /base de mission/)
-  assert.match(textOf(items[2]), /fix\/mis-42 sur fix\/mis-42-p2/)
+  assert.match(textOf(items[0]), /fix\/mis-42-p1 on main/)
+  assert.match(textOf(items[0]), /mission base/)
+  assert.match(textOf(items[1]), /fix\/mis-42-p2 on fix\/mis-42-p1/)
+  assert.doesNotMatch(textOf(items[1]), /mission base/)
+  assert.match(textOf(items[2]), /fix\/mis-42 on fix\/mis-42-p2/)
 
-  // L'éditeur d'une paire est masqué : ni champ Branch/Base, ni Save.
+  // The editor of a pair is hidden: neither Branch/Base field nor Save.
   assert.equal(findAll(tree, 'input').filter((node) => node.props.className === 'missions-declare-input').length, 0)
   assert.equal(findAll(tree, 'button').filter((node) => node.props.className === 'missions-declare-save').length, 0)
-  assert.match(textOf(tree), /la liste se lit ici et s’écrit par la session de découpe/)
+  assert.match(textOf(tree), /the list is read here and written by the split session/)
 
-  // À une paire, le volet garde ses deux champs et son Save.
+  // With one pair, the drawer keeps its two fields and its Save.
   const simple = monterVolet({ ...MISSION, state: 'in-progress', updatedAt: MISSION.updated }).tree
   assert.equal(findAll(simple, 'input').filter((node) => node.props.className === 'missions-declare-input').length, 2)
   assert.equal(findAll(simple, 'button').filter((node) => node.props.className === 'missions-declare-save').length, 1)
 })
 
-test('applyDeclaration suit les paires renvoyées par le serveur', () => {
+test('applyDeclaration follows the pairs returned by the server', () => {
   const paires = [
     { branch: 'fix/mis-42-p1', base: 'main' },
     { branch: 'fix/mis-42', base: 'fix/mis-42-p1' },
@@ -11515,7 +11515,7 @@ test('applyDeclaration suit les paires renvoyées par le serveur', () => {
   assert.deepEqual(setDoneView({ missions: [{ ...MISSION }] }).missions[0].branches, paires)
   assert.deepEqual(setSelected({ ...MISSION }).branches, paires)
 
-  // Une sauvegarde héritée efface la liste : la mission redevient une paire.
+  // An inherited save erases the list: the mission becomes one pair again.
   onSaved({ key: MISSION.key, folder: 'MIS-42', branch: 'fix/mis-42', base: 'main' })
   const [setView2, , setSelected2] = setters.slice(-3)
   const vue2 = setView2({ missions: [{ ...MISSION, branches: paires }] })
@@ -11523,14 +11523,14 @@ test('applyDeclaration suit les paires renvoyées par le serveur', () => {
   assert.equal('branches' in setSelected2({ ...MISSION, branches: paires }), false)
 })
 
-/* Tasks : l'onglet, sa liste locale, sa recherche et son volet. */
+/* Tasks: the tab, its local list, its search and its drawer. */
 
 const EMPTY_TASK_VIEW = { loading: false, tasks: [], errors: [] }
 const EMPTY_TASK_FORM_TEST = { id: null, title: '', description: '', priority: 'normal', due: '' }
 const TASK = {
   id: 1,
-  title: 'Relancer le comptable',
-  description: 'Facture #4210,\npaiement attendu le 15.',
+  title: 'Restart the accountant',
+  description: 'Invoice #4210,\npayment expected on the 15th.',
   priority: 'high',
   due: '2026-12-10',
   done: false,
@@ -11589,15 +11589,15 @@ function tachesStates(view, {
 }
 
 /**
- * L'onglet Tasks monté : le panneau consomme ses dix-neuf états, la vue les
- * siens. Le `fetch` est observé pour prouver qu'aucun geste ne sort du store.
+ * The Tasks tab mounted: the panel consumes its nineteen states, the view its
+ * own. `fetch` is observed to prove that no gesture leaves the store.
  */
 function monterTaches(view, options = {}) {
   const { api, ctx, registered, effects, setters } = charger(undefined, tachesStates(view, options), memorySession({ 'missions.tab': 'tasks' }))
   api.apply(ctx)
   const tree = registered.main({ services: options.services })
   const node = findAll(tree, 'TasksView')[0]
-  assert.ok(node, 'l’onglet Tasks porte sa vue')
+  assert.ok(node, 'the Tasks tab carries its view')
   const inner = renderTree(node)
 
   const appels = []
@@ -11650,21 +11650,21 @@ function nextTurn() {
   return new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-test('l’onglet Tasks monte ses deux colonnes et son volet vide', () => {
-  // Given l'onglet Tasks ouvert, sans tâche choisie.
+test('the Tasks tab mounts its two columns and its empty drawer', () => {
+  // Given the Tasks tab open, with no task chosen.
   const { tree, inner } = monterTaches(EMPTY_TASK_VIEW)
 
-  // Then la vue remplace le corps du panneau, aucun volet de mission ne double
+  // Then the view replaces the panel body, no mission drawer doubles
   assert.equal(findAll(tree, 'TasksView').length, 1)
   assert.equal(findAll(tree, 'MissionsView').length, 0)
-  assert.equal(findAll(tree, 'aside').length, 0, 'le volet de mission n’est pas monté')
+  assert.equal(findAll(tree, 'aside').length, 0, 'the mission drawer is not mounted')
   const onglet = ongletDe(tree, 'tasks')
   assert.equal(onglet.props['aria-selected'], 'true')
   assert.equal(onglet.props['aria-controls'], 'missions-view-tasks')
 
-  // Then la vue rend deux colonnes : la liste en premier, le volet ensuite
+  // Then the view renders two columns: the list first, the drawer then
   assert.equal(inner.type, 'fragment')
-  assert.equal(inner.children.length, 2, 'la liste et son volet')
+  assert.equal(inner.children.length, 2, 'the list and its drawer')
   const [liste, volet] = inner.children
   assert.equal(liste.props.className, 'missions-body missions-tasks')
   assert.equal(liste.props.role, 'tabpanel')
@@ -11675,62 +11675,62 @@ test('l’onglet Tasks monte ses deux colonnes et son volet vide', () => {
   assert.equal(volet.props['aria-label'], 'Task details')
   assert.equal(textOf(volet), 'Select a task to see its details and act on it.')
 
-  // Then la largeur du volet est celle des missions, 380 px au plus 46 %
+  // Then the drawer width is the Missions one, 380 px at most 46%
   assert.match(regle('.missions-drawer'), /width: 380px/)
   assert.match(regle('.missions-drawer'), /max-width: 46%/)
 })
 
-test('une ligne de tâche ne porte que sa référence et son titre', () => {
-  // Given deux tâches, une ouverte et une terminée
+test('a task row carries only its reference and its title', () => {
+  // Given two tasks, one open and one done
   const tasks = [
     TASK,
-    { ...TASK, id: 2, title: 'Renouveler l’abonnement', description: null, priority: 'normal', due: null, done: true },
+    { ...TASK, id: 2, title: 'Renew the subscription', description: null, priority: 'normal', due: null, done: true },
   ]
   const { inner } = monterTaches({ loading: false, tasks, errors: [] })
 
-  // Then chaque ligne n'est qu'un bouton qui porte `#id` et le titre
+  // Then each row is only a button carrying `#id` and the title
   const lignes = lignesDeTaches(inner)
   assert.equal(lignes.length, 2)
   for (const [index, ligne] of lignes.entries()) {
     const bouton = findAll(ligne, 'button')[0]
     assert.equal(bouton.props.className, 'missions-task-row')
     assert.equal(textOf(bouton), `#${tasks[index].id}${tasks[index].title}`)
-    assert.equal(findAll(ligne, 'input').length, 0, 'ni case à cocher')
-    assert.equal(findAll(ligne, 'button').length, 1, 'un seul geste par ligne')
+    assert.equal(findAll(ligne, 'input').length, 0, 'no checkbox')
+    assert.equal(findAll(ligne, 'button').length, 1, 'a single gesture per row')
     assert.equal(bouton.props['aria-selected'], 'false')
   }
 
-  // Then la terminée reste après l'ouverte, barrée par sa classe
+  // Then the done one stays after the open one, struck through by its class
   assert.equal(lignes[1].props.className, 'missions-task missions-task--done')
   assert.match(regle('.missions-task--done .missions-task-title'), /line-through/)
 
-  // Then les classes de la ligne pleine largeur ne sont plus rendues ni servies
+  // Then the full-width row classes are no longer rendered or served
   for (const ancienne of ['missions-task-priority', 'missions-task-meta', 'missions-task-description', 'missions-task-check', 'missions-task-main']) {
     assert.equal(SOURCE.includes(ancienne), false, `${ancienne} n'existe plus`)
   }
 })
 
-test('la barre de recherche garde les tâches par référence, titre ou description', () => {
-  // Given quatre tâches : 2, 12, 112 et une terminée qui porte une échéance.
+test('the search bar keeps the tasks by reference, title or description', () => {
+  // Given four tasks: 2, 12, 112 and a done one that carries a due date.
   const tasks = [
-    { ...TASK, id: 2, title: 'Relancer le comptable' },
-    { ...TASK, id: 12, title: 'Préparer la réunion', description: null },
-    { ...TASK, id: 112, title: 'Archiver les reçus', description: null },
-    { ...TASK, id: 3, title: 'Renouveler l’abonnement', description: 'Échéance annuelle', done: true },
+    { ...TASK, id: 2, title: 'Restart the accountant' },
+    { ...TASK, id: 12, title: 'Prepare the meeting', description: null },
+    { ...TASK, id: 112, title: 'Archive the receipts', description: null },
+    { ...TASK, id: 3, title: 'Renew the subscription', description: 'Annual due date', done: true },
   ]
   const rendu = (query) => monterTaches({ loading: false, tasks, errors: [] }, { query })
 
-  // Then une requête de chiffres ne garde que l'identifiant exact, jamais 112
-  assert.deepEqual(textesDeLignes(rendu('#12').inner), ['#12Préparer la réunion'])
-  assert.deepEqual(textesDeLignes(rendu('12').inner), ['#12Préparer la réunion'])
-  assert.deepEqual(textesDeLignes(rendu('#112').inner), ['#112Archiver les reçus'])
+  // Then a digits query keeps only the exact id, never 112
+  assert.deepEqual(textesDeLignes(rendu('#12').inner), ['#12Prepare the meeting'])
+  assert.deepEqual(textesDeLignes(rendu('12').inner), ['#12Prepare the meeting'])
+  assert.deepEqual(textesDeLignes(rendu('#112').inner), ['#112Archive the receipts'])
 
-  // Then le titre et la description répondent, sans casse ni accent
-  assert.deepEqual(textesDeLignes(rendu('REUNION').inner), ['#12Préparer la réunion'])
-  assert.deepEqual(textesDeLignes(rendu('echeance').inner), ['#3Renouveler l’abonnement'])
-  assert.deepEqual(textesDeLignes(rendu('reçus').inner), ['#112Archiver les reçus'])
+  // Then the title and the description answer, without case sensitivity
+  assert.deepEqual(textesDeLignes(rendu('MEETING').inner), ['#12Prepare the meeting'])
+  assert.deepEqual(textesDeLignes(rendu('ANNUAL').inner), ['#3Renew the subscription'])
+  assert.deepEqual(textesDeLignes(rendu('receipts').inner), ['#112Archive the receipts'])
 
-  // Then le champ porte son nom, sa touche, son compte et le nombre de résultats
+  // Then the field carries its name, its key, its count and the number of results
   const [premier] = rendu('').inner.children
   const champ = champDeRecherche(premier)
   assert.equal(champ.props['aria-label'], 'Tasks search')
@@ -11742,13 +11742,13 @@ test('la barre de recherche garde les tâches par référence, titre ou descript
   assert.match(textOf(rendu('zzz').inner), /No task matches this search\./)
 })
 
-test('⌘K met le focus dans le champ, les flèches déplacent le surlignage et Entrée ouvre la tâche', () => {
-  // Given trois tâches, et un rendu par état de surlignage : le harnais fige
-  // les hooks au montage, donc chaque frappe repart de l'état qu'elle atteint.
+test('⌘K focuses the field, the arrows move the highlight and Enter opens the task', () => {
+  // Given three tasks, and one render per highlight state: the harness freezes
+  // the hooks on mount, so each keystroke starts from the state it reaches.
   const tasks = [
-    { ...TASK, id: 1, title: 'Première' },
+    { ...TASK, id: 1, title: 'First' },
     { ...TASK, id: 2, title: 'Seconde' },
-    { ...TASK, id: 3, title: 'Troisième' },
+    { ...TASK, id: 3, title: 'Third' },
   ]
   const avance = (cursor, key) => {
     const rendu = monterTaches({ loading: false, tasks, errors: [] }, { cursor })
@@ -11757,39 +11757,39 @@ test('⌘K met le focus dans le champ, les flèches déplacent le surlignage et 
     return rendu.setters.slice(avant)
   }
 
-  // Then ↓ depuis rien prend la première, puis avance ligne par ligne
+  // Then ↓ from nothing takes the first, then advances row by row
   assert.deepEqual(avance(null, 'ArrowDown'), [1])
   assert.deepEqual(avance(1, 'ArrowDown'), [2])
   assert.deepEqual(avance(2, 'ArrowDown'), [3])
 
-  // Then la dernière ligne ne déborde pas, et ↑ recule puis bute sur la première
+  // Then the last row does not overflow, and ↑ goes back then hits the first
   assert.deepEqual(avance(3, 'ArrowDown'), [3])
   assert.deepEqual(avance(3, 'ArrowUp'), [2])
   assert.deepEqual(avance(2, 'ArrowUp'), [1])
   assert.deepEqual(avance(1, 'ArrowUp'), [1])
 
-  // Then ↑ depuis rien prend la dernière ligne
+  // Then ↑ from nothing takes the last row
   assert.deepEqual(avance(null, 'ArrowUp'), [3])
 
-  // Then la frappe pose la requête et surligne son premier résultat
+  // Then the keystroke sets the query and highlights its first result
   const frappe = monterTaches({ loading: false, tasks, errors: [] })
   champDeRecherche(frappe.inner).props.onChange({ target: { value: '#2' } })
-  assert.ok(frappe.setters.includes('#2'), 'la requête est posée')
+  assert.ok(frappe.setters.includes('#2'), 'the query is set')
   const curseur = frappe.setters[frappe.setters.length - 1]
-  assert.equal(curseur, 2, 'le premier résultat est surligné')
+  assert.equal(curseur, 2, 'the first result is highlighted')
 
-  // Then Entrée, sans toucher aux flèches, ouvre la tâche issue de la frappe
+  // Then Enter, without touching the arrows, opens the task from the keystroke
   const surligne = monterTaches({ loading: false, tasks, errors: [] }, { query: '#2', cursor: curseur })
   assert.equal(champDeRecherche(surligne.inner).props['aria-activedescendant'], 'missions-task-row-2')
   colonneDeListe(surligne.inner).props.onKeyDown({ key: 'Enter', preventDefault() {} })
-  assert.ok(surligne.setters.includes(2), 'la tâche surlignée est sélectionnée')
+  assert.ok(surligne.setters.includes(2), 'the highlighted task is selected')
 
-  // Then une requête vidée ne surligne plus rien
+  // Then an emptied query highlights nothing more
   const efface = monterTaches({ loading: false, tasks, errors: [] })
   champDeRecherche(efface.inner).props.onChange({ target: { value: '   ' } })
-  assert.equal(efface.setters[efface.setters.length - 1], null, 'le surlignage tombe avec la requête')
+  assert.equal(efface.setters[efface.setters.length - 1], null, 'the highlight falls with the query')
 
-  // Then ⌘K prend la touche, et l'écouteur ne survit pas à la vue
+  // Then ⌘K takes the key, and the listener does not survive the view
   const ecoutes = new Map()
   const vraiDocument = globalThis.document
   globalThis.document = {
@@ -11798,73 +11798,73 @@ test('⌘K met le focus dans le champ, les flèches déplacent le surlignage et 
   }
   try {
     const raccourcis = surligne.effects.filter((effect) => /toLowerCase\(\) !== 'k'/.test(String(effect.fn)))
-    assert.equal(raccourcis.length, 1, 'un seul champ prend ⌘K')
+    assert.equal(raccourcis.length, 1, 'a single field takes ⌘K')
     const retirer = raccourcis[0].fn()
     const touche = ecoutes.get('keydown')
-    assert.ok(touche, 'le raccourci écoute le document')
+    assert.ok(touche, 'the shortcut listens on the document')
     let empeche = 0
     touche({ key: 'k', metaKey: true, preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 1, '⌘K prend la touche')
+    assert.equal(empeche, 1, '⌘K takes the key')
     touche({ key: 'K', ctrlKey: true, preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 2, 'Ctrl+K prend la touche, quelle que soit la casse')
+    assert.equal(empeche, 2, 'Ctrl+K takes the key, whatever the case')
     touche({ key: 'k', preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 2, 'la touche seule ne prend rien')
+    assert.equal(empeche, 2, 'the key alone takes nothing')
     retirer()
-    assert.equal(ecoutes.has('keydown'), false, 'le raccourci ne survit pas à la vue')
+    assert.equal(ecoutes.has('keydown'), false, 'the shortcut does not survive the view')
   } finally {
     globalThis.document = vraiDocument
   }
 })
 
-test('le volet montre la tâche choisie et Échap le ferme avant de vider la requête', () => {
-  // Given la tâche 1 ouverte, sélectionnée.
+test('the drawer shows the chosen task and Escape closes it before emptying the query', () => {
+  // Given task 1 open and selected.
   const rendu = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { selectedId: 1 })
   const volet = voletDe(rendu.inner)
 
-  // Then le volet porte sa référence, son titre et les quatre champs du détail
+  // Then the drawer carries its reference, its title and the four detail fields
   assert.equal(volet.props.className, 'missions-drawer')
   assert.equal(volet.props['aria-label'], 'Task details')
-  assert.match(textOf(volet), /#1Relancer le comptable/)
-  assert.match(textOf(volet), /Facture #4210,/)
+  assert.match(textOf(volet), /#1Restart the accountant/)
+  assert.match(textOf(volet), /Invoice #4210,/)
   assert.match(textOf(volet), /High/)
   assert.match(textOf(volet), /2026-12-10/)
   assert.match(textOf(volet), /Open/)
 
-  // When la croix est cliquée, la sélection est vidée
+  // When the cross is clicked, the selection is emptied
   findAll(volet, 'button').find((button) => button.props.className === 'missions-drawer-close').props.onClick()
-  assert.ok(rendu.setters.includes(null), 'plus de sélection')
+  assert.ok(rendu.setters.includes(null), 'no more selection')
 
-  // Then Échap ferme le volet ouvert sans toucher à la requête
+  // Then Escape closes the open drawer without touching the query
   const ouverte = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { query: '20', selectedId: 1 })
   const avant = ouverte.setters.length
   colonneDeListe(ouverte.inner).props.onKeyDown({ key: 'Escape', preventDefault() {} })
   const fermeture = ouverte.setters.slice(avant)
-  assert.ok(fermeture.includes(null), 'la sélection est vidée')
-  assert.equal(fermeture.includes(''), false, 'la requête reste posée')
+  assert.ok(fermeture.includes(null), 'the selection is emptied')
+  assert.equal(fermeture.includes(''), false, 'the query stays set')
 
-  // Then le volet fermé, le même Échap vide la requête
+  // Then the drawer closed, the same Escape empties the query
   const fermee = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { query: '20' })
   const avantFermee = fermee.setters.length
   colonneDeListe(fermee.inner).props.onKeyDown({ key: 'Escape', preventDefault() {} })
   assert.deepEqual(fermee.setters.slice(avantFermee), [''])
 
-  // Then Échap reçu dans le volet le referme aussi
+  // Then Escape received in the drawer closes it too
   voletDe(ouverte.inner).props.onKeyDown({ key: 'Escape', preventDefault() {} })
   assert.ok(ouverte.setters.includes(null))
 })
 
-test('New task ouvre le volet sur un formulaire vide, Add crée la tâche', async () => {
-  // Given l'onglet Tasks sans tâche choisie.
+test('New task opens the drawer on an empty form, Add creates the task', async () => {
+  // Given the Tasks tab with no task chosen.
   const rendu = monterTaches(EMPTY_TASK_VIEW)
 
-  // When New task est cliqué, le volet passe en création
+  // When New task is clicked, the drawer switches to creation
   boutonDe(rendu.inner, 'New task').props.onClick()
-  assert.ok(rendu.setters.includes(true), 'le volet passe en création')
-  assert.ok(rendu.setters.includes(null), 'aucune tâche n’est sélectionnée')
+  assert.ok(rendu.setters.includes(true), 'the drawer switches to creation')
+  assert.ok(rendu.setters.includes(null), 'no task is selected')
 
-  // Given le volet de création et ses quatre champs, la tâche créée à la réponse
-  const formulaire = { id: null, title: 'Relancer le comptable', description: 'Facture #4210.', priority: 'high', due: '2026-12-10' }
-  const creee = { ...TASK, description: 'Facture #4210.' }
+  // Given the creation drawer and its four fields, the task created on the answer
+  const formulaire = { id: null, title: 'Restart the accountant', description: 'Invoice #4210.', priority: 'high', due: '2026-12-10' }
+  const creee = { ...TASK, description: 'Invoice #4210.' }
   const ecriture = monterTaches(EMPTY_TASK_VIEW, {
     creating: true,
     form: formulaire,
@@ -11873,53 +11873,53 @@ test('New task ouvre le volet sur un formulaire vide, Add crée la tâche', asyn
   const volet = voletDe(ecriture.inner)
   assert.equal(volet.props.className, 'missions-drawer')
   for (const label of ['Title', 'Priority', 'Due date', 'Description']) {
-    assert.ok(findAll(volet, 'input').concat(findAll(volet, 'select'), findAll(volet, 'textarea')).some((node) => node.props['aria-label'] === label), `${label} est dans le volet`)
+    assert.ok(findAll(volet, 'input').concat(findAll(volet, 'select'), findAll(volet, 'textarea')).some((node) => node.props['aria-label'] === label), `${label} is in the drawer`)
   }
-  assert.ok(boutonDe(volet, 'Add'), 'le geste est Add, pas Save')
+  assert.ok(boutonDe(volet, 'Add'), 'the gesture is Add, not Save')
 
-  // Then le formulaire du volet tient en une colonne, pas en grille de barre
+  // Then the drawer form fits one column, not a bar grid
   assert.match(regle('.missions-tasks-form'), /grid-template-columns: minmax\(0, 1fr\)/)
 
-  // When Add est cliqué
+  // When Add is clicked
   await findAll(volet, 'form')[0].props.onSubmit({ preventDefault() {} })
   await nextTurn()
 
-  // Then la route reçoit l'action et les quatre champs, sans catégorie
+  // Then the route receives the action and the four fields, without a category
   assert.deepEqual(ecriture.appels, [{
     url: 'missions/api/tasks',
     method: 'POST',
-    body: { action: 'create', id: null, title: 'Relancer le comptable', description: 'Facture #4210.', priority: 'high', due: '2026-12-10' },
+    body: { action: 'create', id: null, title: 'Restart the accountant', description: 'Invoice #4210.', priority: 'high', due: '2026-12-10' },
   }])
 
-  // Then la réponse remplace la liste, la création se referme sur la tâche créée
-  assert.ok(ecriture.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks[0].id === 1), 'la réponse remplace la liste')
-  assert.ok(ecriture.setters.includes(1), 'la tâche créée est sélectionnée et la pastille la compte')
-  assert.ok(ecriture.setters.some((next) => next && next.kind === 'status' && /Added/.test(next.text)), 'la création se dit')
+  // Then the answer replaces the list, the creation closes on the created task
+  assert.ok(ecriture.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks[0].id === 1), 'the answer replaces the list')
+  assert.ok(ecriture.setters.includes(1), 'the created task is selected and the badge counts it')
+  assert.ok(ecriture.setters.some((next) => next && next.kind === 'status' && /Added/.test(next.text)), 'the creation says so')
 
-  // Then le volet rendu avec cet état montre la tâche créée et sa référence
+  // Then the drawer rendered with that state shows the created task and its reference
   const montre = monterTaches({ loading: false, tasks: [creee], errors: [] }, { selectedId: 1 })
-  assert.match(textOf(voletDe(montre.inner)), /#1Relancer le comptable/)
+  assert.match(textOf(voletDe(montre.inner)), /#1Restart the accountant/)
 
-  // Then Cancel revient au volet vide sans écrire
+  // Then Cancel returns to the empty drawer without writing
   const annule = monterTaches(EMPTY_TASK_VIEW, { creating: true, form: formulaire })
   boutonDe(voletDe(annule.inner), 'Cancel').props.onClick()
-  assert.ok(annule.setters.includes(false), 'la création se referme')
-  assert.equal(annule.appels.length, 0, 'aucune écriture')
+  assert.ok(annule.setters.includes(false), 'the creation closes')
+  assert.equal(annule.appels.length, 0, 'no write')
 })
 
-test('Edit charge les quatre champs, Save les enregistre, Cancel rend le détail', async () => {
-  // Given la tâche 1 sélectionnée, au détail.
+test('Edit loads the four fields, Save stores them, Cancel returns the detail', async () => {
+  // Given task 1 selected, on the detail.
   const rendu = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { selectedId: 1 })
 
-  // When Edit est cliqué
+  // When Edit is clicked
   boutonDe(voletDe(rendu.inner), 'Edit').props.onClick()
 
-  // Then le formulaire reçoit les quatre champs et le volet passe en édition
-  assert.ok(rendu.setters.some((next) => next && next.id === 1 && next.title === TASK.title && next.description === TASK.description && next.priority === 'high' && next.due === '2026-12-10'), 'les quatre champs sont chargés')
-  assert.ok(rendu.setters.includes(true), 'le volet passe en édition')
+  // Then the form receives the four fields and the drawer switches to edition
+  assert.ok(rendu.setters.some((next) => next && next.id === 1 && next.title === TASK.title && next.description === TASK.description && next.priority === 'high' && next.due === '2026-12-10'), 'the four fields are loaded')
+  assert.ok(rendu.setters.includes(true), 'the drawer switches to edition')
 
-  // Given le formulaire d'édition rempli, Save enregistre
-  const form = { id: 1, title: 'Relancer le comptable et l’expert', description: 'Recette envoyée.', priority: 'urgent', due: '2026-12-12' }
+  // Given the filled edition form, Save stores
+  const form = { id: 1, title: 'Restart the accountant and the expert', description: 'Receipt sent.', priority: 'urgent', due: '2026-12-12' }
   const modifiee = { ...TASK, ...form }
   const enregistre = monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
     selectedId: 1,
@@ -11927,34 +11927,34 @@ test('Edit charge les quatre champs, Save les enregistre, Cancel rend le détail
     form,
     fetch: async () => ({ ok: true, json: async () => ({ action: 'update', task: modifiee, tasks: [modifiee], errors: [] }) }),
   })
-  assert.ok(boutonDe(voletDe(enregistre.inner), 'Save'), 'le geste est Save, pas Add')
+  assert.ok(boutonDe(voletDe(enregistre.inner), 'Save'), 'the gesture is Save, not Add')
   await findAll(voletDe(enregistre.inner), 'form')[0].props.onSubmit({ preventDefault() {} })
   await nextTurn()
 
-  // Then la route reçoit l'action et les quatre champs
+  // Then the route receives the action and the four fields
   assert.deepEqual(enregistre.appels, [{
     url: 'missions/api/tasks',
     method: 'POST',
-    body: { action: 'update', id: 1, title: 'Relancer le comptable et l’expert', description: 'Recette envoyée.', priority: 'urgent', due: '2026-12-12' },
+    body: { action: 'update', id: 1, title: 'Restart the accountant and the expert', description: 'Receipt sent.', priority: 'urgent', due: '2026-12-12' },
   }])
-  assert.ok(enregistre.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks[0].title === 'Relancer le comptable et l’expert'), 'la réponse remplace la liste')
-  assert.ok(enregistre.setters.includes(false), 'le volet rend le détail')
+  assert.ok(enregistre.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks[0].title === 'Restart the accountant and the expert'), 'the answer replaces the list')
+  assert.ok(enregistre.setters.includes(false), 'the drawer returns the detail')
 
-  // Then Cancel rend le détail sans écrire
+  // Then Cancel returns the detail without writing
   const annule = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { selectedId: 1, editing: true, form })
   boutonDe(voletDe(annule.inner), 'Cancel').props.onClick()
-  assert.ok(annule.setters.includes(false), 'l’édition se referme')
-  assert.equal(annule.appels.length, 0, 'aucune écriture')
+  assert.ok(annule.setters.includes(false), 'the edition closes')
+  assert.equal(annule.appels.length, 0, 'no write')
 })
 
-test('Done déplace la tâche terminée après les ouvertes, Delete la retire et vide le volet', async () => {
-  // Given deux tâches, une ouverte et une terminée, la première sélectionnée
+test('Done moves the done task after the open ones, Delete removes it and empties the drawer', async () => {
+  // Given two tasks, one open and one done, the first selected
   const tasks = [
     TASK,
     { ...TASK, id: 2, title: 'Seconde', description: null, priority: 'normal', due: null, done: true },
   ]
 
-  // When Done est cliqué sur l'ouverte
+  // When Done is clicked on the open one
   const termine = monterTaches({ loading: false, tasks, errors: [] }, {
     selectedId: 1,
     fetch: async () => ({
@@ -11965,13 +11965,13 @@ test('Done déplace la tâche terminée après les ouvertes, Delete la retire et
   await boutonDe(voletDe(termine.inner), 'Done').props.onClick()
   await nextTurn()
 
-  // Then la route reçoit le basculement et la liste rendue place la terminée après
+  // Then the route receives the toggle and the rendered list places the done one after
   assert.deepEqual(termine.appels, [{ url: 'missions/api/tasks', method: 'POST', body: { action: 'toggle', id: 1, done: true } }])
   const bascule = termine.setters.find((next) => next && Array.isArray(next.tasks))
   assert.deepEqual(bascule.tasks.map((task) => [task.id, task.done]), [[2, true], [1, true]])
-  assert.ok(termine.setters.includes(0), 'la pastille ne compte plus aucune ouverte')
+  assert.ok(termine.setters.includes(0), 'the badge no longer counts any open one')
 
-  // When Delete est cliqué sur la tâche sélectionnée
+  // When Delete is clicked on the selected task
   const supprime = monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
     selectedId: 1,
     cursor: 1,
@@ -11980,15 +11980,15 @@ test('Done déplace la tâche terminée après les ouvertes, Delete la retire et
   await boutonDe(voletDe(supprime.inner), 'Delete').props.onClick()
   await nextTurn()
 
-  // Then la route reçoit la suppression, la liste et le volet se vident
+  // Then the route receives the deletion, the list and the drawer empty
   assert.deepEqual(supprime.appels, [{ url: 'missions/api/tasks', method: 'POST', body: { action: 'delete', id: 1 } }])
-  assert.ok(supprime.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks.length === 0), 'la tâche quitte la liste')
-  assert.ok(supprime.setters.includes(null), 'aucune sélection orpheline')
+  assert.ok(supprime.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks.length === 0), 'the task leaves the list')
+  assert.ok(supprime.setters.includes(null), 'no orphan selection')
   assert.match(textOf(monterTaches(EMPTY_TASK_VIEW).inner), /Select a task to see its details and act on it\./)
 })
 
-test('New session ouvre une session nommée et préremplie, sans écrire le magasin', async () => {
-  // Given une tâche sélectionnée et un workspace résolu
+test('New session opens a named and prefilled session, without writing the store', async () => {
+  // Given a selected task and a resolved workspace
   const { services, appels } = servicesQuiNomment()
   const rendu = monterTaches(
     { loading: false, tasks: [TASK], errors: [] },
@@ -11997,42 +11997,42 @@ test('New session ouvre une session nommée et préremplie, sans écrire le maga
   const bouton = boutonDe(voletDe(rendu.inner), 'New session')
   assert.equal(bouton.props.disabled, false)
 
-  // When New session est cliqué
+  // When New session is clicked
   await bouton.props.onClick()
   await nextTurn()
 
-  // Then la session est nommée d'après la tâche et son brouillon la décrit
-  assert.deepEqual(appels.renamed, ['Relancer le comptable'])
-  assert.deepEqual(appels.opened, ['s-nouvelle'])
+  // Then the session is named after the task and its draft describes it
+  assert.deepEqual(appels.renamed, ['Restart the accountant'])
+  assert.deepEqual(appels.opened, ['s-new'])
   const prompt = appels.prompted[0]
-  assert.match(prompt, /^Travaille sur la tâche personnelle « Relancer le comptable »\./)
-  assert.match(prompt, /Facture #4210,/)
-  assert.match(prompt, /Priorité : high\./)
-  assert.match(prompt, /Échéance : 2026-12-10\./)
-  assert.match(prompt, /État : ouverte\./)
-  assert.match(prompt, /ni ticket ni mission/)
-  assert.doesNotMatch(prompt, /Étape en cours/)
+  assert.match(prompt, /^Work on the personal task "Restart the accountant"\./)
+  assert.match(prompt, /Invoice #4210,/)
+  assert.match(prompt, /Priority: high\./)
+  assert.match(prompt, /Due: 2026-12-10\./)
+  assert.match(prompt, /State: open\./)
+  assert.match(prompt, /neither ticket nor mission/)
+  assert.doesNotMatch(prompt, /Current step/)
 
-  // Then rien n'est envoyé et le store n'est ni lu ni écrit
+  // Then nothing is sent and the store is neither read nor written
   assert.equal('sent' in appels, false)
-  assert.deepEqual(rendu.appels, [], 'le geste ne touche pas le magasin')
+  assert.deepEqual(rendu.appels, [], 'the gesture does not touch the store')
 })
 
-test('sans workspace résolu, New session est désarmé et le volet dit pourquoi', () => {
-  // Given une tâche sélectionnée, sans workspace résolu
+test('without a resolved workspace, New session is disarmed and the drawer says why', () => {
+  // Given a selected task, with no resolved workspace
   const rendu = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { selectedId: 1 })
   const volet = voletDe(rendu.inner)
 
-  // Then le bouton reste dans le volet, désarmé, et le volet porte la raison
+  // Then the button stays in the drawer, disarmed, and the drawer carries the reason
   const bouton = boutonDe(volet, 'New session')
-  assert.ok(bouton, 'le bouton reste rendu')
-  assert.equal(bouton.props.disabled, true, 'le geste est désarmé')
+  assert.ok(bouton, 'the button stays rendered')
+  assert.equal(bouton.props.disabled, true, 'the gesture is disarmed')
   assert.equal(bouton.props.title, 'The workspace is not resolved yet.')
   assert.match(textOf(volet), /New session is unavailable until the panel resolves its workspace\./)
 })
 
-test('un refus de l’hôte s’affiche dans le volet sans perdre la liste', async () => {
-  const form = { id: null, title: 'Tâche', description: '', priority: 'normal', due: '2026-02-30' }
+test('a host refusal shows in the drawer without losing the list', async () => {
+  const form = { id: null, title: 'Task', description: '', priority: 'normal', due: '2026-02-30' }
   const refuser = (status, message) => monterTaches({ loading: false, tasks: [TASK], errors: [] }, {
     creating: true,
     form,
@@ -12043,64 +12043,64 @@ test('un refus de l’hôte s’affiche dans le volet sans perdre la liste', asy
     await nextTurn()
   }
 
-  // Given une saisie invalide et un refus 400 à la clé
+  // Given an invalid entry and a 400 refusal at the key
   const rendu = refuser(400, 'due is not a real date: 2026-02-30')
 
-  // When Add est cliqué
+  // When Add is clicked
   await envoyer(rendu)
 
-  // Then le message du serveur devient l'erreur de la vue, sans vider la saisie
+  // Then the server message becomes the view error, without emptying the input
   const erreur = rendu.setters.find((next) => next && next.kind === 'error')
   assert.deepEqual(erreur, { kind: 'error', text: 'due is not a real date: 2026-02-30' })
-  assert.equal(rendu.setters.some((next) => next && next.id === null && next.title === ''), false, 'la saisie reste dans le formulaire')
+  assert.equal(rendu.setters.some((next) => next && next.id === null && next.title === ''), false, 'the input stays in the form')
 
-  // Then l'erreur s'affiche dans le volet, la liste reste au-dessus
+  // Then the error shows in the drawer, the list stays above
   const refus = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { creating: true, form, message: erreur })
   const alerte = findAll(voletDe(refus.inner), 'p').find((node) => node.props.role === 'alert')
-  assert.ok(alerte, 'le refus est un alert dans le volet')
+  assert.ok(alerte, 'the refusal is an alert in the drawer')
   assert.match(textOf(alerte), /due is not a real date: 2026-02-30/)
-  assert.equal(lignesDeTaches(refus.inner).length, 1, 'la liste reste')
+  assert.equal(lignesDeTaches(refus.inner).length, 1, 'the list stays')
 
-  // Given un store cassé et un refus 409 à la clé
+  // Given a broken store and a 409 refusal at the key
   const casse = refuser(409, 'tasks.yml: unexpected end of the stream')
 
-  // When Add est cliqué à son tour
+  // When Add is clicked in turn
   await envoyer(casse)
 
-  // Then le 409 devient l'erreur, aucune liste n'est publiée, une seule requête
+  // Then the 409 becomes the error, no list is published, a single request
   const erreurCasse = casse.setters.find((next) => next && next.kind === 'error')
   assert.deepEqual(erreurCasse, { kind: 'error', text: 'tasks.yml: unexpected end of the stream' })
-  assert.equal(casse.setters.some((next) => next && Array.isArray(next.tasks)), false, 'aucune liste n’est publiée')
-  assert.deepEqual(casse.appels, [{ url: 'missions/api/tasks', method: 'POST', body: { action: 'create', id: null, title: 'Tâche', description: '', priority: 'normal', due: '2026-02-30' } }], 'une seule requête, refusée')
+  assert.equal(casse.setters.some((next) => next && Array.isArray(next.tasks)), false, 'no list is published')
+  assert.deepEqual(casse.appels, [{ url: 'missions/api/tasks', method: 'POST', body: { action: 'create', id: null, title: 'Task', description: '', priority: 'normal', due: '2026-02-30' } }], 'a single request, refused')
 
-  // Then le volet rendu depuis cette erreur le dit
+  // Then the drawer rendered from that error says so
   const voletCasse = monterTaches({ loading: false, tasks: [TASK], errors: [] }, { creating: true, form, message: erreurCasse })
   assert.match(textOf(voletDe(voletCasse.inner)), /tasks\.yml: unexpected end of the stream/)
 })
 
-test('l’onglet Tasks lit son magasin au montage, jamais un tracker, et sa pastille attend un compte prouvé', async () => {
-  // Given l'onglet Tasks monté, sa pastille sans compte prouvé
+test('the Tasks tab reads its store on mount, never a tracker, and its badge waits for a proven count', async () => {
+  // Given the Tasks tab mounted, its badge without a proven count
   const rendu = monterTaches(EMPTY_TASK_VIEW)
   const onglet = ongletDe(rendu.tree, 'tasks')
   const attente = pastilleDe(onglet)
   assert.equal(attente.props.className, 'missions-tab-count missions-tab-count-loader')
   assert.equal(attente.props.title, 'Loading…')
 
-  // When le montage lit son magasin
+  // When the mount reads its store
   const lecture = rendu.effects.find((effect) => String(effect.fn).includes('TASKS_URL'))
-  assert.ok(lecture, 'l’onglet lit son magasin au montage')
+  assert.ok(lecture, 'the tab reads its store on mount')
   await lecture.fn()
   await nextTurn()
 
-  // Then seul le store local est appelé, jamais le tracker
+  // Then only the local store is called, never the tracker
   assert.deepEqual(rendu.appels.map((appel) => appel.url), ['missions/api/tasks'])
 
-  // Then la pastille prend le compte que le panneau publie
+  // Then the badge takes the count the panel publishes
   const compte = monterTaches(EMPTY_TASK_VIEW, { count: 2 })
   assert.equal(textOf(pastilleDe(ongletDe(compte.tree, 'tasks'))), '2')
 })
 
-test('la pastille des tâches publie le compte ouvert au montage, jamais un zéro non prouvé', async () => {
+test('the tasks badge publishes the open count on mount, never an unproven zero', async () => {
   function fetchAvec(payload) {
     return async (url) => {
       const cible = String(url)
@@ -12110,7 +12110,7 @@ test('la pastille des tâches publie le compte ouvert au montage, jamais un zér
   }
   const vraiFetch = globalThis.fetch
   try {
-    // Given un store sain de deux tâches ouvertes
+    // Given a healthy store of two open tasks
     const appels = []
     globalThis.fetch = async (url) => {
       appels.push(String(url))
@@ -12120,61 +12120,61 @@ test('la pastille des tâches publie le compte ouvert au montage, jamais un zér
     api.apply(ctx)
     registered.main({})
     const montage = effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
-    assert.ok(montage, 'le compte des tâches est une dépendance de l’effet de montage')
+    assert.ok(montage, 'the tasks count is a dependency of the mount effect')
 
-    // When le montage lit le compteur
+    // When the mount reads the counter
     await montage.fn()
     await nextTurn()
 
-    // Then la route locale est appelée, et le nombre est publié
+    // Then the local route is called, and the number is published
     assert.equal(appels.includes('missions/api/tasks/count'), true)
     assert.equal(setters.includes(2), true)
 
-    // Given un store illisible, la même lecture porte ses erreurs
+    // Given an unreadable store, the same read carries its errors
     globalThis.fetch = fetchAvec({ count: 0, errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }] })
     const casse = charger(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'], memorySession())
     casse.api.apply(casse.ctx)
     casse.registered.main({})
     const lecture = casse.effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
 
-    // When le compteur lit un store cassé
+    // When the counter reads a broken store
     await lecture.fn()
     await nextTurn()
 
-    // Then aucun nombre n'est publié : la pastille garde son attente
+    // Then no number is published: the badge keeps its wait
     assert.equal(casse.setters.filter((value) => typeof value === 'number').length, 0)
   } finally {
     globalThis.fetch = vraiFetch
   }
 })
 
-test('un magasin absent dit son vide, un magasin cassé ou invalide dit son erreur', () => {
-  // Given un magasin absent
+test('an absent store says its emptiness, a broken or invalid store says its error', () => {
+  // Given an absent store
   const vide = monterTaches(EMPTY_TASK_VIEW)
 
-  // Then l'onglet le dit et invite à créer
+  // Then the tab says so and invites creating
   assert.match(textOf(vide.inner), /No task yet\./)
   assert.match(textOf(vide.inner), /Create one with New task/)
 
-  // Given un magasin illisible
+  // Given an unreadable store
   const casse = monterTaches({
     loading: false,
     tasks: [],
     errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }],
   })
 
-  // Then l'onglet le dit sans perdre son formulaire
+  // Then the tab says so without losing its form
   assert.match(textOf(casse.inner), /No readable task\./)
   assert.match(textOf(casse.inner), /tasks\.yml: unexpected end of the stream/)
 
-  // Given une entrée invalide à côté d'une tâche valide
+  // Given an invalid entry beside a valid task
   const partiel = monterTaches({
     loading: false,
     tasks: [TASK],
     errors: [{ project: 'tasks', message: 'tasks.yml: task 2: priority must be one of urgent, high, normal, low' }],
   })
 
-  // Then la tâche lisible reste visible, l'erreur aussi
-  assert.match(textOf(partiel.inner), /Relancer le comptable/)
+  // Then the readable task stays visible, and so does the error
+  assert.match(textOf(partiel.inner), /Restart the accountant/)
   assert.match(textOf(partiel.inner), /task 2: priority must be one of/)
 })

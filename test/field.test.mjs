@@ -18,41 +18,41 @@ async function run(...args) {
   }
 }
 
-test('field.mjs refuse un usage incomplet et explique la commande', async () => {
+test('field.mjs refuses an incomplete usage and explains the command', async () => {
   const result = await run()
   assert.equal(result.code, 2)
   assert.match(result.stderr, /Usage : node tools\/field\.mjs/)
 })
 
-test('field.mjs nomme une clé et une valeur inconnues avant tout appel réseau', async () => {
+test('field.mjs names an unknown key and value before any network call', async () => {
   const unknownKey = await run('state', 'ZZZ-1', 'ready', '--projects', FIXTURE)
   assert.equal(unknownKey.code, 1)
-  assert.match(unknownKey.stderr, /aucune board ne déclare ZZZ-1/)
+  assert.match(unknownKey.stderr, /no board declares ZZZ-1/)
 
   const unknownState = await run('state', 'CFG-1', 'shipped', '--projects', FIXTURE)
   assert.equal(unknownState.code, 1)
-  assert.match(unknownState.stderr, /n'est pas un state du workspace/)
+  assert.match(unknownState.stderr, /is not a workspace state/)
 
   const unknownPriority = await run('priority', 'CFG-1', 'blocker', '--projects', FIXTURE)
   assert.equal(unknownPriority.code, 1)
-  assert.match(unknownPriority.stderr, /n'est pas un priority du workspace/)
+  assert.match(unknownPriority.stderr, /is not a workspace priority/)
 
   const wrongPoints = await run('points', 'CFG-1', '4', '--projects', FIXTURE)
   assert.equal(wrongPoints.code, 1)
-  assert.match(wrongPoints.stderr, /n'est pas une taille de l'échelle/)
+  assert.match(wrongPoints.stderr, /is not a size of the scale/)
 })
 
-test('field.mjs refuse une board sans statut natif ni champ d’organisation', async () => {
+test('field.mjs refuses a board without native status or organization field', async () => {
   const state = await run('state', 'LAB-1', 'ready', '--projects', FIXTURE)
   assert.equal(state.code, 1)
-  assert.match(state.stderr, /ne déclare pas de statuses natifs \(statuses\)/)
+  assert.match(state.stderr, /declares no native statuses \(statuses\)/)
 
   const priority = await run('priority', 'LAB-1', 'high', '--projects', FIXTURE)
   assert.equal(priority.code, 1)
-  assert.match(priority.stderr, /ne déclare pas fields\.priority/)
+  assert.match(priority.stderr, /declares no fields\.priority/)
 })
 
-test('field.mjs affiche l’aide sans rien lire', async () => {
+test('field.mjs shows the help without reading anything', async () => {
   const result = await run('--help')
   assert.equal(result.code, 0)
   assert.match(result.stdout, /blocked/)

@@ -8,8 +8,8 @@ Document: workflows/closure.md
 - Check the ticket and the branch.
 
 ## The steps, in order
-- Premier geste.
-- Second geste.
+- First step.
+- Second step.
 
 ## Observed traps
 - Known trap.

@@ -10,13 +10,13 @@ import test from 'node:test'
 import { adoptWorktree, listRepositories } from '../lib/repositories.js'
 
 /**
- * La bascule contre un vrai git : un clone, un worktree lié, et le geste.
+ * The switch against a real git: a clone, a linked worktree, and the gesture.
  *
- * Les autres tests de `repositories.test.mjs` répondent par une table, ce qui
- * fixe l'ordre des commandes sans dépendre de la machine. Ici c'est l'inverse :
- * seul git peut dire si le dossier disparaît et où la branche atterrit — un
- * `switch` que personne ne simule. Sans git, les tests s'annoncent ignorés
- * plutôt que rouges.
+ * The other tests of `repositories.test.mjs` answer through a table, which
+ * fixes the command order without depending on the machine. Here it is the opposite:
+ * only git can say whether the folder disappears and where the branch lands — a
+ * `switch` that nobody simulates. Without git, the tests announce themselves skipped
+ * rather than red.
  */
 const exec = promisify(execFile)
 const git = async (cwd, ...args) =>
@@ -29,13 +29,13 @@ try {
   disponible = false
 }
 
-/** Un test réel : annoncé ignoré quand git n'est pas là. */
+/** A real test: announced skipped when git is not there. */
 const gitTest = (name, fn) => test(name, async (t) => {
-  if (!disponible) return t.skip('git absent de la machine')
+  if (!disponible) return t.skip('git absent from the machine')
   await fn(t)
 })
 
-/** Un dépôt neuf, un commit sur `branche`, et son dossier. */
+/** A fresh repository, a commit on `branch`, and its folder. */
 async function depot(t, root, nom, branche = 'main') {
   const dir = join(root, nom)
   await mkdir(dir, { recursive: true })
@@ -48,7 +48,7 @@ async function depot(t, root, nom, branche = 'main') {
   return dir
 }
 
-/** La racine jetable et le worktree lié, sur une branche à lui. */
+/** The disposable root and the linked worktree, on a branch of its own. */
 async function duo(t, { sale = null } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'missions-adopt-'))
   t.after(() => rm(root, { recursive: true, force: true }))
@@ -63,7 +63,7 @@ const branche = async (cwd) => (await git(cwd, 'rev-parse', '--abbrev-ref', 'HEA
 const tete = async (cwd) => (await git(cwd, 'rev-parse', 'HEAD')).trim()
 const worktrees = async (cwd) => (await git(cwd, 'worktree', 'list', '--porcelain')).trim().split('\n\n').length
 
-gitTest('la branche du worktree passe dans le principal, et le dossier disparaît', async (t) => {
+gitTest('the worktree branch moves into the main one, and the folder disappears', async (t) => {
   const { root, principal, worktree } = await duo(t)
   await writeFile(join(worktree, 'x.txt'), 'x\n')
   await git(worktree, 'add', '.')
@@ -72,10 +72,10 @@ gitTest('la branche du worktree passe dans le principal, et le dossier disparaî
 
   const result = await adoptWorktree(root, 'repo-feat')
 
-  assert.equal(await branche(principal), 'feat/x', 'le principal tient la branche')
-  assert.equal(await tete(principal), commit, 'et le commit du worktree')
-  assert.equal(existsSync(worktree), false, 'le dossier du worktree est parti')
-  assert.equal(await worktrees(principal), 1, 'git ne liste plus qu’un worktree')
+  assert.equal(await branche(principal), 'feat/x', 'the main one holds the branch')
+  assert.equal(await tete(principal), commit, 'and the worktree commit')
+  assert.equal(existsSync(worktree), false, 'the worktree folder is gone')
+  assert.equal(await worktrees(principal), 1, 'git lists only one worktree left')
   assert.deepEqual(result, {
     ok: true,
     source: 'repo-feat',
@@ -86,7 +86,7 @@ gitTest('la branche du worktree passe dans le principal, et le dossier disparaî
   })
 })
 
-gitTest('un principal sale : refus, rien ne bouge, le fichier est nommé', async (t) => {
+gitTest('a dirty main: refusal, nothing moves, the file is named', async (t) => {
   const { root, principal, worktree } = await duo(t, { sale: 'main' })
 
   const error = await adoptWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
@@ -95,12 +95,12 @@ gitTest('un principal sale : refus, rien ne bouge, le fichier est nommé', async
   assert.equal(error.side, 'main')
   assert.deepEqual(error.files, ['README.md'])
   assert.equal(error.message, 'repo has uncommitted changes (one file: README.md) — commit or stash them first')
-  assert.equal(await branche(principal), 'main', 'le principal n’a pas bougé')
-  assert.equal(await branche(worktree), 'feat/x', 'le worktree n’a pas bougé')
+  assert.equal(await branche(principal), 'main', 'the main one did not move')
+  assert.equal(await branche(worktree), 'feat/x', 'the worktree did not move')
   assert.equal(existsSync(worktree), true)
 })
 
-gitTest('un worktree sale : refus, même avec un principal propre', async (t) => {
+gitTest('a dirty worktree: refusal, even with a clean main', async (t) => {
   const { root, principal, worktree } = await duo(t, { sale: 'worktree' })
 
   const error = await adoptWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
@@ -111,12 +111,12 @@ gitTest('un worktree sale : refus, même avec un principal propre', async (t) =>
   assert.equal(await branche(worktree), 'feat/x')
 })
 
-gitTest('un switch que git refuse remet le worktree sur sa branche', async (t) => {
+gitTest('a switch that git refuses puts the worktree back on its branch', async (t) => {
   const { root, principal, worktree } = await duo(t)
   await writeFile(join(worktree, 'x.txt'), 'x\n')
   await git(worktree, 'add', '.')
   await git(worktree, 'commit', '-q', '-m', 'x')
-  // Un verrou d'index fait échouer le `switch` du principal, arbres propres.
+  // An index lock makes the main `switch` fail, trees clean.
   await writeFile(join(principal, '.git', 'index.lock'), '')
 
   const error = await adoptWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
@@ -124,12 +124,12 @@ gitTest('un switch que git refuse remet le worktree sur sa branche', async (t) =
   assert.equal(error.status, 502)
   assert.match(error.message, /^git refused to switch repo to feat\/x: /)
   assert.match(error.message, /— repo-feat was put back on feat\/x$/)
-  assert.equal(await branche(worktree), 'feat/x', 'le worktree est revenu sur sa branche')
-  assert.equal(await branche(principal), 'main', 'le principal n’a pas pris la branche')
+  assert.equal(await branche(worktree), 'feat/x', 'the worktree is back on its branch')
+  assert.equal(await branche(principal), 'main', 'the main one did not take the branch')
   assert.equal(existsSync(worktree), true)
 })
 
-gitTest('un principal hors racine est refusé, sans écriture', async (t) => {
+gitTest('a main outside the root is refused, without writing', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'missions-adopt-'))
   const ailleurs = await mkdtemp(join(tmpdir(), 'missions-ailleurs-'))
   t.after(() => rm(root, { recursive: true, force: true }))
@@ -146,28 +146,28 @@ gitTest('un principal hors racine est refusé, sans écriture', async (t) => {
   assert.equal(await branche(worktree), 'feat/x')
 })
 
-gitTest('le scan d’après ne compte plus qu’un dépôt, sur la branche reprise', async (t) => {
+gitTest('the scan after counts only one repository, on the taken branch', async (t) => {
   const { root } = await duo(t)
   const avant = await listRepositories(root)
   await adoptWorktree(root, 'repo-feat')
   const apres = await listRepositories(root)
 
   assert.equal(avant.repositories.length, 2)
-  assert.equal(apres.repositories.length, 1, 'le worktree n’est plus une ligne')
+  assert.equal(apres.repositories.length, 1, 'the worktree is no longer a row')
   assert.equal(apres.repositories[0].kind, 'clone')
-  assert.equal(apres.repositories[0].branch, 'feat/x', 'le principal porte la branche reprise')
+  assert.equal(apres.repositories[0].branch, 'feat/x', 'the main one carries the taken branch')
 })
 
-gitTest('des fichiers ignorés arrêtent la bascule : le dossier les emporterait', async (t) => {
+gitTest('ignored files stop the switch: the folder would take them away', async (t) => {
   const { root, principal, worktree } = await duo(t)
-  // Un worktree « propre » au sens de git peut cacher node_modules, .env, dist :
-  // `worktree remove` les supprime sans un mot, et personne ne les retrouve.
+  // A worktree "clean" in git's sense can hide node_modules, .env, dist:
+  // `worktree remove` deletes them without a word, and nobody finds them again.
   await writeFile(join(worktree, '.gitignore'), 'node_modules/\n')
   await git(worktree, 'add', '.gitignore')
   await git(worktree, 'commit', '-q', '-m', 'ignore node_modules')
   await mkdir(join(worktree, 'node_modules'), { recursive: true })
   await writeFile(join(worktree, 'node_modules', 'junk.js'), 'x\n')
-  assert.equal((await git(worktree, 'status', '--porcelain')).trim(), '', 'git le dit propre')
+  assert.equal((await git(worktree, 'status', '--porcelain')).trim(), '', 'git says it is clean')
 
   const error = await adoptWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
 
@@ -176,13 +176,13 @@ gitTest('des fichiers ignorés arrêtent la bascule : le dossier les emporterait
   assert.equal(error.side, 'worktree')
   assert.deepEqual(error.files, ['node_modules'])
   assert.match(error.message, /^the worktree repo-feat holds 1 ignored entry \(node_modules\)/)
-  assert.equal(await branche(principal), 'main', 'le principal n’a pas bougé')
+  assert.equal(await branche(principal), 'main', 'the main one did not move')
   assert.equal(await branche(worktree), 'feat/x')
-  assert.equal(existsSync(join(worktree, 'node_modules', 'junk.js')), true, 'le fichier est intact')
+  assert.equal(existsSync(join(worktree, 'node_modules', 'junk.js')), true, 'the file is intact')
 
   const consenti = await adoptWorktree(root, 'repo-feat', { acceptIgnored: true })
 
   assert.equal(consenti.removed, true)
   assert.equal(await branche(principal), 'feat/x')
-  assert.equal(existsSync(worktree), false, 'consentement donné, le dossier part avec ses ignorés')
+  assert.equal(existsSync(worktree), false, 'consent given, the folder leaves with its ignored files')
 })

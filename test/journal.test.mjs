@@ -7,12 +7,12 @@ import test from 'node:test'
 import { JOURNAL_LIMIT, emptyJournal, readJournal } from '../lib/journal.js'
 
 /**
- * Le journal d'une mission : un markdown local, à côté de `mission.yml`.
+ * A mission journal: a local markdown, beside `mission.yml`.
  *
- * Ces tests lisent de vrais fichiers dans un dossier temporaire. Le contrat est
- * celui de l'ancien système — forme vide sans fichier, source exacte avec sa
- * date, source bornée — et le dossier vient toujours des déclarations, jamais
- * d'une clé de requête.
+ * These tests read real files in a temporary folder. The contract is
+ * that of the old system — empty form without a file, exact source with its
+ * date, bounded source — and the folder always comes from the declarations, never
+ * from a request key.
  */
 async function fixtures(t, files = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'missions-journal-'))
@@ -25,7 +25,7 @@ async function fixtures(t, files = {}) {
   return dir
 }
 
-test('un dossier sans journal rend la forme vide', async (t) => {
+test('a folder without a journal returns the empty form', async (t) => {
   const dir = await fixtures(t, { 'MIS-69/mission.yml': 'key: MIS-69\nbranch: feat/mis-69\nbase: main\n' })
 
   assert.deepEqual(await readJournal(dir, 'MIS-69'), { exists: false, source: '', mtimeMs: 0 })
@@ -33,7 +33,7 @@ test('un dossier sans journal rend la forme vide', async (t) => {
   assert.deepEqual(emptyJournal(), { exists: false, source: '', mtimeMs: 0 })
 })
 
-test('le journal est lu tel quel, avec sa date', async (t) => {
+test('the journal reads as is, with its date', async (t) => {
   const source = '# Journal — MIS-69\n\n## 2026-11-11 — Framing\n\nDemande et lectures.\n'
   const dir = await fixtures(t, { 'MIS-69/journal.md': source })
 
@@ -43,7 +43,7 @@ test('le journal est lu tel quel, avec sa date', async (t) => {
   assert.ok(journal.mtimeMs > 0)
 })
 
-test('la source est bornée à 200 000 caractères', async (t) => {
+test('the source is bounded to 200,000 characters', async (t) => {
   const dir = await fixtures(t, { 'MIS-69/journal.md': 'a'.repeat(JOURNAL_LIMIT) + 'trop' })
 
   const journal = await readJournal(dir, 'MIS-69')

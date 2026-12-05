@@ -54,7 +54,7 @@ function issue(number, { labels = [], pr = false, milestone = null, type = 'Feat
   }
 }
 
-/** Route /user (compte courant) puis délègue au faux fetch d'issues. */
+/** Routes /user (the current account), then delegates to the fake issue fetch. */
 function route(issues) {
   return async (url) =>
     String(url).endsWith('/user')
@@ -112,12 +112,12 @@ test('a ready-for-prod label is read as its own state', async () => {
   assert.equal(missions[0].points, 2)
 })
 
-test('la lecture reconnaît une demi-pointe et laisse un libellé étranger intact', async () => {
+test('the read recognizes a half point and leaves a foreign label intact', async () => {
   const fetchImpl = route(async () =>
     response([
       issue(10, { labels: ['ready', 'sp:0.5'] }),
       issue(11, { labels: ['ready', 'sp:3'] }),
-      issue(12, { labels: ['ready', 'sp:moyen'] }),
+      issue(12, { labels: ['ready', 'sp:medium'] }),
     ]),
   )
 
@@ -221,7 +221,7 @@ test('blocking adds the label, then the reason as a comment', async () => {
 
   const result = await setBlocked(PROJECT, 'MIS-110', {
     blocked: true,
-    message: 'En attente du ticket de données.',
+    message: 'Waiting for the data ticket.',
     fetchImpl,
   })
 
@@ -236,7 +236,7 @@ test('blocking adds the label, then the reason as a comment', async () => {
     'POST https://api.github.com/repos/daedalforge/missions/issues/110/comments',
   ])
   assert.deepEqual(JSON.parse(calls[0].body), { labels: ['blocked'] })
-  assert.deepEqual(JSON.parse(calls[1].body), { body: 'En attente du ticket de données.' })
+  assert.deepEqual(JSON.parse(calls[1].body), { body: 'Waiting for the data ticket.' })
 })
 
 test('unblocking removes the label and writes nothing else', async () => {
@@ -347,9 +347,9 @@ test('a priority write needs an issue key and a value', async () => {
   )
 })
 
-test('changer les points lit l’issue, retire les anciennes tailles puis pose la cible', async () => {
+test('changing points reads the issue, removes the old sizes then sets the target', async () => {
   const calls = []
-  // Le ticket porte trois tailles — dont un `sp:4` tapé à la main, hors échelle.
+  // The ticket carries three sizes — including an off-scale `sp:4` typed by hand.
   const fetchImpl = async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method ?? 'GET', body: init.body ?? null })
     if ((init.method ?? 'GET') === 'GET') return response({ labels: [{ name: 'ready' }, { name: 'sp:8' }, { name: 'sp:3' }, { name: 'sp:4' }] })
@@ -369,7 +369,7 @@ test('changer les points lit l’issue, retire les anciennes tailles puis pose l
   assert.deepEqual(JSON.parse(calls[4].body), { labels: ['sp:5'] })
 })
 
-test('écrire une demi-pointe retire l’ancienne taille et pose sp:0.5', async () => {
+test('writing a half point removes the old size and sets sp:0.5', async () => {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method ?? 'GET', body: init.body ?? null })
@@ -388,7 +388,7 @@ test('écrire une demi-pointe retire l’ancienne taille et pose sp:0.5', async 
   assert.deepEqual(JSON.parse(calls[2].body), { labels: ['sp:0.5'] })
 })
 
-test('remplacer une demi-pointe par une taille entière la retire', async () => {
+test('replacing a half point with a whole size removes it', async () => {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method ?? 'GET', body: init.body ?? null })
@@ -407,7 +407,7 @@ test('remplacer une demi-pointe par une taille entière la retire', async () => 
   assert.deepEqual(JSON.parse(calls[2].body), { labels: ['sp:5'] })
 })
 
-test('une taille déjà portée n’est pas retirée pour être reposée', async () => {
+test('a size already carried is not removed to be set again', async () => {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     calls.push(`${init.method ?? 'GET'} ${String(url)}`)
@@ -424,11 +424,11 @@ test('une taille déjà portée n’est pas retirée pour être reposée', async
   ])
 })
 
-test('un libellé de la famille qui n’est pas une taille reste en place', async () => {
+test('a label from the family that is not a size stays in place', async () => {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     calls.push(`${init.method ?? 'GET'} ${String(url)}`)
-    if ((init.method ?? 'GET') === 'GET') return response({ labels: [{ name: 'sp:moyen' }, { name: 'sprint:1' }] })
+    if ((init.method ?? 'GET') === 'GET') return response({ labels: [{ name: 'sp:medium' }, { name: 'sprint:1' }] })
     return response({})
   }
 
@@ -440,7 +440,7 @@ test('un libellé de la famille qui n’est pas une taille reste en place', asyn
   ])
 })
 
-test('retirer un libellé de points déjà absent est un succès, pas un échec', async () => {
+test('removing an already absent points label is a success, not a failure', async () => {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     calls.push(`${init.method ?? 'GET'} ${String(url)}`)
@@ -456,7 +456,7 @@ test('retirer un libellé de points déjà absent est un succès, pas un échec'
   assert.equal(calls.at(-1), 'POST https://api.github.com/repos/daedalforge/missions/issues/110/labels')
 })
 
-test('une écriture de points garde un vrai refus : seul un 404 dit « déjà retiré »', async () => {
+test('a points write keeps a real refusal: only a 404 means "already removed"', async () => {
   const fetchImpl = async (url, init = {}) =>
     (init.method ?? 'GET') === 'GET'
       ? response({ labels: [{ name: 'sp:8' }] })
@@ -465,7 +465,7 @@ test('une écriture de points garde un vrai refus : seul un 404 dit « déjà re
   await assert.rejects(() => setPoints(PROJECT, 'MIS-110', { points: 3, fetchImpl }), /GitHub access denied/)
 })
 
-test('une écriture de points exige une clé, un préfixe et une taille positive', async () => {
+test('a points write needs a key, a prefix and a positive size', async () => {
   await assert.rejects(
     () => setPoints(PROJECT, 'MIS-points', { points: 3, fetchImpl: async () => response({}) }),
     /not an issue key/,
@@ -487,10 +487,10 @@ test('the latest comment is the newest one of the issue, trimmed', async () => {
   const fetchImpl = async (url) => {
     calls.push(String(url))
     return response([
-      { user: { login: 'someone' }, body: 'Ancienne raison', created_at: '2026-11-01T09:00:00Z', html_url: 'https://github.com/daedalforge/missions/issues/144#issuecomment-1' },
+      { user: { login: 'someone' }, body: 'Old reason', created_at: '2026-11-01T09:00:00Z', html_url: 'https://github.com/daedalforge/missions/issues/144#issuecomment-1' },
       {
         user: { login: 'slucienvauthier-so' },
-        body: '  Attente du ticket de données.\n',
+        body: '  Waiting for the data ticket.\n',
         created_at: '2026-11-11T09:00:00Z',
         html_url: 'https://github.com/daedalforge/missions/issues/144#issuecomment-2',
       },
@@ -501,7 +501,7 @@ test('the latest comment is the newest one of the issue, trimmed', async () => {
 
   assert.deepEqual(comment, {
     author: 'slucienvauthier-so',
-    body: 'Attente du ticket de données.',
+    body: 'Waiting for the data ticket.',
     createdAt: '2026-11-11T09:00:00Z',
     url: 'https://github.com/daedalforge/missions/issues/144#issuecomment-2',
   })
@@ -518,15 +518,15 @@ test('an issue whose comments span several pages reads the last page only', asyn
   const fetchImpl = async (url) => {
     calls.push(String(url))
     if (String(url) === last) {
-      return response([{ user: { login: 'slucienvauthier-so' }, body: 'Raison la plus récente', created_at: '2026-11-12T10:00:00Z', html_url: 'https://github.com/daedalforge/missions/issues/144#issuecomment-400' }])
+      return response([{ user: { login: 'slucienvauthier-so' }, body: 'Most recent reason', created_at: '2026-11-12T10:00:00Z', html_url: 'https://github.com/daedalforge/missions/issues/144#issuecomment-400' }])
     }
-    return response([{ user: { login: 'someone' }, body: 'Raison ancienne', created_at: '2026-10-01T09:00:00Z' }], { link })
+    return response([{ user: { login: 'someone' }, body: 'Old reason', created_at: '2026-10-01T09:00:00Z' }], { link })
   }
 
   const comment = await latestComment(PROJECT, 'MIS-144', { fetchImpl })
 
   assert.deepEqual(calls, [COMMENTS, last])
-  assert.equal(comment.body, 'Raison la plus récente')
+  assert.equal(comment.body, 'Most recent reason')
   assert.equal(comment.url, 'https://github.com/daedalforge/missions/issues/144#issuecomment-400')
 })
 
@@ -573,7 +573,7 @@ test('a comment read needs a project with owner and repo', async () => {
 })
 
 
-test('create écrit le titre, l’état, la priorité, le type et le milestone', async () => {
+test('create writes the title, state, priority, type and milestone', async () => {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     const target = String(url)
@@ -581,9 +581,9 @@ test('create écrit le titre, l’état, la priorité, le type et le milestone',
     if (target.endsWith('/user')) return response({ login: 'slucienvauthier-so' })
     return response({
       number: 42,
-      title: 'Créer une mission',
+      title: 'Create a mission',
       labels: [{ name: 'to-refine' }, { name: 'priority:high' }],
-      milestone: { number: 7, title: 'Fondations' },
+      milestone: { number: 7, title: 'Foundations' },
       type: { name: 'Feature' },
       html_url: 'https://github.com/daedalforge/missions/issues/42',
       updated_at: '2026-11-14T10:00:00Z',
@@ -591,8 +591,8 @@ test('create écrit le titre, l’état, la priorité, le type et le milestone',
   }
 
   const created = await create(PROJECT, {
-    title: 'Créer une mission',
-    description: 'Le panneau ouvre un formulaire.',
+    title: 'Create a mission',
+    description: 'The panel opens a form.',
     type: 'story',
     priority: 'high',
     state: 'to-refine',
@@ -605,14 +605,14 @@ test('create écrit le titre, l’état, la priorité, le type et le milestone',
     reference: 'MIS',
     number: 42,
     url: 'https://github.com/daedalforge/missions/issues/42',
-    // Le 201 est la preuve de la ligne : le panneau la reçoit normalisée, pour
-    // la montrer dans la liste ouverte sans une seconde lecture du tracker.
+    // The 201 is the proof of the row: the panel receives it normalized, to
+    // show it in the open list without a second read of the tracker.
     mission: {
       project: 'missions',
       projectName: 'Workspace missions',
       key: 'MIS-42',
       number: 42,
-      title: 'Créer une mission',
+      title: 'Create a mission',
       state: 'to-refine',
       stateConflict: [],
       blockedByLabel: false,
@@ -624,7 +624,7 @@ test('create écrit le titre, l’état, la priorité, le type et le milestone',
       repo: null,
       tracker: 'github',
       translations: null,
-      epic: 'MIS-7 · Fondations',
+      epic: 'MIS-7 · Foundations',
       url: 'https://github.com/daedalforge/missions/issues/42',
       updatedAt: '2026-11-14T10:00:00Z',
     },
@@ -632,8 +632,8 @@ test('create écrit le titre, l’état, la priorité, le type et le milestone',
   assert.equal(calls.at(-1).method, 'POST')
   assert.equal(calls.at(-1).target, 'https://api.github.com/repos/daedalforge/missions/issues')
   assert.deepEqual(calls.at(-1).body, {
-    title: 'Créer une mission',
-    body: 'Le panneau ouvre un formulaire.',
+    title: 'Create a mission',
+    body: 'The panel opens a form.',
     labels: ['to-refine', 'priority:high'],
     assignees: ['slucienvauthier-so'],
     type: 'Feature',
@@ -641,10 +641,10 @@ test('create écrit le titre, l’état, la priorité, le type et le milestone',
   })
 })
 
-test('create refuse un état sans libellé et un epic qui n’est pas un milestone', async () => {
+test('create rejects a state without a label and an epic that is not a milestone', async () => {
   let touched = 0
   const fetchImpl = async (url) => {
-    if (String(url).endsWith('/user')) return response({ login: 'moi' })
+    if (String(url).endsWith('/user')) return response({ login: 'me' })
     touched += 1
     return response({ number: 1 }, { status: 201 })
   }
@@ -660,7 +660,7 @@ test('create refuse un état sans libellé et un epic qui n’est pas un milesto
   assert.equal(touched, 0)
 })
 
-test('les epics sont les milestones, toutes pages lues', async () => {
+test('epics are the milestones, all pages read', async () => {
   const urls = []
   const fetchImpl = async (url) => {
     const target = String(url)
@@ -668,7 +668,7 @@ test('les epics sont les milestones, toutes pages lues', async () => {
     if (target.includes('page=2')) {
       return response([{ number: 2, title: 'Missions v1' }])
     }
-    return response([{ number: 1, title: 'Fondations' }], {
+    return response([{ number: 1, title: 'Foundations' }], {
       link: '<https://api.github.com/repositories/1/milestones?state=all&per_page=100&page=2>; rel="next"',
     })
   }
@@ -676,7 +676,7 @@ test('les epics sont les milestones, toutes pages lues', async () => {
   const listed = await epics(PROJECT, { fetchImpl })
 
   assert.deepEqual(listed, [
-    { id: '1', label: 'MIS-1 · Fondations' },
+    { id: '1', label: 'MIS-1 · Foundations' },
     { id: '2', label: 'MIS-2 · Missions v1' },
   ])
   assert.equal(urls.length, 2)

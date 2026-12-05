@@ -42,11 +42,11 @@ import {
 } from '../lib/workflows.js'
 
 /**
- * Le modèle d'une étape, contre son document et le vocabulaire du workspace.
+ * The model of a step, against its document and the workspace vocabulary.
  *
- * Un modèle cite les titres du document : c'est la seule chose qui empêche les
- * deux de diverger en silence. Tout ce qui ne peut pas être vérifié ici est une
- * erreur — une clé inconnue, un état inventé, un geste que personne n'atteint.
+ * A model cites the document's headings: that is the only thing that keeps the
+ * two from silently diverging. Anything that cannot be checked here is an
+ * error — an unknown key, an invented state, a gesture nobody reaches.
  */
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const MODELS = join(ROOT, 'workflows', 'model')
@@ -55,12 +55,12 @@ const STATES = canonical.states
 
 const HEADINGS = [
   { level: 1, text: 'Framing' },
-  { level: 2, text: "Ce qu'on fait" },
-  { level: 2, text: 'Sur le tracker' },
+  { level: 2, text: 'What we do' },
+  { level: 2, text: 'On the tracker' },
 ]
 
-/** Un modèle minimal et valide, que chaque test casse d'une seule façon. */
-function modele(over = {}) {
+/** A minimal, valid model, that each test breaks in exactly one way. */
+function model(over = {}) {
   return {
     workflow: 'framing',
     title: 'Framing',
@@ -68,17 +68,17 @@ function modele(over = {}) {
     entry: 'to-refine',
     exit: ['ready'],
     nodes: [
-      { id: 'lire', label: 'Lire le ticket', section: "Ce qu'on fait", writer: 'session' },
+      { id: 'read', label: 'Read the ticket', section: 'What we do', writer: 'session' },
     ],
     edges: [
-      { from: 'to-refine', to: 'lire' },
-      { from: 'lire', to: 'ready' },
+      { from: 'to-refine', to: 'read' },
+      { from: 'read', to: 'ready' },
     ],
     ...over,
   }
 }
 
-function valide(doc, over = {}) {
+function valid(doc, over = {}) {
   return validateModel(doc, { headings: HEADINGS, states: STATES, workflow: 'framing', ...over })
 }
 
@@ -86,140 +86,140 @@ function codes(result) {
   return result.errors.map((error) => error.code)
 }
 
-test('les cinq modèles du dépôt sont valides et concordent avec leurs documents', async () => {
+test('the five repository models are valid and agree with their documents', async () => {
   const { workflows } = await loadWorkflows(MODELS, { states: STATES })
 
   assert.equal(workflows.length, 5)
   assert.deepEqual(workflows.map((entry) => entry.workflow), [...WORKFLOWS, 'statuses'])
   for (const entry of workflows) {
-    assert.deepEqual(entry.errors, [], `${entry.workflow} : ${JSON.stringify(entry.errors)}`)
+    assert.deepEqual(entry.errors, [], `${entry.workflow}: ${JSON.stringify(entry.errors)}`)
     assert.deepEqual(entry.orphanSections, [])
     assert.ok(entry.kind === 'statuses' || entry.kind === 'step')
     if (entry.kind === 'statuses') {
-      // Le workflow des statuses est le vocabulaire lui-même, dans son ordre.
+      // The statuses workflow is the vocabulary itself, in its order.
       assert.deepEqual(entry.nodes.map((node) => node.id), STATES)
       assert.ok(entry.nodes.every((node) => node.label && node.description && node.tracker))
       continue
     }
-    assert.ok(entry.nodes.length >= 10, `${entry.workflow} porte ses gestes`)
-    assert.ok(entry.edges.length >= entry.nodes.length, `${entry.workflow} porte ses arcs`)
-    // Chaque geste vient d'un titre du document : c'est la concordance.
+    assert.ok(entry.nodes.length >= 10, `${entry.workflow} carries its steps`)
+    assert.ok(entry.edges.length >= entry.nodes.length, `${entry.workflow} carries its arcs`)
+    // Every step comes from a heading of the document: that is the concordance.
     for (const node of entry.nodes) {
-      assert.ok(entry.headings.includes(node.section), `${entry.workflow}/${node.id} cite « ${node.section} »`)
+      assert.ok(entry.headings.includes(node.section), `${entry.workflow}/${node.id} cites "${node.section}"`)
     }
   }
 })
 
-test('la closure laisse le merge au requester, jamais à la session', async () => {
+test('closure leaves the merge to the requester, never to the session', async () => {
   const { workflows } = await loadWorkflows(MODELS, { states: STATES })
   const closure = workflows.find((entry) => entry.workflow === 'closure')
-  assert.ok(closure, 'le modèle de closure est chargé')
+  assert.ok(closure, 'the closure model is loaded')
 
-  const merger = closure.nodes.find((node) => node.id === 'merger')
-  assert.ok(merger, 'le geste de merge existe')
-  assert.equal(merger.writer, 'requester', 'le merge est le geste du requester')
+  const merger = closure.nodes.find((node) => node.id === 'merge')
+  assert.ok(merger, 'the merge step exists')
+  assert.equal(merger.writer, 'requester', 'the merge is the requester\'s step')
 
-  // Aucun geste de merge, même futur, ne peut revenir à la session.
+  // No merge step, even a future one, can fall back to the session.
   for (const node of closure.nodes) {
     if (/merge/i.test(`${node.id} ${node.label}`)) {
-      assert.equal(node.writer, 'requester', `${node.id} ne peut pas être écrit par la session`)
+      assert.equal(node.writer, 'requester', `${node.id} cannot be written by the session`)
     }
   }
 
-  assert.equal(closure.nodes.find((node) => node.id === 'fermer-ticket')?.writer, 'requester')
-  assert.equal(closure.nodes.find((node) => node.id === 'supprimer-branche')?.writer, 'requester')
-  assert.equal(closure.nodes.find((node) => node.id === 'constater')?.writer, 'session')
+  assert.equal(closure.nodes.find((node) => node.id === 'close-ticket')?.writer, 'requester')
+  assert.equal(closure.nodes.find((node) => node.id === 'delete-branch')?.writer, 'requester')
+  assert.equal(closure.nodes.find((node) => node.id === 'record-delivery')?.writer, 'session')
 })
 
-test('un titre du document sans geste est une section orpheline, pas une erreur', () => {
-  const result = valide(modele())
+test('a document heading without a step is an orphan section, not an error', () => {
+  const result = valid(model())
 
   assert.deepEqual(result.errors, [])
-  assert.deepEqual(result.orphanSections, ['Sur le tracker'])
+  assert.deepEqual(result.orphanSections, ['On the tracker'])
 })
 
-test('une section absente du document est refusée', () => {
-  const doc = modele()
-  doc.nodes[0].section = 'Ce qu’on ne fait pas'
-  const result = valide(doc)
+test('a section absent from the document is refused', () => {
+  const doc = model()
+  doc.nodes[0].section = 'What we do not do'
+  const result = valid(doc)
 
   assert.deepEqual(codes(result), ['absent-section'])
   assert.equal(result.errors[0].field, 'nodes[0].section')
 })
 
-test('un état inventé, en entrée comme en sortie, est refusé', () => {
-  const entree = valide(modele({ entry: 'refined' }))
-  assert.ok(codes(entree).includes('unknown-state'))
+test('an invented state, as entry or as exit, is refused', () => {
+  const entry = valid(model({ entry: 'refined' }))
+  assert.ok(codes(entry).includes('unknown-state'))
 
-  const sortie = valide(modele({ exit: ['shipped'] }))
-  assert.ok(codes(sortie).includes('unknown-state'))
+  const exit = valid(model({ exit: ['shipped'] }))
+  assert.ok(codes(exit).includes('unknown-state'))
 })
 
-test('une clé inconnue est refusée, à la racine comme dans un geste', () => {
-  const racine = valide(modele({ steps: [] }))
-  assert.deepEqual(codes(racine), ['unknown-key'])
-  assert.equal(racine.errors[0].field, 'steps')
+test('an unknown key is refused, at the root as in a step', () => {
+  const root = valid(model({ steps: [] }))
+  assert.deepEqual(codes(root), ['unknown-key'])
+  assert.equal(root.errors[0].field, 'steps')
 
-  const doc = modele()
-  doc.nodes[0].owner = 'moi'
-  const geste = valide(doc)
-  assert.deepEqual(codes(geste), ['unknown-key'])
-  assert.equal(geste.errors[0].field, 'nodes[0].owner')
+  const doc = model()
+  doc.nodes[0].owner = 'me'
+  const step = valid(doc)
+  assert.deepEqual(codes(step), ['unknown-key'])
+  assert.equal(step.errors[0].field, 'nodes[0].owner')
 })
 
-test('un id double, ou le nom d’un état, est refusé', () => {
-  const doc = modele()
+test('a duplicate id, or the name of a state, is refused', () => {
+  const doc = model()
   doc.nodes.push({ ...doc.nodes[0] })
-  assert.ok(codes(valide(doc)).includes('duplicate-id'))
+  assert.ok(codes(valid(doc)).includes('duplicate-id'))
 
-  const conflit = modele()
-  conflit.nodes[0].id = 'ready'
-  assert.ok(codes(valide(conflit)).includes('conflicting-id'))
+  const conflict = model()
+  conflict.nodes[0].id = 'ready'
+  assert.ok(codes(valid(conflict)).includes('conflicting-id'))
 })
 
-test('un écrivain inconnu est refusé', () => {
-  const doc = modele()
+test('an unknown writer is refused', () => {
+  const doc = model()
   doc.nodes[0].writer = 'robot'
-  const result = valide(doc)
+  const result = valid(doc)
 
   assert.deepEqual(codes(result), ['unknown-writer'])
   assert.equal(result.errors[0].field, 'nodes[0].writer')
 })
 
-test('un arc orphelin, une boucle et un double arc sont refusés', () => {
-  const orphelin = valide(modele({ edges: [{ from: 'to-refine', to: 'lire' }, { from: 'lire', to: 'shipped' }] }))
-  assert.ok(codes(orphelin).includes('orphan-arc'))
+test('an orphan arc, a loop and a duplicate arc are refused', () => {
+  const orphan = valid(model({ edges: [{ from: 'to-refine', to: 'read' }, { from: 'read', to: 'shipped' }] }))
+  assert.ok(codes(orphan).includes('orphan-arc'))
 
-  const boucle = valide(modele({ edges: [{ from: 'lire', to: 'lire' }] }))
-  assert.ok(codes(boucle).includes('arc-loop'))
+  const loop = valid(model({ edges: [{ from: 'read', to: 'read' }] }))
+  assert.ok(codes(loop).includes('arc-loop'))
 
-  const double = valide(modele({
+  const duplicate = valid(model({
     edges: [
-      { from: 'to-refine', to: 'lire' },
-      { from: 'to-refine', to: 'lire' },
-      { from: 'lire', to: 'ready' },
+      { from: 'to-refine', to: 'read' },
+      { from: 'to-refine', to: 'read' },
+      { from: 'read', to: 'ready' },
     ],
   }))
-  assert.ok(codes(double).includes('duplicate-arc'))
+  assert.ok(codes(duplicate).includes('duplicate-arc'))
 })
 
-test('un geste injoignable et une sortie injoignable sont refusés', () => {
-  const doc = modele()
-  doc.nodes.push({ id: 'oublie', label: 'Geste oublié', section: "Ce qu'on fait", writer: 'session' })
-  const result = valide(doc)
-  assert.ok(codes(result).includes('geste-injoignable'))
+test('an unreachable step and an unreachable exit are refused', () => {
+  const doc = model()
+  doc.nodes.push({ id: 'forgotten', label: 'Forgotten step', section: 'What we do', writer: 'session' })
+  const result = valid(doc)
+  assert.ok(codes(result).includes('step-unreachable'))
 
-  const sansSortie = valide(modele({ edges: [{ from: 'to-refine', to: 'lire' }] }))
-  assert.ok(codes(sansSortie).includes('unreachable-exit'))
+  const noExit = valid(model({ edges: [{ from: 'to-refine', to: 'read' }] }))
+  assert.ok(codes(noExit).includes('unreachable-exit'))
 })
 
-test('saveWorkflow écrit un YAML relisible et n’écrit rien quand le modèle est invalide', async (t) => {
+test('saveWorkflow writes rereadable YAML and writes nothing when the model is invalid', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-save-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   await mkdir(join(dir, 'workflows', 'model'), { recursive: true })
-  await writeFile(join(dir, 'workflows', 'framing.md'), '# Framing\n\n## Ce qu\'on fait\n', 'utf8')
+  await writeFile(join(dir, 'workflows', 'framing.md'), '# Framing\n\n## What we do\n', 'utf8')
 
-  const saved = await saveWorkflow(join(dir, 'workflows', 'model'), 'framing', modele(), { states: STATES })
+  const saved = await saveWorkflow(join(dir, 'workflows', 'model'), 'framing', model(), { states: STATES })
   assert.deepEqual(saved.errors, [])
   const file = join(dir, 'workflows', 'model', 'framing.yml')
   const written = await readFile(file, 'utf8')
@@ -230,72 +230,72 @@ test('saveWorkflow écrit un YAML relisible et n’écrit rien quand le modèle 
     document: 'workflows/framing.md',
     entry: 'to-refine',
     exit: ['ready'],
-    nodes: [{ id: 'lire', label: 'Lire le ticket', section: "Ce qu'on fait", writer: 'session' }],
-    edges: [{ from: 'to-refine', to: 'lire' }, { from: 'lire', to: 'ready' }],
+    nodes: [{ id: 'read', label: 'Read the ticket', section: 'What we do', writer: 'session' }],
+    edges: [{ from: 'to-refine', to: 'read' }, { from: 'read', to: 'ready' }],
   })
 
-  const refused = await saveWorkflow(join(dir, 'workflows', 'model'), 'framing', modele({ exit: ['shipped'] }), { states: STATES })
+  const refused = await saveWorkflow(join(dir, 'workflows', 'model'), 'framing', model({ exit: ['shipped'] }), { states: STATES })
   assert.ok(codes(refused).includes('unknown-state'))
-  assert.equal(await readFile(file, 'utf8'), written, 'le fichier refusé reste intact')
+  assert.equal(await readFile(file, 'utf8'), written, 'the refused file stays intact')
 })
 
-test('saveWorkflow refuse chaque édition illisible, sans toucher au modèle ni au document', async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), 'workflows-refus-'))
+test('saveWorkflow refuses every unreadable edit, without touching the model or the document', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'workflows-refusal-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
   await mkdir(models, { recursive: true })
   const document = join(dir, 'workflows', 'framing.md')
-  await writeFile(document, '# Framing\n\n## Ce qu\'on fait\n', 'utf8')
+  await writeFile(document, '# Framing\n\n## What we do\n', 'utf8')
 
-  // Given : un modèle valide écrit une première fois, et son document en place.
-  assert.deepEqual((await saveWorkflow(models, 'framing', modele(), { states: STATES })).errors, [])
-  const fichier = join(models, 'framing.yml')
-  const yamlEcrit = await readFile(fichier, 'utf8')
-  const documentEcrit = await readFile(document, 'utf8')
+  // Given: a valid model written once, and its document in place.
+  assert.deepEqual((await saveWorkflow(models, 'framing', model(), { states: STATES })).errors, [])
+  const file = join(models, 'framing.yml')
+  const writtenYaml = await readFile(file, 'utf8')
+  const writtenDocument = await readFile(document, 'utf8')
 
-  // When : chaque édition illisible est enregistrée, une par une.
-  const refus = [
-    ['un titre vide', modele({ title: '   ' }), 'title', 'missing-title'],
-    ['une entrée inconnue', modele({ entry: 'shipped' }), 'entry', 'unknown-state'],
-    ['une sortie inconnue', modele({ exit: ['shipped'] }), 'exit', 'unknown-state'],
-    ['une sortie en double', modele({ exit: ['ready', 'ready'] }), 'exit', 'duplicate-state'],
-    ['une entrée aussi sortie', modele({ exit: ['to-refine'] }), 'exit', 'confused-exit'],
-    ['une description de 281 caractères', modele({ description: 'x'.repeat(281) }), 'description', 'invalid-description'],
+  // When: each unreadable edit is saved, one by one.
+  const refusals = [
+    ['an empty title', model({ title: '   ' }), 'title', 'missing-title'],
+    ['an unknown entry', model({ entry: 'shipped' }), 'entry', 'unknown-state'],
+    ['an unknown exit', model({ exit: ['shipped'] }), 'exit', 'unknown-state'],
+    ['a duplicate exit', model({ exit: ['ready', 'ready'] }), 'exit', 'duplicate-state'],
+    ['an entry that is also an exit', model({ exit: ['to-refine'] }), 'exit', 'confused-exit'],
+    ['a 281-character description', model({ description: 'x'.repeat(281) }), 'description', 'invalid-description'],
   ]
 
-  // Then : chaque refus nomme son champ et son motif, et rien n’a bougé sur disque.
-  for (const [cas, doc, field, code] of refus) {
+  // Then: each refusal names its field and its reason, and nothing moved on disk.
+  for (const [label, doc, field, code] of refusals) {
     const result = await saveWorkflow(models, 'framing', doc, { states: STATES })
-    assert.deepEqual(codes(result), [code], cas)
-    assert.equal(result.errors[0].field, field, cas)
+    assert.deepEqual(codes(result), [code], label)
+    assert.equal(result.errors[0].field, field, label)
   }
-  assert.equal(await readFile(fichier, 'utf8'), yamlEcrit, 'le modèle refusé reste intact')
-  assert.equal(await readFile(document, 'utf8'), documentEcrit, 'le document refusé reste intact')
+  assert.equal(await readFile(file, 'utf8'), writtenYaml, 'the refused model stays intact')
+  assert.equal(await readFile(document, 'utf8'), writtenDocument, 'the refused document stays intact')
 })
 
-test('saveWorkflow ne réécrit pas le document quand le titre ne change pas', async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), 'workflows-conserve-'))
+test('saveWorkflow does not rewrite the document when the title does not change', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'workflows-preserve-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
   await mkdir(models, { recursive: true })
   const document = join(dir, 'workflows', 'framing.md')
-  await writeFile(document, '# Framing\n\n## Ce qu\'on fait\n', 'utf8')
+  await writeFile(document, '# Framing\n\n## What we do\n', 'utf8')
 
-  // Given : un document daté d’hier, que seule une écriture ferait bouger.
+  // Given: a document dated yesterday, that only a write would move.
   const date = new Date('2026-11-12T08:00:00Z')
   await utimes(document, date, date)
-  const avant = await stat(document)
+  const before = await stat(document)
 
-  // When : le modèle est enregistré sans changer de titre.
-  assert.deepEqual((await saveWorkflow(models, 'framing', modele(), { states: STATES })).errors, [])
+  // When: the model is saved without changing its title.
+  assert.deepEqual((await saveWorkflow(models, 'framing', model(), { states: STATES })).errors, [])
 
-  // Then : le document garde son contenu et sa date de modification.
-  const apres = await stat(document)
-  assert.equal(await readFile(document, 'utf8'), '# Framing\n\n## Ce qu\'on fait\n')
-  assert.equal(apres.mtimeMs, avant.mtimeMs, 'le document n’est pas réécrit quand le titre ne change pas')
+  // Then: the document keeps its content and its modification date.
+  const after = await stat(document)
+  assert.equal(await readFile(document, 'utf8'), '# Framing\n\n## What we do\n')
+  assert.equal(after.mtimeMs, before.mtimeMs, 'the document is not rewritten when the title does not change')
 })
 
-test('un fichier absent et un document absent sont signalés, sans lever', async (t) => {
+test('an absent file and an absent document are reported, without throwing', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-read-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
 
@@ -304,7 +304,7 @@ test('un fichier absent et un document absent sont signalés, sans lever', async
   assert.deepEqual(codes(entry), ['absent-document', 'absent-file'])
 })
 
-test('un YAML cassé est un défaut du fichier, pas du panneau', async (t) => {
+test('a broken YAML is a fault of the file, not of the panel', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-broken-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   await mkdir(join(dir, 'workflows', 'model'), { recursive: true })
@@ -316,34 +316,34 @@ test('un YAML cassé est un défaut du fichier, pas du panneau', async (t) => {
   assert.equal(entry.nodes.length, 0)
 })
 
-test('les titres d’un bloc de code ne sont pas des titres', () => {
-  const headings = readHeadings('# Étude\n\n```sh\n# pas un titre\n```\n\n## Vraie section\n')
-  assert.deepEqual(headings.map((heading) => heading.text), ['Étude', 'Vraie section'])
-  assert.equal(headings[1].path, 'Étude › Vraie section')
+test('headings inside a code block are not headings', () => {
+  const headings = readHeadings('# Study\n\n```sh\n# not a heading\n```\n\n## Real section\n')
+  assert.deepEqual(headings.map((heading) => heading.text), ['Study', 'Real section'])
+  assert.equal(headings[1].path, 'Study › Real section')
 })
 
-test('fileModel ordonne les clés et retire les champs vides', () => {
-  const doc = modele()
+test('fileModel orders the keys and drops empty fields', () => {
+  const doc = model()
   doc.nodes[0].gate = ''
-  const model = fileModel(doc)
-  assert.deepEqual(Object.keys(model), ['workflow', 'title', 'document', 'entry', 'exit', 'nodes', 'edges'])
-  assert.deepEqual(Object.keys(model.edges[0]), ['from', 'to'], 'un arc sans condition ne porte pas `when`')
-  const ordered = YAML.stringify(model, { lineWidth: 0 })
+  const written = fileModel(doc)
+  assert.deepEqual(Object.keys(written), ['workflow', 'title', 'document', 'entry', 'exit', 'nodes', 'edges'])
+  assert.deepEqual(Object.keys(written.edges[0]), ['from', 'to'], 'an arc without a condition carries no `when`')
+  const ordered = YAML.stringify(written, { lineWidth: 0 })
   const positions = ['workflow:', 'title:', 'document:', 'entry:', 'exit:', 'nodes:', 'edges:'].map((key) => ordered.indexOf(key))
-  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'les clés sortent dans l’ordre du schéma')
-  assert.ok(!ordered.includes('gate:'), 'un champ vide ne s’écrit pas')
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'the keys come out in schema order')
+  assert.ok(!ordered.includes('gate:'), 'an empty field is not written')
 })
 
-/** Le workflow des statuses : six états canoniques, une chaîne d'événements. */
+/** The statuses workflow: six canonical states, a chain of events. */
 function statuses(over = {}) {
   return {
     workflow: 'statuses',
     kind: 'statuses',
-    title: 'Statuses des missions',
+    title: 'Mission statuses',
     document: 'workflows/statuses.md',
     entry: 'to-refine',
     exit: ['done'],
-    nodes: STATES.map((id) => ({ id, label: id, description: `L'état ${id}.`, tracker: `label ${id}` })),
+    nodes: STATES.map((id) => ({ id, label: id, description: `The ${id} state.`, tracker: `label ${id}` })),
     edges: [
       { from: 'to-refine', to: 'ready' },
       { from: 'ready', to: 'in-progress' },
@@ -355,205 +355,205 @@ function statuses(over = {}) {
   }
 }
 
-function valideStatuses(doc) {
+function validStatuses(doc) {
   return validateModel(doc, { headings: [], states: STATES, workflow: 'statuses' })
 }
 
-test('un workflow de statuses valide suit le vocabulaire et son ordre', () => {
-  const result = valideStatuses(statuses())
+test('a valid statuses workflow follows the vocabulary and its order', () => {
+  const result = validStatuses(statuses())
 
   assert.deepEqual(result.errors, [])
   assert.deepEqual(result.orphanSections, [])
 })
 
-test('un état inconnu, un doublon ou un ordre faux sont refusés dans les statuses', () => {
-  const inconnu = statuses()
-  inconnu.nodes[0] = { ...inconnu.nodes[0], id: 'refined' }
-  assert.ok(codes(valideStatuses(inconnu)).includes('unknown-state'))
+test('an unknown state, a duplicate or a wrong order is refused in the statuses', () => {
+  const unknown = statuses()
+  unknown.nodes[0] = { ...unknown.nodes[0], id: 'refined' }
+  assert.ok(codes(validStatuses(unknown)).includes('unknown-state'))
 
-  const double = statuses()
-  double.nodes[1] = { ...double.nodes[1], id: 'to-refine' }
-  assert.ok(codes(valideStatuses(double)).includes('duplicate-id'))
+  const duplicate = statuses()
+  duplicate.nodes[1] = { ...duplicate.nodes[1], id: 'to-refine' }
+  assert.ok(codes(validStatuses(duplicate)).includes('duplicate-id'))
 
-  const desordre = statuses()
-  desordre.nodes = [desordre.nodes[1], desordre.nodes[0], ...desordre.nodes.slice(2)]
-  assert.ok(codes(valideStatuses(desordre)).includes('unordered-states'))
+  const unordered = statuses()
+  unordered.nodes = [unordered.nodes[1], unordered.nodes[0], ...unordered.nodes.slice(2)]
+  assert.ok(codes(validStatuses(unordered)).includes('unordered-states'))
 })
 
-test('un arc de statuses inconnu, une boucle ou un double arc sont refusés', () => {
-  const orphelin = statuses({ edges: [...statuses().edges, { from: 'done', to: 'shipped' }] })
-  assert.ok(codes(valideStatuses(orphelin)).includes('orphan-arc'))
+test('an unknown statuses arc, a loop or a duplicate arc are refused', () => {
+  const orphan = statuses({ edges: [...statuses().edges, { from: 'done', to: 'shipped' }] })
+  assert.ok(codes(validStatuses(orphan)).includes('orphan-arc'))
 
-  const boucle = statuses({ edges: [...statuses().edges, { from: 'ready', to: 'ready' }] })
-  assert.ok(codes(valideStatuses(boucle)).includes('arc-loop'))
+  const loop = statuses({ edges: [...statuses().edges, { from: 'ready', to: 'ready' }] })
+  assert.ok(codes(validStatuses(loop)).includes('arc-loop'))
 
-  const double = statuses({ edges: [...statuses().edges, { from: 'to-refine', to: 'ready' }] })
-  assert.ok(codes(valideStatuses(double)).includes('duplicate-arc'))
+  const duplicate = statuses({ edges: [...statuses().edges, { from: 'to-refine', to: 'ready' }] })
+  assert.ok(codes(validStatuses(duplicate)).includes('duplicate-arc'))
 })
 
-test('un genre inconnu ou une clé de geste dans les statuses sont refusés', () => {
-  const genre = statuses({ kind: 'autre' })
-  assert.ok(codes(valideStatuses(genre)).includes('unknown-kind'))
+test('an unknown kind or a step key in the statuses is refused', () => {
+  const kind = statuses({ kind: 'other' })
+  assert.ok(codes(validStatuses(kind)).includes('unknown-kind'))
 
   const doc = statuses()
-  doc.nodes[0] = { ...doc.nodes[0], section: "Ce qu'on fait" }
-  const cle = valideStatuses(doc)
-  assert.ok(codes(cle).includes('unknown-key'))
-  assert.equal(cle.errors[0].field, 'nodes[0].section')
+  doc.nodes[0] = { ...doc.nodes[0], section: 'What we do' }
+  const key = validStatuses(doc)
+  assert.ok(codes(key).includes('unknown-key'))
+  assert.equal(key.errors[0].field, 'nodes[0].section')
 })
 
-test('un arc de statuses porte condition, écrivain, artefact et porte', () => {
+test('a statuses arc carries a condition, a writer, an artifact and a gate', () => {
   const doc = statuses()
-  doc.edges[0] = { ...doc.edges[0], when: 'framing validé', writer: 'session', artifact: 'statut natif Todo', gate: 'accord du requester' }
-  assert.deepEqual(valideStatuses(doc).errors, [])
+  doc.edges[0] = { ...doc.edges[0], when: 'framing validated', writer: 'session', artifact: 'native Todo status', gate: 'the requester\'s agreement' }
+  assert.deepEqual(validStatuses(doc).errors, [])
 
-  const boucle = statuses()
-  boucle.edges[0] = { ...boucle.edges[0], writer: 'robot' }
-  assert.ok(codes(valideStatuses(boucle)).includes('unknown-writer'))
+  const loop = statuses()
+  loop.edges[0] = { ...loop.edges[0], writer: 'robot' }
+  assert.ok(codes(validStatuses(loop)).includes('unknown-writer'))
 })
 
-test('les six états du modèle de statuses viennent du vocabulaire du workspace', () => {
+test('the six states of the statuses model come from the workspace vocabulary', () => {
   assert.deepEqual(STATUS_STATES.map((state) => state.id), STATES)
   for (const state of STATUS_STATES) {
     assert.ok(state.label && state.description && state.tracker, state.id)
   }
 })
 
-test('isWorkflowKey accepte les clés du dossier et refuse le reste', () => {
+test('isWorkflowKey accepts the folder\'s keys and refuses the rest', () => {
   assert.ok(isWorkflowKey('statuses'))
-  assert.ok(isWorkflowKey('mon-workflow'))
+  assert.ok(isWorkflowKey('my-workflow'))
   assert.ok(!isWorkflowKey('../main'))
-  assert.ok(!isWorkflowKey('Mon-Workflow'))
+  assert.ok(!isWorkflowKey('My-Workflow'))
   assert.ok(!isWorkflowKey('workflows/statuses'))
 })
 
-test('slugify déduit une clé lisible d’un titre libre', () => {
-  // La clé est le titre, replié : accents retirés, casse basse, liaisons par
-  // tirets — c'est la même fonction pour l'API et pour le panneau.
-  assert.equal(slugify('Incidents ouverts'), 'incidents-ouverts')
-  assert.equal(slugify('Crème brûlée'), 'creme-brulee')
-  assert.equal(slugify('Œufs & Æstérisque'), 'oeufs-aesterisque')
-  assert.equal(slugify('  Déjà   vu !  '), 'deja-vu', 'les bords et les doublons se replient')
-  assert.equal(slugify('!!! ???'), '', 'un titre sans lettre ne produit aucune clé')
-  assert.equal(slugify('A'.repeat(120)).length, 80, 'la clé tient en 80 caractères')
-  assert.equal(slugify('A'.repeat(120)).endsWith('-'), false, 'la coupe ne laisse pas de tiret')
+test('slugify derives a readable key from a free title', () => {
+  // The key is the title, folded: lower case, punctuation turned into dashes,
+  // the dashes on the edges removed — the same function for the API and the panel.
+  assert.equal(slugify('Open incidents'), 'open-incidents')
+  assert.equal(slugify('Mixed CASE title'), 'mixed-case-title')
+  assert.equal(slugify('Hello & World'), 'hello-world')
+  assert.equal(slugify('  Already   seen !  '), 'already-seen', 'the edges and the duplicates fold away')
+  assert.equal(slugify('!!! ???'), '', 'a title without a letter produces no key')
+  assert.equal(slugify('A'.repeat(120)).length, 80, 'the key fits in 80 characters')
+  assert.equal(slugify('A'.repeat(120)).endsWith('-'), false, 'the cut leaves no trailing dash')
 })
 
-test('la description tient sur plusieurs lignes, en 280 caractères', () => {
-  assert.equal(descriptionError('Les incidents du workspace.'), null)
-  assert.equal(descriptionError(''), null, 'une description vide est permise')
-  assert.equal(descriptionError('deux\nlignes'), null, 'un retour à la ligne est une description, pas un défaut')
-  assert.equal(descriptionError('deux\r\nlignes'), null)
-  assert.equal(descriptionError('\n'), null, 'des blancs seuls ne comptent pas')
+test('the description spans several lines, in 280 characters', () => {
+  assert.equal(descriptionError('The workspace incidents.'), null)
+  assert.equal(descriptionError(''), null, 'an empty description is allowed')
+  assert.equal(descriptionError('two\nlines'), null, 'a line break is a description, not a fault')
+  assert.equal(descriptionError('two\r\nlines'), null)
+  assert.equal(descriptionError('\n'), null, 'blank characters alone do not count')
   assert.ok(descriptionError('x'.repeat(281)))
   assert.equal(descriptionError('x'.repeat(280)), null)
 })
 
-test('le squelette du document ouvre la section d’un parcours d’steps', () => {
-  assert.equal(documentStub('Incidents', 'step'), '# Incidents\n\n## Ce qu\'on fait\n')
-  assert.equal(documentStub('Statuses', 'statuses'), '# Statuses\n', 'un vocabulaire de statuses ne cite aucune section')
-  assert.equal(retitleDocument('# Ancien\n\n## Ce qu’on fait\n', 'Nouveau'), '# Nouveau\n\n## Ce qu’on fait\n')
-  assert.equal(retitleDocument('## Sans titre\n', 'Nouveau'), '# Nouveau\n\n## Sans titre\n', 'le titre manquant s’ajoute, rien ne se perd')
+test('the document stub opens the section of a steps workflow', () => {
+  assert.equal(documentStub('Incidents', 'step'), '# Incidents\n\n## What we do\n')
+  assert.equal(documentStub('Statuses', 'statuses'), '# Statuses\n', 'a statuses vocabulary cites no section')
+  assert.equal(retitleDocument('# Old\n\n## What we do\n', 'New'), '# New\n\n## What we do\n')
+  assert.equal(retitleDocument('## Untitled\n', 'New'), '# New\n\n## Untitled\n', 'the missing title is added, nothing is lost')
 })
 
-test('saveWorkflow renomme le titre du document quand le modèle change', async (t) => {
+test('saveWorkflow renames the document title when the model changes', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-retitle-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   await mkdir(join(dir, 'workflows', 'model'), { recursive: true })
-  await writeFile(join(dir, 'workflows', 'framing.md'), '# Framing\n\n## Ce qu\'on fait\n', 'utf8')
+  await writeFile(join(dir, 'workflows', 'framing.md'), '# Framing\n\n## What we do\n', 'utf8')
 
-  const saved = await saveWorkflow(join(dir, 'workflows', 'model'), 'framing', modele({ title: 'Framing renommé' }), { states: STATES })
+  const saved = await saveWorkflow(join(dir, 'workflows', 'model'), 'framing', model({ title: 'Framing renamed' }), { states: STATES })
   assert.deepEqual(saved.errors, [])
 
   assert.equal(
     await readFile(join(dir, 'workflows', 'framing.md'), 'utf8'),
-    '# Framing renommé\n\n## Ce qu\'on fait\n',
-    'le titre vit dans le modèle, le document suit',
+    '# Framing renamed\n\n## What we do\n',
+    'the title lives in the model, the document follows',
   )
 })
 
-test('saveWorkflow n’invente pas le document d’un modèle qui n’en a pas', async (t) => {
+test('saveWorkflow does not invent the document of a model that has none', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-nodoc-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   await mkdir(join(dir, 'workflows', 'model'), { recursive: true })
 
-  const saved = await saveWorkflow(join(dir, 'workflows', 'model'), 'framing', modele(), { states: STATES })
+  const saved = await saveWorkflow(join(dir, 'workflows', 'model'), 'framing', model(), { states: STATES })
   assert.deepEqual(saved.errors, [])
-  assert.equal(await readFile(join(dir, 'workflows', 'framing.md'), 'utf8').catch(() => null), null, 'aucun document créé')
+  assert.equal(await readFile(join(dir, 'workflows', 'framing.md'), 'utf8').catch(() => null), null, 'no document created')
 })
 
-test('createWorkflow ne prend que le titre, la description et le type', async (t) => {
+test('createWorkflow takes only the title, the description and the type', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-create-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
 
   const created = await createWorkflow(models, {
-    title: 'Incidents ouverts',
-    description: 'Les incidents qui restent à traiter.',
+    title: 'Open incidents',
+    description: 'The incidents left to handle.',
     kind: 'step',
   }, { states: STATES })
 
   assert.deepEqual(created.errors, [])
-  assert.equal(created.entry.workflow, 'incidents-ouverts', 'la clé est le slug du titre')
-  assert.equal(created.entry.title, 'Incidents ouverts')
-  assert.equal(created.entry.description, 'Les incidents qui restent à traiter.')
-  assert.equal(created.entry.document, 'workflows/incidents-ouverts.md', 'le document suit la clé')
-  assert.equal(created.entry.entry, 'to-refine', 'l’entrée part de l’état canonique')
-  assert.deepEqual(created.entry.exit, ['done'], 'la sortie part de l’état final')
+  assert.equal(created.entry.workflow, 'open-incidents', 'the key is the slug of the title')
+  assert.equal(created.entry.title, 'Open incidents')
+  assert.equal(created.entry.description, 'The incidents left to handle.')
+  assert.equal(created.entry.document, 'workflows/open-incidents.md', 'the document follows the key')
+  assert.equal(created.entry.entry, 'to-refine', 'the entry starts from the canonical state')
+  assert.deepEqual(created.entry.exit, ['done'], 'the exit starts from the final state')
   assert.deepEqual(created.entry.nodes, [])
 
-  const written = parse(await readFile(join(models, 'incidents-ouverts.yml'), 'utf8'))
-  assert.equal(written.description, 'Les incidents qui restent à traiter.')
+  const written = parse(await readFile(join(models, 'open-incidents.yml'), 'utf8'))
+  assert.equal(written.description, 'The incidents left to handle.')
   assert.deepEqual(written.nodes, [])
   assert.deepEqual(written.edges, [])
   assert.equal(
-    await readFile(join(dir, 'workflows', 'incidents-ouverts.md'), 'utf8'),
-    '# Incidents ouverts\n\n## Ce qu\'on fait\n',
-    'le squelette ouvre la section que le premier geste citera',
+    await readFile(join(dir, 'workflows', 'open-incidents.md'), 'utf8'),
+    '# Open incidents\n\n## What we do\n',
+    'the stub opens the section the first step will cite',
   )
 
-  const again = await createWorkflow(models, { title: 'Incidents ouverts', kind: 'step' }, { states: STATES })
+  const again = await createWorkflow(models, { title: 'Open incidents', kind: 'step' }, { states: STATES })
   assert.deepEqual(codes(again), ['duplicate-key'])
-  assert.equal(parse(await readFile(join(models, 'incidents-ouverts.yml'), 'utf8')).title, 'Incidents ouverts')
+  assert.equal(parse(await readFile(join(models, 'open-incidents.yml'), 'utf8')).title, 'Open incidents')
 })
 
-test('createWorkflow refuse un titre vide, un titre sans clé et un type inconnu', async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), 'workflows-create-refus-'))
+test('createWorkflow refuses an empty title, a title without a key and an unknown type', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'workflows-create-refusal-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
 
-  const sansTitre = await createWorkflow(models, { title: '   ', kind: 'step' }, { states: STATES })
-  assert.deepEqual(codes(sansTitre), ['missing-title'])
+  const noTitle = await createWorkflow(models, { title: '   ', kind: 'step' }, { states: STATES })
+  assert.deepEqual(codes(noTitle), ['missing-title'])
 
-  const sansCle = await createWorkflow(models, { title: '!!! ???', kind: 'step' }, { states: STATES })
-  assert.deepEqual(codes(sansCle), ['invalid-key'], 'un titre sans lettre ne produit aucune clé')
+  const noKey = await createWorkflow(models, { title: '!!! ???', kind: 'step' }, { states: STATES })
+  assert.deepEqual(codes(noKey), ['invalid-key'], 'a title without a letter produces no key')
 
-  const type = await createWorkflow(models, { title: 'Incidents', kind: 'autre' }, { states: STATES })
+  const type = await createWorkflow(models, { title: 'Incidents', kind: 'other' }, { states: STATES })
   assert.deepEqual(codes(type), ['unknown-kind'])
 })
 
-test('createWorkflow garde le mot de l’appelant quand il nomme sa clé ou son document', async (t) => {
+test('createWorkflow keeps the caller\'s word when it names its key or its document', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-create-api-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
 
-  const cle = await createWorkflow(models, {
-    workflow: '../main', title: 'Fuite', kind: 'step', document: 'workflows/main.md', entry: 'to-refine', exit: ['ready'],
+  const key = await createWorkflow(models, {
+    workflow: '../main', title: 'Leak', kind: 'step', document: 'workflows/main.md', entry: 'to-refine', exit: ['ready'],
   }, { states: STATES })
-  assert.deepEqual(codes(cle), ['invalid-key'])
+  assert.deepEqual(codes(key), ['invalid-key'])
 
   const document = await createWorkflow(models, {
     workflow: 'incidents', title: 'Incidents', kind: 'step', document: '../incidents.md', entry: 'to-refine', exit: ['ready'],
   }, { states: STATES })
   assert.deepEqual(codes(document), ['invalid-document'])
 
-  const sortie = await createWorkflow(models, {
+  const exit = await createWorkflow(models, {
     workflow: 'incidents', title: 'Incidents', kind: 'step', document: 'workflows/incidents.md', entry: 'to-refine', exit: ['shipped'],
   }, { states: STATES })
-  assert.deepEqual(codes(sortie), ['unknown-state'])
+  assert.deepEqual(codes(exit), ['unknown-state'])
 })
 
-test('createWorkflow pré-remplit les six états d’un workflow de statuses', async (t) => {
+test('createWorkflow prefills the six states of a statuses workflow', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-create-statuses-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
@@ -568,58 +568,58 @@ test('createWorkflow pré-remplit les six états d’un workflow de statuses', a
   assert.equal(
     await readFile(join(dir, 'workflows', 'statuses-bis.md'), 'utf8'),
     '# Statuses bis\n',
-    'un workflow de statuses est son propre vocabulaire : pas de section à ouvrir',
+    'a statuses workflow is its own vocabulary: no section to open',
   )
 })
 
-test('la clé dérive du titre, accents compris, et refuse un titre vide de sens', async (t) => {
+test('the key derives from the title and refuses a meaningless title', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-slug-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
 
-  const revision = await createWorkflow(models, { title: 'Révision des demandes', kind: 'step' }, { states: STATES })
+  const revision = await createWorkflow(models, { title: 'Revision of the requests', kind: 'step' }, { states: STATES })
   assert.deepEqual(revision.errors, [])
-  assert.equal(revision.entry.workflow, 'revision-des-demandes')
-  assert.equal(revision.entry.document, 'workflows/revision-des-demandes.md')
+  assert.equal(revision.entry.workflow, 'revision-of-the-requests')
+  assert.equal(revision.entry.document, 'workflows/revision-of-the-requests.md')
 
-  const vide = await createWorkflow(models, { title: '---', kind: 'step' }, { states: STATES })
-  assert.deepEqual(codes(vide), ['invalid-key'])
-  assert.equal(await readFile(join(models, '---.yml'), 'utf8').catch(() => null), null, 'aucun modèle écrit')
-  assert.equal(await readFile(join(dir, 'workflows', '---.md'), 'utf8').catch(() => null), null, 'aucun document écrit')
+  const empty = await createWorkflow(models, { title: '---', kind: 'step' }, { states: STATES })
+  assert.deepEqual(codes(empty), ['invalid-key'])
+  assert.equal(await readFile(join(models, '---.yml'), 'utf8').catch(() => null), null, 'no model written')
+  assert.equal(await readFile(join(dir, 'workflows', '---.md'), 'utf8').catch(() => null), null, 'no document written')
 
-  const multiligne = await createWorkflow(models, { title: 'Deux\nlignes', kind: 'step' }, { states: STATES })
-  assert.deepEqual(codes(multiligne), ['invalid-title'])
+  const multiline = await createWorkflow(models, { title: 'Two\nlines', kind: 'step' }, { states: STATES })
+  assert.deepEqual(codes(multiline), ['invalid-title'])
 })
 
-test('une collision de clé ou de document refuse la création, sans rien écrire', async (t) => {
+test('a key or document collision refuses the creation, without writing anything', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-collision-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
   await mkdir(join(dir, 'workflows'), { recursive: true })
 
-  // Le modèle existe, le document non : le refus nomme la clé.
+  // The model exists, the document does not: the refusal names the key.
   await mkdir(models, { recursive: true })
   await writeFile(join(models, 'incidents.yml'), 'workflow: incidents\n', 'utf8')
-  // Une date figée : une écriture, même identique, la ferait bouger.
+  // A frozen date: a write, even an identical one, would move it.
   const date = new Date('2026-11-12T08:00:00Z')
   await utimes(join(models, 'incidents.yml'), date, date)
-  const modeleAvant = await stat(join(models, 'incidents.yml'))
-  const parModele = await createWorkflow(models, { title: 'Incidents', kind: 'step' }, { states: STATES })
-  assert.deepEqual(codes(parModele), ['duplicate-key'])
+  const modelBefore = await stat(join(models, 'incidents.yml'))
+  const byModel = await createWorkflow(models, { title: 'Incidents', kind: 'step' }, { states: STATES })
+  assert.deepEqual(codes(byModel), ['duplicate-key'])
   assert.equal(await readFile(join(dir, 'workflows', 'incidents.md'), 'utf8').catch(() => null), null)
-  assert.equal((await stat(join(models, 'incidents.yml'))).mtimeMs, modeleAvant.mtimeMs, 'le modèle existant n’est pas réécrit')
+  assert.equal((await stat(join(models, 'incidents.yml'))).mtimeMs, modelBefore.mtimeMs, 'the existing model is not rewritten')
 
-  // Le document existe seul : le refus nomme le document, le modèle reste absent.
+  // The document exists alone: the refusal names the document, the model stays absent.
   await writeFile(join(dir, 'workflows', 'reviews.md'), '# Reviews\n', 'utf8')
   await utimes(join(dir, 'workflows', 'reviews.md'), date, date)
-  const documentAvant = await stat(join(dir, 'workflows', 'reviews.md'))
-  const parDocument = await createWorkflow(models, { title: 'Reviews', kind: 'step' }, { states: STATES })
-  assert.deepEqual(codes(parDocument), ['duplicate-document'])
-  assert.equal(await readFile(join(dir, 'workflows', 'reviews.md'), 'utf8'), '# Reviews\n', 'le document existant reste intact')
-  assert.equal((await stat(join(dir, 'workflows', 'reviews.md'))).mtimeMs, documentAvant.mtimeMs, 'le document existant n’est pas réécrit')
-  assert.equal(await readFile(join(models, 'reviews.yml'), 'utf8').catch(() => null), null, 'aucun modèle partiel')
+  const documentBefore = await stat(join(dir, 'workflows', 'reviews.md'))
+  const byDocument = await createWorkflow(models, { title: 'Reviews', kind: 'step' }, { states: STATES })
+  assert.deepEqual(codes(byDocument), ['duplicate-document'])
+  assert.equal(await readFile(join(dir, 'workflows', 'reviews.md'), 'utf8'), '# Reviews\n', 'the existing document stays intact')
+  assert.equal((await stat(join(dir, 'workflows', 'reviews.md'))).mtimeMs, documentBefore.mtimeMs, 'the existing document is not rewritten')
+  assert.equal(await readFile(join(models, 'reviews.yml'), 'utf8').catch(() => null), null, 'no partial model')
 })
-test('un fichier ajouté au dossier apparaît dans la liste, même cassé', async (t) => {
+test('a file added to the folder appears in the list, even broken', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-list-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   await mkdir(join(dir, 'workflows', 'model'), { recursive: true })
@@ -627,26 +627,26 @@ test('un fichier ajouté au dossier apparaît dans la liste, même cassé', asyn
     workflow: 'statuses', title: 'Statuses', kind: 'statuses', document: 'workflows/statuses.md', entry: 'to-refine', exit: ['done'],
   }, { states: STATES })
   assert.deepEqual(created.errors, [])
-  await writeFile(join(dir, 'workflows', 'model', 'essai.yml'), 'nodes: [\n', 'utf8')
+  await writeFile(join(dir, 'workflows', 'model', 'trial.yml'), 'nodes: [\n', 'utf8')
 
   const { workflows } = await loadWorkflows(join(dir, 'workflows', 'model'), { states: STATES })
-  assert.deepEqual(workflows.map((entry) => entry.workflow), ['essai', 'statuses'])
+  assert.deepEqual(workflows.map((entry) => entry.workflow), ['trial', 'statuses'])
   assert.ok(codes(workflows[0]).includes('invalid-yaml'))
   assert.equal(workflows[0].kind, 'step')
   assert.equal(workflows[1].kind, 'statuses')
 })
 
-test('le dossier dit le rangement, et chaque rangement a son document', () => {
+test('the folder tells the scope, and each scope has its document', () => {
   assert.equal(scopeOf(MODELS), 'model')
   assert.equal(scopeOf(join(ROOT, 'workflows', 'local', 'model')), 'local')
-  assert.equal(scopeOf(LOCAL_MODELS_DIR), 'local', 'le dossier par défaut est local')
+  assert.equal(scopeOf(LOCAL_MODELS_DIR), 'local', 'the default folder is local')
   assert.equal(expectedDocument('model', 'framing'), 'workflows/framing.md')
   assert.equal(expectedDocument('local', 'framing'), 'workflows/local/framing.md')
   assert.equal(LOCAL_MODEL_DIR, 'workflows/local/model')
 })
 
-test('workflowDirs rend les dossiers du paquet sans projetsFile, et les dérive du fichier sinon', async (t) => {
-  // Given : un fichier de projets dans un dépôt temporaire.
+test('workflowDirs returns the package folders without projectsFile, and derives them from the file otherwise', async (t) => {
+  // Given: a projects file in a temporary repository.
   const dir = await mkdtemp(join(tmpdir(), 'workflows-dirs-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const projectsFile = pathToFileURL(join(dir, 'missions', 'projects.yml'))
@@ -655,106 +655,106 @@ test('workflowDirs rend les dossiers du paquet sans projetsFile, et les dérive 
   const defaults = workflowDirs(undefined)
   const derived = workflowDirs(projectsFile)
 
-  // Then : sans fichier de projets, les dossiers sont ceux que le paquet lit déjà.
+  // Then: without a projects file, the folders are the ones the package already reads.
   assert.equal(defaults.modelsDir.href, MODELS_DIR.href)
   assert.equal(defaults.localModelsDir.href, LOCAL_MODELS_DIR.href)
-  // Avec, les deux dossiers restent à côté de `projects.yml`.
+  // With it, both folders stay next to `projects.yml`.
   assert.equal(derived.modelsDir.href, pathToFileURL(join(dir, 'workflows', 'model') + '/').href)
   assert.equal(derived.localModelsDir.href, pathToFileURL(join(dir, 'workflows', 'local', 'model') + '/').href)
 })
 
-test('createWorkflow écrit la création locale dans le dossier local rendu par workflowDirs', async (t) => {
-  // Given : les dossiers dérivés d'un fichier de projets temporaire.
+test('createWorkflow writes the local creation into the local folder returned by workflowDirs', async (t) => {
+  // Given: the folders derived from a temporary projects file.
   const dir = await mkdtemp(join(tmpdir(), 'workflows-dirs-create-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const { modelsDir } = workflowDirs(pathToFileURL(join(dir, 'missions', 'projects.yml')))
 
   // When
-  const created = await createWorkflow(modelsDir, { title: 'Brouillon local', kind: 'step', local: true }, { states: STATES })
+  const created = await createWorkflow(modelsDir, { title: 'Local draft', kind: 'step', local: true }, { states: STATES })
 
-  // Then : le modèle et son document sont sous `workflows/local/`, pas sous un `undefined/`.
+  // Then: the model and its document are under `workflows/local/`, not under an `undefined/`.
   assert.deepEqual(created.errors, [])
   assert.equal(created.entry.local, true)
-  assert.equal(created.entry.file, 'workflows/local/model/brouillon-local.yml')
-  assert.equal(await readFile(join(dir, 'workflows', 'local', 'model', 'brouillon-local.yml'), 'utf8').then(() => true), true)
-  assert.equal(await readFile(join(dir, 'workflows', 'local', 'brouillon-local.md'), 'utf8'), '# Brouillon local\n\n## Ce qu\'on fait\n')
-  assert.equal(await readFile(join(dir, 'undefined', 'local', 'model', 'brouillon-local.yml'), 'utf8').catch(() => null), null, 'aucun dossier undefined/')
+  assert.equal(created.entry.file, 'workflows/local/model/local-draft.yml')
+  assert.equal(await readFile(join(dir, 'workflows', 'local', 'model', 'local-draft.yml'), 'utf8').then(() => true), true)
+  assert.equal(await readFile(join(dir, 'workflows', 'local', 'local-draft.md'), 'utf8'), '# Local draft\n\n## What we do\n')
+  assert.equal(await readFile(join(dir, 'undefined', 'local', 'model', 'local-draft.yml'), 'utf8').catch(() => null), null, 'no undefined/ folder')
 })
 
-test('validateModel refuse un document hors du dossier de son workflow', () => {
-  const localHorsDossier = valide(modele({ document: 'workflows/framing.md' }), { scope: 'local' })
-  assert.deepEqual(codes(localHorsDossier), ['document-outside-folder'])
+test('validateModel refuses a document outside its workflow folder', () => {
+  const localOutsideFolder = valid(model({ document: 'workflows/framing.md' }), { scope: 'local' })
+  assert.deepEqual(codes(localOutsideFolder), ['document-outside-folder'])
 
-  const versionneHorsDossier = valide(modele({ document: 'workflows/local/framing.md' }), { scope: 'model' })
-  assert.deepEqual(codes(versionneHorsDossier), ['document-outside-folder'])
+  const versionedOutsideFolder = valid(model({ document: 'workflows/local/framing.md' }), { scope: 'model' })
+  assert.deepEqual(codes(versionedOutsideFolder), ['document-outside-folder'])
 
-  assert.deepEqual(valide(modele({ document: 'workflows/local/framing.md' }), { scope: 'local' }).errors, [])
+  assert.deepEqual(valid(model({ document: 'workflows/local/framing.md' }), { scope: 'local' }).errors, [])
 })
 
-test('fileModel écrit une description multi-lignes en bloc YAML relisible', () => {
-  const description = 'Une première ligne.\nUne deuxième ligne.'
-  const ecrit = YAML.stringify(fileModel(modele({ description })), { lineWidth: 0 })
-  assert.match(ecrit, /description: \|-/)
-  assert.equal(YAML.parse(ecrit).description, description)
+test('fileModel writes a multi-line description as a rereadable YAML block', () => {
+  const description = 'A first line.\nA second line.'
+  const written = YAML.stringify(fileModel(model({ description })), { lineWidth: 0 })
+  assert.match(written, /description: \|-/)
+  assert.equal(YAML.parse(written).description, description)
 })
 
-test('createWorkflow range un workflow local sous workflows/local/', async (t) => {
+test('createWorkflow files a local workflow under workflows/local/', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-local-create-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
 
   const created = await createWorkflow(models, {
-    title: 'Brouillon local',
-    description: 'deux\nlignes',
+    title: 'Local draft',
+    description: 'two\nlines',
     kind: 'step',
     local: true,
   }, { states: STATES })
 
   assert.deepEqual(created.errors, [])
   assert.equal(created.entry.local, true)
-  assert.equal(created.entry.file, 'workflows/local/model/brouillon-local.yml')
-  assert.equal(created.entry.document, 'workflows/local/brouillon-local.md')
+  assert.equal(created.entry.file, 'workflows/local/model/local-draft.yml')
+  assert.equal(created.entry.document, 'workflows/local/local-draft.md')
 
-  const modeleLocal = join(dir, 'workflows', 'local', 'model', 'brouillon-local.yml')
-  const documentLocal = join(dir, 'workflows', 'local', 'brouillon-local.md')
-  const model = parse(await readFile(modeleLocal, 'utf8'))
-  assert.equal(model.document, 'workflows/local/brouillon-local.md')
-  assert.equal(model.description, 'deux\nlignes')
-  assert.match(await readFile(modeleLocal, 'utf8'), /description: \|-/)
-  assert.equal(await readFile(documentLocal, 'utf8'), '# Brouillon local\n\n## Ce qu\'on fait\n')
-  assert.equal(await readFile(join(models, 'brouillon-local.yml'), 'utf8').catch(() => null), null, 'rien dans le dossier versionné')
-  assert.equal(await readFile(join(dir, 'workflows', 'brouillon-local.md'), 'utf8').catch(() => null), null, 'le document ne reste pas au niveau versionné')
+  const localModel = join(dir, 'workflows', 'local', 'model', 'local-draft.yml')
+  const localDocument = join(dir, 'workflows', 'local', 'local-draft.md')
+  const written = parse(await readFile(localModel, 'utf8'))
+  assert.equal(written.document, 'workflows/local/local-draft.md')
+  assert.equal(written.description, 'two\nlines')
+  assert.match(await readFile(localModel, 'utf8'), /description: \|-/)
+  assert.equal(await readFile(localDocument, 'utf8'), '# Local draft\n\n## What we do\n')
+  assert.equal(await readFile(join(models, 'local-draft.yml'), 'utf8').catch(() => null), null, 'nothing in the versioned folder')
+  assert.equal(await readFile(join(dir, 'workflows', 'local-draft.md'), 'utf8').catch(() => null), null, 'the document does not stay at the versioned level')
 })
 
-test('createWorkflow refuse une clé ou un document déjà pris par l’autre dossier', async (t) => {
+test('createWorkflow refuses a key or a document already taken by the other folder', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-local-collision-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
 
   assert.deepEqual((await createWorkflow(models, { title: 'Incidents', kind: 'step' }, { states: STATES })).errors, [])
-  const localSurVersionne = await createWorkflow(models, { title: 'Incidents', kind: 'step', local: true }, { states: STATES })
-  assert.deepEqual(codes(localSurVersionne), ['duplicate-key'])
-  assert.equal(await readFile(join(dir, 'workflows', 'local', 'model', 'incidents.yml'), 'utf8').catch(() => null), null, 'aucune écriture locale')
+  const localOntoVersioned = await createWorkflow(models, { title: 'Incidents', kind: 'step', local: true }, { states: STATES })
+  assert.deepEqual(codes(localOntoVersioned), ['duplicate-key'])
+  assert.equal(await readFile(join(dir, 'workflows', 'local', 'model', 'incidents.yml'), 'utf8').catch(() => null), null, 'no local write')
 
-  const autre = await mkdtemp(join(tmpdir(), 'workflows-local-collision-2-'))
-  t.after(() => rm(autre, { recursive: true, force: true }))
-  const autreModels = join(autre, 'workflows', 'model')
-  assert.deepEqual((await createWorkflow(autreModels, { title: 'Incidents', kind: 'step', local: true }, { states: STATES })).errors, [])
-  const versionneSurLocal = await createWorkflow(autreModels, { title: 'Incidents', kind: 'step' }, { states: STATES })
-  assert.deepEqual(codes(versionneSurLocal), ['duplicate-key'])
-  assert.equal(await readFile(join(autreModels, 'incidents.yml'), 'utf8').catch(() => null), null, 'aucune écriture versionnée')
+  const other = await mkdtemp(join(tmpdir(), 'workflows-local-collision-2-'))
+  t.after(() => rm(other, { recursive: true, force: true }))
+  const otherModels = join(other, 'workflows', 'model')
+  assert.deepEqual((await createWorkflow(otherModels, { title: 'Incidents', kind: 'step', local: true }, { states: STATES })).errors, [])
+  const versionedOntoLocal = await createWorkflow(otherModels, { title: 'Incidents', kind: 'step' }, { states: STATES })
+  assert.deepEqual(codes(versionedOntoLocal), ['duplicate-key'])
+  assert.equal(await readFile(join(otherModels, 'incidents.yml'), 'utf8').catch(() => null), null, 'no versioned write')
 
-  const troisieme = await mkdtemp(join(tmpdir(), 'workflows-local-doc-collision-'))
-  t.after(() => rm(troisieme, { recursive: true, force: true }))
-  await mkdir(join(troisieme, 'workflows'), { recursive: true })
-  await writeFile(join(troisieme, 'workflows', 'incidents.md'), '# Incidents\n', 'utf8')
-  const document = await createWorkflow(join(troisieme, 'workflows', 'model'), {
+  const third = await mkdtemp(join(tmpdir(), 'workflows-local-doc-collision-'))
+  t.after(() => rm(third, { recursive: true, force: true }))
+  await mkdir(join(third, 'workflows'), { recursive: true })
+  await writeFile(join(third, 'workflows', 'incidents.md'), '# Incidents\n', 'utf8')
+  const document = await createWorkflow(join(third, 'workflows', 'model'), {
     title: 'Incidents', kind: 'step', local: true,
   }, { states: STATES })
   assert.deepEqual(codes(document), ['duplicate-document'])
 })
 
-test('createWorkflow refuse un document local qui cite le dossier versionné', async (t) => {
+test('createWorkflow refuses a local document that cites the versioned folder', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-local-document-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
@@ -771,12 +771,12 @@ test('createWorkflow refuse un document local qui cite le dossier versionné', a
   assert.equal(await readFile(join(dir, 'workflows', 'local', 'model', 'incidents.yml'), 'utf8').catch(() => null), null)
 })
 
-test('readWorkflow et loadWorkflows rendent le dossier local dans file et local', async (t) => {
+test('readWorkflow and loadWorkflows report the local folder in file and local', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-local-read-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
   await createWorkflow(models, { title: 'Local', kind: 'step', local: true }, { states: STATES })
-  await createWorkflow(models, { title: 'Versionne', kind: 'step' }, { states: STATES })
+  await createWorkflow(models, { title: 'Versioned', kind: 'step' }, { states: STATES })
 
   const local = join(dir, 'workflows', 'local', 'model')
   const entry = await readWorkflow(local, 'local', { states: STATES })
@@ -789,38 +789,38 @@ test('readWorkflow et loadWorkflows rendent le dossier local dans file et local'
   assert.deepEqual(workflows.map((item) => item.workflow), ['local'])
   assert.equal(workflows[0].local, true)
 
-  const versionne = await readWorkflow(models, 'versionne', { states: STATES })
-  assert.equal(versionne.local, false)
-  assert.equal(versionne.file, 'workflows/model/versionne.yml')
+  const versioned = await readWorkflow(models, 'versioned', { states: STATES })
+  assert.equal(versioned.local, false)
+  assert.equal(versioned.file, 'workflows/model/versioned.yml')
 })
 
-test('saveWorkflow déplace modèle et document entre les deux dossiers', async (t) => {
+test('saveWorkflow moves the model and the document between the two folders', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-move-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
   await mkdir(models, { recursive: true })
-  await writeFile(join(dir, 'workflows', 'framing.md'), '# Framing\n\n## Ce qu\'on fait\n', 'utf8')
-  assert.deepEqual((await saveWorkflow(models, 'framing', modele(), { states: STATES })).errors, [])
+  await writeFile(join(dir, 'workflows', 'framing.md'), '# Framing\n\n## What we do\n', 'utf8')
+  assert.deepEqual((await saveWorkflow(models, 'framing', model(), { states: STATES })).errors, [])
 
-  // Vers le local : le modèle et son document partent ensemble, le champ
-  // `document` suit la convention du dossier cible.
-  const moved = await saveWorkflow(models, 'framing', modele({ title: 'Framing local', description: 'deux\nlignes' }), { states: STATES, local: true })
+  // Toward local: the model and its document leave together, the `document`
+  // field follows the target folder's convention.
+  const moved = await saveWorkflow(models, 'framing', model({ title: 'Framing local', description: 'two\nlines' }), { states: STATES, local: true })
   assert.deepEqual(moved.errors, [])
   assert.equal(moved.moved, true)
   assert.equal(moved.local, true)
   assert.equal(moved.model.document, 'workflows/local/framing.md')
-  assert.equal(await readFile(join(models, 'framing.yml'), 'utf8').catch(() => null), null, 'le modèle source a disparu')
-  assert.equal(await readFile(join(dir, 'workflows', 'framing.md'), 'utf8').catch(() => null), null, 'le document source a disparu')
-  const modeleLocal = await readFile(join(dir, 'workflows', 'local', 'model', 'framing.yml'), 'utf8')
-  assert.match(modeleLocal, /document: workflows\/local\/framing\.md/)
-  assert.match(modeleLocal, /title: Framing local/)
+  assert.equal(await readFile(join(models, 'framing.yml'), 'utf8').catch(() => null), null, 'the source model is gone')
+  assert.equal(await readFile(join(dir, 'workflows', 'framing.md'), 'utf8').catch(() => null), null, 'the source document is gone')
+  const localModel = await readFile(join(dir, 'workflows', 'local', 'model', 'framing.yml'), 'utf8')
+  assert.match(localModel, /document: workflows\/local\/framing\.md/)
+  assert.match(localModel, /title: Framing local/)
   assert.equal(
     await readFile(join(dir, 'workflows', 'local', 'framing.md'), 'utf8'),
-    '# Framing local\n\n## Ce qu\'on fait\n',
-    'le titre a suivi le document dans le déplacement',
+    '# Framing local\n\n## What we do\n',
+    'the title followed the document through the move',
   )
 
-  // Et le retour : recocher « Versionné » ramène les deux fichiers.
+  // And the return: ticking "Versioned" again brings both files back.
   const back = await saveWorkflow(join(dir, 'workflows', 'local', 'model'), 'framing', moved.model, { states: STATES, local: false })
   assert.deepEqual(back.errors, [])
   assert.equal(back.local, false)
@@ -831,53 +831,53 @@ test('saveWorkflow déplace modèle et document entre les deux dossiers', async 
   assert.equal(await readFile(join(dir, 'workflows', 'local', 'framing.md'), 'utf8').catch(() => null), null)
 })
 
-test('le déplacement d’un workflow sans document n’en crée pas et ne laisse rien derrière', async (t) => {
+test('moving a workflow without a document creates none and leaves nothing behind', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-move-nodoc-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
   await mkdir(models, { recursive: true })
-  assert.deepEqual((await saveWorkflow(models, 'framing', modele(), { states: STATES })).errors, [])
+  assert.deepEqual((await saveWorkflow(models, 'framing', model(), { states: STATES })).errors, [])
 
-  const moved = await saveWorkflow(models, 'framing', modele(), { states: STATES, local: true })
+  const moved = await saveWorkflow(models, 'framing', model(), { states: STATES, local: true })
   assert.deepEqual(moved.errors, [])
-  assert.equal(await readFile(join(dir, 'workflows', 'local', 'framing.md'), 'utf8').catch(() => null), null, 'aucun document inventé')
-  assert.equal(await readFile(join(dir, 'workflows', 'framing.md'), 'utf8').catch(() => null), null, 'aucun document source')
+  assert.equal(await readFile(join(dir, 'workflows', 'local', 'framing.md'), 'utf8').catch(() => null), null, 'no invented document')
+  assert.equal(await readFile(join(dir, 'workflows', 'framing.md'), 'utf8').catch(() => null), null, 'no source document')
 })
 
-test('un déplacement qui collisionne est refusé avant toute écriture', async (t) => {
+test('a colliding move is refused before any write', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-move-collision-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const models = join(dir, 'workflows', 'model')
   await mkdir(join(dir, 'workflows', 'local', 'model'), { recursive: true })
-  await writeFile(join(dir, 'workflows', 'framing.md'), '# Framing\n\n## Ce qu\'on fait\n', 'utf8')
-  assert.deepEqual((await saveWorkflow(models, 'framing', modele(), { states: STATES })).errors, [])
+  await writeFile(join(dir, 'workflows', 'framing.md'), '# Framing\n\n## What we do\n', 'utf8')
+  assert.deepEqual((await saveWorkflow(models, 'framing', model(), { states: STATES })).errors, [])
 
-  // La clé cible existe déjà : rien ne bouge.
+  // The target key already exists: nothing moves.
   await writeFile(join(dir, 'workflows', 'local', 'model', 'framing.yml'), 'workflow: framing\n', 'utf8')
-  const cle = await saveWorkflow(models, 'framing', modele(), { states: STATES, local: true })
-  assert.equal(cle.conflict, true)
-  assert.deepEqual(codes(cle), ['duplicate-key'])
-  assert.ok(await readFile(join(models, 'framing.yml'), 'utf8'), 'la source reste')
-  assert.ok(await readFile(join(dir, 'workflows', 'framing.md'), 'utf8'), 'le document source reste')
+  const key = await saveWorkflow(models, 'framing', model(), { states: STATES, local: true })
+  assert.equal(key.conflict, true)
+  assert.deepEqual(codes(key), ['duplicate-key'])
+  assert.ok(await readFile(join(models, 'framing.yml'), 'utf8'), 'the source stays')
+  assert.ok(await readFile(join(dir, 'workflows', 'framing.md'), 'utf8'), 'the source document stays')
 
-  // Le document cible existe déjà : la source reste aussi.
+  // The target document already exists: the source stays too.
   await rm(join(dir, 'workflows', 'local', 'model', 'framing.yml'))
-  await writeFile(join(dir, 'workflows', 'local', 'framing.md'), '# Autre\n', 'utf8')
-  const document = await saveWorkflow(models, 'framing', modele(), { states: STATES, local: true })
+  await writeFile(join(dir, 'workflows', 'local', 'framing.md'), '# Other\n', 'utf8')
+  const document = await saveWorkflow(models, 'framing', model(), { states: STATES, local: true })
   assert.equal(document.conflict, true)
   assert.deepEqual(codes(document), ['duplicate-document'])
   assert.ok(await readFile(join(models, 'framing.yml'), 'utf8'))
 })
 
-test('saveWorkflow local refuse un document hors de workflows/local/', async (t) => {
+test('saveWorkflow refuses a local document outside workflows/local/', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'workflows-local-save-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const local = join(dir, 'workflows', 'local', 'model')
   await mkdir(local, { recursive: true })
 
-  const refused = await saveWorkflow(local, 'framing', modele({ document: 'workflows/framing.md' }), { states: STATES })
+  const refused = await saveWorkflow(local, 'framing', model({ document: 'workflows/framing.md' }), { states: STATES })
   assert.deepEqual(codes(refused), ['document-outside-folder'])
-  assert.equal(await readFile(join(local, 'framing.yml'), 'utf8').catch(() => null), null, 'rien n’est écrit')
+  assert.equal(await readFile(join(local, 'framing.yml'), 'utf8').catch(() => null), null, 'nothing is written')
 })
 
 
@@ -889,202 +889,202 @@ const ACTIONS = join(ROOT, 'workflows', 'model', 'actions')
 const ACTION_WORKFLOWS = [{
   workflow: 'review',
   nodes: [
-    { id: 'split', section: 'Quand la PR est trop grosse', writer: 'session' },
+    { id: 'split', section: 'When the PR is too big', writer: 'session' },
   ],
 }]
 
-/** Le flow minimal, que chaque test casse d'une seule façon. */
-function flux(over = {}) {
+/** The minimal flow, that each test breaks in exactly one way. */
+function flow(over = {}) {
   return {
     kind: ACTION_FLOW_KIND,
     flow: 'splitting',
-    title: 'Split une PR trop grosse',
-    description: 'Transformer une PR trop grosse en plusieurs PR empilées.',
+    title: 'Split a PR that is too big',
+    description: 'Turn a PR that is too big into several stacked PRs.',
     workflow: 'review',
     action: 'split',
-    section: 'Quand la PR est trop grosse',
+    section: 'When the PR is too big',
     writer: 'session',
-    entry: ['la PR est trop grosse pour une review sérieuse'],
-    steps: ['Retrouver la PR', 'Lire les commits'],
-    gate: 'le requester a confirmé le splitting',
-    forbidden: ['merger une PR'],
-    proof: 'la liste branches écrite par la route',
+    entry: ['the PR is too big for a serious review'],
+    steps: ['Find the PR', 'Read the commits'],
+    gate: 'the requester confirmed the split',
+    forbidden: ['merging a PR'],
+    proof: 'the branch list written by the route',
     ...over,
   }
 }
 
-function valideFlux(doc, over = {}) {
+function validFlow(doc, over = {}) {
   return validateActionFlow(doc, { workflows: ACTION_WORKFLOWS, flows: [], file: 'splitting', ...over })
 }
 
-test('le flow de découpe du dépôt est valide et couvre la procédure du nœud split', async () => {
-  // Given : les workflows du dépôt et le flow versionné qui cite l'un de leurs nœuds.
+test('the repository splitting flow is valid and covers the procedure of the split node', async () => {
+  // Given: the repository workflows and the versioned flow that cites one of their nodes.
   const { workflows } = await loadWorkflows(MODELS, { states: STATES })
   const { actionFlows } = await loadActionFlows(ACTIONS, { workflows })
 
   // When
   const splitting = actionFlows.find((entry) => entry.flow === 'splitting')
 
-  // Then : le flow est valide, lié au nœud, et porte la procédure entière.
-  assert.ok(splitting, 'le flow splitting est chargé')
+  // Then: the flow is valid, linked to the node, and carries the whole procedure.
+  assert.ok(splitting, 'the splitting flow is loaded')
   assert.deepEqual(splitting.errors, [])
   assert.equal(splitting.kind, ACTION_FLOW_KIND)
   assert.equal(splitting.flow, 'splitting')
   assert.equal(splitting.workflow, 'review')
   assert.equal(splitting.action, 'split')
-  assert.equal(splitting.section, 'Quand la PR est trop grosse')
+  assert.equal(splitting.section, 'When the PR is too big')
   assert.equal(splitting.writer, 'session')
   assert.equal(splitting.file, 'workflows/model/actions/splitting.yml')
   assert.equal(splitting.local, false)
   assert.deepEqual(splitting.counts, { entry: 2, steps: 8, forbidden: 7 })
   const node = workflows.find((entry) => entry.workflow === 'review').nodes.find((item) => item.id === 'split')
-  assert.equal(splitting.section, node.section, 'la section concorde avec le nœud')
-  assert.equal(splitting.writer, node.writer, 'l’écrivain concorde avec le nœud')
-  assert.ok(splitting.gate, 'la gate est renseignée')
-  assert.ok(splitting.proof, 'la preuve de sortie est renseignée')
+  assert.equal(splitting.section, node.section, 'the section agrees with the node')
+  assert.equal(splitting.writer, node.writer, 'the writer agrees with the node')
+  assert.ok(splitting.gate, 'the gate is filled in')
+  assert.ok(splitting.proof, 'the exit proof is filled in')
 
-  // Les huit gestes de SPLIT_BRIEF se retrouvent dans les steps.
+  // The eight steps of SPLIT_BRIEF are found in the steps.
   const steps = splitting.steps.join('\n')
-  for (const fragment of ['gh pr list', 'git log --oneline', 'confirmation explicite', 'git branch', 'pousser les branches', 'Retargéter', 'POST /missions/api/branches', 'section Review du journal']) {
-    assert.match(steps, new RegExp(fragment, 'i'), `l’étape ${fragment} est transcrite`)
+  for (const fragment of ['gh pr list', 'git log --oneline', 'explicit confirmation', 'git branch', 'Push the branches', 'Retarget', 'POST /missions/api/branches', 'Review section of the journal']) {
+    assert.match(steps, new RegExp(fragment, 'i'), `the step ${fragment} is transcribed`)
   }
-  // Les sept interdits nomment les gestes que la session ne fait pas.
+  // The seven interdictions name the gestures the session does not make.
   const forbidden = splitting.forbidden.join('\n')
-  for (const fragment of ['merger', 'fermer', 'libellé', 'approuver', 'main', 'force-push', 'commit nouveau']) {
-    assert.match(forbidden, new RegExp(fragment, 'i'), `l’interdit ${fragment} est nommé`)
+  for (const fragment of ['merging', 'closing', 'label', 'approving', 'main', 'force-push', 'creating a new commit']) {
+    assert.match(forbidden, new RegExp(fragment, 'i'), `the interdiction ${fragment} is named`)
   }
 })
 
-test('un action flow valide cite un workflow et un nœud connus', () => {
-  assert.deepEqual(valideFlux(flux()).errors, [])
+test('a valid action flow cites a known workflow and node', () => {
+  assert.deepEqual(validFlow(flow()).errors, [])
 })
 
-test('validateActionFlow refuse chaque écart de schéma, de liste ou de lien', () => {
-  const cas = [
-    ['une gate vide', flux({ gate: '   ' }), 'gate', 'missing-gate'],
-    ['un écrivain inconnu', flux({ writer: 'robot' }), 'writer', 'unknown-writer'],
-    ['un écrivain divergent', flux({ writer: 'requester' }), 'writer', 'divergent-writer'],
-    ['un workflow inconnu', flux({ workflow: 'deploy' }), 'workflow', 'unknown-workflow'],
-    ['une action inconnue', flux({ action: 'deployer' }), 'action', 'unknown-action'],
-    ['une section divergente', flux({ section: 'Ce qu’on constate' }), 'section', 'divergent-section'],
-    ['un flow différent du fichier', flux({ flow: 'autre' }), 'flow', 'different-flow'],
-    ['un genre absent', flux({ kind: undefined }), 'kind', 'unknown-kind'],
-    ['une étape en double', flux({ steps: ['Lire les commits', 'lire   les commits'] }), 'steps[1]', 'duplicate-step'],
-    ['une étape vide', flux({ steps: ['Retrouver la PR', ''] }), 'steps[1]', 'empty-element'],
-    ['une entrée absente', flux({ entry: [] }), 'entry', 'entree-manquante'],
-    ['des steps absentes', flux({ steps: [] }), 'steps', 'steps-manquantes'],
-    ['des interdits absents', flux({ forbidden: [] }), 'forbidden', 'interdits-manquants'],
-    ['une preuve absente', flux({ proof: ' ' }), 'proof', 'missing-proof'],
-    ['une description de 281 caractères', flux({ description: 'x'.repeat(281) }), 'description', 'invalid-description'],
-    ['une clé inconnue', flux({ document: 'workflows/review.md' }), 'document', 'unknown-key'],
+test('validateActionFlow refuses every schema, list or link mismatch', () => {
+  const cases = [
+    ['an empty gate', flow({ gate: '   ' }), 'gate', 'missing-gate'],
+    ['an unknown writer', flow({ writer: 'robot' }), 'writer', 'unknown-writer'],
+    ['a divergent writer', flow({ writer: 'requester' }), 'writer', 'divergent-writer'],
+    ['an unknown workflow', flow({ workflow: 'deploy' }), 'workflow', 'unknown-workflow'],
+    ['an unknown action', flow({ action: 'deploy' }), 'action', 'unknown-action'],
+    ['a divergent section', flow({ section: 'What we observe' }), 'section', 'divergent-section'],
+    ['a flow different from the file', flow({ flow: 'other' }), 'flow', 'different-flow'],
+    ['a missing kind', flow({ kind: undefined }), 'kind', 'unknown-kind'],
+    ['a duplicate step', flow({ steps: ['Read the commits', 'read   the commits'] }), 'steps[1]', 'duplicate-step'],
+    ['an empty step', flow({ steps: ['Find the PR', ''] }), 'steps[1]', 'empty-element'],
+    ['a missing entry', flow({ entry: [] }), 'entry', 'missing-entry'],
+    ['missing steps', flow({ steps: [] }), 'steps', 'missing-steps'],
+    ['missing interdictions', flow({ forbidden: [] }), 'forbidden', 'missing-interdictions'],
+    ['a missing proof', flow({ proof: ' ' }), 'proof', 'missing-proof'],
+    ['a 281-character description', flow({ description: 'x'.repeat(281) }), 'description', 'invalid-description'],
+    ['an unknown key', flow({ document: 'workflows/review.md' }), 'document', 'unknown-key'],
   ]
 
-  for (const [nom, doc, field, code] of cas) {
-    const result = valideFlux(doc)
-    assert.deepEqual(codes(result), [code], nom)
-    assert.equal(result.errors[0].field, field, nom)
+  for (const [label, doc, field, code] of cases) {
+    const result = validFlow(doc)
+    assert.deepEqual(codes(result), [code], label)
+    assert.equal(result.errors[0].field, field, label)
   }
 })
 
-test('un flow refuse une clé ou un couple (workflow, action) déjà pris, toutes portées confondues', () => {
-  const clePrise = valideFlux(flux(), { flows: [{ flow: 'splitting', workflow: 'review', action: 'split', local: true }] })
-  assert.ok(codes(clePrise).includes('duplicate-flow'), 'la clé est déjà prise')
-  assert.deepEqual(codes(clePrise), ['duplicate-flow', 'duplicate-pair'], 'la même entrée prend aussi le couple')
-  assert.equal(clePrise.errors[0].field, 'flow')
-  assert.match(clePrise.errors[0].message, /workflows\/local\/model\/actions/)
+test('a flow refuses an already-taken key or (workflow, action) pair, across both scopes', () => {
+  const takenKey = validFlow(flow(), { flows: [{ flow: 'splitting', workflow: 'review', action: 'split', local: true }] })
+  assert.ok(codes(takenKey).includes('duplicate-flow'), 'the key is already taken')
+  assert.deepEqual(codes(takenKey), ['duplicate-flow', 'duplicate-pair'], 'the same entry also takes the pair')
+  assert.equal(takenKey.errors[0].field, 'flow')
+  assert.match(takenKey.errors[0].message, /workflows\/local\/model\/actions/)
 
-  const pairePrise = valideFlux(flux({ flow: 'autre', title: 'Autre' }), {
+  const takenPair = validFlow(flow({ flow: 'other', title: 'Other' }), {
     flows: [{ flow: 'splitting', workflow: 'review', action: 'split', local: false }],
-    file: 'autre',
+    file: 'other',
   })
-  assert.deepEqual(codes(pairePrise), ['duplicate-pair'])
-  assert.equal(pairePrise.errors[0].field, 'action')
+  assert.deepEqual(codes(takenPair), ['duplicate-pair'])
+  assert.equal(takenPair.errors[0].field, 'action')
 })
 
-test('fileActionFlow ordonne les treize clés et n’écrit pas une description vide', () => {
-  const model = fileActionFlow(flux({ description: '   ' }))
-  assert.deepEqual(Object.keys(model), ['kind', 'flow', 'title', 'workflow', 'action', 'section', 'writer', 'entry', 'steps', 'gate', 'forbidden', 'proof'])
-  const ordered = YAML.stringify(model, { lineWidth: 0 })
+test('fileActionFlow orders the thirteen keys and does not write an empty description', () => {
+  const written = fileActionFlow(flow({ description: '   ' }))
+  assert.deepEqual(Object.keys(written), ['kind', 'flow', 'title', 'workflow', 'action', 'section', 'writer', 'entry', 'steps', 'gate', 'forbidden', 'proof'])
+  const ordered = YAML.stringify(written, { lineWidth: 0 })
   const keys = ['kind:', 'flow:', 'title:', 'workflow:', 'action:', 'section:', 'writer:', 'entry:', 'steps:', 'gate:', 'forbidden:', 'proof:']
   const positions = keys.map((key) => ordered.indexOf(key))
-  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'les clés sortent dans l’ordre du schéma')
-  assert.ok(YAML.stringify(fileActionFlow(flux())).includes('description:'))
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'the keys come out in schema order')
+  assert.ok(YAML.stringify(fileActionFlow(flow())).includes('description:'))
 })
 
 /** Write a flow in a temporary actions directory, as a commit would. */
-async function ecrireFlux(dir, doc = flux()) {
+async function writeFlow(dir, doc = flow()) {
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, 'splitting.yml'), YAML.stringify(doc), 'utf8')
 }
 
-test('saveActionFlow réécrit le flow validé et n’écrit rien quand il est refusé', async (t) => {
+test('saveActionFlow rewrites the validated flow and writes nothing when it is refused', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'actions-save-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const actions = join(dir, 'workflows', 'model', 'actions')
-  await ecrireFlux(actions)
+  await writeFlow(actions)
 
-  // Given : un flow valide sur disque, dont une étape a bougé et la gate change.
-  const avant = await readFile(join(actions, 'splitting.yml'), 'utf8')
+  // Given: a valid flow on disk, whose step moved and whose gate changes.
+  const before = await readFile(join(actions, 'splitting.yml'), 'utf8')
 
-  // When : la sauvegarde d'une version valide.
-  const saved = await saveActionFlow(actions, 'splitting', flux({
-    title: 'Split une PR trop grosse autrement',
-    steps: ['Lire les commits', 'Retrouver la PR'],
-    gate: 'le requester a confirmé les bornes',
+  // When: a valid version is saved.
+  const saved = await saveActionFlow(actions, 'splitting', flow({
+    title: 'Split a PR that is too big another way',
+    steps: ['Read the commits', 'Find the PR'],
+    gate: 'the requester confirmed the bounds',
   }), { workflows: ACTION_WORKFLOWS })
 
-  // Then : le fichier porte les treize clés dans l'ordre, et la version relue est renvoyée.
+  // Then: the file carries the thirteen keys in order, and the reread version is returned.
   assert.deepEqual(saved.errors, [])
   const written = await readFile(join(actions, 'splitting.yml'), 'utf8')
   const parsed = parse(written)
   assert.deepEqual(Object.keys(parsed), ['kind', 'flow', 'title', 'description', 'workflow', 'action', 'section', 'writer', 'entry', 'steps', 'gate', 'forbidden', 'proof'])
-  assert.deepEqual(parsed.steps, ['Lire les commits', 'Retrouver la PR'])
-  assert.equal(parsed.gate, 'le requester a confirmé les bornes')
+  assert.deepEqual(parsed.steps, ['Read the commits', 'Find the PR'])
+  assert.equal(parsed.gate, 'the requester confirmed the bounds')
   assert.equal(saved.local, false)
 
-  // Et un flow refusé laisse le fichier intact.
-  const refused = await saveActionFlow(actions, 'splitting', flux({ gate: '' }), { workflows: ACTION_WORKFLOWS })
+  // And a refused flow leaves the file intact.
+  const refused = await saveActionFlow(actions, 'splitting', flow({ gate: '' }), { workflows: ACTION_WORKFLOWS })
   assert.deepEqual(codes(refused), ['missing-gate'])
-  assert.equal(await readFile(join(actions, 'splitting.yml'), 'utf8'), written, 'le fichier refusé reste intact')
-  assert.notEqual(written, avant, 'la version valide a bien été écrite')
+  assert.equal(await readFile(join(actions, 'splitting.yml'), 'utf8'), written, 'the refused file stays intact')
+  assert.notEqual(written, before, 'the valid version was written')
 })
 
-test('saveActionFlow refuse un flux absent et un conflit sans écrire', async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), 'actions-save-refus-'))
+test('saveActionFlow refuses an absent flow and a conflict without writing', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'actions-save-refusal-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const actions = join(dir, 'workflows', 'model', 'actions')
   await mkdir(actions, { recursive: true })
 
-  const absent = await saveActionFlow(actions, 'splitting', flux(), { workflows: ACTION_WORKFLOWS })
-  assert.deepEqual(codes(absent), ['absent-flow'], 'un flow s’ajoute par commit, pas par le panneau')
+  const absent = await saveActionFlow(actions, 'splitting', flow(), { workflows: ACTION_WORKFLOWS })
+  assert.deepEqual(codes(absent), ['absent-flow'], 'a flow is added by commit, not by the panel')
   assert.equal(await readFile(join(actions, 'splitting.yml'), 'utf8').catch(() => null), null)
 
-  await ecrireFlux(actions)
-  const avant = await readFile(join(actions, 'splitting.yml'), 'utf8')
-  const conflit = await saveActionFlow(actions, 'splitting', flux(), {
+  await writeFlow(actions)
+  const before = await readFile(join(actions, 'splitting.yml'), 'utf8')
+  const conflict = await saveActionFlow(actions, 'splitting', flow(), {
     workflows: ACTION_WORKFLOWS,
     flows: [{ flow: 'splitting-local', workflow: 'review', action: 'split', local: true }],
   })
-  assert.equal(conflit.conflict, true)
-  assert.deepEqual(codes(conflit), ['duplicate-pair'])
-  assert.equal(await readFile(join(actions, 'splitting.yml'), 'utf8'), avant)
+  assert.equal(conflict.conflict, true)
+  assert.deepEqual(codes(conflict), ['duplicate-pair'])
+  assert.equal(await readFile(join(actions, 'splitting.yml'), 'utf8'), before)
 })
 
-test('un flow local se lit dans son dossier, un dossier local absent ne casse rien', async (t) => {
-  // Given : les dossiers d'actions dérivés d'un fichier de projets temporaire.
+test('a local flow is read from its folder, and an absent local folder breaks nothing', async (t) => {
+  // Given: the action folders derived from a temporary projects file.
   const dir = await mkdtemp(join(tmpdir(), 'actions-local-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const { modelsDir, localModelsDir } = actionFlowDirs(pathToFileURL(join(dir, 'missions', 'projects.yml')))
 
-  // Then : sans dossier local, les deux lectures rendent une liste vide.
+  // Then: without a local folder, both reads return an empty list.
   assert.deepEqual((await loadActionFlows(modelsDir, { workflows: ACTION_WORKFLOWS })).actionFlows, [])
   assert.deepEqual((await loadActionFlows(localModelsDir, { workflows: ACTION_WORKFLOWS })).actionFlows, [])
 
-  // When : un flow est rangé sous workflows/local/model/actions/.
+  // When: a flow is filed under workflows/local/model/actions/.
   const local = fileURLToPath(localModelsDir)
-  await ecrireFlux(local)
+  await writeFlow(local)
 
-  // Then : il est listé local, avec son chemin et son document lié.
+  // Then: it is listed as local, with its path and its linked document.
   const { actionFlows } = await loadActionFlows(localModelsDir, { workflows: ACTION_WORKFLOWS })
   assert.equal(actionFlows.length, 1)
   assert.equal(actionFlows[0].flow, 'splitting')
@@ -1098,8 +1098,8 @@ test('un flow local se lit dans son dossier, un dossier local absent ne casse ri
 })
 
 
-test('le checker sort 1 en nommant un flow orphelin sur un dossier temporaire', async (t) => {
-  // Given : un dépôt temporaire complet, plus un flow dont le workflow n'existe pas.
+test('the checker exits 1 naming an orphan flow on a temporary folder', async (t) => {
+  // Given: a complete temporary repository, plus a flow whose workflow does not exist.
   const dir = await mkdtemp(join(tmpdir(), 'actions-checker-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   await mkdir(join(dir, 'missions'), { recursive: true })
@@ -1113,33 +1113,33 @@ test('le checker sort 1 en nommant un flow orphelin sur un dossier temporaire', 
     await writeFile(join(models, name), await readFile(join(ROOT, 'workflows', 'model', name)))
     await writeFile(join(dir, 'workflows', name.replace(/\.yml$/, '.md')), await readFile(join(ROOT, 'workflows', name.replace(/\.yml$/, '.md'))))
   }
-  await writeFile(join(models, 'actions', 'orphelin.yml'), [
+  await writeFile(join(models, 'actions', 'orphan.yml'), [
     'kind: action-flow',
-    'flow: orphelin',
-    'title: Flow orphelin',
+    'flow: orphan',
+    'title: Orphan flow',
     'workflow: deploy',
-    'action: deployer',
-    'section: Une section',
+    'action: deploy',
+    'section: A section',
     'writer: session',
     'entry:',
-    '  - une condition',
+    '  - a condition',
     'steps:',
-    '  - une étape',
-    'gate: une gate',
+    '  - a step',
+    'gate: a gate',
     'forbidden:',
-    '  - un interdit',
-    'proof: une preuve',
+    '  - an interdiction',
+    'proof: a proof',
     '',
   ].join('\n'), 'utf8')
 
-  // When : la commande du dépôt, sur ce dossier.
+  // When: the repository command, on this folder.
   const result = await promisify(execFile)(process.execPath, [join(ROOT, 'tools', 'check-workflows.mjs'), dir], { cwd: ROOT })
     .then(({ stdout }) => ({ code: 0, stdout }))
     .catch((error) => ({ code: error.code, stdout: error.stdout }))
 
-  // Then : elle sort 1 et nomme le fichier fautif et le champ.
-  assert.equal(result.code, 1, 'un flow orphelin fait échouer le checker')
-  assert.match(result.stdout, /workflows\/model\/actions\/orphelin\.yml/)
+  // Then: it exits 1 and names the faulty file and the field.
+  assert.equal(result.code, 1, 'an orphan flow makes the checker fail')
+  assert.match(result.stdout, /workflows\/model\/actions\/orphan\.yml/)
   assert.match(result.stdout, /unknown-workflow/)
-  assert.match(result.stdout, /action flows · 1 versionnés · 0 locaux/)
+  assert.match(result.stdout, /action flows · 1 versioned · 0 local/)
 })

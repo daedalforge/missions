@@ -18,7 +18,7 @@ async function tempPath(name = 'usage.json') {
   return join(dir, name)
 }
 
-test('un fichier absent est un relevé vide, et une lecture ne le crée pas', async () => {
+test('an absent file is an empty report, and a read does not create it', async () => {
   const file = await tempPath()
 
   const usage = await readUsage(file)
@@ -29,7 +29,7 @@ test('un fichier absent est un relevé vide, et une lecture ne le crée pas', as
   await assert.rejects(stat(file), { code: 'ENOENT' })
 })
 
-test('un geste crée le fichier, pose startedAt, et incrémente', async () => {
+test('a gesture creates the file, sets startedAt, and increments', async () => {
   const file = await tempPath()
   const first = new Date('2026-11-01T09:00:00.000Z')
   const second = new Date('2026-11-02T09:00:00.000Z')
@@ -40,8 +40,8 @@ test('un geste crée le fichier, pose startedAt, et incrémente', async () => {
   const usage = await readUsage(file)
 
   assert.equal(usage.broken, false)
-  // `startedAt` dit depuis quand le relevé existe, `updatedAt` quand il a bougé :
-  // la porte d'observation se lit sur le premier, jamais sur le second.
+  // `startedAt` says since when the report exists, `updatedAt` when it moved:
+  // the observation door reads on the first, never on the second.
   assert.equal(usage.startedAt, '2026-11-01T09:00:00.000Z')
   assert.equal(usage.updatedAt, '2026-11-02T09:00:00.000Z')
   assert.deepEqual(usage.elements['tab.missions'], {
@@ -50,25 +50,25 @@ test('un geste crée le fichier, pose startedAt, et incrémente', async () => {
     lastUsed: '2026-11-02T09:00:00.000Z',
     values: {},
   })
-  // Deux éléments sont deux lignes : compter l'un ne compte jamais l'autre.
+  // Two elements are two rows: counting one never counts the other.
   await recordUsage(file, { element: 'tab.usage' }, second)
   assert.equal((await readUsage(file)).elements['tab.usage'].count, 1)
 })
 
-test('un détail se compte par valeur, et le 33e est ignoré sans perdre le geste', async () => {
+test('a detail counts by value, and the 33rd is ignored without losing the gesture', async () => {
   const file = await tempPath()
 
   for (let index = 0; index < USAGE_MAX_VALUES; index += 1) {
     await recordUsage(file, { element: 'filter.state', detail: `state-${index}` })
   }
-  // Un détail déjà retenu s'incrémente, il ne s'ajoute pas.
+  // A detail already kept increments, it is not added.
   await recordUsage(file, { element: 'filter.state', detail: 'state-0' })
   const kept = (await readUsage(file)).elements['filter.state']
   assert.equal(kept.values['state-0'], 2)
   assert.equal(Object.keys(kept.values).length, USAGE_MAX_VALUES)
 
-  // Le 33e détail distinct est perdu, mais le compteur de l'élément avance :
-  // le geste a eu lieu, même si son nom ne rentre plus.
+  // The 33rd distinct detail is lost, but the element counter moves:
+  // the gesture happened, even if its name no longer fits.
   await recordUsage(file, { element: 'filter.state', detail: 'state-late' })
   const late = (await readUsage(file)).elements['filter.state']
   assert.equal(Object.keys(late.values).length, USAGE_MAX_VALUES)
@@ -76,7 +76,7 @@ test('un détail se compte par valeur, et le 33e est ignoré sans perdre le gest
   assert.equal(late.count, USAGE_MAX_VALUES + 2)
 })
 
-test('un élément inconnu ou un détail invalide est refusé, le fichier reste intact', async () => {
+test('an unknown element or an invalid detail is refused, the file stays intact', async () => {
   const file = await tempPath()
   await recordUsage(file, { element: 'tab.missions' })
   const before = await readFile(file, 'utf8')
@@ -92,7 +92,7 @@ test('un élément inconnu ou un détail invalide est refusé, le fichier reste 
   assert.equal(await readFile(file, 'utf8'), before)
 })
 
-test('un fichier cassé se lit « broken » et repart au geste suivant', async () => {
+test('a broken file reads as "broken" and restarts on the next gesture', async () => {
   const file = await tempPath()
   await writeFile(file, '{ not json', 'utf8')
 
@@ -109,7 +109,7 @@ test('un fichier cassé se lit « broken » et repart au geste suivant', async (
   assert.equal(fixed.startedAt, '2026-11-05T08:00:00.000Z')
 })
 
-test('deux écritures simultanées comptent deux gestes', async () => {
+test('two simultaneous writes count two gestures', async () => {
   const file = await tempPath()
 
   await Promise.all([
@@ -120,7 +120,7 @@ test('deux écritures simultanées comptent deux gestes', async () => {
   assert.equal((await readUsage(file)).elements['list.refresh'].count, 2)
 })
 
-test('mille gestes tiennent sous cent kilooctets', async () => {
+test('a thousand gestures fit under a hundred kilobytes', async () => {
   const file = await tempPath()
 
   for (let index = 0; index < 1_000; index += 1) {
@@ -128,19 +128,19 @@ test('mille gestes tiennent sous cent kilooctets', async () => {
   }
 
   const { size } = await stat(file)
-  // Le fichier est un compteur, pas un journal : la liste des détails est
-  // plafonnée, donc une année de clics reste plus petite qu'une capture d'écran.
-  assert.ok(size < 100 * 1024, `usage.json pèse ${size} octets`)
+  // The file is a counter, not a journal: the detail list is
+  // capped, so a year of clicks stays smaller than a screenshot.
+  assert.ok(size < 100 * 1024, `usage.json weighs ${size} bytes`)
   assert.equal((await readUsage(file)).elements['filter.type'].count, 1_000)
 })
 
-test('le chemin par défaut suit le profil, et la config le remplace', () => {
+test('the default path follows the profile, and the config replaces it', () => {
   assert.equal(usagePath({ dshHome: '/Users/ada/.dsh' }), '/Users/ada/.dsh/storages/dsh-missions/usage.json')
   assert.equal(usagePath({ usageFile: '/tmp/x/usage.json', dshHome: '/Users/ada/.dsh' }), '/tmp/x/usage.json')
   assert.equal(usagePath({ usageFile: new URL('file:///tmp/y/usage.json') }), '/tmp/y/usage.json')
 })
 
-test('chaque identifiant du registre s’écrit et se relit', async () => {
+test('each registry identifier writes and rereads', async () => {
   const file = await tempPath()
   for (const element of USAGE_ELEMENTS) await recordUsage(file, { element: element.id })
 

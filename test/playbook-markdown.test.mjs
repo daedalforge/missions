@@ -12,7 +12,7 @@ async function fixture(name) {
   return readFile(new URL(`./fixtures/playbook/${name}`, import.meta.url), 'utf8')
 }
 
-test('le rendu numérote les six sections de 01 à 06', async () => {
+test('the render numbers the six sections from 01 to 06', async () => {
   // Given
   const source = await fixture('execution.md')
 
@@ -22,11 +22,11 @@ test('le rendu numérote les six sections de 01 à 06', async () => {
   // Then
   const numbers = [...html.matchAll(/<h2 id="[^"]+"><span class="pb-doc-num">(\d{2})<\/span>/g)].map((match) => match[1])
   assert.deepEqual(numbers, ['01', '02', '03', '04', '05', '06'])
-  assert.match(html, /<h2 id="avant-d-agir"><span class="pb-doc-num">01<\/span>Avant d&#39;agir<\/h2>/)
-  assert.match(html, /<h2 id="la-fiche-du-depot"><span class="pb-doc-num">06<\/span>La fiche du dépôt<\/h2>/)
+  assert.match(html, /<h2 id="before-acting"><span class="pb-doc-num">01<\/span>Before acting<\/h2>/)
+  assert.match(html, /<h2 id="the-repository-sheet"><span class="pb-doc-num">06<\/span>The repository sheet<\/h2>/)
 })
 
-test('le rendu porte listes, tableau, code, gras, italique, lien et citation', async () => {
+test('the render carries lists, a table, code, bold, italics, a link and a quote', async () => {
   // Given
   const source = await fixture('execution.md')
 
@@ -34,52 +34,52 @@ test('le rendu porte listes, tableau, code, gras, italique, lien et citation', a
   const html = renderPlaybookMarkdown(source)
 
   // Then
-  assert.match(html, /<ol><li>Premier geste\.<\/li><li>Second geste, qui cite <a href="\.\.\/workflows\/execution\.md">le document<\/a>\.<\/li><\/ol>/)
-  assert.match(html, /<ul><li>Piège connu, <strong>en gras<\/strong> et en <em>italique<\/em>\.<\/li><\/ul>/)
-  assert.match(html, /<table><thead><tr><th>Dépôt<\/th><th>Commandes<\/th><th>Gates et pièges<\/th><\/tr><\/thead><tbody>/)
+  assert.match(html, /<ol><li>First step\.<\/li><li>Second step, which cites <a href="\.\.\/workflows\/execution\.md">the document<\/a>\.<\/li><\/ol>/)
+  assert.match(html, /<ul><li>Known trap, <strong>in bold<\/strong> and in <em>italic<\/em>\.<\/li><\/ul>/)
+  assert.match(html, /<table><thead><tr><th>Repository<\/th><th>Commands<\/th><th>Gates and traps<\/th><\/tr><\/thead><tbody>/)
   assert.match(html, /<tr><td><code>missions<\/code><\/td><td><code>npm test<\/code>, <code>node tools\/build\.mjs<\/code>/)
-  assert.match(html, /<li>Vérifier le ticket et la branche\.<\/li>/)
-  assert.match(html, /<p>Document : workflows\/execution\.md<\/p>/)
+  assert.match(html, /<li>Check the ticket and the branch\.<\/li>/)
+  assert.match(html, /<p>Document: workflows\/execution\.md<\/p>/)
   assert.match(html, /<a href="\.\.\/workflows\/execution\.md"><code>workflows\/execution\.md<\/code><\/a>/)
   assert.match(html, /<h3 id="conventions-manager-react-typescript">Conventions <code>manager<\/code> \(React \/ TypeScript\)<\/h3>/)
-  assert.match(html, /<em>Raison : un trou passe inaperçu\.<\/em>/)
+  assert.match(html, /<em>Reason: a hole goes unnoticed\.<\/em>/)
 })
 
-test('le rendu transforme une case à cocher en contrôle, jamais en crochets', async () => {
-  // Given la fixture de review, qui porte la liste de contrôle réelle.
+test('the render turns a checkbox into a control, never into brackets', async () => {
+  // Given the review fixture, which carries the real checklist.
   const source = await fixture('review.md')
 
   // When
   const html = renderPlaybookMarkdown(source)
 
-  // Then les cases non cochées et cochées deviennent des contrôles désactivés.
-  assert.match(html, /<li class="pb-doc-task"><input type="checkbox" disabled>Un commentaire daté porte la décision/)
-  assert.match(html, /<li class="pb-doc-task"><input type="checkbox" disabled checked>Le journal et la checklist portent la décision/)
+  // Then the unchecked and checked boxes become disabled controls.
+  assert.match(html, /<li class="pb-doc-task"><input type="checkbox" disabled>A dated comment carries the decision/)
+  assert.match(html, /<li class="pb-doc-task"><input type="checkbox" disabled checked>The journal and the checklist carry the decision/)
   assert.doesNotMatch(html, /\[[ xX]\]/)
 })
 
-test('le rendu couvre le bloc de code et la citation, qu’aucune page ne porte', () => {
-  // Given une entrée qui porte les deux constructions nommées par le contrat
-  // mais absentes des cinq pages actuelles, qui restent hors périmètre.
-  const source = '```sh\nnode tools/check-playbook.mjs\n```\n\n> Une citation qui rappelle le contrat.\n'
+test('the render covers the code block and the quote, which no page carries', () => {
+  // Given an entry that carries the two constructs the contract names
+  // but that are absent from the five current pages, which stay out of scope.
+  const source = '```sh\nnode tools/check-playbook.mjs\n```\n\n> A quote that recalls the contract.\n'
 
   // When
   const html = renderPlaybookMarkdown(source)
 
-  // Then le bloc est échappé et la citation rendue, sans markdown brut.
+  // Then the block is escaped and the quote rendered, without raw markdown.
   assert.match(html, /<pre class="pb-doc-pre"><code>node tools\/check-playbook\.mjs<\/code><\/pre>/)
-  assert.match(html, /<blockquote><p>Une citation qui rappelle le contrat\.<\/p><\/blockquote>/)
-  assert.doesNotMatch(html, /```|> Une citation/)
+  assert.match(html, /<blockquote><p>A quote that recalls the contract\.<\/p><\/blockquote>/)
+  assert.doesNotMatch(html, /```|> A quote/)
 })
 
-test('le rendu échappe le HTML et ne lie pas un schéma exécutable', () => {
+test('the render escapes HTML and does not link an executable scheme', () => {
   // Given
   const source = [
-    '# Titre <script>alert(1)</script>',
+    '# Title <script>alert(1)</script>',
     '',
-    'Un paragraphe <img src=x onerror=alert(1)> et du **<b>gras</b>**.',
+    'A paragraph <img src=x onerror=alert(1)> and some **<b>bold</b>**.',
     '',
-    '[lien](javascript:alert(1)) et [relatif](../workflows/execution.md).',
+    '[link](javascript:alert(1)) and [relative](../workflows/execution.md).',
   ].join('\n')
 
   // When
@@ -90,23 +90,23 @@ test('le rendu échappe le HTML et ne lie pas un schéma exécutable', () => {
   assert.doesNotMatch(html, /<img/)
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/)
-  assert.match(html, /<strong>&lt;b&gt;gras&lt;\/b&gt;<\/strong>/)
+  assert.match(html, /<strong>&lt;b&gt;bold&lt;\/b&gt;<\/strong>/)
   assert.doesNotMatch(html, /href="javascript:/)
-  assert.match(html, /<a href="\.\.\/workflows\/execution\.md">relatif<\/a>/)
+  assert.match(html, /<a href="\.\.\/workflows\/execution\.md">relative<\/a>/)
 })
 
-test('une ligne de tableau sans séparateur reste un paragraphe', () => {
-  // Given une page dont une ligne commence par un filet sans former un tableau.
-  const source = '| pas un tableau\nla suite du paragraphe'
+test('a table row without a separator stays a paragraph', () => {
+  // Given a page whose line starts with a pipe without forming a table.
+  const source = '| not a table\nthe rest of the paragraph'
 
   // When
   const html = renderPlaybookMarkdown(source)
 
-  // Then le rendu termine et garde le texte, sans boucle ni tableau inventé.
-  assert.equal(html, '<p>| pas un tableau la suite du paragraphe</p>')
+  // Then the render terminates and keeps the text, without a loop or an invented table.
+  assert.equal(html, '<p>| not a table the rest of the paragraph</p>')
 })
 
-test('les cinq pages passent par le rendu sans laisser de markdown brut', async () => {
+test('the five pages go through the render without leaving raw markdown', async () => {
   for (const name of PAGES) {
     // Given
     const source = await fixture(name)
@@ -115,13 +115,13 @@ test('les cinq pages passent par le rendu sans laisser de markdown brut', async 
     const html = renderPlaybookMarkdown(source)
 
     // Then
-    assert.doesNotMatch(html, /(^|\n)#{1,6} /, `${name} : aucun titre brut`)
-    assert.doesNotMatch(html, /```/, `${name} : aucune closure de code brute`)
-    assert.doesNotMatch(html, /\*\*/, `${name} : aucun gras brut`)
-    assert.doesNotMatch(html, /\| ---/, `${name} : aucun séparateur de tableau brut`)
+    assert.doesNotMatch(html, /(^|\n)#{1,6} /, `${name}: no raw heading`)
+    assert.doesNotMatch(html, /```/, `${name}: no raw code fence`)
+    assert.doesNotMatch(html, /\*\*/, `${name}: no raw bold`)
+    assert.doesNotMatch(html, /\| ---/, `${name}: no raw table separator`)
     const visible = html.replace(/<code>[\s\S]*?<\/code>/g, '')
-    assert.doesNotMatch(visible, /\[[ xX]\]/, `${name} : aucune case à cocher brute hors code`)
-    assert.equal((html.match(/<h2 [^>]*>/g) ?? []).length, 6, `${name} : les six sections sont rendues`)
-    assert.equal((html.match(/<span class="pb-doc-num">/g) ?? []).length, 6, `${name} : les six sections sont numérotées`)
+    assert.doesNotMatch(visible, /\[[ xX]\]/, `${name}: no raw checkbox outside code`)
+    assert.equal((html.match(/<h2 [^>]*>/g) ?? []).length, 6, `${name}: the six sections are rendered`)
+    assert.equal((html.match(/<span class="pb-doc-num">/g) ?? []).length, 6, `${name}: the six sections are numbered`)
   }
 })

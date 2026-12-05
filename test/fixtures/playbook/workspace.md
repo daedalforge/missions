@@ -1,7 +1,7 @@
 # Workspace
 
 ## Before acting
-- Lire le workspace.
+- Read the workspace.
 
 ## The steps, in order
 - Step.
@@ -13,7 +13,7 @@
 - Proof.
 
 ## The rules
-1. Interdiction 1: le clone garde sa base, la branche vit dans le worktree.
+1. Interdiction 1: the clone keeps its base, the branch lives in the worktree.
 2. Interdiction 2.
 3. Interdiction 3.
 4. Interdiction 4.

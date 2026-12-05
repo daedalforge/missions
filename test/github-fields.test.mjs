@@ -176,9 +176,9 @@ beforeEach(() => {
   forgetOrgFields()
 })
 
-test('une board à statut natif lit l’état dans le statut et ignore le champ retiré', async () => {
-  // Given une liste où le champ retiré dit `In progress` et le statut `In review`,
-  // plus un ticket par état natif et un statut inconnu
+test('a native-status board reads the state from the status and ignores the retired field', async () => {
+  // Given a list where the retired field says `In progress` and the status `In review`,
+  // plus one ticket per native state and an unknown status
   const { fetchImpl, calls } = fakeFetch({
     graphql: {
       list: {
@@ -207,11 +207,11 @@ test('une board à statut natif lit l’état dans le statut et ignore le champ 
     },
   })
 
-  // When la liste ouverte lit la board
+  // When the open list reads the board
   const missions = await list(PROJECT, { fetchImpl })
 
-  // Then chaque ligne porte l'état de son statut, le statut inconnu reste nul,
-  // et le champ d'état mort n'a rien décidé
+  // Then each row carries its status's state, the unknown status stays null,
+  // and the dead state field decided nothing
   assert.deepEqual(missions.map((mission) => mission.key), ['CFG-7', 'CFG-20', 'CFG-21', 'CFG-22', 'CFG-23', 'CFG-24'])
   assert.deepEqual(
     missions.map((mission) => mission.state),
@@ -221,7 +221,7 @@ test('une board à statut natif lit l’état dans le statut et ignore le champ 
   const [config] = missions
   assert.equal(config.priority, 'high')
   assert.equal(config.points, 3)
-  // `blocked` est le seul label que la board garde avec `ready-for-prod`.
+  // `blocked` is the only label the board keeps alongside `ready-for-prod`.
   assert.equal(config.blocked, true)
   assert.equal(config.blockedByLabel, true)
   assert.equal(config.type, 'story')
@@ -230,8 +230,8 @@ test('une board à statut natif lit l’état dans le statut et ignore le champ 
   assert.match(query, /status \{ name \}/)
 })
 
-test('un statut absent ne retombe pas sur un label d’état resté sur l’issue', async () => {
-  // Given une issue sans statut natif qui porte encore les labels d'un autre temps
+test('an absent status does not fall back to a state label left on the issue', async () => {
+  // Given an issue without a native status that still carries labels from another time
   const { fetchImpl } = fakeFetch({
     graphql: {
       list: {
@@ -247,17 +247,17 @@ test('un statut absent ne retombe pas sur un label d’état resté sur l’issu
     },
   })
 
-  // When la liste lit la board
+  // When the list reads the board
   const [mission] = await list(PROJECT, { fetchImpl })
 
-  // Then l'état comme les champs vides restent nuls
+  // Then the state and the empty fields stay null
   assert.equal(mission.state, null)
   assert.equal(mission.priority, null)
   assert.equal(mission.points, null)
 })
 
-test('l’historique fermé se lit par numéro, statut compris', async () => {
-  // Given une issue fermée et une issue ouverte déclarée, lues par numéro
+test('the closed history is read by number, status included', async () => {
+  // Given a closed issue and a declared open issue, read by number
   const { fetchImpl, calls } = fakeFetch({
     graphql: {
       byNumber: {
@@ -271,10 +271,10 @@ test('l’historique fermé se lit par numéro, statut compris', async () => {
     },
   })
 
-  // When Done lit les deux clés
+  // When Done reads the two keys
   const missions = await listDone(PROJECT, ['CFG-7', 'CFG-8'], { fetchImpl })
 
-  // Then la fermeture rend done, l'ouverte son statut, et la requête demande le statut
+  // Then closure yields done, the open one its status, and the query asks for the status
   assert.deepEqual(missions.map((mission) => mission.key), ['CFG-7', 'CFG-8'])
   assert.deepEqual(missions.map((mission) => mission.state), ['done', 'ready'])
   assert.equal(missions[0].points, 5)
@@ -283,9 +283,9 @@ test('l’historique fermé se lit par numéro, statut compris', async () => {
   assert.match(query, /status \{ name \}/)
 })
 
-test('un lot mixte rend les issues qui résolvent et ignore un numéro absent ou une PR', async () => {
-  // Given des déclarations mêlant une issue fermée, une issue ouverte, une PR
-  // et un numéro absent du dépôt
+test('a mixed batch returns the issues that resolve and ignores an absent number or a PR', async () => {
+  // Given declarations mixing a closed issue, an open issue, a PR
+  // and a number absent from the repository
   const { fetchImpl } = fakeFetch({
     graphql: {
       byNumber: {
@@ -305,18 +305,18 @@ test('un lot mixte rend les issues qui résolvent et ignore un numéro absent ou
     },
   })
 
-  // When Done lit les quatre clés déclarées
+  // When Done reads the four declared keys
   const missions = await listDone(PROJECT, ['CFG-7', 'CFG-8', 'CFG-103', 'CFG-114'], { fetchImpl })
 
-  // Then les deux issues sont rendues, la PR et l'absente ne font aucune ligne done
+  // Then the two issues are returned, the PR and the absent one make no done row
   assert.deepEqual(missions.map((mission) => mission.key), ['CFG-7', 'CFG-8'])
   assert.deepEqual(missions.map((mission) => mission.state), ['done', 'ready'])
   assert.equal(missions.filter((mission) => mission.state === 'done').length, 1)
   assert.equal(missions[0].points, 5)
 })
 
-test('un NOT_FOUND d’alias ne masque pas une panne du même lot', async () => {
-  // Given un lot qui porte une erreur d'alias tolérée et un rate limit
+test('an alias NOT_FOUND does not mask a failure in the same batch', async () => {
+  // Given a batch carrying a tolerated alias error and a rate limit
   const { fetchImpl } = fakeFetch({
     graphql: {
       byNumber: {
@@ -329,8 +329,8 @@ test('un NOT_FOUND d’alias ne masque pas une panne du même lot', async () => 
     },
   })
 
-  // When Done lit le lot
-  // Then la lecture lève, et le message conservé est celui de la panne
+  // When Done reads the batch
+  // Then the read throws, and the kept message is the failure's
   await assert.rejects(
     () => listDone(PROJECT, ['CFG-7', 'CFG-114'], { fetchImpl }),
     (error) => {
@@ -341,8 +341,8 @@ test('un NOT_FOUND d’alias ne masque pas une panne du même lot', async () => 
   )
 })
 
-test('un NOT_FOUND qui ne vise pas un numéro reste fatal', async () => {
-  // Given un NOT_FOUND sur le dépôt lui-même, sans alias d'issue
+test('a NOT_FOUND that does not target a number stays fatal', async () => {
+  // Given a NOT_FOUND on the repository itself, without an issue alias
   const { fetchImpl } = fakeFetch({
     graphql: {
       byNumber: {
@@ -356,16 +356,16 @@ test('un NOT_FOUND qui ne vise pas un numéro reste fatal', async () => {
     },
   })
 
-  // When Done lit une clé
-  // Then la lecture lève : le silence est réservé aux numéros
+  // When Done reads one key
+  // Then the read throws: silence is reserved for numbers
   await assert.rejects(
     () => listDone(PROJECT, ['CFG-7'], { fetchImpl }),
     /Could not resolve to a Repository/,
   )
 })
 
-test('un lot entièrement absent laisse le lot suivant résoudre ses numéros', async () => {
-  // Given 41 déclarations dont les 40 premières ne résolvent pas
+test('a fully absent batch lets the next batch resolve its numbers', async () => {
+  // Given 41 declarations whose first 40 do not resolve
   const numbers = Array.from({ length: 41 }, (_, index) => index + 1)
   const missing = numbers.slice(0, 40)
   const { fetchImpl, calls } = fakeFetch({
@@ -384,24 +384,24 @@ test('un lot entièrement absent laisse le lot suivant résoudre ses numéros', 
     },
   })
 
-  // When Done lit les 41 clés en deux lots
+  // When Done reads the 41 keys in two batches
   const keys = numbers.map((number) => `CFG-${number}`)
   const missions = await listDone(PROJECT, keys, { fetchImpl })
 
-  // Then les requêtes restent bornées à 40 alias, et le second lot résout
+  // Then the queries stay bounded to 40 aliases, and the second batch resolves
   const queries = calls.filter((call) => call.url === GRAPHQL && call.body.query.includes('issue(number: $n'))
   assert.equal(queries.length, 2)
   assert.equal((queries[0].body.query.match(/issue\(number: \$n\d+\)/g) ?? []).length, 40)
   assert.deepEqual(missions.map((mission) => mission.key), ['CFG-41'])
 })
 
-test('la création réécrit Backlog après le POST assigné, sans label d’état', async () => {
-  // Given un POST de création que GitHub fait alors passer Todo
+test('creation rewrites Backlog after the assigned POST, without a state label', async () => {
+  // Given a creation POST that GitHub then moves to Todo
   const { fetchImpl, calls } = fakeFetch({
     rest: {
       'POST https://api.github.com/repos/daedalforge/config/issues': {
         number: 12,
-        title: 'Nouvelle mission',
+        title: 'New mission',
         html_url: 'https://github.com/daedalforge/config/issues/12',
         node_id: 'I_12',
         state: 'open',
@@ -411,17 +411,17 @@ test('la création réécrit Backlog après le POST assigné, sans label d’ét
     },
   })
 
-  // When la route crée une mission à to-refine
+  // When the route creates a mission in to-refine
   const result = await create(PROJECT, {
-    title: 'Nouvelle mission',
-    description: 'Corps',
+    title: 'New mission',
+    description: 'Body',
     type: 'story',
     priority: 'high',
     state: 'to-refine',
   }, { fetchImpl })
 
-  // Then le POST est propre, la priorité passe par son champ et le statut
-  // natif est réécrit Backlog après l'assignation
+  // Then the POST is clean, the priority goes through its field and the native
+  // status is rewritten Backlog after assignment
   const posted = calls.find((call) => call.method === 'POST' && call.url.endsWith('/repos/daedalforge/config/issues'))
   assert.deepEqual(posted.body.labels, [])
   assert.deepEqual(posted.body.assignees, ['slucienvauthier-so'])
@@ -441,24 +441,24 @@ test('la création réécrit Backlog après le POST assigné, sans label d’ét
   assert.equal(result.mission.priority, 'high')
 })
 
-test('une transition écrit le statut natif, sans champ d’état ni label', async () => {
-  // Given une mission GitHub au statut Todo
+test('a transition writes the native status, without a state field or label', async () => {
+  // Given a GitHub mission with status Todo
   const { fetchImpl, calls } = fakeFetch({
     rest: {
       'GET https://api.github.com/repos/daedalforge/config/issues/7': { node_id: 'I_7', number: 7 },
     },
   })
 
-  // When une session la passe en cours
+  // When a session moves it to in progress
   const result = await setState(PROJECT, 'CFG-7', { state: 'in-progress', fetchImpl })
 
-  // Then setIssueStatus reçoit l'id global du statut natif, et rien n'écrit le
-  // champ retiré
+  // Then setIssueStatus receives the native status's global id, and nothing writes the
+  // retired field
   assert.deepEqual(result, { key: 'CFG-7', value: 'In progress' })
   const status = calls.find((call) => call.body?.query?.includes('setIssueStatus'))
   assert.deepEqual(status.body.variables.input, { issueId: 'I_7', statusId: 'IS_kgAE' })
   assert.equal(calls.filter((call) => call.body?.query?.includes('setIssueFieldValue')).length, 0)
-  // Le label du sixième état, s'il restait, est retiré à cette transition.
+  // The sixth state's label, if it remained, is removed by this transition.
   assert.deepEqual(
     calls.filter((call) => call.method === 'DELETE').map((call) => decodeURIComponent(call.url)),
     ['https://api.github.com/repos/daedalforge/config/issues/7/labels/ready-for-prod'],
@@ -470,24 +470,24 @@ test('une transition écrit le statut natif, sans champ d’état ni label', asy
   )
 })
 
-test('le label ready-for-prod prime sur le statut, se pose sans le changer et se retire ensuite', async () => {
-  // Given une mission en review, PR approuvée
+test('the ready-for-prod label takes precedence over the status, is set without changing it and is removed afterwards', async () => {
+  // Given a mission in review, PR approved
   const { fetchImpl, calls } = fakeFetch({
     rest: {
       'GET https://api.github.com/repos/daedalforge/config/issues/7': { node_id: 'I_7', number: 7 },
     },
   })
 
-  // When la session de review pose ready-for-prod
+  // When the review session sets ready-for-prod
   const posed = await setState(PROJECT, 'CFG-7', { state: 'ready-for-prod', fetchImpl })
 
-  // Then le label est posé, le statut n'est pas touché
+  // Then the label is set, the status is not touched
   assert.deepEqual(posed, { key: 'CFG-7', value: 'ready-for-prod' })
   const label = calls.find((call) => call.method === 'POST' && call.url.endsWith('/labels'))
   assert.deepEqual(label.body, { labels: ['ready-for-prod'] })
   assert.equal(calls.some((call) => call.body?.query?.includes('setIssueStatus')), false)
 
-  // And le panneau lit le label par précédence sur le statut In review
+  // And the panel reads the label by precedence over the In review status
   const { fetchImpl: read } = fakeFetch({
     graphql: {
       list: {
@@ -505,8 +505,8 @@ test('le label ready-for-prod prime sur le statut, se pose sans le changer et se
   const [mission] = await list(PROJECT, { fetchImpl: read })
   assert.equal(mission.state, 'ready-for-prod')
 
-  // When une autre transition la passe en review, le label est retiré et le
-  // statut écrit
+  // When another transition moves it to in review, the label is removed and the
+  // status written
   calls.length = 0
   const moved = await setState(PROJECT, 'CFG-7', { state: 'in-review', fetchImpl })
   assert.deepEqual(moved, { key: 'CFG-7', value: 'In review' })
@@ -516,7 +516,7 @@ test('le label ready-for-prod prime sur le statut, se pose sans le changer et se
     ['https://api.github.com/repos/daedalforge/config/issues/7/labels/ready-for-prod'],
   )
 
-  // And une issue fermée rend done quel que soit le label resté
+  // And a closed issue yields done whatever label remains
   const { fetchImpl: closed } = fakeFetch({
     graphql: {
       list: {
@@ -535,7 +535,7 @@ test('le label ready-for-prod prime sur le statut, se pose sans le changer et se
   assert.equal(done.state, 'done')
 })
 
-test('la priorité s’écrit par la mutation du champ', async () => {
+test('priority is written through the field mutation', async () => {
   const { fetchImpl, calls } = fakeFetch()
 
   const result = await setPriority(PROJECT, 'CFG-7', { value: 'High', fetchImpl })
@@ -547,7 +547,7 @@ test('la priorité s’écrit par la mutation du champ', async () => {
   ])
 })
 
-test('l’estimation s’écrit comme un nombre, sans label sp:', async () => {
+test('estimation is written as a number, without the sp: label', async () => {
   const { fetchImpl, calls } = fakeFetch()
 
   const result = await setPoints(PROJECT, 'CFG-7', { points: 5, fetchImpl })
@@ -558,7 +558,7 @@ test('l’estimation s’écrit comme un nombre, sans label sp:', async () => {
   assert.equal(pointsOf(PROJECT), 'Story point')
 })
 
-test('un champ déclaré mais absent de l’organisation est nommé', async () => {
+test('a declared field missing from the organization is named', async () => {
   const { fetchImpl } = fakeFetch()
   await assert.rejects(
     () => setPriority({ ...PROJECT, fields: { ...PROJECT.fields, priority: 'Priority v2' } }, 'CFG-7', { value: 'High', fetchImpl }),
@@ -566,8 +566,8 @@ test('un champ déclaré mais absent de l’organisation est nommé', async () =
   )
 })
 
-test('un statut natif illisible fait échouer la lecture, sans repli', async () => {
-  // Given un schéma GraphQL qui ne rend plus le statut natif
+test('an unreadable native status makes the read fail, without fallback', async () => {
+  // Given a GraphQL schema that no longer returns the native status
   const { fetchImpl } = fakeFetch({
     graphql: {
       list: {
@@ -577,8 +577,8 @@ test('un statut natif illisible fait échouer la lecture, sans repli', async () 
     },
   })
 
-  // When la liste ouverte lit la board
-  // Then la lecture lève avec le message GraphQL, sans deviner d'état
+  // When the open list reads the board
+  // Then the read throws with the GraphQL message, without guessing a state
   await assert.rejects(
     () => list(PROJECT, { fetchImpl }),
     /Field 'status' doesn't exist on type 'Issue'/,

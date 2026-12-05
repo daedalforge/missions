@@ -138,7 +138,7 @@ test('a mission row names the tracker of its board', () => {
   assert.equal(undeclared.tracker, null)
 })
 
-test('le bloc translations du projet suit la mission, ou reste null', () => {
+test('the project translations block follows the mission, or stays null', () => {
   const inverse = invertMap(PROJECT.map)
   const translations = { locales: ['fr', 'en'], languageFile: 'locales/{locale}.json', reference: 'fr' }
   const declared = normalizeIssue({
@@ -175,7 +175,7 @@ test('the blocked label is read as a flag, never as a state', () => {
   const mission = normalizeIssue({
     project: PROJECT,
     key: 'MIS-110',
-    title: 'Label Bloqué',
+    title: 'Blocked label',
     rawState: 'in-progress',
     rawType: 'Feature',
     rawLabels: ['blocked', 'priority:high'],
@@ -199,7 +199,7 @@ test('a mission without the label is not blocked', () => {
   assert.equal(mission.blocked, false)
 })
 
-/** Les noms de statut du tracker, tels que la map inverse les lit. */
+/** The tracker status names, as the inverse map reads them. */
 const WORKFLOW_NAMES = {
   'to-refine': 'To Refine',
   ready: 'Ready',
@@ -212,39 +212,39 @@ const WORKFLOW_NAMES = {
 const HOLDING_STATES = ['to-refine', 'ready', 'in-progress']
 const RELEASING_STATES = ['in-review', 'ready-for-prod', 'done']
 
-test('la review sépare les états qui retiennent une mission de ceux qui la libèrent', () => {
-  // Given les six états du workflow et la frontière de la review.
+test('the review separates the states that hold a mission from those that release it', () => {
+  // Given the six workflow states and the review boundary.
 
-  // When la frontière les lit un par un.
+  // When the boundary reads them one by one.
 
-  // Then les états d'avant la review retiennent, les suivants libèrent, et un
-  // état absent ou inconnu ne retient rien.
+  // Then the states before the review hold, the following ones release, and an
+  // absent or unknown state holds nothing.
   assert.deepEqual(HOLDING_STATES.map(stateBeforeReview), [true, true, true])
   assert.deepEqual(RELEASING_STATES.map(stateBeforeReview), [false, false, false])
   assert.equal(stateBeforeReview(null), false)
   assert.equal(stateBeforeReview('unknown'), false)
 })
 
-test('un lien entrant vers un état antérieur à la review retient la mission', () => {
-  // Given une mission in-progress, liée à une dépendance à raffiner et à une
-  // dépendance déjà en review.
+test('an incoming link to a state before the review holds the mission', () => {
+  // Given an in-progress mission, linked to a dependency to refine and to a
+  // dependency already in review.
   const inverse = invertMap({ states: WORKFLOW_NAMES, types: {}, labels: {} })
   const mission = normalizeIssue({
     project: PROJECT,
     key: 'MIS-200',
     rawState: 'In Progress',
     rawBlockers: [
-      { key: 'MIS-201', title: 'À raffiner', rawState: 'To Refine', url: 'https://jira.example/browse/MIS-201' },
+      { key: 'MIS-201', title: 'To refine', rawState: 'To Refine', url: 'https://jira.example/browse/MIS-201' },
       { key: 'MIS-202', title: 'En review', rawState: 'Code Review', url: 'https://jira.example/browse/MIS-202' },
     ],
     inverse,
   })
 
-  // Then seule la dépendance d'avant la review retient, et l'état de la
-  // mission ne bouge pas.
+  // Then only the dependency before the review holds, and the mission state
+  // does not move.
   assert.deepEqual(mission.blockers, [{
     key: 'MIS-201',
-    title: 'À raffiner',
+    title: 'To refine',
     state: 'to-refine',
     url: 'https://jira.example/browse/MIS-201',
   }])
@@ -253,9 +253,9 @@ test('un lien entrant vers un état antérieur à la review retient la mission',
   assert.equal(mission.state, 'in-progress')
 })
 
-test('les dépendances sont dédoublonnées, ordonnées et lues par la map', () => {
-  // Given deux liens vers la même dépendance, une seconde et un statut hors
-  // de la map, dans le désordre.
+test('dependencies are deduplicated, ordered and read through the map', () => {
+  // Given two links to the same dependency, a second one and a status outside
+  // the map, out of order.
   const inverse = invertMap({ states: WORKFLOW_NAMES, types: {}, labels: {} })
   const mission = normalizeIssue({
     project: PROJECT,
@@ -270,14 +270,14 @@ test('les dépendances sont dédoublonnées, ordonnées et lues par la map', () 
     inverse,
   })
 
-  // Then chaque dépendance ne compte qu'une fois, dans l'ordre du workflow,
-  // et le statut hors map est écarté.
+  // Then each dependency counts once, in workflow order,
+  // and the status outside the map is discarded.
   assert.deepEqual(mission.blockers.map((blocker) => blocker.key), ['MIS-211', 'MIS-212'])
   assert.deepEqual(mission.blockers.map((blocker) => blocker.state), ['to-refine', 'in-progress'])
 })
 
-test('le label et la dépendance s’additionnent sans doubler le blocage', () => {
-  // Given une mission qui porte le label et qu'une dépendance retient.
+test('the label and the dependency add up without doubling the block', () => {
+  // Given a mission carrying the label and held by a dependency.
   const inverse = invertMap({ states: WORKFLOW_NAMES, types: {}, labels: {} })
   const mission = normalizeIssue({
     project: PROJECT,
@@ -288,7 +288,7 @@ test('le label et la dépendance s’additionnent sans doubler le blocage', () =
     inverse,
   })
 
-  // Then les deux causes restent lisibles, et le blocage n'est dit qu'une fois.
+  // Then both causes stay readable, and the block is said only once.
   assert.equal(mission.blockedByLabel, true)
   assert.deepEqual(mission.blockers.map((blocker) => blocker.key), ['MIS-221'])
   assert.equal(mission.blocked, true)

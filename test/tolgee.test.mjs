@@ -24,7 +24,7 @@ const TRANSLATIONS = {
   reference: 'fr',
 }
 
-/** Un dépôt factice : les locales sur disque, le diff et la branche par un faux git. */
+/** A fake repository: the locales on disk, the diff and the branch through a fake git. */
 async function fixture(t, { files, branchFiles = files, locales, diff }) {
   const root = await mkdtemp(join(tmpdir(), 'tolgee-'))
   t.after(() => rm(root, { recursive: true, force: true }))
@@ -56,13 +56,13 @@ async function fixture(t, { files, branchFiles = files, locales, diff }) {
   return { root, run, calls }
 }
 
-test('seuls les fichiers livrés comptent : ni test, ni Cypress', () => {
+test('only shipped files count: neither test nor Cypress', () => {
   assert.equal(isShippedFile('src/account.js'), true)
   assert.equal(isShippedFile('src/account.test.js'), false)
   assert.equal(isShippedFile('src/account.cy.ts'), false)
 })
 
-test('les appels t() livrent la clé et la ligne, jamais un template', () => {
+test('the t() calls deliver the key and the line, never a template', () => {
   const text = ["const a = t('account.title')", "const b = t(\"account.save\")", 'const c = t(`dynamic.${key}`)'].join('\n')
   const calls = extractCalls(text)
 
@@ -75,7 +75,7 @@ test('les appels t() livrent la clé et la ligne, jamais un template', () => {
   )
 })
 
-test('une clé pointée se lit dans un tableau imbriqué, la clé plate gagne', () => {
+test('a dotted key reads in a nested array, the flat key wins', () => {
   const table = { account: { title: 'Compte', 'with.dot': 'plate' }, 'account.title': 'exact' }
 
   assert.equal(lookup(table, 'account.title'), 'exact')
@@ -83,7 +83,7 @@ test('une clé pointée se lit dans un tableau imbriqué, la clé plate gagne', 
   assert.equal(lookup(table, 'account.missing'), undefined)
 })
 
-test('une valeur absente, nulle ou blanche est manquante', () => {
+test('an absent, null or blank value is missing', () => {
   assert.equal(isPresent('Compte'), true)
   assert.equal(isPresent(''), false)
   assert.equal(isPresent('   '), false)
@@ -91,7 +91,7 @@ test('une valeur absente, nulle ou blanche est manquante', () => {
   assert.equal(isPresent(0), true)
 })
 
-test('le diff passé lit base...branche et écarte les fichiers de test', async (t) => {
+test('the passed diff reads base...branch and sets aside the test files', async (t) => {
   const { root, run, calls } = await fixture(t, {
     files: { 'src/account.js': '' },
     locales: { fr: {} },
@@ -104,7 +104,7 @@ test('le diff passé lit base...branche et écarte les fichiers de test', async 
   assert.deepEqual(calls, [`git -C ${root} diff --name-only main...feat/mis-171`])
 })
 
-test('une branche absente est un refus qui dit pourquoi', async (t) => {
+test('an absent branch is a refusal that says why', async (t) => {
   const { root, run } = await fixture(t, { files: {}, locales: { fr: {} }, diff: new Error('git failed') })
 
   await assert.rejects(
@@ -113,7 +113,7 @@ test('une branche absente est un refus qui dit pourquoi', async (t) => {
   )
 })
 
-test('CA4 — la clé manquante en de entre au fichier, la complète et l’hors-diff restent dehors', async (t) => {
+test('CA4 — the key missing in de enters the file, the complete one and the out-of-diff stay out', async (t) => {
   const source = [
     "import { t } from 'i18next'",
     "export const title = t('account.title')",
@@ -146,25 +146,25 @@ test('CA4 — la clé manquante en de entre au fichier, la complète et l’hors
   assert.deepEqual(plan.untranslated, [])
 })
 
-test('CA4 — les clés viennent du fichier de la branche, pas de celui du worktree', async (t) => {
-  // Given: le worktree est sur une autre révision et ne montre que `worktree.only`.
+test('CA4 — the keys come from the branch file, not from the worktree one', async (t) => {
+  // Given: the worktree is on another revision and shows only `worktree.only`.
   const { root, run, calls } = await fixture(t, {
     files: { 'src/a.js': "t('worktree.only')\n" },
     branchFiles: { 'src/a.js': "t('branch.key')\n" },
     locales: {
-      fr: { 'branch.key': 'Clé' },
+      fr: { 'branch.key': 'Key' },
       en: { 'branch.key': 'Key' },
       de: {},
     },
     diff: 'src/a.js\n',
   })
 
-  // When: le plan lit la branche.
+  // When: the plan reads the branch.
   const plan = await planImport({ repo: root, base: 'main', branch: 'feat/x', translations: TRANSLATIONS, run })
 
-  // Then: seule la clé de la branche est vue, avec sa ligne de la branche.
+  // Then: only the branch key is seen, with its branch line.
   assert.deepEqual(plan.keys, [
-    { key: 'branch.key', value: 'Clé', missing: ['de'], occurrences: ['src/a.js:1'] },
+    { key: 'branch.key', value: 'Key', missing: ['de'], occurrences: ['src/a.js:1'] },
   ])
   assert.deepEqual(plan.untranslated, [])
   assert.deepEqual(plan.warnings, [])
@@ -174,8 +174,8 @@ test('CA4 — les clés viennent du fichier de la branche, pas de celui du workt
   )
 })
 
-test('CA4 — un fichier supprimé par la branche est écarté avec un avertissement', async (t) => {
-  // Given: le diff liste deux fichiers, la branche n'en garde qu'un.
+test('CA4 — a file deleted by the branch is set aside with a warning', async (t) => {
+  // Given: the diff lists two files, the branch keeps only one.
   const { root, run } = await fixture(t, {
     files: { 'src/a.js': "t('a')\n", 'src/gone.js': "t('gone')\n" },
     branchFiles: { 'src/a.js': "t('a')\n" },
@@ -183,15 +183,15 @@ test('CA4 — un fichier supprimé par la branche est écarté avec un avertisse
     diff: 'src/a.js\nsrc/gone.js\n',
   })
 
-  // When: le plan lit la branche.
+  // When: the plan reads the branch.
   const plan = await planImport({ repo: root, base: 'main', branch: 'feat/x', translations: TRANSLATIONS, run })
 
-  // Then: la clé du fichier supprimé ne compte pas, le fichier est signalé.
+  // Then: the deleted file's key does not count, the file is reported.
   assert.deepEqual(plan.keys.map((entry) => entry.key), ['a'])
   assert.deepEqual(plan.warnings, ['src/gone.js: deleted on feat/x, skipped'])
 })
 
-test('CA5 — sans valeur fr, la clé est listée à part et n’entre pas dans le XLIFF', async (t) => {
+test('CA5 — without an fr value, the key is listed apart and does not enter the XLIFF', async (t) => {
   const { root, run } = await fixture(t, {
     files: { 'src/help.js': "export const help = t('account.help')\n" },
     locales: {
@@ -208,7 +208,7 @@ test('CA5 — sans valeur fr, la clé est listée à part et n’entre pas dans 
   assert.deepEqual(plan.untranslated, [{ key: 'account.help', occurrences: ['src/help.js:1'] }])
 })
 
-test('un diff vide est un refus, jamais un fichier vide', async (t) => {
+test('an empty diff is a refusal, never an empty file', async (t) => {
   const { root, run } = await fixture(t, { files: { 'src/a.js': '' }, locales: { fr: {} }, diff: '' })
 
   await assert.rejects(
@@ -217,7 +217,7 @@ test('un diff vide est un refus, jamais un fichier vide', async (t) => {
   )
 })
 
-test('une locale illisible est un refus nommé', async (t) => {
+test('an unreadable locale is a named refusal', async (t) => {
   const { root, run } = await fixture(t, {
     files: { 'src/a.js': "t('a')" },
     locales: {},
@@ -230,7 +230,7 @@ test('une locale illisible est un refus nommé', async (t) => {
   )
 })
 
-test('missingKeys sépare les clés importables de celles à écrire en fr', () => {
+test('missingKeys separates the importable keys from those to write in fr', () => {
   const calls = new Map([
     ['a', { key: 'a', occurrences: ['src/a.js:1'] }],
     ['b', { key: 'b', occurrences: ['src/b.js:2'] }],
@@ -246,7 +246,7 @@ test('missingKeys sépare les clés importables de celles à écrire en fr', () 
   })
 })
 
-test('CA3 — le XLIFF 1.2 porte source = target = fr, id = resname = clé, note = occurrences', () => {
+test('CA3 — the XLIFF 1.2 carries source = target = fr, id = resname = key, note = occurrences', () => {
   const xliff = buildXliff({
     entries: [
       { key: 'account.title', value: 'Mon compte', occurrences: ['src/account.js:12', 'src/layout.js:3'] },
@@ -265,11 +265,11 @@ test('CA3 — le XLIFF 1.2 porte source = target = fr, id = resname = clé, note
   assert.match(xliff, /<source>Enregistrer &amp; &lt;continuer&gt;<\/source>/)
 })
 
-test('escapeXml échappe les cinq entités XML', () => {
+test('escapeXml escapes the five XML entities', () => {
   assert.equal(escapeXml(`& < > " '`), '&amp; &lt; &gt; &quot; &apos;')
 })
 
-test('le XLIFF produit est bien formé (xmllint)', { skip: !hasXmllint() }, async (t) => {
+test('the produced XLIFF is well formed (xmllint)', { skip: !hasXmllint() }, async (t) => {
   const xliff = buildXliff({ entries: [{ key: 'a&b', value: '<x>', occurrences: ['src/a.js:1'] }] })
   const root = await mkdtemp(join(tmpdir(), 'tolgee-xliff-'))
   t.after(() => rm(root, { recursive: true, force: true }))
@@ -288,7 +288,7 @@ function hasXmllint() {
   }
 }
 
-test('une mission découpée diffe chaque paire et réunit les clés', async (t) => {
+test('a split mission diffs each pair and gathers the keys', async (t) => {
   const { root } = await fixture(t, {
     files: {
       'src/p1.js': "export const one = t('account.one')\n",
@@ -334,7 +334,7 @@ test('une mission découpée diffe chaque paire et réunit les clés', async (t)
   assert.deepEqual(plan.untranslated, [])
 })
 
-test('une paire sans fichier de source est un refus qui nomme la paire', async (t) => {
+test('a pair without a source file is a refusal that names the pair', async (t) => {
   const { root, run } = await fixture(t, {
     files: { 'src/p1.js': "t('account.one')" },
     locales: { fr: { 'account.one': 'Un' }, en: { 'account.one': 'One' }, de: { 'account.one': 'Eins' } },

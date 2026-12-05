@@ -45,7 +45,7 @@ const PROJECT = {
 }
 
 function issue({ labels = ['ready-for-prod'], state = 'open' } = {}) {
-  return { number: 42, title: 'Closurer proprement le local', state, labels: labels.map((name) => ({ name })) }
+  return { number: 42, title: 'Close the local cleanly', state, labels: labels.map((name) => ({ name })) }
 }
 
 function pull({ base = 'main', merged = '2026-11-12T10:00:00Z', number = 7 } = {}) {
@@ -144,7 +144,7 @@ function planTable(overrides = {}) {
 
 const PROOF = {
   state: 'ready-for-prod',
-  issue: { number: 42, title: 'Closurer proprement le local', state: 'open' },
+  issue: { number: 42, title: 'Close the local cleanly', state: 'open' },
   pull: {
     number: 7,
     url: 'https://github.com/daedalforge/missions/pull/7',
@@ -450,8 +450,8 @@ test('closeLocal runs the writes in order, then rewrites machete and journal', a
   const journal = await readFile(journalPath, 'utf8')
   assert.match(journal, /^# Journal — MIS-42/)
   assert.match(journal, /## 2026-11-12 — Closure/)
-  assert.match(journal, /PR : #7/)
-  assert.match(journal, /`feat\/mis-42` supprimée/)
+  assert.match(journal, /PR: #7/)
+  assert.match(journal, /`feat\/mis-42` deleted/)
   assert.match(journal, /`main` \(`bbbbbbb`\)/)
 
   assert.equal(result.branchRemoved, true)
@@ -463,7 +463,7 @@ test('closeLocal runs the writes in order, then rewrites machete and journal', a
 test('closeLocal appends to an existing journal without rewriting it', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'missions-close-'))
   const journalPath = join(dir, 'journal.md')
-  const before = '# Journal — MIS-42\n\n## 2026-11-01 — Framing\n\n- fait\n'
+  const before = '# Journal — MIS-42\n\n## 2026-11-01 — Framing\n\n- done\n'
   await writeFile(journalPath, before)
 
   const { run } = createRun({
@@ -554,9 +554,9 @@ test('journalSection names the proof and the gestures', () => {
   })
   assert.match(section, /^## 2026-11-12 — Closure/)
   assert.match(section, /merge commit `ccccccc`/)
-  assert.match(section, /Worktrees retirés : `\/wt\/mis-42`/)
-  assert.match(section, /aucun processus `git machete` lancé/)
-  assert.match(section, /Tracker : lecture seule/)
+  assert.match(section, /Worktrees removed: `\/wt\/mis-42`/)
+  assert.match(section, /no `git machete` process run/)
+  assert.match(section, /Tracker: read-only/)
 })
 
 test('planClose proves each pair of a split mission against the mission base', async () => {
@@ -613,7 +613,7 @@ test('planClose proves each pair of a split mission against the mission base', a
     run,
   })
 
-  assert.equal(plan.base, 'main', 'la base de mission reste la première paire')
+  assert.equal(plan.base, 'main', 'the mission base stays the first pair')
   assert.equal(plan.pairs.length, 2)
   assert.deepEqual(plan.linkedWorktrees, ['/wt/mis-42-p1', '/wt/mis-42'])
 })
@@ -634,7 +634,7 @@ test('planClose names the pair whose merge commit never reached the mission base
   }))
   await assert.rejects(
     planClose({ key: 'MIS-42', repo: '/repo', branch: 'feat/mis-42-p1', base: 'main', proof: PROOF, pairs, run }),
-    { status: 409, message: /MIS-42 \(feat\/mis-42 sur feat\/mis-42-p1\): commit 9999999 is not on origin\/main/ },
+    { status: 409, message: /MIS-42 \(feat\/mis-42 on feat\/mis-42-p1\): commit 9999999 is not on origin\/main/ },
   )
 })
 
@@ -695,8 +695,8 @@ test('closeLocal removes every branch of a split mission and journals one PR per
   )
   assert.equal(await readFile(machetePath, 'utf8'), 'main\n  feat/other\n')
   const journal = await readFile(journalPath, 'utf8')
-  assert.match(journal, /- PR : #7 .* base `main`\./)
-  assert.match(journal, /- PR : #8 .* base `feat\/mis-42-p1`\./)
-  assert.match(journal, /`feat\/mis-42-p1` supprimée/)
-  assert.match(journal, /`feat\/mis-42` supprimée/)
+  assert.match(journal, /- PR: #7 .* base `main`\./)
+  assert.match(journal, /- PR: #8 .* base `feat\/mis-42-p1`\./)
+  assert.match(journal, /`feat\/mis-42-p1` deleted/)
+  assert.match(journal, /`feat\/mis-42` deleted/)
 })

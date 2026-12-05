@@ -7,10 +7,10 @@ import test from 'node:test'
 import { ArchiveError, archiveMany, archiveMission, ARCHIVES_FOLDER } from '../lib/archive.js'
 
 /**
- * L'archivage d'une mission done : le dossier quitte le chemin de lecture.
+ * Archiving a done mission: the folder leaves the reading path.
  *
- * Ces tests écrivent de vrais fichiers dans un dossier temporaire : le
- * déplacement, le contenu conservé et les refus font partie du contrat.
+ * These tests write real files in a temporary folder: the
+ * move, the preserved content and the refusals are part of the contract.
  */
 async function fixtures(t, files = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'missions-archive-'))
@@ -25,7 +25,7 @@ async function fixtures(t, files = {}) {
 
 const DONE = { key: 'MIS-42', state: 'done' }
 
-test('une mission done passe sous archives/, son contenu est intact', async (t) => {
+test('a done mission moves under archives/, its content intact', async (t) => {
   const dir = await fixtures(t, {
     'MIS-42/mission.yml': 'key: MIS-42\nbranch: feat/mis-42\nbase: main\n',
     'MIS-42/journal.md': '# Journal — MIS-42\n',
@@ -50,7 +50,7 @@ test('une mission done passe sous archives/, son contenu est intact', async (t) 
   )
 })
 
-test('le premier archivage crée archives/ à côté des dossiers déclarés', async (t) => {
+test('the first archive creates archives/ beside the declared folders', async (t) => {
   const dir = await fixtures(t, { 'MIS-42/mission.yml': 'key: MIS-42\n' })
 
   await archiveMission({ root: dir, key: 'MIS-42', folder: 'MIS-42', mission: DONE })
@@ -59,7 +59,7 @@ test('le premier archivage crée archives/ à côté des dossiers déclarés', a
   assert.deepEqual(await readdir(join(dir, ARCHIVES_FOLDER)), ['MIS-42'])
 })
 
-test('refuse une mission qui n’est pas done, sans rien déplacer', async (t) => {
+test('refuses a mission that is not done, without moving anything', async (t) => {
   const dir = await fixtures(t, { 'MIS-42/mission.yml': 'key: MIS-42\n' })
 
   await assert.rejects(
@@ -74,7 +74,7 @@ test('refuse une mission qui n’est pas done, sans rien déplacer', async (t) =
   assert.deepEqual(await readdir(dir), ['MIS-42'])
 })
 
-test('refuse un dossier source absent', async (t) => {
+test('refuses an absent source folder', async (t) => {
   const dir = await fixtures(t)
 
   await assert.rejects(
@@ -88,7 +88,7 @@ test('refuse un dossier source absent', async (t) => {
   await assert.rejects(stat(join(dir, ARCHIVES_FOLDER)), { code: 'ENOENT' })
 })
 
-test('refuse une destination déjà occupée par un contenu différent, sans l’écraser', async (t) => {
+test('refuses a destination already taken by different content, without overwriting it', async (t) => {
   const dir = await fixtures(t, {
     'MIS-42/journal.md': 'nouveau\n',
     'MIS-42/fiche.md': '# Fiche — MIS-42\n',
@@ -110,11 +110,11 @@ test('refuse une destination déjà occupée par un contenu différent, sans l�
 })
 
 /*
- * Une clé archivée peut être déclarée de nouveau plus tard : l'ancien dossier
- * existe alors sous archives/, réduit à sa déclaration. Le geste doit aboutir
- * sans écraser l'ancien et sans dupliquer le fichier identique.
+ * An archived key can be declared again later: the old folder
+ * then exists under archives/, reduced to its declaration. The gesture must succeed
+ * without overwriting the old one and without duplicating the identical file.
  */
-test('un dossier d’archive existant accueille le nouvel archivage sans rien perdre', async (t) => {
+test('an existing archive folder welcomes the new archiving without losing anything', async (t) => {
   const declaration = 'key: MIS-42\nbranch: feat/mis-42\nbase: main\n'
   const dir = await fixtures(t, {
     'MIS-42/mission.yml': declaration,
@@ -139,7 +139,7 @@ test('un dossier d’archive existant accueille le nouvel archivage sans rien pe
   )
 })
 
-test('un dossier d’archive presque vide accueille le dossier déplacé', async (t) => {
+test('an almost empty archive folder welcomes the moved folder', async (t) => {
   const dir = await fixtures(t, {
     'MIS-42/mission.yml': 'key: MIS-42\n',
     [join(ARCHIVES_FOLDER, 'MIS-42', '.keep')]: '',
@@ -151,10 +151,10 @@ test('un dossier d’archive presque vide accueille le dossier déplacé', async
   await assert.rejects(stat(join(dir, 'MIS-42')), { code: 'ENOENT' })
 })
 
-test('une destination qui n’est pas un dossier refuse l’archivage', async (t) => {
+test('a destination that is not a folder refuses the archiving', async (t) => {
   const dir = await fixtures(t, {
     'MIS-42/mission.yml': 'key: MIS-42\n',
-    [join(ARCHIVES_FOLDER, 'MIS-42')]: 'pas un dossier\n',
+    [join(ARCHIVES_FOLDER, 'MIS-42')]: 'not a folder\n',
   })
 
   await assert.rejects(
@@ -168,7 +168,7 @@ test('une destination qui n’est pas un dossier refuse l’archivage', async (t
   assert.deepEqual(await readdir(join(dir, 'MIS-42')), ['mission.yml'])
 })
 
-test('la clé est obligatoire et le dossier ne sort pas de missions/', async (t) => {
+test('the key is required and the folder does not leave missions/', async (t) => {
   const dir = await fixtures(t, { 'MIS-42/mission.yml': 'key: MIS-42\n' })
 
   await assert.rejects(
@@ -193,7 +193,7 @@ test('la clé est obligatoire et le dossier ne sort pas de missions/', async (t)
   assert.deepEqual(await readdir(dir), ['MIS-42'])
 })
 
-test('deux archivages concurrents : un seul déplace la mission', async (t) => {
+test('two concurrent archivings: only one moves the mission', async (t) => {
   const dir = await fixtures(t, { 'MIS-42/mission.yml': 'key: MIS-42\n' })
 
   const results = await Promise.allSettled([
@@ -208,11 +208,11 @@ test('deux archivages concurrents : un seul déplace la mission', async (t) => {
 })
 
 /*
- * L'archivage en lot : une liste de dossiers, une réponse par dossier. Un refus
- * ne doit cacher ni les autres refus ni les archivages réussis — l'archivage
- * d'une mission est indépendant de celui de sa voisine.
+ * Batch archiving: a list of folders, one answer per folder. A refusal
+ * must hide neither the other refusals nor the successful archivings — the archiving
+ * of a mission is independent of its neighbour's.
  */
-test('archiveMany archive les done et refuse les autres sans s’arrêter', async (t) => {
+test('archiveMany archives the done ones and refuses the others without stopping', async (t) => {
   const dir = await fixtures(t, {
     'MIS-42/mission.yml': 'key: MIS-42\n',
     'MIS-43/mission.yml': 'key: MIS-43\n',
@@ -237,7 +237,7 @@ test('archiveMany archive les done et refuse les autres sans s’arrêter', asyn
   assert.deepEqual((await readdir(join(dir, ARCHIVES_FOLDER))).sort(), ['MIS-42'])
 })
 
-test('archiveMany d’une liste vide ne touche à rien', async (t) => {
+test('archiveMany of an empty list touches nothing', async (t) => {
   const dir = await fixtures(t, { 'MIS-42/mission.yml': 'key: MIS-42\n' })
 
   const result = await archiveMany({ root: dir, entries: [] })
@@ -246,10 +246,10 @@ test('archiveMany d’une liste vide ne touche à rien', async (t) => {
   assert.deepEqual(await readdir(dir), ['MIS-42'])
 })
 
-test('archiveMany propage une panne de la machine, pas un refus', async (t) => {
+test('archiveMany propagates a machine failure, not a refusal', async (t) => {
   const dir = await fixtures(t, {})
-  // Un fichier à la place de missions/ : la création d'archives/ échoue en
-  // ENOTDIR — une panne du disque, pas un verdict sur une mission.
+  // A file in place of missions/: the creation of archives/ fails with
+  // ENOTDIR — a disk failure, not a verdict on a mission.
   await writeFile(join(dir, 'file'), '')
 
   await assert.rejects(

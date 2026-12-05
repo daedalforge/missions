@@ -15,26 +15,26 @@ import { forgetToken } from '../lib/trackers/github.js'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 
 /**
- * La route de déclaration, de bout en bout côté hôte.
+ * The declaration route, end to end on the host side.
  *
- * Le panneau n'écrit jamais de chemin : il envoie une clé et deux noms, la route
- * choisit le dossier, valide et écrit. Ces tests montent le vrai handler avec un
- * faux serveur web et de vraies requêtes, dans un dossier temporaire.
+ * The panel never writes a path: it sends a key and two names, the route
+ * chooses the folder, validates and writes. These tests mount the real handler
+ * with a fake web server and real requests, in a temporary folder.
  */
 async function mount(t, config = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'missions-route-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
 
   let handler = null
-  // Le dossier temporaire reproduit le dépôt : `missions/projects.yml` d'un
-  // côté, `workflows/model/` de l'autre — un modèle cherché au mauvais endroit
-  // ne doit pas passer pour un modèle trouvé.
+  // The temporary folder reproduces the repository: `missions/projects.yml` on
+  // one side, `workflows/model/` on the other — a model looked up in the wrong
+  // place must not pass for a model found.
   await mkdir(join(dir, 'missions'), { recursive: true })
   apply(
     { effect: (fn) => fn(), webServer: { register: (route) => { handler = route.handler } } },
     { projectsFile: join(dir, 'missions', 'projects.yml'), ...config },
   )
-  assert.ok(handler, 'la route est enregistrée')
+  assert.ok(handler, 'the route is registered')
   return { dir, handler }
 }
 
@@ -67,7 +67,7 @@ async function call(handler, { method = 'GET', path, body, raw, origin, extraHea
   return { status, headers, body: payload ? JSON.parse(payload) : null }
 }
 
-test('POST déclare la branche et la base dans le dossier de la mission', async (t) => {
+test('POST declares the branch and its base in the mission folder', async (t) => {
   const { dir, handler } = await mount(t)
 
   const response = await call(handler, {
@@ -90,7 +90,7 @@ test('POST déclare la branche et la base dans le dossier de la mission', async 
   assert.match(text, /^branch: gh-49$/m)
 })
 
-test('POST déclare plusieurs paires et répond la liste', async (t) => {
+test('POST declares several pairs and answers the list', async (t) => {
   const { dir, handler } = await mount(t)
   const branches = [
     { branch: 'fix/mis-90-p1', base: 'main' },
@@ -106,8 +106,8 @@ test('POST déclare plusieurs paires et répond la liste', async (t) => {
 
   assert.equal(response.status, 200)
   assert.deepEqual(response.body.branches, branches)
-  assert.equal(response.body.branch, 'fix/mis-90-p1', 'la première paire reste branch')
-  assert.equal(response.body.base, 'main', 'la première paire reste base')
+  assert.equal(response.body.branch, 'fix/mis-90-p1', 'the first pair stays branch')
+  assert.equal(response.body.base, 'main', 'the first pair stays base')
 
   const text = await readFile(join(dir, 'missions', 'MIS-90', MISSION_FILE), 'utf8')
   const declared = parse(text)
@@ -116,7 +116,7 @@ test('POST déclare plusieurs paires et répond la liste', async (t) => {
   assert.equal(declared.base, undefined)
 })
 
-test('POST vide un champ retiré, GET est refusé', async (t) => {
+test('POST clears a removed field, GET is refused', async (t) => {
   const { dir, handler } = await mount(t)
   await call(handler, {
     method: 'POST',
@@ -144,14 +144,14 @@ test('POST vide un champ retiré, GET est refusé', async (t) => {
   assert.equal(notPost.headers.allow, 'GET')
 })
 
-test('POST épingle une mission dans pins.yml, GET est refusé', async (t) => {
+test('POST pins a mission in pins.yml, GET is refused', async (t) => {
   const { dir, handler } = await mount(t)
 
   const pinned = await call(handler, { method: 'POST', path: '/missions/api/pin', body: { key: 'MIS-14', pinned: true } })
   assert.equal(pinned.status, 200)
   assert.deepEqual(pinned.body, { key: 'MIS-14', pinned: true })
   const text = await readFile(join(dir, 'missions', 'pins.yml'), 'utf8')
-  assert.match(text, /^# Épingles du poste — jamais versionné\.$/m)
+  assert.match(text, /^# Machine pins — never versioned\.$/m)
   assert.match(text, /pinned:\n  - MIS-14\n/)
 
   const cleared = await call(handler, { method: 'POST', path: '/missions/api/pin', body: { key: 'MIS-14', pinned: false } })
@@ -165,24 +165,24 @@ test('POST épingle une mission dans pins.yml, GET est refusé', async (t) => {
   assert.match(refused.body.error, /method not allowed/)
 })
 
-test('une épingle sans clé ou mal typée répond 400 sans écrire', async (t) => {
+test('a pin without a key or mistyped answers 400 without writing', async (t) => {
   const { dir, handler } = await mount(t)
 
-  const sansCle = await call(handler, { method: 'POST', path: '/missions/api/pin', body: { key: '  ', pinned: true } })
-  assert.equal(sansCle.status, 400)
-  assert.equal(sansCle.body.error, 'key is missing')
+  const withoutKey = await call(handler, { method: 'POST', path: '/missions/api/pin', body: { key: '  ', pinned: true } })
+  assert.equal(withoutKey.status, 400)
+  assert.equal(withoutKey.body.error, 'key is missing')
 
-  const malTypee = await call(handler, { method: 'POST', path: '/missions/api/pin', body: { key: 'MIS-14', pinned: 'yes' } })
-  assert.equal(malTypee.status, 400)
-  assert.equal(malTypee.body.error, 'pinned must be a boolean')
+  const mistyped = await call(handler, { method: 'POST', path: '/missions/api/pin', body: { key: 'MIS-14', pinned: 'yes' } })
+  assert.equal(mistyped.status, 400)
+  assert.equal(mistyped.body.error, 'pinned must be a boolean')
 
-  const corps = await call(handler, { method: 'POST', path: '/missions/api/pin', raw: '{' })
-  assert.equal(corps.status, 400)
+  const body = await call(handler, { method: 'POST', path: '/missions/api/pin', raw: '{' })
+  assert.equal(body.status, 400)
 
   await assert.rejects(readFile(join(dir, 'missions', 'pins.yml'), 'utf8'), { code: 'ENOENT' })
 })
 
-test('la lecture porte l’épingle de chaque mission et les erreurs du fichier', async (t) => {
+test('the read carries the pin of each mission and the errors of the file', async (t) => {
   clearCache()
   t.after(() => clearCache())
   const fetchImpl = async (url) => {
@@ -190,8 +190,8 @@ test('la lecture porte l’épingle de chaque mission et les erreurs du fichier'
     const json = (body) => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) })
     if (href.endsWith('/user')) return json({ login: 'me' })
     return json([
-      { number: 2, state: 'open', title: 'Épinglée', labels: [{ name: 'ready' }] },
-      { number: 3, state: 'open', title: 'Libre', labels: [{ name: 'ready' }] },
+      { number: 2, state: 'open', title: 'Pinned', labels: [{ name: 'ready' }] },
+      { number: 3, state: 'open', title: 'Free', labels: [{ name: 'ready' }] },
     ])
   }
   const { dir, handler } = await mount(t, { fetchImpl })
@@ -232,78 +232,78 @@ projects:
   process.env.GH_TOKEN = 'test-token'
   try {
     await writeFile(join(dir, 'missions', 'pins.yml'), 'pinned:\n  - MIS-2\n')
-    const avec = await call(handler, { path: '/missions/api/list' })
-    assert.equal(avec.status, 200)
-    assert.deepEqual(avec.body.missions.map((mission) => [mission.key, mission.pinned]), [['MIS-2', true], ['MIS-3', false]])
+    const withPin = await call(handler, { path: '/missions/api/list' })
+    assert.equal(withPin.status, 200)
+    assert.deepEqual(withPin.body.missions.map((mission) => [mission.key, mission.pinned]), [['MIS-2', true], ['MIS-3', false]])
 
     await writeFile(join(dir, 'missions', 'pins.yml'), 'pinned: [MIS-2\n')
-    const casse = await call(handler, { path: '/missions/api/list' })
-    assert.equal(casse.status, 200)
-    assert.ok(casse.body.errors.some((error) => error.project === 'pins'), 'le fichier cassé est signalé')
-    assert.ok(casse.body.missions.every((mission) => mission.pinned === false), 'aucune épingle n’est devinée')
+    const broken = await call(handler, { path: '/missions/api/list' })
+    assert.equal(broken.status, 200)
+    assert.ok(broken.body.errors.some((error) => error.project === 'pins'), 'the broken file is reported')
+    assert.ok(broken.body.missions.every((mission) => mission.pinned === false), 'no pin is guessed')
   } finally {
     if (before === undefined) delete process.env.GH_TOKEN
     else process.env.GH_TOKEN = before
   }
 })
 
-test('les routes des tâches lisent et écrivent tasks.yml sans appeler de tracker', async (t) => {
-  const appels = []
+test('the task routes read and write tasks.yml without calling a tracker', async (t) => {
+  const calls = []
   const fetchImpl = async (url) => {
-    appels.push(String(url))
+    calls.push(String(url))
     throw new Error('tracker called')
   }
   const { dir, handler } = await mount(t, { fetchImpl })
 
-  // Given le magasin absent, la lecture rend une liste vide
+  // Given the store is absent, the read returns an empty list
   const empty = await call(handler, { path: '/missions/api/tasks' })
   assert.equal(empty.status, 200)
   assert.deepEqual(empty.body, { tasks: [], errors: [] })
 
-  // When une tâche est créée avec son titre, sa description, sa priorité et son échéance
+  // When a task is created with its title, its description, its priority and its due date
   const created = await call(handler, {
     method: 'POST',
     path: '/missions/api/tasks',
     body: {
       action: 'create',
-      title: 'Relancer le comptable',
-      description: 'Facture #4210,\npaiement attendu le 15.',
+      title: 'Follow up with the accountant',
+      description: 'Invoice #4210,\npayment expected on the 15th.',
       priority: 'high',
       due: '2026-12-10',
     },
   })
 
-  // Then la réponse porte la tâche et la liste, et le fichier la contient
+  // Then the response carries the task and the list, and the file contains it
   assert.equal(created.status, 200)
   assert.equal(created.body.action, 'create')
   assert.equal(created.body.task.id, 1)
   assert.equal(created.body.task.priority, 'high')
-  assert.equal(created.body.task.description, 'Facture #4210,\npaiement attendu le 15.')
-  assert.deepEqual(created.body.tasks.map((task) => task.title), ['Relancer le comptable'])
+  assert.equal(created.body.task.description, 'Invoice #4210,\npayment expected on the 15th.')
+  assert.deepEqual(created.body.tasks.map((task) => task.title), ['Follow up with the accountant'])
   const text = await readFile(join(dir, 'missions', 'tasks.yml'), 'utf8')
-  assert.match(text, /^# Tâches du poste — jamais versionné\./)
+  assert.match(text, /^# Machine tasks — never versioned\./)
   assert.equal(parse(text).tasks[0].due, '2026-12-10')
-  assert.equal(parse(text).tasks[0].description, 'Facture #4210,\npaiement attendu le 15.')
+  assert.equal(parse(text).tasks[0].description, 'Invoice #4210,\npayment expected on the 15th.')
   assert.equal(/category/.test(text), false)
 
-  // And la lecture suivante relit la même tâche
+  // And the next read re-reads the same task
   const read = await call(handler, { path: '/missions/api/tasks' })
   assert.equal(read.status, 200)
   assert.deepEqual(read.body.tasks, created.body.tasks)
 
-  // When une seconde tâche est créée puis la première cochée
-  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Renouveler l’abonnement' } })
+  // When a second task is created then the first is checked
+  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Renew the subscription' } })
   const toggled = await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'toggle', id: 1, done: true } })
 
-  // Then la liste rendue range l'ouverte devant la terminée
+  // Then the returned list puts the open one before the finished one
   assert.equal(toggled.status, 200)
   assert.deepEqual(toggled.body.tasks.map((task) => [task.id, task.done]), [[2, false], [1, true]])
 
-  // When la seconde est modifiée puis supprimée
+  // When the second is updated then deleted
   const updated = await call(handler, {
     method: 'POST',
     path: '/missions/api/tasks',
-    body: { action: 'update', id: 2, title: 'Renouveler l’abonnement', description: 'Avant le 5 janvier.', priority: 'urgent', due: '2027-01-05' },
+    body: { action: 'update', id: 2, title: 'Renew the subscription', description: 'Before January 5th.', priority: 'urgent', due: '2027-01-05' },
   })
   assert.equal(updated.status, 200)
   assert.equal(updated.body.task.priority, 'urgent')
@@ -314,60 +314,60 @@ test('les routes des tâches lisent et écrivent tasks.yml sans appeler de track
   assert.equal(deleted.body.id, 2)
   assert.deepEqual(deleted.body.tasks.map((task) => task.id), [1])
 
-  // Then aucune requête n'est partie vers un tracker et aucune mission n'est née
-  assert.deepEqual(appels, [])
+  // Then no request left for a tracker and no mission was born
+  assert.deepEqual(calls, [])
 })
 
-test('la route du compteur publie les tâches ouvertes seules, jamais un nombre non prouvé', async (t) => {
-  const appels = []
+test('the counter route publishes open tasks alone, never an unproven number', async (t) => {
+  const calls = []
   const fetchImpl = async (url) => {
-    appels.push(String(url))
+    calls.push(String(url))
     throw new Error('tracker called')
   }
   const { dir, handler } = await mount(t, { fetchImpl })
 
-  // Given deux tâches ouvertes et une terminée
-  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Première' } })
-  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Seconde' } })
-  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Terminée' } })
+  // Given two open tasks and one finished
+  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'First' } })
+  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Second' } })
+  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Finished' } })
   await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'toggle', id: 3, done: true } })
 
-  // When le compteur est lu
+  // When the counter is read
   const count = await call(handler, { path: '/missions/api/tasks/count' })
 
-  // Then il ne compte que les ouvertes, sans erreur et sans appel au tracker
+  // Then it counts only the open ones, without an error and without a tracker call
   assert.equal(count.status, 200)
   assert.deepEqual(count.body, { count: 2, errors: [] })
-  assert.deepEqual(appels, [])
+  assert.deepEqual(calls, [])
 
-  // And une méthode autre que GET est refusée
+  // And a method other than GET is refused
   const refused = await call(handler, { method: 'POST', path: '/missions/api/tasks/count' })
   assert.equal(refused.status, 405)
   assert.equal(refused.headers.allow, 'GET')
 
-  // Given un store illisible
+  // Given an unreadable store
   await writeFile(join(dir, 'missions', 'tasks.yml'), 'tasks: [id: 1\n')
 
-  // When le compteur le lit
+  // When the counter reads it
   const broken = await call(handler, { path: '/missions/api/tasks/count' })
 
-  // Then il porte son erreur avec le compte : aucun nombre n'est prouvé
+  // Then it carries its error with the count: no number is proven
   assert.equal(broken.status, 200)
   assert.equal(broken.body.errors.length, 1)
   assert.equal(broken.body.errors[0].project, 'tasks')
   assert.equal(broken.body.count, 0)
-  assert.deepEqual(appels, [])
+  assert.deepEqual(calls, [])
 })
 
-test('une tâche invalide ou inconnue est refusée sans écrire le fichier', async (t) => {
+test('an invalid or unknown task is refused without writing the file', async (t) => {
   const { dir, handler } = await mount(t)
 
-  // When la création porte un titre vide, une priorité inconnue ou une échéance irréelle
+  // When the creation carries an empty title, an unknown priority or an unreal due date
   for (const body of [
     { action: 'create', title: '   ' },
-    { action: 'create', title: 'Tâche', priority: 'foo' },
-    { action: 'create', title: 'Tâche', due: '2026-02-30' },
-    { action: 'create', title: 'Tâche', due: '10/12/2026' },
+    { action: 'create', title: 'Task', priority: 'foo' },
+    { action: 'create', title: 'Task', due: '2026-02-30' },
+    { action: 'create', title: 'Task', due: '10/12/2026' },
   ]) {
     const response = await call(handler, { method: 'POST', path: '/missions/api/tasks', body })
     assert.equal(response.status, 400, JSON.stringify(body))
@@ -375,10 +375,10 @@ test('une tâche invalide ou inconnue est refusée sans écrire le fichier', asy
   }
   await assert.rejects(readFile(join(dir, 'missions', 'tasks.yml'), 'utf8'), { code: 'ENOENT' })
 
-  // And un identifiant inconnu répond 404 sur chaque écriture
-  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Tâche' } })
+  // And an unknown identifier answers 404 on every write
+  await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Task' } })
   for (const body of [
-    { action: 'update', id: 42, title: 'Fantôme' },
+    { action: 'update', id: 42, title: 'Ghost' },
     { action: 'toggle', id: 42, done: true },
     { action: 'delete', id: 42 },
   ]) {
@@ -387,17 +387,17 @@ test('une tâche invalide ou inconnue est refusée sans écrire le fichier', asy
     assert.match(response.body.error, /unknown task: 42/)
   }
 
-  // And une méthode autre que GET et POST est refusée
+  // And a method other than GET and POST is refused
   const refused = await call(handler, { method: 'PUT', path: '/missions/api/tasks' })
   assert.equal(refused.status, 405)
   assert.equal(refused.headers.allow, 'GET, POST')
 })
 
-test('un magasin cassé ou invalide se lit en erreur et refuse les écritures en 409', async (t) => {
+test('a broken or invalid store reads as an error and refuses writes with 409', async (t) => {
   const { dir, handler } = await mount(t)
   const path = join(dir, 'missions', 'tasks.yml')
 
-  // Given un fichier au YAML illisible
+  // Given a file with unreadable YAML
   await writeFile(path, 'tasks: [id: 1\n')
   const broken = await call(handler, { path: '/missions/api/tasks' })
   assert.equal(broken.status, 200)
@@ -405,24 +405,24 @@ test('un magasin cassé ou invalide se lit en erreur et refuse les écritures en
   assert.equal(broken.body.errors.length, 1)
   assert.equal(broken.body.errors[0].project, 'tasks')
 
-  // When une écriture le vise
-  const refused = await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Tâche' } })
+  // When a write targets it
+  const refused = await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Task' } })
   assert.equal(refused.status, 409)
   assert.match(refused.body.error, /tasks\.yml:/)
 
-  // Then le fichier n'a pas été réécrit
+  // Then the file was not rewritten
   assert.equal(await readFile(path, 'utf8'), 'tasks: [id: 1\n')
 
-  // Given un fichier lisible portant une entrée invalide
+  // Given a readable file carrying an invalid entry
   const invalid = `tasks:
   - id: 1
-    title: Valide
+    title: Valid
     priority: normal
     done: false
     createdAt: '2026-12-03T10:00:00.000Z'
     updatedAt: '2026-12-03T10:00:00.000Z'
   - id: 2
-    title: Invalide
+    title: Invalid
     priority: foo
     done: false
     createdAt: '2026-12-03T10:00:00.000Z'
@@ -431,30 +431,30 @@ nextId: 3
 `
   await writeFile(path, invalid)
 
-  // When l'onglet le lit puis tente une écriture
+  // When the tab reads it then attempts a write
   const partial = await call(handler, { path: '/missions/api/tasks' })
   assert.equal(partial.status, 200)
   assert.deepEqual(partial.body.tasks.map((task) => task.id), [1])
   assert.match(partial.body.errors[0].message, /task 2: priority must be one of/)
 
-  const conflict = await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Tâche' } })
+  const conflict = await call(handler, { method: 'POST', path: '/missions/api/tasks', body: { action: 'create', title: 'Task' } })
   assert.equal(conflict.status, 409)
 
-  // Then le fichier est intact
+  // Then the file is intact
   assert.equal(await readFile(path, 'utf8'), invalid)
 })
 
-test('la lecture ouverte ignore les closes, la lecture done les demande', async (t) => {
-  const appels = []
+test('the open read ignores closed ones, the done read asks for them', async (t) => {
+  const calls = []
   const fetchImpl = async (url) => {
     const href = String(url)
-    appels.push(href)
+    calls.push(href)
     const json = (body) => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) })
     if (href.endsWith('/user')) return json({ login: 'me' })
     if (href.includes('state=closed')) {
-      return json([{ number: 9, state: 'closed', title: 'Close', labels: [] }])
+      return json([{ number: 9, state: 'closed', title: 'Closed', labels: [] }])
     }
-    return json([{ number: 2, state: 'open', title: 'Ouverte', labels: [{ name: 'ready' }] }])
+    return json([{ number: 2, state: 'open', title: 'Open', labels: [{ name: 'ready' }] }])
   }
   const { dir, handler } = await mount(t, { fetchImpl })
   await writeFile(join(dir, 'missions', 'projects.yml'), `
@@ -489,46 +489,46 @@ projects:
     name: Workspace missions
     repo: ~/projects/missions
 `)
-  // Une mission close n'est lisible que si son dossier la déclare.
+  // A closed mission is readable only when its folder declares it.
   await mkdir(join(dir, 'missions', 'MIS-9'), { recursive: true })
   await writeFile(join(dir, 'missions', 'MIS-9', MISSION_FILE), 'key: MIS-9\nbranch: feat/mis-9\nbase: main\n')
 
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
   try {
-    const ouvert = await call(handler, { path: '/missions/api/list' })
-    assert.equal(ouvert.status, 200)
-    assert.deepEqual(ouvert.body.missions.map((m) => m.key), ['MIS-2'])
-    assert.equal(appels.filter((href) => href.includes('state=closed')).length, 0)
+    const opened = await call(handler, { path: '/missions/api/list' })
+    assert.equal(opened.status, 200)
+    assert.deepEqual(opened.body.missions.map((m) => m.key), ['MIS-2'])
+    assert.equal(calls.filter((href) => href.includes('state=closed')).length, 0)
 
     const done = await call(handler, { path: '/missions/api/list?done=1' })
     assert.equal(done.status, 200)
     assert.deepEqual(done.body.missions.map((m) => m.key), ['MIS-9'])
     assert.equal(done.body.missions[0].state, 'done')
-    assert.equal(appels.filter((href) => href.includes('state=closed')).length, 1)
+    assert.equal(calls.filter((href) => href.includes('state=closed')).length, 1)
   } finally {
     if (before === undefined) delete process.env.GH_TOKEN
     else process.env.GH_TOKEN = before
   }
 })
 
-test('le compte de Done suit le périmètre déclaré, projet par projet', async (t) => {
-  // Le tracker expose une close déclarée (9) et une close que rien ne déclare
-  // (8) : seule la première entre dans le périmètre. Un second projet sans
-  // dossier ne doit coûter aucune requête.
-  const appels = []
+test('the Done count follows the declared perimeter, project by project', async (t) => {
+  // The tracker exposes one declared closed issue (9) and one that nothing
+  // declares (8): only the first enters the perimeter. A second project without
+  // a folder must cost no request.
+  const calls = []
   const fetchImpl = async (url) => {
     const href = String(url)
-    appels.push(href)
+    calls.push(href)
     const json = (body) => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) })
     if (href.endsWith('/user')) return json({ login: 'me' })
     if (href.includes('state=closed')) {
       return json([
         { number: 9, state: 'closed', title: 'Close', labels: [] },
-        { number: 8, state: 'closed', title: 'Close non déclarée', labels: [] },
+        { number: 8, state: 'closed', title: 'Undeclared closed', labels: [] },
       ])
     }
-    return json([{ number: 2, state: 'open', title: 'Ouverte', labels: [{ name: 'ready' }] }])
+    return json([{ number: 2, state: 'open', title: 'Open', labels: [{ name: 'ready' }] }])
   }
   const { dir, handler } = await mount(t, { fetchImpl })
   t.after(() => clearCache())
@@ -595,44 +595,44 @@ projects:
   process.env.GH_TOKEN = 'test-token'
   try {
     clearCache()
-    const compte = await call(handler, { path: '/missions/api/done/count' })
-    assert.equal(compte.status, 200)
-    assert.deepEqual(compte.body, { count: 1, errors: [] })
-    // Une seule lecture close : celle du projet qui déclare au moins une clé.
-    const closes = appels.filter((href) => href.includes('state=closed'))
-    assert.equal(closes.length, 1)
-    assert.match(closes[0], /\/repos\/daedalforge\/missions\/issues/)
-    assert.equal(appels.some((href) => href.includes('/repos/daedalforge/signet/')), false, 'aucune requête pour un projet sans clé déclarée')
+    const count = await call(handler, { path: '/missions/api/done/count' })
+    assert.equal(count.status, 200)
+    assert.deepEqual(count.body, { count: 1, errors: [] })
+    // A single closed read: the one from the project that declares at least one key.
+    const closedCalls = calls.filter((href) => href.includes('state=closed'))
+    assert.equal(closedCalls.length, 1)
+    assert.match(closedCalls[0], /\/repos\/daedalforge\/missions\/issues/)
+    assert.equal(calls.some((href) => href.includes('/repos/daedalforge/signet/')), false, 'no request for a project without a declared key')
 
-    // Le compte est celui des lignes que Done montrerait pour la même lecture.
-    const lignes = await call(handler, { path: '/missions/api/list?done=1' })
-    assert.equal(lignes.body.missions.filter((mission) => mission.state === 'done').length, compte.body.count)
+    // The count is the one of the rows Done would show for the same read.
+    const rows = await call(handler, { path: '/missions/api/list?done=1' })
+    assert.equal(rows.body.missions.filter((mission) => mission.state === 'done').length, count.body.count)
 
-    // Déclaration retirée : le périmètre se vide, sans un seul appel au tracker.
+    // Declaration removed: the perimeter empties, without a single tracker call.
     clearCache()
     await rm(join(dir, 'missions', 'MIS-9'), { recursive: true, force: true })
-    appels.length = 0
-    const vide = await call(handler, { path: '/missions/api/done/count' })
-    assert.deepEqual(vide.body, { count: 0, errors: [] })
-    assert.equal(appels.filter((href) => href.includes('state=closed')).length, 0)
+    calls.length = 0
+    const empty = await call(handler, { path: '/missions/api/done/count' })
+    assert.deepEqual(empty.body, { count: 0, errors: [] })
+    assert.equal(calls.filter((href) => href.includes('state=closed')).length, 0)
   } finally {
     if (before === undefined) delete process.env.GH_TOKEN
     else process.env.GH_TOKEN = before
   }
 })
 
-test('le compte et les lignes de Done partagent leur lecture au montage', async (t) => {
-  const appels = []
+test('the Done count and rows share their read at mount', async (t) => {
+  const calls = []
   const fetchImpl = async (url) => {
     const href = String(url)
-    appels.push(href)
+    calls.push(href)
     const json = (body) => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) })
     if (href.endsWith('/user')) return json({ login: 'me' })
     if (href.includes('state=closed')) {
-      // La lecture close est lente : les deux routes partent avant qu'aucune
-      // n'ait rempli le cache, comme au montage sur Done.
+      // The closed read is slow: both routes start before either has filled the
+      // cache, as at mount on Done.
       await new Promise((resolve) => setTimeout(resolve, 50))
-      return json([{ number: 9, state: 'closed', title: 'Close', labels: [] }])
+      return json([{ number: 9, state: 'closed', title: 'Closed', labels: [] }])
     }
     return json([])
   }
@@ -676,38 +676,38 @@ projects:
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
   try {
-    // Au montage sur Done, l'effet de montage et l'ouverture de l'onglet
-    // partent ensemble : une seule lecture close doit être payée.
+    // At mount on Done, the mount effect and the tab opening start together:
+    // a single closed read must be paid.
     clearCache()
-    appels.length = 0
-    const [compte, lignes] = await Promise.all([
+    calls.length = 0
+    const [count, rows] = await Promise.all([
       call(handler, { path: '/missions/api/done/count' }),
       call(handler, { path: '/missions/api/list?done=1' }),
     ])
-    assert.deepEqual(compte.body, { count: 1, errors: [] })
-    assert.equal(lignes.body.missions.length, 1)
-    assert.equal(appels.filter((href) => href.includes('state=closed')).length, 1, 'les deux routes partagent une seule lecture close')
+    assert.deepEqual(count.body, { count: 1, errors: [] })
+    assert.equal(rows.body.missions.length, 1)
+    assert.equal(calls.filter((href) => href.includes('state=closed')).length, 1, 'both routes share a single closed read')
 
-    // Une lecture déjà terminée reste partagée par les deux routes.
+    // A read already finished stays shared by both routes.
     clearCache()
-    appels.length = 0
-    const premieres = await call(handler, { path: '/missions/api/list?done=1' })
-    assert.equal(premieres.body.missions.length, 1)
-    const closes = appels.filter((href) => href.includes('state=closed')).length
-    const apres = await call(handler, { path: '/missions/api/done/count' })
-    assert.deepEqual(apres.body, { count: 1, errors: [] })
-    assert.equal(appels.filter((href) => href.includes('state=closed')).length, closes, 'le compte ne relit pas les closes')
+    calls.length = 0
+    const first = await call(handler, { path: '/missions/api/list?done=1' })
+    assert.equal(first.body.missions.length, 1)
+    const closedCalls = calls.filter((href) => href.includes('state=closed')).length
+    const after = await call(handler, { path: '/missions/api/done/count' })
+    assert.deepEqual(after.body, { count: 1, errors: [] })
+    assert.equal(calls.filter((href) => href.includes('state=closed')).length, closedCalls, 'the count does not re-read the closed ones')
   } finally {
     if (before === undefined) delete process.env.GH_TOKEN
     else process.env.GH_TOKEN = before
   }
 })
 
-test('une déclaration cassée accompagne le compte de ses erreurs', async (t) => {
-  const appels = []
+test('a broken declaration comes with the count of its errors', async (t) => {
+  const calls = []
   const fetchImpl = async (url) => {
     const href = String(url)
-    appels.push(href)
+    calls.push(href)
     const json = (body) => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) })
     if (href.endsWith('/user')) return json({ login: 'me' })
     return json([])
@@ -746,8 +746,8 @@ projects:
     name: Workspace missions
     repo: ~/projects/missions
 `)
-  // Le dossier existe mais sa déclaration est illisible : le périmètre devient
-  // partiel, et le compte ne peut plus prétendre à un nombre.
+  // The folder exists but its declaration is unreadable: the perimeter becomes
+  // partial, and the count can no longer claim a number.
   await mkdir(join(dir, 'missions', 'MIS-9'), { recursive: true })
   await writeFile(join(dir, 'missions', 'MIS-9', MISSION_FILE), 'key: [\n')
 
@@ -755,20 +755,20 @@ projects:
   process.env.GH_TOKEN = 'test-token'
   try {
     clearCache()
-    const compte = await call(handler, { path: '/missions/api/done/count' })
-    assert.equal(compte.status, 200)
-    assert.equal(compte.body.count, 0)
-    assert.equal(compte.body.errors.length, 1)
-    assert.match(compte.body.errors[0].message, /MIS-9/)
-    // Aucune clé déclarée : pas une requête close.
-    assert.equal(appels.filter((href) => href.includes('state=closed')).length, 0)
+    const count = await call(handler, { path: '/missions/api/done/count' })
+    assert.equal(count.status, 200)
+    assert.equal(count.body.count, 0)
+    assert.equal(count.body.errors.length, 1)
+    assert.match(count.body.errors[0].message, /MIS-9/)
+    // No declared key: not a single closed request.
+    assert.equal(calls.filter((href) => href.includes('state=closed')).length, 0)
   } finally {
     if (before === undefined) delete process.env.GH_TOKEN
     else process.env.GH_TOKEN = before
   }
 })
 
-test('le compte de Done ne répond qu’en GET', async (t) => {
+test('the Done count answers only in GET', async (t) => {
   const { handler } = await mount(t)
   const refused = await call(handler, { method: 'POST', path: '/missions/api/done/count' })
   assert.equal(refused.status, 405)
@@ -776,7 +776,7 @@ test('le compte de Done ne répond qu’en GET', async (t) => {
   assert.match(refused.body.error, /method not allowed/)
 })
 
-test('un corps invalide ou une déclaration invalide répond 400', async (t) => {
+test('an invalid body or an invalid declaration answers 400', async (t) => {
   const { dir, handler } = await mount(t)
 
   const broken = await call(handler, { method: 'POST', path: '/missions/api/branches', raw: '{"key":' })
@@ -799,11 +799,11 @@ test('un corps invalide ou une déclaration invalide répond 400', async (t) => 
   assert.equal(notAString.status, 400)
   assert.match(notAString.body.error, /branch must be a string/)
 
-  // Rien n'a été créé par les requêtes refusées.
+  // Nothing was created by the refused requests.
   assert.deepEqual(await readdir(join(dir, 'missions')), [])
 })
 
-test('un corps trop gros est refusé sur son en-tête', async (t) => {
+test('an oversized body is refused on its header', async (t) => {
   const { dir, handler } = await mount(t)
 
   const tooBig = await call(handler, {
@@ -817,7 +817,7 @@ test('un corps trop gros est refusé sur son en-tête', async (t) => {
   assert.deepEqual(await readdir(join(dir, 'missions')), [])
 })
 
-test('un corps trop gros reçoit son 400 sur un vrai socket', async (t) => {
+test('an oversized body receives its 400 on a real socket', async (t) => {
   const { dir, handler } = await mount(t)
   const server = createServer(handler)
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -836,7 +836,7 @@ test('un corps trop gros reçoit son 400 sur un vrai socket', async (t) => {
       res.on('data', (chunk) => { body += chunk })
       res.on('end', () => finish({ status: res.statusCode, body }))
     })
-    // Le serveur peut fermer la connexion pendant l'envoi : seul le 400 compte.
+    // The server may close the connection during the send: only the 400 counts.
     req.on('error', (error) => { if (!settled) reject(error) })
     req.end(payload)
   })
@@ -852,11 +852,11 @@ test('un corps trop gros reçoit son 400 sur un vrai socket', async (t) => {
   assert.equal(chunked.status, 400)
   assert.match(JSON.parse(chunked.body).error, /too large/)
 
-  // Rien n'a été écrit par les requêtes refusées.
+  // Nothing was written by the refused requests.
   assert.deepEqual(await readdir(join(dir, 'missions')), [])
 })
 
-test('un chemin ne peut pas sortir de missions : le dossier vient de la clé', async (t) => {
+test('a path cannot leave missions: the folder comes from the key', async (t) => {
   const { dir, handler } = await mount(t)
 
   const response = await call(handler, {
@@ -869,7 +869,7 @@ test('un chemin ne peut pas sortir de missions : le dossier vient de la clé', a
   assert.deepEqual(await readdir(join(dir, 'missions')), ['escape'])
 })
 
-test('GET journal lit le fichier de la mission déclarée', async (t) => {
+test('GET journal reads the file of the declared mission', async (t) => {
   const { dir, handler } = await mount(t)
   await mkdir(join(dir, 'missions', 'MIS-69'), { recursive: true })
   await writeFile(join(dir, 'missions', 'MIS-69', MISSION_FILE), 'key: MIS-69\nbranch: feat/mis-69\nbase: main\n')
@@ -885,15 +885,15 @@ test('GET journal lit le fichier de la mission déclarée', async (t) => {
   assert.ok(response.body.mtimeMs > 0)
 })
 
-test('GET journal ne lève pas sur une clé inconnue et refuse une autre méthode', async (t) => {
+test('GET journal does not throw on an unknown key and refuses another method', async (t) => {
   const { dir, handler } = await mount(t)
 
   const undeclared = await call(handler, { path: '/missions/api/journal?key=MIS-404' })
   assert.equal(undeclared.status, 200)
   assert.deepEqual(undeclared.body, { key: 'MIS-404', folder: null, path: null, exists: false, source: '', mtimeMs: 0 })
 
-  // Le dossier déclaré existe mais le journal n'a pas encore été écrit : c'est
-  // la forme vide, pas une erreur.
+  // The declared folder exists but the journal has not been written yet: this
+  // is the empty shape, not an error.
   const declared = await call(handler, {
     method: 'POST',
     path: '/missions/api/branches',
@@ -917,11 +917,11 @@ test('GET journal ne lève pas sur une clé inconnue et refuse une autre méthod
   assert.equal(refused.headers.allow, 'GET')
 })
 
-test('GET checklist lit le fichier de la mission déclarée', async (t) => {
+test('GET checklist reads the file of the declared mission', async (t) => {
   const { dir, handler } = await mount(t)
   await mkdir(join(dir, 'missions', 'MIS-70'), { recursive: true })
   await writeFile(join(dir, 'missions', 'MIS-70', MISSION_FILE), 'key: MIS-70\nbranch: feat/mis-70\nbase: main\n')
-  await writeFile(join(dir, 'missions', 'MIS-70', 'checklist.md'), '# Checklist — MIS-70\n\n- [x] Les tests passent.\n')
+  await writeFile(join(dir, 'missions', 'MIS-70', 'checklist.md'), '# Checklist — MIS-70\n\n- [x] The tests pass.\n')
 
   const response = await call(handler, { path: '/missions/api/checklist?key=MIS-70' })
   assert.equal(response.status, 200)
@@ -929,19 +929,19 @@ test('GET checklist lit le fichier de la mission déclarée', async (t) => {
   assert.equal(response.body.folder, 'MIS-70')
   assert.equal(response.body.path, 'MIS-70/checklist.md')
   assert.equal(response.body.exists, true)
-  assert.equal(response.body.source, '# Checklist — MIS-70\n\n- [x] Les tests passent.\n')
+  assert.equal(response.body.source, '# Checklist — MIS-70\n\n- [x] The tests pass.\n')
   assert.ok(response.body.mtimeMs > 0)
 })
 
-test('GET checklist ne lève pas sur une clé inconnue et refuse une autre méthode', async (t) => {
+test('GET checklist does not throw on an unknown key and refuses another method', async (t) => {
   const { dir, handler } = await mount(t)
 
   const undeclared = await call(handler, { path: '/missions/api/checklist?key=MIS-404' })
   assert.equal(undeclared.status, 200)
   assert.deepEqual(undeclared.body, { key: 'MIS-404', folder: null, path: null, exists: false, source: '', mtimeMs: 0 })
 
-  // Le dossier déclaré existe mais la checklist n'a pas encore été écrite :
-  // c'est la forme vide, pas une erreur.
+  // The declared folder exists but the checklist has not been written yet:
+  // this is the empty shape, not an error.
   const declared = await call(handler, {
     method: 'POST',
     path: '/missions/api/branches',
@@ -965,7 +965,7 @@ test('GET checklist ne lève pas sur une clé inconnue et refuse une autre méth
   assert.equal(refused.headers.allow, 'GET')
 })
 
-test('GET checklist-index rend les lignes des missions déclarées, une fois', async (t) => {
+test('GET checklist-index returns the rows of the declared missions, once', async (t) => {
   const { dir, handler } = await mount(t)
   for (const [key, folder] of [['MIS-70', 'MIS-70'], ['MIS-71', 'MIS-71']]) {
     await mkdir(join(dir, 'missions', folder), { recursive: true })
@@ -975,8 +975,8 @@ test('GET checklist-index rend les lignes des missions déclarées, une fois', a
     '# Checklist — MIS-70',
     '',
     '## Left',
-    '- [x] Les tests passent.',
-    '- [ ] Le README est à jour.',
+    '- [x] The tests pass.',
+    '- [ ] The README is up to date.',
     '',
   ].join('\n'))
 
@@ -992,32 +992,32 @@ test('GET checklist-index rend les lignes des missions déclarées, une fois', a
   assert.deepEqual(first.lines, [
     { text: 'Checklist — MIS-70', state: null, heading: true },
     { text: 'Left', state: null, heading: true },
-    { text: 'Les tests passent.', state: 'checked' },
-    { text: 'Le README est à jour.', state: 'open' },
+    { text: 'The tests pass.', state: 'checked' },
+    { text: 'The README is up to date.', state: 'open' },
   ])
 
-  // Le dossier déclaré sans checklist reste dans l'index, en forme vide.
+  // The declared folder without a checklist stays in the index, in its empty shape.
   assert.equal(second.exists, false)
   assert.deepEqual(second.lines, [])
   assert.deepEqual(second.counts, { total: 0, checked: 0, partial: 0, open: 0 })
 })
 
-test('GET checklist-index tient un cache court et le paie sur refresh', async (t) => {
+test('GET checklist-index holds a short cache and pays it again on refresh', async (t) => {
   const { dir, handler } = await mount(t)
   await mkdir(join(dir, 'missions', 'MIS-70'), { recursive: true })
   await writeFile(join(dir, 'missions', 'MIS-70', MISSION_FILE), 'key: MIS-70\nbranch: feat/mis-70\nbase: main\n')
-  await writeFile(join(dir, 'missions', 'MIS-70', 'checklist.md'), '- [ ] Un.\n')
+  await writeFile(join(dir, 'missions', 'MIS-70', 'checklist.md'), '- [ ] One.\n')
 
   const first = await call(handler, { path: '/missions/api/checklist-index' })
   assert.equal(first.body.missions[0].counts.total, 1)
 
-  // Le fichier change entre deux frappes : le cache le sert encore, sans lire.
-  await writeFile(join(dir, 'missions', 'MIS-70', 'checklist.md'), '- [x] Un.\n- [ ] Deux.\n')
+  // The file changes between two keystrokes: the cache still serves it, without reading.
+  await writeFile(join(dir, 'missions', 'MIS-70', 'checklist.md'), '- [x] One.\n- [ ] Two.\n')
   const cached = await call(handler, { path: '/missions/api/checklist-index' })
   assert.equal(cached.body.missions[0].counts.total, 1)
   assert.equal(cached.body.missions[0].counts.checked, 0)
 
-  // Le geste qui paie à nouveau.
+  // The gesture that pays again.
   const refreshed = await call(handler, { path: '/missions/api/checklist-index?refresh=1' })
   assert.equal(refreshed.body.missions[0].counts.total, 2)
   assert.equal(refreshed.body.missions[0].counts.checked, 1)
@@ -1027,7 +1027,7 @@ test('GET checklist-index tient un cache court et le paie sur refresh', async (t
   assert.equal(refused.headers.allow, 'GET')
 })
 
-test('une route inconnue répond 404, un appel non local répond 403', async (t) => {
+test('an unknown route answers 404, a non-local call answers 403', async (t) => {
   const { handler } = await mount(t)
 
   const unknown = await call(handler, { path: '/missions/api/unknown' })
@@ -1050,7 +1050,7 @@ test('une route inconnue répond 404, un appel non local répond 403', async (t)
   assert.equal(forgedOrigin.status, 403)
 })
 
-/** Les modèles vivent à côté de `projects.yml`, comme dans le dépôt. */
+/** The models live next to `projects.yml`, as in the repository. */
 async function copyWorkflows(dir) {
   const root = fileURLToPath(new URL('../', import.meta.url))
   await mkdir(join(dir, 'missions'), { recursive: true })
@@ -1070,13 +1070,13 @@ async function copyWorkflows(dir) {
   )
 }
 
-/** Le modèle nu, tel que le panneau le renvoie au serveur. */
+/** The bare model, as the panel sends it back to the server. */
 function bareModel(entry) {
   const { errors, orphanSections, headings, file, summary, counts, local, ...model } = entry
   return model
 }
 
-test('GET /workflows rend les quatre steps et le vocabulaire', async (t) => {
+test('GET /workflows returns the four steps and the vocabulary', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
@@ -1092,17 +1092,17 @@ test('GET /workflows rend les quatre steps et le vocabulaire', async (t) => {
     assert.ok(entry.nodes.length > 0)
     assert.ok(entry.headings.length > 0)
   }
-  assert.equal(response.body.workflows[0].text, undefined, 'le texte reste dans la route du modèle')
+  assert.equal(response.body.workflows[0].text, undefined, 'the text stays in the model route')
 })
 
-test('sans projetsFile, GET /workflows liste les cinq modèles du paquet, marqués versionnés', async (t) => {
-  // Given : l'hôte monté sans fichier de projets, comme le déploiement par défaut.
+test('without projectsFile, GET /workflows lists the five package models, marked versioned', async (t) => {
+  // Given: the host mounted without a projects file, as in the default deployment.
   const { handler } = await mount(t, { projectsFile: null })
 
   // When
   const response = await call(handler, { path: '/missions/api/workflows' })
 
-  // Then : les cinq modèles versionnés du paquet sont là, et rien d'autre ne l'est.
+  // Then: the five versioned package models are there, and nothing else is.
   assert.equal(response.status, 200)
   const versioned = response.body.workflows.filter((entry) => entry.local !== true)
   assert.deepEqual(versioned.map((entry) => entry.workflow), ['framing', 'execution', 'review', 'closure', 'statuses'])
@@ -1111,30 +1111,30 @@ test('sans projetsFile, GET /workflows liste les cinq modèles du paquet, marqu�
     assert.match(entry.file, /^workflows\/model\/[a-z-]+\.yml$/)
     assert.doesNotMatch(entry.file, /undefined/)
   }
-  // Les workflows locaux réels du poste, quand il y en a, restent locaux et dans leur dossier.
+  // The machine's real local workflows, when present, stay local and in their folder.
   for (const entry of response.body.workflows.filter((entry) => entry.local === true)) {
     assert.match(entry.file, /^workflows\/local\/model\/[a-z-]+\.yml$/)
   }
 })
 
-test('POST /workflows/model écrit un modèle valide', async (t) => {
+test('POST /workflows/model writes a valid model', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
   const list = await call(handler, { path: '/missions/api/workflows' })
   const model = bareModel(list.body.workflows[0])
-  model.nodes[0].label = 'Lire le ticket, puis son contexte'
+  model.nodes[0].label = 'Read the ticket, then its context'
 
   const saved = await call(handler, { method: 'POST', path: '/missions/api/workflows/model', body: { workflow: 'framing', model } })
 
   assert.equal(saved.status, 200)
-  assert.equal(saved.body.model.nodes[0].label, 'Lire le ticket, puis son contexte')
+  assert.equal(saved.body.model.nodes[0].label, 'Read the ticket, then its context')
   assert.deepEqual(saved.body.errors, [])
   const written = await readFile(join(dir, 'workflows', 'model', 'framing.yml'), 'utf8')
-  assert.match(written, /puis son contexte/)
+  assert.match(written, /then its context/)
 })
 
-test('POST /workflows/model refuse un modèle invalide et n’écrit rien', async (t) => {
+test('POST /workflows/model refuses an invalid model and writes nothing', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
   const before = await readFile(join(dir, 'workflows', 'model', 'framing.yml'), 'utf8')
@@ -1151,7 +1151,7 @@ test('POST /workflows/model refuse un modèle invalide et n’écrit rien', asyn
   assert.equal(await readFile(join(dir, 'workflows', 'model', 'framing.yml'), 'utf8'), before)
 })
 
-test('GET /workflows/model rend le YAML, un couple inconnu répond 400', async (t) => {
+test('GET /workflows/model returns the YAML, an unknown pair answers 400', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
@@ -1174,7 +1174,7 @@ test('GET /workflows/model rend le YAML, un couple inconnu répond 400', async (
   assert.equal(refused.status, 400)
 })
 
-test('POST /workflows ne reçoit que le titre, la description et le type', async (t) => {
+test('POST /workflows receives only the title, the description and the type', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
@@ -1183,21 +1183,21 @@ test('POST /workflows ne reçoit que le titre, la description et le type', async
     path: '/missions/api/workflows',
     body: {
       title: 'Incidents',
-      description: 'Les incidents du workspace.',
+      description: 'The incidents of the workspace.',
       kind: 'step',
     },
   })
 
   assert.equal(created.status, 201)
-  assert.equal(created.body.workflow, 'incidents', 'la clé est le slug du titre')
-  assert.equal(created.body.document, 'workflows/incidents.md', 'le document suit la clé')
+  assert.equal(created.body.workflow, 'incidents', 'the key is the title slug')
+  assert.equal(created.body.document, 'workflows/incidents.md', 'the document follows the key')
   assert.equal(created.body.entry.kind, 'step')
-  assert.equal(created.body.entry.description, 'Les incidents du workspace.')
+  assert.equal(created.body.entry.description, 'The incidents of the workspace.')
   assert.deepEqual(created.body.entry.nodes, [])
-  assert.equal(await readFile(join(dir, 'workflows', 'incidents.md'), 'utf8'), '# Incidents\n\n## Ce qu\'on fait\n')
-  const modele = await readFile(join(dir, 'workflows', 'model', 'incidents.yml'), 'utf8')
-  assert.match(modele, /document: workflows\/incidents\.md/)
-  assert.match(modele, /description: Les incidents du workspace\./)
+  assert.equal(await readFile(join(dir, 'workflows', 'incidents.md'), 'utf8'), '# Incidents\n\n## What we do\n')
+  const model = await readFile(join(dir, 'workflows', 'model', 'incidents.yml'), 'utf8')
+  assert.match(model, /document: workflows\/incidents\.md/)
+  assert.match(model, /description: The incidents of the workspace\./)
 
   const again = await call(handler, {
     method: 'POST',
@@ -1209,28 +1209,28 @@ test('POST /workflows ne reçoit que le titre, la description et le type', async
   assert.match(await readFile(join(dir, 'workflows', 'model', 'incidents.yml'), 'utf8'), /title: Incidents/)
 })
 
-test('POST /workflows refuse une clé, un document et une sortie invalides', async (t) => {
+test('POST /workflows refuses an invalid key, document and exit', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
-  const corps = { workflow: 'incidents', title: 'Incidents', kind: 'step', document: 'workflows/incidents.md', entry: 'to-refine', exit: ['ready'] }
+  const body = { workflow: 'incidents', title: 'Incidents', kind: 'step', document: 'workflows/incidents.md', entry: 'to-refine', exit: ['ready'] }
 
-  const cle = await call(handler, { method: 'POST', path: '/missions/api/workflows', body: { ...corps, workflow: '../main' } })
-  assert.equal(cle.status, 400)
-  assert.equal(cle.body.errors[0].field, 'key')
-  assert.equal(cle.body.errors[0].code, 'invalid-key')
+  const keyCall = await call(handler, { method: 'POST', path: '/missions/api/workflows', body: { ...body, workflow: '../main' } })
+  assert.equal(keyCall.status, 400)
+  assert.equal(keyCall.body.errors[0].field, 'key')
+  assert.equal(keyCall.body.errors[0].code, 'invalid-key')
 
-  const document = await call(handler, { method: 'POST', path: '/missions/api/workflows', body: { ...corps, document: '../incidents.md' } })
+  const document = await call(handler, { method: 'POST', path: '/missions/api/workflows', body: { ...body, document: '../incidents.md' } })
   assert.equal(document.status, 400)
   assert.equal(document.body.errors[0].code, 'invalid-document')
 
-  const sortie = await call(handler, { method: 'POST', path: '/missions/api/workflows', body: { ...corps, exit: ['shipped'] } })
-  assert.equal(sortie.status, 400)
-  assert.equal(sortie.body.errors[0].code, 'unknown-state')
+  const exit = await call(handler, { method: 'POST', path: '/missions/api/workflows', body: { ...body, exit: ['shipped'] } })
+  assert.equal(exit.status, 400)
+  assert.equal(exit.body.errors[0].code, 'unknown-state')
 
-  assert.equal(await readFile(join(dir, 'workflows', 'model', 'incidents.yml'), 'utf8').catch(() => null), null, 'rien n’est écrit')
+  assert.equal(await readFile(join(dir, 'workflows', 'model', 'incidents.yml'), 'utf8').catch(() => null), null, 'nothing is written')
 })
 
-test('POST /workflows pré-remplit un workflow de statuses, et la liste le rend', async (t) => {
+test('POST /workflows pre-fills a statuses workflow, and the list returns it', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
@@ -1239,7 +1239,7 @@ test('POST /workflows pré-remplit un workflow de statuses, et la liste le rend'
     path: '/missions/api/workflows',
     body: {
       workflow: 'statuses',
-      title: 'Statuses des missions',
+      title: 'Mission statuses',
       kind: 'statuses',
       document: 'workflows/statuses.md',
       entry: 'to-refine',
@@ -1250,7 +1250,7 @@ test('POST /workflows pré-remplit un workflow de statuses, et la liste le rend'
   assert.equal(created.body.entry.kind, 'statuses')
   assert.deepEqual(created.body.entry.nodes.map((node) => node.id), ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod', 'done'])
   assert.deepEqual(created.body.entry.edges, [])
-  assert.equal(await readFile(join(dir, 'workflows', 'statuses.md'), 'utf8'), '# Statuses des missions\n')
+  assert.equal(await readFile(join(dir, 'workflows', 'statuses.md'), 'utf8'), '# Mission statuses\n')
 
   const list = await call(handler, { path: '/missions/api/workflows' })
   assert.equal(list.body.workflows.length, 5)
@@ -1259,7 +1259,7 @@ test('POST /workflows pré-remplit un workflow de statuses, et la liste le rend'
   assert.deepEqual(list.body.workflows.at(-1).counts, { nodes: 6, edges: 0 })
 })
 
-test('GET /workflows rend aussi les action flows, liés à leur nœud', async (t) => {
+test('GET /workflows also returns the action flows, linked to their node', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
@@ -1272,16 +1272,16 @@ test('GET /workflows rend aussi les action flows, liés à leur nœud', async (t
   assert.equal(flow.flow, 'splitting')
   assert.equal(flow.workflow, 'review')
   assert.equal(flow.action, 'split')
-  assert.equal(flow.section, 'Quand la PR est trop grosse')
+  assert.equal(flow.section, 'When the PR is too big')
   assert.equal(flow.writer, 'session')
   assert.equal(flow.file, 'workflows/model/actions/splitting.yml')
   assert.equal(flow.local, false)
   assert.deepEqual(flow.counts, { entry: 2, steps: 8, forbidden: 7 })
   assert.deepEqual(flow.errors, [])
-  assert.equal(flow.text, undefined, 'le texte reste dans la route du flow')
+  assert.equal(flow.text, undefined, 'the text stays in the flow route')
 })
 
-test('GET /action-flows/model rend le YAML, un flow inconnu répond 400', async (t) => {
+test('GET /action-flows/model returns the YAML, an unknown flow answers 400', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
@@ -1299,14 +1299,14 @@ test('GET /action-flows/model rend le YAML, un flow inconnu répond 400', async 
   assert.equal(unknown.status, 400)
 })
 
-test('POST /action-flows/model enregistre un flow valide et relit le fichier', async (t) => {
+test('POST /action-flows/model saves a valid flow and re-reads the file', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
   const list = await call(handler, { path: '/missions/api/workflows' })
   const { errors, local, file, text, counts, ...model } = list.body.actionFlows[0]
-  model.title = 'Split une PR trop grosse (relu)'
+  model.title = 'Split a PR that is too big (reread)'
   model.steps = [model.steps[1], model.steps[0], ...model.steps.slice(2)]
-  model.gate = 'le requester a confirmé les bornes'
+  model.gate = 'the requester confirmed the bounds'
 
   const saved = await call(handler, {
     method: 'POST',
@@ -1317,49 +1317,49 @@ test('POST /action-flows/model enregistre un flow valide et relit le fichier', a
   assert.equal(saved.status, 200)
   assert.equal(saved.body.flow, 'splitting')
   assert.equal(saved.body.file, 'workflows/model/actions/splitting.yml')
-  assert.equal(saved.body.entry.title, 'Split une PR trop grosse (relu)')
-  assert.equal(saved.body.entry.gate, 'le requester a confirmé les bornes')
+  assert.equal(saved.body.entry.title, 'Split a PR that is too big (reread)')
+  assert.equal(saved.body.entry.gate, 'the requester confirmed the bounds')
   assert.deepEqual(saved.body.entry.steps.slice(0, 2), [model.steps[0], model.steps[1]])
   const written = parse(await readFile(join(dir, 'workflows', 'model', 'actions', 'splitting.yml'), 'utf8'))
-  assert.equal(written.title, 'Split une PR trop grosse (relu)')
+  assert.equal(written.title, 'Split a PR that is too big (reread)')
   assert.deepEqual(written.steps, model.steps)
-  assert.equal(written.gate, 'le requester a confirmé les bornes')
+  assert.equal(written.gate, 'the requester confirmed the bounds')
 
   const listed = await call(handler, { path: '/missions/api/workflows' })
-  assert.equal(listed.body.actionFlows[0].title, 'Split une PR trop grosse (relu)')
+  assert.equal(listed.body.actionFlows[0].title, 'Split a PR that is too big (reread)')
 })
 
-test('POST /action-flows/model refuse chaque écart et n’écrit rien', async (t) => {
+test('POST /action-flows/model refuses each divergence and writes nothing', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
   const list = await call(handler, { path: '/missions/api/workflows' })
   const { errors, local, file, text, counts, ...base } = list.body.actionFlows[0]
-  const fichier = join(dir, 'workflows', 'model', 'actions', 'splitting.yml')
-  const avant = await readFile(fichier, 'utf8')
+  const path = join(dir, 'workflows', 'model', 'actions', 'splitting.yml')
+  const before = await readFile(path, 'utf8')
 
-  const cas = [
-    ['une gate vide', { gate: '' }, 'gate', 'missing-gate'],
-    ['un écrivain inconnu', { writer: 'robot' }, 'writer', 'unknown-writer'],
-    ['une action inconnue', { action: 'deployer' }, 'action', 'unknown-action'],
-    ['une section divergente', { section: 'Ce qu’on constate' }, 'section', 'divergent-section'],
-    ['un flow différent du fichier', { flow: 'autre' }, 'flow', 'different-flow'],
-    ['des steps en double', { steps: ['la même', 'la même'] }, 'steps[1]', 'duplicate-step'],
+  const cases = [
+    ['an empty gate', { gate: '' }, 'gate', 'missing-gate'],
+    ['an unknown writer', { writer: 'robot' }, 'writer', 'unknown-writer'],
+    ['an unknown action', { action: 'deployer' }, 'action', 'unknown-action'],
+    ['a divergent section', { section: 'What we observe' }, 'section', 'divergent-section'],
+    ['a flow different from the file', { flow: 'other' }, 'flow', 'different-flow'],
+    ['duplicate steps', { steps: ['the same', 'the same'] }, 'steps[1]', 'duplicate-step'],
   ]
 
-  for (const [nom, patch, field, code] of cas) {
+  for (const [name, patch, field, code] of cases) {
     const refused = await call(handler, {
       method: 'POST',
       path: '/missions/api/action-flows/model',
       body: { flow: 'splitting', model: { ...base, ...patch } },
     })
-    assert.equal(refused.status, 400, nom)
-    assert.equal(refused.body.errors[0].field, field, nom)
-    assert.equal(refused.body.errors[0].code, code, nom)
-    assert.equal(await readFile(fichier, 'utf8'), avant, `${nom} : le fichier reste intact`)
+    assert.equal(refused.status, 400, name)
+    assert.equal(refused.body.errors[0].field, field, name)
+    assert.equal(refused.body.errors[0].code, code, name)
+    assert.equal(await readFile(path, 'utf8'), before, `${name}: the file stays intact`)
   }
 })
 
-test('POST /action-flows/model refuse un couple déjà pris en 409', async (t) => {
+test('POST /action-flows/model refuses an already taken pair with 409', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
   await writeFile(join(dir, 'workflows', 'model', 'actions', 'splitting-bis.yml'), [
@@ -1368,20 +1368,20 @@ test('POST /action-flows/model refuse un couple déjà pris en 409', async (t) =
     'title: Splitting bis',
     'workflow: review',
     'action: split',
-    'section: Quand la PR est trop grosse',
+    'section: When the PR is too big',
     'writer: session',
     'entry:',
-    '  - une condition',
+    '  - a condition',
     'steps:',
-    '  - une étape',
-    'gate: une gate',
+    '  - a step',
+    'gate: a gate',
     'forbidden:',
-    '  - un interdit',
-    'proof: une preuve',
+    '  - a forbidden action',
+    'proof: a proof',
     '',
   ].join('\n'), 'utf8')
-  const fichier = join(dir, 'workflows', 'model', 'actions', 'splitting-bis.yml')
-  const avant = await readFile(fichier, 'utf8')
+  const path = join(dir, 'workflows', 'model', 'actions', 'splitting-bis.yml')
+  const before = await readFile(path, 'utf8')
 
   const refused = await call(handler, {
     method: 'POST',
@@ -1394,13 +1394,13 @@ test('POST /action-flows/model refuse un couple déjà pris en 409', async (t) =
         title: 'Splitting bis',
         workflow: 'review',
         action: 'split',
-        section: 'Quand la PR est trop grosse',
+        section: 'When the PR is too big',
         writer: 'session',
-        entry: ['une condition'],
-        steps: ['une étape'],
-        gate: 'une gate',
-        forbidden: ['un interdit'],
-        proof: 'une preuve',
+        entry: ['a condition'],
+        steps: ['a step'],
+        gate: 'a gate',
+        forbidden: ['a forbidden action'],
+        proof: 'a proof',
       },
     },
   })
@@ -1408,62 +1408,62 @@ test('POST /action-flows/model refuse un couple déjà pris en 409', async (t) =
   assert.equal(refused.status, 409)
   assert.equal(refused.body.error, 'action flow conflict')
   assert.ok(refused.body.errors.some((error) => error.code === 'duplicate-pair'))
-  assert.equal(await readFile(fichier, 'utf8'), avant)
+  assert.equal(await readFile(path, 'utf8'), before)
 })
 
-test('un flow local est listé local, lu et édité dans son dossier', async (t) => {
-  // Given : un flow rangé sous workflows/local/model/actions/.
+test('a local flow is listed local, read and edited in its folder', async (t) => {
+  // Given: a flow stored under workflows/local/model/actions/.
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
   const local = join(dir, 'workflows', 'local', 'model', 'actions')
   await mkdir(local, { recursive: true })
-  await writeFile(join(local, 'constat.yml'), [
+  await writeFile(join(local, 'record.yml'), [
     'kind: action-flow',
-    'flow: constat',
-    'title: Constater la validation',
+    'flow: record',
+    'title: Record the validation',
     'workflow: review',
-    'action: constater-validation',
-    "section: Ce qu'on constate",
+    'action: record-validation',
+    'section: What we record',
     'writer: session',
     'entry:',
-    '  - une PR ouverte',
+    '  - a PR is open',
     'steps:',
-    '  - lire les avis',
-    'gate: chaque PR porte son verdict',
+    '  - read the reviews',
+    'gate: each PR carries its verdict',
     'forbidden:',
-    '  - approuver une PR',
-    'proof: la validation citée',
+    '  - approving a PR',
+    'proof: the cited validation',
     '',
   ].join('\n'), 'utf8')
 
-  // When : la liste et la route du flow.
+  // When: the list and the flow route.
   const listed = await call(handler, { path: '/missions/api/workflows' })
-  const read = await call(handler, { path: '/missions/api/action-flows/model?flow=constat' })
+  const read = await call(handler, { path: '/missions/api/action-flows/model?flow=record' })
 
-  // Then : le flow est marqué local, lu depuis son dossier, et validé.
-  const flow = listed.body.actionFlows.find((entry) => entry.flow === 'constat')
+  // Then: the flow is marked local, read from its folder, and validated.
+  const flow = listed.body.actionFlows.find((entry) => entry.flow === 'record')
   assert.ok(flow)
   assert.equal(flow.local, true)
-  assert.equal(flow.file, 'workflows/local/model/actions/constat.yml')
+  assert.equal(flow.file, 'workflows/local/model/actions/record.yml')
   assert.deepEqual(flow.errors, [])
   assert.equal(read.status, 200)
   assert.equal(read.body.local, true)
-  assert.match(read.body.file, /^workflows\/local\/model\/actions\/constat\.yml$/)
+  assert.match(read.body.file, /^workflows\/local\/model\/actions\/record\.yml$/)
 
-  // Et l'édition en place passe par la même route.
-  const { errors, local: rangement, file, text, counts, ...model } = flow
-  model.gate = 'chaque PR porte son verdict, daté'
+  // And the in-place edit goes through the same route.
+  const { errors, local: storage, file, text, counts, ...model } = flow
+  model.gate = 'each PR carries its verdict, dated'
   const saved = await call(handler, {
     method: 'POST',
     path: '/missions/api/action-flows/model',
-    body: { flow: 'constat', model },
+    body: { flow: 'record', model },
   })
   assert.equal(saved.status, 200)
   assert.equal(saved.body.local, true)
-  assert.equal(saved.body.entry.gate, 'chaque PR porte son verdict, daté')
+  assert.equal(saved.body.entry.gate, 'each PR carries its verdict, dated')
 })
 
-/** Réponse d'un tracker : ce que `requestJson` lit d'un vrai `fetch`. */
+/** A tracker response: what `requestJson` reads from a real `fetch`. */
 function trackerResponse(body, { status = 200 } = {}) {
   return {
     ok: status >= 200 && status < 300,
@@ -1474,8 +1474,8 @@ function trackerResponse(body, { status = 200 } = {}) {
 }
 
 /**
- * Une déclaration de projet complète : le chargement valide la table de
- * correspondance, donc un projet nu serait refusé avant même la route.
+ * A complete project declaration: loading validates the mapping table, so a
+ * bare project would be refused before the route even runs.
  */
 const BLOCKED_PROJECTS = `canonical:
   states: [to-refine, ready, in-progress, in-review]
@@ -1517,7 +1517,7 @@ async function mountBlocked(t, fetchImpl) {
   return mounted
 }
 
-test('POST pose le label bloqué puis commente la raison', async (t) => {
+test('POST sets the blocked label then comments the reason', async (t) => {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method ?? 'GET', body: init.body ?? null })
@@ -1530,7 +1530,7 @@ test('POST pose le label bloqué puis commente la raison', async (t) => {
   const response = await call(handler, {
     method: 'POST',
     path: '/missions/api/blocked',
-    body: { key: 'MIS-110', blocked: true, message: 'Attente du ticket de données.' },
+    body: { key: 'MIS-110', blocked: true, message: 'Waiting for the data ticket.' },
   })
 
   assert.equal(response.status, 200)
@@ -1547,7 +1547,7 @@ test('POST pose le label bloqué puis commente la raison', async (t) => {
   assert.deepEqual(JSON.parse(calls[0].body), { labels: ['blocked'] })
 })
 
-test('POST retire le label sans commentaire', async (t) => {
+test('POST removes the label without a comment', async (t) => {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     calls.push(`${init.method ?? 'GET'} ${String(url)}`)
@@ -1566,7 +1566,7 @@ test('POST retire le label sans commentaire', async (t) => {
   assert.deepEqual(calls, ['DELETE https://api.github.com/repos/daedalforge/missions/issues/110/labels/blocked'])
 })
 
-test('un blocage sans raison est refusé avant tout appel au tracker', async (t) => {
+test('a block without a reason is refused before any tracker call', async (t) => {
   let touched = 0
   const { handler } = await mountBlocked(t, async () => {
     touched += 1
@@ -1584,7 +1584,7 @@ test('un blocage sans raison est refusé avant tout appel au tracker', async (t)
   assert.equal(touched, 0)
 })
 
-test('une clé absente ou inconnue ne touche pas le tracker', async (t) => {
+test('an absent or unknown key does not touch the tracker', async (t) => {
   let touched = 0
   const { handler } = await mountBlocked(t, async () => {
     touched += 1
@@ -1605,7 +1605,7 @@ test('une clé absente ou inconnue ne touche pas le tracker', async (t) => {
   assert.equal(touched, 0)
 })
 
-test('GET est refusé : la route n’écrit qu’en POST', async (t) => {
+test('GET is refused: the route writes only in POST', async (t) => {
   const { handler } = await mountBlocked(t, async () => trackerResponse({}))
 
   const response = await call(handler, { method: 'GET', path: '/missions/api/blocked' })
@@ -1615,23 +1615,23 @@ test('GET est refusé : la route n’écrit qu’en POST', async (t) => {
   assert.match(response.body.error, /method not allowed/)
 })
 
-test('un refus du tracker devient une erreur d’amont, pas une faute du panneau', async (t) => {
+test('a tracker refusal becomes an upstream error, not a panel fault', async (t) => {
   const { handler } = await mountBlocked(t, async () => trackerResponse({ message: 'Bad credentials' }, { status: 401 }))
 
   const response = await call(handler, {
     method: 'POST',
     path: '/missions/api/blocked',
-    body: { key: 'MIS-110', blocked: true, message: 'Attente.' },
+    body: { key: 'MIS-110', blocked: true, message: 'Waiting.' },
   })
 
   assert.equal(response.status, 502)
   assert.match(response.body.error, /GitHub token missing or invalid/)
 })
 
-/** La même table, mais le projet ne sait pas projeter `low` : le host le dit. */
+/** The same table, but the project cannot map `low`: the host says so. */
 const NULL_PRIORITY_PROJECTS = BLOCKED_PROJECTS.replace('        low: priority:low', '        low: null')
 
-test('POST priorité retire les autres labels puis pose le libellé cible', async (t) => {
+test('POST priority removes the other labels then sets the target label', async (t) => {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method ?? 'GET', body: init.body ?? null })
@@ -1646,7 +1646,7 @@ test('POST priorité retire les autres labels puis pose le libellé cible', asyn
   })
 
   assert.equal(response.status, 200)
-  // Le panneau a envoyé un mot canonique ; l'hôte a choisi la valeur du tracker.
+  // The panel sent a canonical word; the host chose the tracker's value.
   assert.deepEqual(response.body, { key: 'MIS-110', value: 'priority:high', priority: 'high', project: null })
   assert.deepEqual(calls.map((c) => `${c.method} ${decodeURIComponent(c.url)}`), [
     'DELETE https://api.github.com/repos/daedalforge/missions/issues/110/labels/priority:urgent',
@@ -1657,7 +1657,7 @@ test('POST priorité retire les autres labels puis pose le libellé cible', asyn
   assert.deepEqual(JSON.parse(calls[3].body), { labels: ['priority:high'] })
 })
 
-test('une clé absente est refusée avant le tracker', async (t) => {
+test('an absent key is refused before the tracker', async (t) => {
   let touched = 0
   const { handler } = await mountBlocked(t, async () => {
     touched += 1
@@ -1670,7 +1670,7 @@ test('une clé absente est refusée avant le tracker', async (t) => {
   assert.equal(touched, 0)
 })
 
-test('une priorité absente est refusée avant le tracker', async (t) => {
+test('an absent priority is refused before the tracker', async (t) => {
   let touched = 0
   const { handler } = await mountBlocked(t, async () => {
     touched += 1
@@ -1683,7 +1683,7 @@ test('une priorité absente est refusée avant le tracker', async (t) => {
   assert.equal(touched, 0)
 })
 
-test('une priorité hors du vocabulaire est refusée avant le tracker', async (t) => {
+test('a priority outside the vocabulary is refused before the tracker', async (t) => {
   let touched = 0
   const { handler } = await mountBlocked(t, async () => {
     touched += 1
@@ -1700,7 +1700,7 @@ test('une priorité hors du vocabulaire est refusée avant le tracker', async (t
   assert.equal(touched, 0)
 })
 
-test('une clé que nul projet ne déclare répond 404 sans toucher le tracker', async (t) => {
+test('a key no project declares answers 404 without touching the tracker', async (t) => {
   let touched = 0
   const { handler } = await mountBlocked(t, async () => {
     touched += 1
@@ -1717,13 +1717,13 @@ test('une clé que nul projet ne déclare répond 404 sans toucher le tracker', 
   assert.equal(touched, 0)
 })
 
-test('une priorité que le projet ne projette pas répond 400 sans toucher le tracker', async (t) => {
+test('a priority the project does not map answers 400 without touching the tracker', async (t) => {
   let touched = 0
   const { dir, handler } = await mountBlocked(t, async () => {
     touched += 1
     return trackerResponse({})
   })
-  // Cas limite du chargement : `low` est déclarée mais projetée sur `null`.
+  // Loading edge case: `low` is declared but mapped to `null`.
   await writeFile(join(dir, 'missions', 'projects.yml'), NULL_PRIORITY_PROJECTS)
 
   const response = await call(handler, {
@@ -1736,7 +1736,7 @@ test('une priorité que le projet ne projette pas répond 400 sans toucher le tr
   assert.equal(touched, 0)
 })
 
-test('GET est refusé sur la route priorité', async (t) => {
+test('GET is refused on the priority route', async (t) => {
   const { handler } = await mountBlocked(t, async () => trackerResponse({}))
 
   const response = await call(handler, { method: 'GET', path: '/missions/api/priority' })
@@ -1746,7 +1746,7 @@ test('GET est refusé sur la route priorité', async (t) => {
   assert.match(response.body.error, /method not allowed/)
 })
 
-test('un refus du tracker sur la priorité devient une erreur d’amont', async (t) => {
+test('a tracker refusal on priority becomes an upstream error', async (t) => {
   const { handler } = await mountBlocked(t, async () => trackerResponse({ message: 'Bad credentials' }, { status: 401 }))
 
   const response = await call(handler, {
@@ -1759,10 +1759,10 @@ test('un refus du tracker sur la priorité devient une erreur d’amont', async 
   assert.match(response.body.error, /GitHub token missing or invalid/)
 })
 
-/** Le même projet, sans préfixe de points : la taille n'a alors aucune forme native. */
+/** The same project, without a points prefix: the size then has no native form. */
 const NULL_POINTS_PROJECTS = BLOCKED_PROJECTS.replace('      points: "sp:"\n', '')
 
-/** Un projet Jira qui déclare son champ de story points, à côté de la table canonique. */
+/** A Jira project that declares its story points field, next to the canonical table. */
 const JIRA_POINTS_PROJECTS = `canonical:
   states: [to-refine, ready, in-progress, in-review]
   types: [bug, story]
@@ -1797,11 +1797,11 @@ projects:
     repo: ~/projects/alpha
 `
 
-test('POST points pose le label de la taille et rend la forme native', async (t) => {
+test('POST points sets the size label and returns the native form', async (t) => {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     calls.push(`${init.method ?? 'GET'} ${decodeURIComponent(String(url))}`)
-    // L'issue portait déjà une taille : la route la remplace.
+    // The issue already carried a size: the route replaces it.
     if ((init.method ?? 'GET') === 'GET') return trackerResponse({ labels: [{ name: 'ready' }, { name: 'sp:8' }] })
     return trackerResponse({})
   }
@@ -1822,7 +1822,7 @@ test('POST points pose le label de la taille et rend la forme native', async (t)
   ])
 })
 
-test('POST points sur Jira écrit le champ du projet, une seule fois', async (t) => {
+test('POST points on Jira writes the project field, only once', async (t) => {
   const calls = []
   const fetchImpl = async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method ?? 'GET', body: init.body ?? null })
@@ -1854,7 +1854,7 @@ test('POST points sur Jira écrit le champ du projet, une seule fois', async (t)
   }
 })
 
-test('POST points accepte la demi-pointe sur GitHub comme sur Jira', async (t) => {
+test('POST points accepts the half point on GitHub as on Jira', async (t) => {
   const githubCalls = []
   const jiraCalls = []
   const fetchImpl = async (url, init = {}) => {
@@ -1864,7 +1864,7 @@ test('POST points accepte la demi-pointe sur GitHub comme sur Jira', async (t) =
       return trackerResponse(undefined, { status: 204 })
     }
     githubCalls.push(`${init.method ?? 'GET'} ${decodeURIComponent(target)}`)
-    // L'issue portait déjà `sp:3` : la demi-pointe la remplace.
+    // The issue already carried `sp:3`: the half point replaces it.
     if ((init.method ?? 'GET') === 'GET') return trackerResponse({ labels: [{ name: 'ready' }, { name: 'sp:3' }] })
     return trackerResponse({})
   }
@@ -1884,7 +1884,7 @@ test('POST points accepte la demi-pointe sur GitHub comme sur Jira', async (t) =
     'POST https://api.github.com/repos/daedalforge/missions/issues/110/labels',
   ])
 
-  // Jira : la même demi-pointe, sur le champ que le projet déclare.
+  // Jira: the same half point, on the field the project declares.
   await writeFile(join(dir, 'missions', 'projects.yml'), JIRA_POINTS_PROJECTS)
   const before = { token: process.env.JIRA_API_TOKEN, email: process.env.JIRA_EMAIL }
   process.env.JIRA_API_TOKEN = 'test-jira-token'
@@ -1910,7 +1910,7 @@ test('POST points accepte la demi-pointe sur GitHub comme sur Jira', async (t) =
   }
 })
 
-test('POST points refuse une clé absente avant tout appel au tracker', async (t) => {
+test('POST points refuses an absent key before any tracker call', async (t) => {
   let touched = 0
   const { handler } = await mountBlocked(t, async () => {
     touched += 1
@@ -1924,7 +1924,7 @@ test('POST points refuse une clé absente avant tout appel au tracker', async (t
   assert.equal(touched, 0)
 })
 
-test('POST points refuse une taille absente ou hors échelle avant tout appel', async (t) => {
+test('POST points refuses an absent or out-of-scale size before any call', async (t) => {
   let touched = 0
   const { handler } = await mountBlocked(t, async () => {
     touched += 1
@@ -1935,19 +1935,19 @@ test('POST points refuse une taille absente ou hors échelle avant tout appel', 
   assert.equal(missing.status, 400)
   assert.match(missing.body.error, /points is missing/)
 
-  for (const points of [0, 1.5, 0.25, 4, 13.5, -2, 'cinq', '']) {
+  for (const points of [0, 1.5, 0.25, 4, 13.5, -2, 'five', '']) {
     const response = await call(handler, {
       method: 'POST',
       path: '/missions/api/points',
       body: { key: 'MIS-110', points },
     })
-    assert.equal(response.status, 400, `la taille ${JSON.stringify(points)} est refusée`)
+    assert.equal(response.status, 400, `the size ${JSON.stringify(points)} is refused`)
     assert.match(response.body.error, /points/)
   }
   assert.equal(touched, 0)
 })
 
-test('POST points refuse une clé que personne ne déclare', async (t) => {
+test('POST points refuses a key nobody declares', async (t) => {
   let touched = 0
   const { handler } = await mountBlocked(t, async () => {
     touched += 1
@@ -1965,7 +1965,7 @@ test('POST points refuse une clé que personne ne déclare', async (t) => {
   assert.equal(touched, 0)
 })
 
-test('POST points refuse un projet dont la taille n’a pas de forme native', async (t) => {
+test('POST points refuses a project whose size has no native form', async (t) => {
   let touched = 0
   const { dir, handler } = await mountBlocked(t, async () => {
     touched += 1
@@ -1984,7 +1984,7 @@ test('POST points refuse un projet dont la taille n’a pas de forme native', as
   assert.equal(touched, 0)
 })
 
-test('GET est refusé sur la route points', async (t) => {
+test('GET is refused on the points route', async (t) => {
   const { handler } = await mountBlocked(t, async () => trackerResponse({}))
 
   const response = await call(handler, { method: 'GET', path: '/missions/api/points' })
@@ -1994,7 +1994,7 @@ test('GET est refusé sur la route points', async (t) => {
   assert.match(response.body.error, /method not allowed/)
 })
 
-test('un refus du tracker sur les points devient une erreur d’amont', async (t) => {
+test('a tracker refusal on points becomes an upstream error', async (t) => {
   const { handler } = await mountBlocked(t, async () => trackerResponse({ message: 'Bad credentials' }, { status: 401 }))
 
   const response = await call(handler, {
@@ -2008,10 +2008,10 @@ test('un refus du tracker sur les points devient une erreur d’amont', async (t
 })
 
 /**
- * Un dossier de travail jetable, avec les dépôts que le scan doit y trouver.
- * Un clone porte un dossier `.git`, un worktree un fichier `.git`, et un
- * dossier nu n'en porte aucun. Le lanceur git est un faux : la route est jugée
- * sur ce qu'elle envoie et sur ce qu'elle renvoie, pas sur l'état de la machine.
+ * A throwaway working folder, with the repositories the scan must find there.
+ * A clone carries a `.git` folder, a worktree a `.git` file, and a bare folder
+ * carries neither. The git runner is fake: the route is judged on what it sends
+ * and what it returns, not on the state of the machine.
  */
 async function workspace(t, entries = [{ name: 'alpha' }, { name: 'beta' }]) {
   const dir = await mkdtemp(join(tmpdir(), 'missions-workspace-'))
@@ -2028,7 +2028,7 @@ async function workspace(t, entries = [{ name: 'alpha' }, { name: 'beta' }]) {
   return dir
 }
 
-function fauxGitRun(answers = {}) {
+function fakeGitRun(answers = {}) {
   const calls = []
   const run = async (file, args) => {
     const at = args.indexOf('-C')
@@ -2036,11 +2036,11 @@ function fauxGitRun(answers = {}) {
     const command = args.slice(at + 2).join(' ')
     calls.push(`${name} ${command}`)
     const entry = answers[`${name} ${command}`]
-    if (entry === undefined) throw Object.assign(new Error('commande imprévue'), { stderr: '' })
-    // Une réponse peut être une file : un geste qui relit l'état après avoir
-    // écrit a besoin de deux réponses différentes pour la même lecture.
+    if (entry === undefined) throw Object.assign(new Error('unexpected command'), { stderr: '' })
+    // A response may be a queue: a gesture that re-reads the state after writing
+    // needs two different responses for the same read.
     const answer = Array.isArray(entry) ? entry.shift() : entry
-    // Une `Error` en réponse est un échec de git : le module lit `stderr`.
+    // An `Error` in response is a git failure: the module reads `stderr`.
     if (answer instanceof Error) throw Object.assign(answer, { stderr: answer.stderr ?? answer.message })
     return { stdout: answer, stderr: '' }
   }
@@ -2048,17 +2048,17 @@ function fauxGitRun(answers = {}) {
 }
 
 const ROUTE_STATUS = '# branch.head main\n# branch.ab +0 -0\n'
-const ROUTE_COMMIT = 'a1b2c3d\x1f1794468058\x1fMIS-116: ajoute l’onglet repositories'
+const ROUTE_COMMIT = 'a1b2c3d\x1f1794468058\x1fMIS-116: add the repositories tab'
 
-test('GET repositories rend une entrée par enfant direct, worktree compris', async (t) => {
-  // Le fixture du framing : 4 dossiers, 2 clones, 1 worktree, 1 non-git.
+test('GET repositories returns one entry per direct child, worktree included', async (t) => {
+  // The framing fixture: 4 folders, 2 clones, 1 worktree, 1 non-git.
   const root = await workspace(t, [
     { name: 'alpha' },
     { name: 'beta' },
     { name: 'gamma', kind: 'worktree' },
     { name: 'plain', kind: 'plain' },
   ])
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'alpha status --porcelain=v2 --branch': ROUTE_STATUS,
     'alpha log -1 --no-decorate --format=%h%x1f%ct%x1f%s': ROUTE_COMMIT,
     'beta status --porcelain=v2 --branch': ROUTE_STATUS,
@@ -2073,9 +2073,9 @@ test('GET repositories rend une entrée par enfant direct, worktree compris', as
 
   assert.equal(response.status, 200)
   assert.match(String(response.headers['content-type']), /application\/json/)
-  assert.equal(response.headers['cache-control'], 'no-store', 'un scan ne se sert jamais du cache')
+  assert.equal(response.headers['cache-control'], 'no-store', 'a scan never comes from the cache')
   assert.equal(response.body.root, root)
-  assert.equal(response.body.count, 3, '4 dossiers, 3 dépôts : le dossier nu ne devient pas une ligne')
+  assert.equal(response.body.count, 3, '4 folders, 3 repositories: the bare folder does not become a row')
   assert.ok(Number.isFinite(response.body.durationMs))
   assert.deepEqual(response.body.repositories.map((row) => row.name), ['alpha', 'beta', 'gamma'])
   assert.deepEqual(response.body.repositories.map((row) => row.kind), ['clone', 'clone', 'worktree'])
@@ -2083,57 +2083,57 @@ test('GET repositories rend une entrée par enfant direct, worktree compris', as
   assert.ok(!response.body.repositories.some((row) => row.name === 'plain'))
   assert.deepEqual(response.body.errors, [])
   const gamma = response.body.repositories.find((row) => row.name === 'gamma')
-  assert.deepEqual(gamma.main, { name: 'alpha', path: join(root, 'alpha') }, 'le worktree nomme son principal')
+  assert.deepEqual(gamma.main, { name: 'alpha', path: join(root, 'alpha') }, 'the worktree names its main checkout')
   assert.equal(response.body.repositories.find((row) => row.name === 'alpha').main, null)
-  assert.equal(calls.length, 7, 'deux commandes par dépôt, une de plus pour le worktree, aucune pour le dossier nu')
+  assert.equal(calls.length, 7, 'two commands per repository, one more for the worktree, none for the bare folder')
 })
 
-test('GET repositories ignore la racine demandée par le client', async (t) => {
+test('GET repositories ignores the root requested by the client', async (t) => {
   const root = await workspace(t, ['alpha'])
-  const { run } = fauxGitRun({
+  const { run } = fakeGitRun({
     'alpha status --porcelain=v2 --branch': ROUTE_STATUS,
     'alpha log -1 --no-decorate --format=%h%x1f%ct%x1f%s': ROUTE_COMMIT,
   })
   const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
 
-  // Le panneau ne choisit pas ce qui est lu : une racine passée en paramètre
-  // est ignorée, la racine du serveur reste la seule.
+  // The panel does not choose what is read: a root passed as a parameter is
+  // ignored, the server's root remains the only one.
   const response = await call(handler, { path: '/missions/api/repositories?root=/etc' })
   assert.equal(response.status, 200)
   assert.equal(response.body.root, root)
 })
 
-test('GET repositories/count compte les clones sans lancer git', async (t) => {
-  // La pastille de l'onglet lit ce compte au montage : il ne doit coûter aucun
-  // processus git. Le faux lanceur lèverait sur la moindre commande, et
-  // `calls` prouve qu'aucune n'a été demandée.
+test('GET repositories/count counts the clones without launching git', async (t) => {
+  // The tab badge reads this count at mount: it must cost no git
+  // process. The fake runner would throw on the least command, and
+  // `calls` proves none was requested.
   const root = await workspace(t, [
     { name: 'alpha' },
     { name: 'beta' },
     { name: 'gamma', kind: 'worktree' },
     { name: 'plain', kind: 'plain' },
   ])
-  const { run, calls } = fauxGitRun({})
+  const { run, calls } = fakeGitRun({})
   const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
 
   const response = await call(handler, { path: '/missions/api/repositories/count' })
   assert.equal(response.status, 200)
-  assert.deepEqual(response.body, { count: 2 }, 'les clones seulement : le worktree et le dossier nu ne comptent pas')
+  assert.deepEqual(response.body, { count: 2 }, 'the clones only: the worktree and the bare folder do not count')
   assert.equal(response.headers['cache-control'], 'no-store')
-  assert.deepEqual(calls, [], 'aucune commande git pour un compte')
+  assert.deepEqual(calls, [], 'no git command for a count')
 
-  // La racine du serveur reste la seule : `?root=` est ignoré.
-  const ailleurs = await call(handler, { path: '/missions/api/repositories/count?root=/etc' })
-  assert.equal(ailleurs.status, 200)
-  assert.deepEqual(ailleurs.body, { count: 2 })
+  // The server's root remains the only one: `?root=` is ignored.
+  const elsewhere = await call(handler, { path: '/missions/api/repositories/count?root=/etc' })
+  assert.equal(elsewhere.status, 200)
+  assert.deepEqual(elsewhere.body, { count: 2 })
 
-  // Une route de lecture, comme les autres.
+  // A read route, like the others.
   const post = await call(handler, { method: 'POST', path: '/missions/api/repositories/count', body: {} })
   assert.equal(post.status, 405)
   assert.equal(post.headers.allow, 'GET')
 })
 
-test('GET repositories/count nomme une racine illisible', async (t) => {
+test('GET repositories/count names an unreadable root', async (t) => {
   const { handler } = await mount(t, { workspaceRoot: join(tmpdir(), 'missions-absente-142') })
 
   const response = await call(handler, { path: '/missions/api/repositories/count' })
@@ -2141,11 +2141,11 @@ test('GET repositories/count nomme une racine illisible', async (t) => {
   assert.match(response.body.error, /missions-absente-142/)
 })
 
-test('GET repositories/detail lit un dépôt, refuse un nom, un inconnu et un POST', async (t) => {
+test('GET repositories/detail reads a repository, refuses a name, an unknown one and a POST', async (t) => {
   const root = await workspace(t, ['alpha'])
-  // Un dossier sans `.git` n'est pas un dépôt : c'est le 404 de la route.
+  // A folder without `.git` is not a repository: this is the route's 404.
   await mkdir(join(root, 'plain'))
-  const { run } = fauxGitRun({
+  const { run } = fakeGitRun({
     'alpha status --porcelain=v2 --branch': ROUTE_STATUS,
     'alpha remote get-url origin': 'https://github.com/daedalforge/missions.git\n',
   })
@@ -2155,14 +2155,14 @@ test('GET repositories/detail lit un dépôt, refuse un nom, un inconnu et un PO
   assert.equal(ok.status, 200)
   assert.equal(ok.body.name, 'alpha')
   assert.equal(ok.body.remote, 'https://github.com/daedalforge/missions.git')
-  assert.equal('commits' in ok.body, false, 'le détail ne porte plus de clé commits')
+  assert.equal('commits' in ok.body, false, 'the detail no longer carries a commits key')
 
   const missing = await call(handler, { path: '/missions/api/repositories/detail' })
   assert.equal(missing.status, 400)
   assert.match(missing.body.error, /invalid repository name/)
 
   const traversal = await call(handler, { path: '/missions/api/repositories/detail?name=..%2F..%2Fetc' })
-  assert.equal(traversal.status, 400, 'un nom qui sort de la racine ne passe pas')
+  assert.equal(traversal.status, 400, 'a name that leaves the root does not pass')
 
   const unknown = await call(handler, { path: '/missions/api/repositories/detail?name=plain' })
   assert.equal(unknown.status, 404)
@@ -2172,12 +2172,12 @@ test('GET repositories/detail lit un dépôt, refuse un nom, un inconnu et un PO
   assert.equal(post.headers.allow, 'GET')
 })
 
-test('GET repositories/commits sert une page de branche, et refuse le reste', async (t) => {
+test('GET repositories/commits serves a branch page, and refuses the rest', async (t) => {
   const root = await workspace(t, ['alpha'])
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'alpha for-each-ref --format=%(refname:short) refs/heads': 'main\nfeat/a\n',
     'alpha rev-list --count refs/heads/main': '3094\n',
-    'alpha log --format=%h%x1f%ct%x1f%s -n 50 --skip=0 refs/heads/main': ROUTE_COMMIT + '\nbc0ffee\x1f1794467060\x1fMIS-114: empile les étiquettes\n',
+    'alpha log --format=%h%x1f%ct%x1f%s -n 50 --skip=0 refs/heads/main': ROUTE_COMMIT + '\nbc0ffee\x1f1794467060\x1fMIS-114: stack the labels\n',
     'alpha rev-list --count refs/heads/feat/a': '51\n',
     'alpha log --format=%h%x1f%ct%x1f%s -n 50 --skip=50 refs/heads/feat/a': 'd00d1e0\x1f1794460800\x1fMIS-120: fin\n',
   })
@@ -2185,11 +2185,11 @@ test('GET repositories/commits sert une page de branche, et refuse le reste', as
 
   const page = await call(handler, { path: '/missions/api/repositories/commits?name=alpha' })
   assert.equal(page.status, 200)
-  assert.equal(page.body.branch, 'main', 'sans branche demandée, main est lue')
+  assert.equal(page.body.branch, 'main', 'without a requested branch, main is read')
   assert.deepEqual(page.body.branches, ['main', 'feat/a'])
   assert.equal(page.body.total, 3094)
   assert.equal(page.body.hasMore, true)
-  assert.deepEqual(page.body.commits[0], { sha: 'a1b2c3d', date: 1794468058000, subject: 'MIS-116: ajoute l’onglet repositories' })
+  assert.deepEqual(page.body.commits[0], { sha: 'a1b2c3d', date: 1794468058000, subject: 'MIS-116: add the repositories tab' })
 
   const second = await call(handler, { path: '/missions/api/repositories/commits?name=alpha&branch=feat%2Fa&skip=50' })
   assert.equal(second.status, 200)
@@ -2197,7 +2197,7 @@ test('GET repositories/commits sert une page de branche, et refuse le reste', as
   assert.equal(second.body.hasMore, false)
 
   const option = await call(handler, { path: '/missions/api/repositories/commits?name=alpha&branch=--all' })
-  assert.equal(option.status, 400, 'un nom de branche est un nom, jamais une option')
+  assert.equal(option.status, 400, 'a branch name is a name, never an option')
   assert.match(option.body.error, /invalid branch name/)
 
   const unknown = await call(handler, { path: '/missions/api/repositories/commits?name=alpha&branch=feature%2Fzzz' })
@@ -2206,16 +2206,16 @@ test('GET repositories/commits sert une page de branche, et refuse le reste', as
 
   const skip = await call(handler, { path: '/missions/api/repositories/commits?name=alpha&skip=-3' })
   assert.equal(skip.status, 400)
-  assert.equal(calls.some((call) => /--all/.test(call.command)), false, 'le nom refusé n’atteint jamais git')
+  assert.equal(calls.some((call) => /--all/.test(call.command)), false, 'the refused name never reaches git')
 
   const post = await call(handler, { method: 'POST', path: '/missions/api/repositories/commits?name=alpha', body: {} })
   assert.equal(post.status, 405)
   assert.equal(post.headers.allow, 'GET')
 })
 
-test('POST repositories/adopt écrit une fois, et refuse tout le reste', async (t) => {
+test('POST repositories/adopt writes once, and refuses everything else', async (t) => {
   const root = await workspace(t, ['alpha', { name: 'gamma', kind: 'worktree' }, { name: 'plain', kind: 'plain' }])
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'gamma worktree list --porcelain': `worktree ${join(root, 'alpha')}\nHEAD 1a2b3c4d\nbranch refs/heads/main\n`,
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n',
     'alpha status --porcelain=v2 --branch': '# branch.head main\n',
@@ -2235,14 +2235,14 @@ test('POST repositories/adopt écrit une fois, et refuse tout le reste', async (
     removed: true,
     reason: null,
   })
-  assert.equal(ok.headers['cache-control'], 'no-store', 'la réponse d’un geste ne se sert pas du cache')
+  assert.equal(ok.headers['cache-control'], 'no-store', 'the response of a gesture does not come from the cache')
 
-  // La route n'accepte qu'un POST : la lire n'est pas un geste.
+  // The route accepts only a POST: reading it is not a gesture.
   const get = await call(handler, { path: '/missions/api/repositories/adopt' })
   assert.equal(get.status, 405)
   assert.equal(get.headers.allow, 'POST')
 
-  // Un nom absent, un dossier sans `.git`, un nom qui sort de la racine.
+  // A missing name, a folder without `.git`, a name that leaves the root.
   const missing = await call(handler, { method: 'POST', path: '/missions/api/repositories/adopt', body: {} })
   assert.equal(missing.status, 400)
   assert.match(missing.body.error, /invalid repository name/)
@@ -2250,31 +2250,31 @@ test('POST repositories/adopt écrit une fois, et refuse tout le reste', async (
   assert.equal(plain.status, 404)
   const traversal = await call(handler, { method: 'POST', path: '/missions/api/repositories/adopt', body: { name: '../etc' } })
   assert.equal(traversal.status, 400)
-  assert.equal(calls.filter((line) => line.includes(' switch ')).length, 2, 'un seul geste : deux switch, pas quatre')
+  assert.equal(calls.filter((line) => line.includes(' switch ')).length, 2, 'a single gesture: two switches, not four')
 })
 
-test('POST repositories/remove retire le dossier d’un worktree, sans toucher à sa branche', async (t) => {
+test('POST repositories/remove removes a worktree folder, without touching its branch', async (t) => {
   const root = await workspace(t, ['alpha', { name: 'gamma', kind: 'worktree' }])
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n',
     'gamma status --porcelain --ignored=matching': '',
     [`gamma worktree remove ${join(root, 'gamma')}`]: '',
   })
   const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
 
-  // Un seul geste : `git worktree remove`, sans `--force` et sans branche.
+  // A single gesture: `git worktree remove`, without `--force` and without a branch.
   const ok = await call(handler, { method: 'POST', path: '/missions/api/repositories/remove', body: { name: 'gamma' } })
   assert.equal(ok.status, 200)
   assert.deepEqual(ok.body, { name: 'gamma', removed: true })
-  assert.equal(ok.headers['cache-control'], 'no-store', 'la réponse d’un geste ne se sert pas du cache')
+  assert.equal(ok.headers['cache-control'], 'no-store', 'the response of a gesture does not come from the cache')
   assert.deepEqual(calls, ['gamma status --porcelain=v2 --branch', 'gamma status --porcelain --ignored=matching', `gamma worktree remove ${join(root, 'gamma')}`])
 
-  // La route n'accepte qu'un POST : la lire n'est pas un geste.
+  // The route accepts only a POST: reading it is not a gesture.
   const get = await call(handler, { path: '/missions/api/repositories/remove' })
   assert.equal(get.status, 405)
   assert.equal(get.headers.allow, 'POST')
 
-  // Un nom absent, un clone, un nom qui sort de la racine.
+  // A missing name, a clone, a name that leaves the root.
   const missing = await call(handler, { method: 'POST', path: '/missions/api/repositories/remove', body: {} })
   assert.equal(missing.status, 400)
   assert.match(missing.body.error, /invalid repository name/)
@@ -2287,9 +2287,9 @@ test('POST repositories/remove retire le dossier d’un worktree, sans toucher �
   assert.equal(traversal.status, 400)
 })
 
-test('POST repositories/remove rend le refus du worktree, puis accepte les ignorés consentis', async (t) => {
+test('POST repositories/remove returns the worktree refusal, then accepts consented ignored entries', async (t) => {
   const root = await workspace(t, ['alpha', { name: 'gamma', kind: 'worktree' }])
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n1 .M N... 100644 100644 100644 aaa bbb README.md\n',
     'gamma status --porcelain': ' M README.md\n',
     'gamma status --porcelain --ignored=matching': '',
@@ -2302,16 +2302,16 @@ test('POST repositories/remove rend le refus du worktree, puis accepte les ignor
   assert.equal(refused.body.side, 'worktree')
   assert.deepEqual(refused.body.files, ['README.md'])
   assert.equal(refused.body.error, 'the worktree gamma has uncommitted changes (one file: README.md) — commit or stash them first')
-  assert.equal(calls.some((line) => /worktree remove/.test(line)), false, 'un refus n’écrit pas')
+  assert.equal(calls.some((line) => /worktree remove/.test(line)), false, 'a refusal does not write')
 
-  // Un worktree propre mais lesté d'un dossier ignoré : la route le nomme et
-  // attend `acceptIgnored` avant de le supprimer avec le dossier.
-  const sale = fauxGitRun({
+  // A clean worktree but loaded with an ignored folder: the route names it and
+  // waits for `acceptIgnored` before removing it along with the folder.
+  const dirty = fakeGitRun({
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n',
     'gamma status --porcelain --ignored=matching': '!! node_modules/\n',
     [`gamma worktree remove ${join(root, 'gamma')}`]: '',
   })
-  const second = await mount(t, { workspaceRoot: root, runGit: sale.run })
+  const second = await mount(t, { workspaceRoot: root, runGit: dirty.run })
   const ignored = await call(second.handler, { method: 'POST', path: '/missions/api/repositories/remove', body: { name: 'gamma' } })
   assert.equal(ignored.status, 409)
   assert.equal(ignored.body.side, 'worktree')
@@ -2328,9 +2328,9 @@ test('POST repositories/remove rend le refus du worktree, puis accepte les ignor
   assert.deepEqual(consented.body, { name: 'gamma', removed: true })
 })
 
-test('POST repositories/adopt rend le refus de l’état, avec son côté et ses fichiers', async (t) => {
+test('POST repositories/adopt returns the state refusal, with its side and its files', async (t) => {
   const root = await workspace(t, ['alpha', { name: 'gamma', kind: 'worktree' }])
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'gamma worktree list --porcelain': `worktree ${join(root, 'alpha')}\nHEAD 1a2b3c4d\nbranch refs/heads/main\n`,
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n',
     'alpha status --porcelain=v2 --branch': '# branch.head main\n1 .M N... 100644 100644 100644 aaa bbb yarn.lock\n',
@@ -2343,12 +2343,12 @@ test('POST repositories/adopt rend le refus de l’état, avec son côté et ses
   assert.equal(refused.body.side, 'main')
   assert.deepEqual(refused.body.files, ['yarn.lock'])
   assert.equal(refused.body.error, 'alpha has uncommitted changes (one file: yarn.lock) — commit or stash them first')
-  assert.equal(calls.some((line) => line.includes(' switch ')), false, 'un refus n’écrit pas')
+  assert.equal(calls.some((line) => line.includes(' switch ')), false, 'a refusal does not write')
 })
 
-test('POST repositories/push envoie la branche d’un worktree, et refuse tout le reste', async (t) => {
+test('POST repositories/push sends a worktree branch, and refuses everything else', async (t) => {
   const root = await workspace(t, ['alpha', { name: 'gamma', kind: 'worktree' }])
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'gamma status --porcelain=v2 --branch': [
       '# branch.head gh-20-hover\n',
       '# branch.head gh-20-hover\n# branch.upstream origin/gh-20-hover\n# branch.ab +0 -0\n',
@@ -2358,7 +2358,7 @@ test('POST repositories/push envoie la branche d’un worktree, et refuse tout l
   })
   const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
 
-  // Un worktree jamais poussé : l'hôte pose l'amont d'`origin`, puis relit.
+  // A never-pushed worktree: the host sets `origin` as upstream, then re-reads.
   const ok = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
   assert.equal(ok.status, 200)
   assert.deepEqual(ok.body, {
@@ -2371,7 +2371,7 @@ test('POST repositories/push envoie la branche d’un worktree, et refuse tout l
     ahead: 0,
     behind: 0,
   })
-  assert.equal(ok.headers['cache-control'], 'no-store', 'la réponse d’un geste ne se sert pas du cache')
+  assert.equal(ok.headers['cache-control'], 'no-store', 'the response of a gesture does not come from the cache')
   assert.deepEqual(calls, [
     'gamma status --porcelain=v2 --branch',
     'gamma remote get-url origin',
@@ -2379,12 +2379,12 @@ test('POST repositories/push envoie la branche d’un worktree, et refuse tout l
     'gamma status --porcelain=v2 --branch',
   ])
 
-  // La route n'accepte qu'un POST : la lire n'est pas un geste.
+  // The route accepts only a POST: reading it is not a gesture.
   const get = await call(handler, { path: '/missions/api/repositories/push' })
   assert.equal(get.status, 405)
   assert.equal(get.headers.allow, 'POST')
 
-  // Un nom absent, un nom qui sort de la racine, un dépôt inconnu, un clone.
+  // A missing name, a name that leaves the root, an unknown repository, a clone.
   const missing = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: {} })
   assert.equal(missing.status, 400)
   assert.match(missing.body.error, /invalid repository name/)
@@ -2395,12 +2395,12 @@ test('POST repositories/push envoie la branche d’un worktree, et refuse tout l
   const clone = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'alpha' } })
   assert.equal(clone.status, 400)
   assert.equal(clone.body.error, 'alpha is not a worktree: it has no branch to push')
-  assert.equal(calls.filter((line) => line.startsWith('gamma push') || line.startsWith('alpha push')).length, 1, 'un seul envoi, celui du worktree')
+  assert.equal(calls.filter((line) => line.startsWith('gamma push') || line.startsWith('alpha push')).length, 1, 'a single send, the one of the worktree')
 })
 
-test('POST repositories/push rend une branche à jour sans lancer d’envoi', async (t) => {
+test('POST repositories/push returns an up-to-date branch without a send', async (t) => {
   const root = await workspace(t, [{ name: 'gamma', kind: 'worktree' }])
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n# branch.upstream origin/gh-20-hover\n# branch.ab +0 -0\n',
     'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': 'origin\0refs/heads/gh-20-hover\n',
   })
@@ -2417,69 +2417,70 @@ test('POST repositories/push rend une branche à jour sans lancer d’envoi', as
     branch: 'gh-20-hover',
     upstream: 'origin/gh-20-hover',
     behind: 0,
-  }, 'l’état suffit : la route ne paie aucun processus d’envoi')
+  }, 'the state is enough: the route pays no send process')
   assert.deepEqual(calls, [
     'gamma status --porcelain=v2 --branch',
     'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover',
-  ], 'zéro appel push : l’amont est lu, rien n’est écrit')
+  ], 'zero push calls: the upstream is read, nothing is written')
 })
 
-test('POST repositories/push nomme l’état qui l’empêche, et n’écrit rien', async (t) => {
+test('POST repositories/push names the state that blocks it, and writes nothing', async (t) => {
   const root = await workspace(t, [{ name: 'gamma', kind: 'worktree' }])
-  const refus = async (answers) => {
-    const { run, calls } = fauxGitRun(answers)
+  const refused = async (answers) => {
+    const { run, calls } = fakeGitRun(answers)
     const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
     const response = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
     return { response, calls }
   }
 
-  // Un HEAD détaché n'a pas de branche à envoyer : la route refuse avant git.
-  const detache = await refus({ 'gamma status --porcelain=v2 --branch': '# branch.head (detached)\n' })
-  assert.equal(detache.response.status, 409)
-  assert.equal(detache.response.body.error, 'the worktree gamma is detached: there is no branch to push')
-  assert.deepEqual(detache.calls, ['gamma status --porcelain=v2 --branch'], 'aucun envoi pour un détaché')
+  // A detached HEAD has no branch to send: the route refuses before git.
+  const detached = await refused({ 'gamma status --porcelain=v2 --branch': '# branch.head (detached)\n' })
+  assert.equal(detached.response.status, 409)
+  assert.equal(detached.response.body.error, 'the worktree gamma is detached: there is no branch to push')
+  assert.deepEqual(detached.calls, ['gamma status --porcelain=v2 --branch'], 'no send for a detached worktree')
 
-  // Un worktree sans `origin` ni amont n'a aucun remote où aller.
-  const sansOrigin = await refus({
+  // A worktree without `origin` or upstream has no remote to go to.
+  const withoutOrigin = await refused({
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n',
     'gamma remote get-url origin': Object.assign(new Error('absent'), { stderr: "fatal: No such remote 'origin'\n" }),
   })
-  assert.equal(sansOrigin.response.status, 409)
-  assert.equal(sansOrigin.response.body.error, 'the worktree gamma has no origin remote to push to')
-  assert.equal(sansOrigin.calls.some((line) => line.startsWith('gamma push')), false)
+  assert.equal(withoutOrigin.response.status, 409)
+  assert.equal(withoutOrigin.response.body.error, 'the worktree gamma has no origin remote to push to')
+  assert.equal(withoutOrigin.calls.some((line) => line.startsWith('gamma push')), false)
 
-  // Un état que git ne sait pas lire n'est pas un refus de la machine : 502.
-  const illisible = await refus({
-    'gamma status --porcelain=v2 --branch': Object.assign(new Error('cassé'), { stderr: 'fatal: not a git repository\n' }),
+  // A state git cannot read is not a refusal of the machine: 502.
+  const unreadable = await refused({
+    'gamma status --porcelain=v2 --branch': Object.assign(new Error('broken'), { stderr: 'fatal: not a git repository\n' }),
+
   })
-  assert.equal(illisible.response.status, 502)
-  assert.equal(illisible.response.body.error, 'git cannot read gamma')
-  assert.deepEqual(illisible.calls, ['gamma status --porcelain=v2 --branch'])
+  assert.equal(unreadable.response.status, 502)
+  assert.equal(unreadable.response.body.error, 'git cannot read gamma')
+  assert.deepEqual(unreadable.calls, ['gamma status --porcelain=v2 --branch'])
 
-  // Un refus de git garde sa dernière ligne, et la route la rend telle quelle.
-  const refuse = await refus({
+  // A git refusal keeps its last line, and the route returns it as is.
+  const refusedPush = await refused({
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n# branch.upstream origin/gh-20-hover\n# branch.ab +2 -0\n',
     'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': 'origin\0refs/heads/gh-20-hover\n',
-    'gamma push --force-with-lease origin gh-20-hover:refs/heads/gh-20-hover': Object.assign(new Error('refus'), {
+    'gamma push --force-with-lease origin gh-20-hover:refs/heads/gh-20-hover': Object.assign(new Error('refusal'), {
       stderr: 'fatal: [rejected] gh-20-hover -> gh-20-hover (stale info)\nfatal: failed to push some refs\n',
     }),
   })
-  assert.equal(refuse.response.status, 502)
-  assert.equal(refuse.response.body.error, 'failed to push some refs')
-  assert.deepEqual(refuse.calls, [
+  assert.equal(refusedPush.response.status, 502)
+  assert.equal(refusedPush.response.body.error, 'failed to push some refs')
+  assert.deepEqual(refusedPush.calls, [
     'gamma status --porcelain=v2 --branch',
     'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover',
     'gamma push --force-with-lease origin gh-20-hover:refs/heads/gh-20-hover',
   ])
 })
 
-test('POST repositories/push ne pousse jamais main, ni une branche qui suit main', async (t) => {
+test('POST repositories/push never pushes main, nor a branch that tracks main', async (t) => {
   const root = await workspace(t, [{ name: 'gamma', kind: 'worktree' }])
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'gamma status --porcelain=v2 --branch': [
       '# branch.head main\n',
       '# branch.head gh-20-hover\n# branch.upstream origin/main\n# branch.ab +1 -0\n',
-      // Rien à envoyer, mais l'amont vise main : refus avant la réponse « à jour ».
+      // Nothing to send, but the upstream targets main: refusal before the "up to date" answer.
       '# branch.head gh-20-hover\n# branch.upstream origin/main\n# branch.ab +0 -0\n',
     ],
     'gamma for-each-ref --format=%(upstream:remotename)%00%(upstream:remoteref) refs/heads/gh-20-hover': [
@@ -2489,24 +2490,24 @@ test('POST repositories/push ne pousse jamais main, ni une branche qui suit main
   })
   const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
 
-  const surMain = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
-  assert.equal(surMain.status, 409)
-  assert.equal(surMain.body.error, 'the worktree gamma is on main: the panel never pushes main')
+  const onMain = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
+  assert.equal(onMain.status, 409)
+  assert.equal(onMain.body.error, 'the worktree gamma is on main: the panel never pushes main')
 
-  const amontMain = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
-  assert.equal(amontMain.status, 409)
-  assert.equal(amontMain.body.error, 'the branch of gamma (gh-20-hover) tracks origin/main, which is main: the panel never pushes main')
+  const upstreamMain = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
+  assert.equal(upstreamMain.status, 409)
+  assert.equal(upstreamMain.body.error, 'the branch of gamma (gh-20-hover) tracks origin/main, which is main: the panel never pushes main')
 
-  const amontMainAJour = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
-  assert.equal(amontMainAJour.status, 409)
-  assert.equal(amontMainAJour.body.error, 'the branch of gamma (gh-20-hover) tracks origin/main, which is main: the panel never pushes main')
+  const upstreamMainUpToDate = await call(handler, { method: 'POST', path: '/missions/api/repositories/push', body: { name: 'gamma' } })
+  assert.equal(upstreamMainUpToDate.status, 409)
+  assert.equal(upstreamMainUpToDate.body.error, 'the branch of gamma (gh-20-hover) tracks origin/main, which is main: the panel never pushes main')
 
-  assert.equal(calls.some((line) => line.startsWith('gamma push')), false, 'aucun envoi vers main')
+  assert.equal(calls.some((line) => line.startsWith('gamma push')), false, 'no send to main')
 })
 
-test('GET repositories/tree n’existe plus : la route répond 404', async (t) => {
+test('GET repositories/tree no longer exists: the route answers 404', async (t) => {
   const root = await workspace(t, ['alpha'])
-  const { run } = fauxGitRun({})
+  const { run } = fakeGitRun({})
   const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
 
   const response = await call(handler, { path: '/missions/api/repositories/tree?name=alpha' })
@@ -2514,7 +2515,7 @@ test('GET repositories/tree n’existe plus : la route répond 404', async (t) =
   assert.deepEqual(response.body, { error: 'unknown route' })
 })
 
-test('une racine illisible est une erreur du serveur, pas un 404', async (t) => {
+test('an unreadable root is a server error, not a 404', async (t) => {
   const { handler } = await mount(t, { workspaceRoot: join(tmpdir(), 'missions-absente-116') })
 
   const response = await call(handler, { path: '/missions/api/repositories' })
@@ -2522,9 +2523,9 @@ test('une racine illisible est une erreur du serveur, pas un 404', async (t) => 
   assert.match(response.body.error, /missions-absente-116/)
 })
 
-test('les routes des dépôts refusent une requête non locale', async (t) => {
+test('the repository routes refuse a non-local request', async (t) => {
   const root = await workspace(t, ['alpha'])
-  const { run } = fauxGitRun({})
+  const { run } = fakeGitRun({})
   const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
 
   for (const path of [
@@ -2539,9 +2540,9 @@ test('les routes des dépôts refusent une requête non locale', async (t) => {
 })
 
 /**
- * La closure locale : une clé en entrée, une preuve lue au tracker, des gestes
- * git en sortie. Le faux runner enregistre tout : un refus ne doit lui avoir
- * envoyé aucun verbe d'écriture.
+ * The local closure: a key in, a proof read from the tracker, git gestures out.
+ * The fake runner records everything: a refusal must have sent it no writing
+ * verb.
  */
 const LOCAL_CLOSE = { tip: 'a'.repeat(40), base: 'b'.repeat(40), merge: 'c'.repeat(40) }
 
@@ -2581,8 +2582,8 @@ projects:
 }
 
 async function mountClose(t, { fetchImpl } = {}) {
-  // Le runner est installé après coup : ses réponses dépendent des chemins que
-  // ce montage crée, alors que le handler est déjà construit.
+  // The runner is installed afterwards: its answers depend on the paths this
+  // mount creates, while the handler is already built.
   const runner = { fn: async () => { throw new Error('git runner not installed') } }
   const mounted = await mount(t, {
     runGit: (...args) => runner.fn(...args),
@@ -2621,15 +2622,15 @@ function closeTracker({ labels = ['ready-for-prod'] } = {}) {
         },
       ])
     }
-    return trackerResponse({ number: 136, title: 'Closurer proprement le local', state: 'open', labels: labels.map((name) => ({ name })) })
+    return trackerResponse({ number: 136, title: 'Close the local cleanly', state: 'open', labels: labels.map((name) => ({ name })) })
   }
   return { fetchImpl, calls }
 }
 
-test('POST local-close ferme le checkout après la preuve tracker', async (t) => {
+test('POST local-close closes the checkout after the tracker proof', async (t) => {
   const tracker = closeTracker()
   const { dir, handler, repo, worktree, useRun } = await mountClose(t, { fetchImpl: tracker.fetchImpl })
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'repo rev-parse --git-common-dir': '.git',
     'repo rev-parse --verify --quiet refs/heads/feat/mis-136': LOCAL_CLOSE.tip,
     'repo rev-parse --verify --quiet origin/main': LOCAL_CLOSE.base,
@@ -2674,16 +2675,16 @@ test('POST local-close ferme le checkout après la preuve tracker', async (t) =>
   const journal = await readFile(join(dir, 'missions', 'MIS-136', 'journal.md'), 'utf8')
   assert.match(journal, /^# Journal — MIS-136/)
   assert.match(journal, /## \d{4}-\d{2}-\d{2} — Closure/)
-  assert.match(journal, /PR : #7/)
+  assert.match(journal, /PR: #7/)
 
-  assert.equal(tracker.calls.length, 2, 'deux GET, aucun écrit tracker')
+  assert.equal(tracker.calls.length, 2, 'two GETs, no tracker write')
   assert.deepEqual(tracker.calls.map((c) => c.method), ['GET', 'GET'])
   const commands = calls.join('\n')
   assert.ok(commands.indexOf('repo fetch origin main') < commands.indexOf('repo worktree remove'))
   assert.ok(commands.indexOf('repo worktree remove') < commands.indexOf('repo branch -D feat/mis-136'))
 })
 
-test('POST local-close prouve chaque paire d’une mission découpée et journalise chaque PR', async (t) => {
+test('POST local-close proves each pair of a split mission and journals each PR', async (t) => {
   const tip1 = '1'.repeat(40)
   const merge2 = '9'.repeat(40)
   const trackerCalls = []
@@ -2711,7 +2712,7 @@ test('POST local-close prouve chaque paire d’une mission découpée et journal
     }
     return trackerResponse({
       number: 136,
-      title: 'Closurer proprement le local',
+      title: 'Close the local cleanly',
       state: 'open',
       labels: [{ name: 'ready-for-prod' }],
     })
@@ -2731,7 +2732,7 @@ test('POST local-close prouve chaque paire d’une mission découpée et journal
     ].join('\n'),
   )
 
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'repo rev-parse --git-common-dir': '.git',
     'repo rev-parse --verify --quiet refs/heads/feat/mis-136-p1': tip1,
     'repo rev-parse --verify --quiet refs/heads/feat/mis-136': LOCAL_CLOSE.tip,
@@ -2772,19 +2773,19 @@ test('POST local-close prouve chaque paire d’une mission découpée et journal
 
   assert.equal(response.status, 200)
   assert.deepEqual(response.body.branchesRemoved, ['feat/mis-136-p1', 'feat/mis-136'])
-  assert.equal(response.body.base, 'main', 'la base de mission reste la première paire')
-  assert.equal(trackerCalls.length, 4, 'deux GET par paire, aucun écrit tracker')
+  assert.equal(response.body.base, 'main', 'the mission base stays the first pair')
+  assert.equal(trackerCalls.length, 4, 'two GETs per pair, no tracker write')
   assert.ok(calls.includes('repo branch -D feat/mis-136-p1'))
   assert.ok(calls.includes('repo branch -D feat/mis-136'))
   assert.equal(await readFile(join(repo, '.git', 'machete'), 'utf8'), 'main\n  fix/one\n')
 
   const journal = await readFile(join(dir, 'missions', 'MIS-136', 'journal.md'), 'utf8')
-  assert.equal((journal.match(/^- PR : /gm) ?? []).length, 2, 'une ligne - PR : par paire')
-  assert.match(journal, /- PR : #7 .*base `main`\./)
-  assert.match(journal, /- PR : #8 .*base `feat\/mis-136-p1`\./)
+  assert.equal((journal.match(/^- PR: /gm) ?? []).length, 2, 'one - PR: line per pair')
+  assert.match(journal, /- PR: #7 .*base `main`\./)
+  assert.match(journal, /- PR: #8 .*base `feat\/mis-136-p1`\./)
 })
 
-test('POST local-close refuse en nommant la paire dont la PR n’est pas mergée', async (t) => {
+test('POST local-close refuses by naming the pair whose PR is not merged', async (t) => {
   const tip1 = '1'.repeat(40)
   const fetchImpl = async (url) => {
     if (String(url).includes('/pulls')) {
@@ -2809,7 +2810,7 @@ test('POST local-close refuse en nommant la paire dont la PR n’est pas mergée
     }
     return trackerResponse({
       number: 136,
-      title: 'Closurer proprement le local',
+      title: 'Close the local cleanly',
       state: 'open',
       labels: [{ name: 'ready-for-prod' }],
     })
@@ -2828,7 +2829,7 @@ test('POST local-close refuse en nommant la paire dont la PR n’est pas mergée
       '',
     ].join('\n'),
   )
-  const { run, calls } = fauxGitRun({})
+  const { run, calls } = fakeGitRun({})
   useRun(run)
 
   const response = await call(handler, {
@@ -2838,18 +2839,18 @@ test('POST local-close refuse en nommant la paire dont la PR n’est pas mergée
   })
 
   assert.equal(response.status, 409)
-  assert.match(response.body.error, /MIS-136 \(feat\/mis-136 sur feat\/mis-136-p1\): pull request #8 is not merged/)
-  assert.deepEqual(calls, [], 'un refus ne lance aucun verbe git')
+  assert.match(response.body.error, /MIS-136 \(feat\/mis-136 on feat\/mis-136-p1\): pull request #8 is not merged/)
+  assert.deepEqual(calls, [], 'a refusal runs no git verb')
 })
 
-test('POST local-close refuse un commit de travail caché derrière un merge de sync', async (t) => {
-  // W n'est jamais arrivé sur la base, M merge `main` par-dessus : regarder le
-  // seul tip accepterait, la marche first-parent depuis la tête de PR voit W.
+test('POST local-close refuses a work commit hidden behind a sync merge', async (t) => {
+  // W never reached the base, M merges `main` on top: looking at the tip alone
+  // would accept, the first-parent walk from the PR head sees W.
   const tracker = closeTracker()
   const { handler, repo, worktree, useRun } = await mountClose(t, { fetchImpl: tracker.fetchImpl })
   const work = 'f'.repeat(40)
   const sync = 'd'.repeat(40)
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'repo rev-parse --git-common-dir': '.git',
     'repo rev-parse --verify --quiet refs/heads/feat/mis-136': LOCAL_CLOSE.tip,
     'repo rev-parse --verify --quiet origin/main': LOCAL_CLOSE.base,
@@ -2884,13 +2885,13 @@ test('POST local-close refuse un commit de travail caché derrière un merge de 
   const writing = calls.filter((command) =>
     /(branch -D |worktree remove |checkout |merge --ff-only|fetch )/.test(command),
   )
-  assert.deepEqual(writing, [], 'un refus ne supprime rien')
+  assert.deepEqual(writing, [], 'a refusal deletes nothing')
   assert.equal(tracker.calls.length, 2)
 })
 
-test('POST local-close refuse une mission pas ready-for-prod sans écrire', async (t) => {
+test('POST local-close refuses a mission not ready-for-prod without writing', async (t) => {
   const tracker = closeTracker({ labels: ['in-review'] })
-  const { run, calls } = fauxGitRun({})
+  const { run, calls } = fakeGitRun({})
   const { handler } = await mountClose(t, { runGit: run, fetchImpl: tracker.fetchImpl })
 
   const response = await call(handler, {
@@ -2901,13 +2902,13 @@ test('POST local-close refuse une mission pas ready-for-prod sans écrire', asyn
 
   assert.equal(response.status, 409)
   assert.match(response.body.error, /not ready-for-prod/)
-  assert.deepEqual(calls, [], 'aucun verbe git envoyé')
+  assert.deepEqual(calls, [], 'no git verb sent')
   assert.deepEqual(tracker.calls.map((c) => c.method), ['GET', 'GET'])
 })
 
-test('POST local-close valide la clé, le projet et la méthode', async (t) => {
+test('POST local-close validates the key, the project and the method', async (t) => {
   const tracker = closeTracker()
-  const { run } = fauxGitRun({})
+  const { run } = fakeGitRun({})
   const { handler } = await mountClose(t, { runGit: run, fetchImpl: tracker.fetchImpl })
 
   const missing = await call(handler, { method: 'POST', path: '/missions/api/local-close', body: {} })
@@ -2924,9 +2925,9 @@ test('POST local-close valide la clé, le projet et la méthode', async (t) => {
 })
 
 // ---------------------------------------------------------------------------
-// Le relevé d'usage : deux routes, un fichier local, jamais un tracker.
+// The usage record: two routes, a local file, never a tracker.
 
-test('GET du relevé ne crée pas le fichier et répond un relevé vide', async (t) => {
+test('GET of the record does not create the file and answers an empty record', async (t) => {
   const usageFile = join(await mkdtemp(join(tmpdir(), 'missions-usage-route-')), 'usage.json')
   const { handler } = await mount(t, { usageFile })
 
@@ -2940,14 +2941,14 @@ test('GET du relevé ne crée pas le fichier et répond un relevé vide', async 
   await assert.rejects(access(usageFile), { code: 'ENOENT' })
 })
 
-test('POST compte un geste, le relit, et n’appelle ni git ni le tracker', async (t) => {
+test('POST counts a gesture, re-reads it, and calls neither git nor the tracker', async (t) => {
   const calls = []
   const usageDir = await mkdtemp(join(tmpdir(), 'missions-usage-route-'))
   const usageFile = join(usageDir, 'nested', 'usage.json')
   const { handler } = await mount(t, {
     usageFile,
-    fetchImpl: async (url) => { calls.push(String(url)); throw new Error('aucun appel réseau attendu') },
-    runGit: () => { throw new Error('aucun git attendu') },
+    fetchImpl: async (url) => { calls.push(String(url)); throw new Error('no network call expected') },
+    runGit: () => { throw new Error('no git expected') },
   })
 
   const written = await call(handler, { method: 'POST', path: '/missions/api/usage', body: { element: 'tab.missions' } })
@@ -2962,12 +2963,12 @@ test('POST compte un geste, le relit, et n’appelle ni git ni le tracker', asyn
   assert.deepEqual(entry.values, {})
   assert.deepEqual(calls, [])
 
-  // Le dossier manquant est créé : un premier geste peut être la première
-  // écriture sous `storages/`.
+  // The missing folder is created: a first gesture can be the first
+  // write under `storages/`.
   await access(join(usageDir, 'nested'))
 })
 
-test('POST retient le détail d’un geste, et deux gestes font deux', async (t) => {
+test('POST keeps the detail of a gesture, and two gestures make two', async (t) => {
   const usageFile = join(await mkdtemp(join(tmpdir(), 'missions-usage-route-')), 'usage.json')
   const { handler } = await mount(t, { usageFile })
 
@@ -2979,7 +2980,7 @@ test('POST retient le détail d’un geste, et deux gestes font deux', async (t)
   assert.deepEqual(read.body.elements['filter.state'].values, { ready: 2 })
 })
 
-test('POST d’un identifiant inconnu répond 400 et n’écrit rien', async (t) => {
+test('POST of an unknown identifier answers 400 and writes nothing', async (t) => {
   const usageFile = join(await mkdtemp(join(tmpdir(), 'missions-usage-route-')), 'usage.json')
   const { handler } = await mount(t, { usageFile })
 
@@ -2990,7 +2991,7 @@ test('POST d’un identifiant inconnu répond 400 et n’écrit rien', async (t)
   await assert.rejects(access(usageFile), { code: 'ENOENT' })
 })
 
-test('POST sans élément ou avec un détail invalide répond 400 sans rien écrire', async (t) => {
+test('POST without an element or with an invalid detail answers 400 without writing', async (t) => {
   const usageFile = join(await mkdtemp(join(tmpdir(), 'missions-usage-route-')), 'usage.json')
   const { handler } = await mount(t, { usageFile })
 
@@ -3021,7 +3022,7 @@ test('POST sans élément ou avec un détail invalide répond 400 sans rien écr
   await assert.rejects(access(usageFile), { code: 'ENOENT' })
 })
 
-test('la route du relevé refuse les autres méthodes et les origines distantes', async (t) => {
+test('the usage route refuses other methods and remote origins', async (t) => {
   const usageFile = join(await mkdtemp(join(tmpdir(), 'missions-usage-route-')), 'usage.json')
   const { handler } = await mount(t, { usageFile })
 
@@ -3029,16 +3030,16 @@ test('la route du relevé refuse les autres méthodes et les origines distantes'
   assert.equal(refused.status, 405)
   assert.equal(refused.headers.allow, 'GET, POST')
 
-  const distant = await call(handler, { path: '/missions/api/usage', remoteAddress: '10.0.0.7' })
-  assert.equal(distant.status, 403)
+  const remote = await call(handler, { path: '/missions/api/usage', remoteAddress: '10.0.0.7' })
+  assert.equal(remote.status, 403)
 })
 
-test('un fichier cassé se dit broken à la lecture, puis repart au geste suivant', async (t) => {
+test('a broken file reads as broken, then restarts at the next gesture', async (t) => {
   const fetchImpl = async (url) => {
     const href = String(url)
     const json = (body) => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) })
     if (href.endsWith('/user')) return json({ login: 'me' })
-    return json([{ number: 2, state: 'open', title: 'Ouverte', labels: [{ name: 'ready' }] }])
+    return json([{ number: 2, state: 'open', title: 'Open', labels: [{ name: 'ready' }] }])
   }
   const usageFile = join(await mkdtemp(join(tmpdir(), 'missions-usage-route-')), 'usage.json')
   await writeFile(usageFile, 'half a file', 'utf8')
@@ -3081,8 +3082,8 @@ projects:
   assert.equal(read.body.broken, true)
   assert.deepEqual(read.body.elements, {})
 
-  // Le relevé n'est qu'un fichier local : même cassé, il ne prend pas la
-  // liste des missions en otage. La route liste répond, avec ses lignes.
+  // The usage record is only a local file: even broken, it does not take the
+  // mission list hostage. The list route answers, with its rows.
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
   try {
@@ -3104,10 +3105,10 @@ projects:
 })
 
 /**
- * L'archivage, de bout en bout côté hôte : le dossier d'une mission done quitte
- * `missions/` pour `missions/archives/`. Le test sert un faux tracker : la
- * preuve de `done` est lue à chaque appel, la lecture done d'après l'archive
- * ne demande plus rien puisque le dossier n'est plus déclaré.
+ * Archiving, end to end on the host side: the folder of a done mission leaves
+ * `missions/` for `missions/archives/`. The test serves a fake tracker: the
+ * proof of `done` is read on every call, the done read after the archive asks
+ * nothing more since the folder is no longer declared.
  */
 async function mountArchive(t, { issue = null, issues = null, closedStatus = 200 } = {}) {
   const closed = issues ?? (issue === null ? [] : [issue])
@@ -3138,10 +3139,10 @@ async function mountArchive(t, { issue = null, issues = null, closedStatus = 200
   return { ...mounted, calls }
 }
 
-const CLOSED_42 = { number: 42, state: 'closed', title: 'Archiver une mission', labels: [] }
-const CLOSED_43 = { number: 43, state: 'closed', title: 'Autre mission close', labels: [] }
+const CLOSED_42 = { number: 42, state: 'closed', title: 'Archive a mission', labels: [] }
+const CLOSED_43 = { number: 43, state: 'closed', title: 'Another closed mission', labels: [] }
 
-test('POST /archive déplace une mission done et la retire de la lecture done', async (t) => {
+test('POST /archive moves a done mission and removes it from the done read', async (t) => {
   const { dir, handler } = await mountArchive(t, { issue: CLOSED_42 })
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
@@ -3172,7 +3173,7 @@ test('POST /archive déplace une mission done et la retire de la lecture done', 
     assert.equal(done.status, 200)
     assert.deepEqual(done.body.missions, [])
 
-    // Second envoi : le dossier n'est plus déclaré, rien n'est écrasé.
+    // Second send: the folder is no longer declared, nothing is overwritten.
     const again = await call(handler, {
       method: 'POST',
       path: '/missions/api/archive',
@@ -3191,11 +3192,11 @@ test('POST /archive déplace une mission done et la retire de la lecture done', 
 })
 
 /*
- * Le cas d'une clé réutilisée : l'archive d'un premier archivage est encore
- * là, réduite à sa déclaration. Le geste doit aboutir et ranger le dossier
- * dedans — c'est le refus en 409 « already exists » qui bloquait le panneau.
+ * The case of a reused key: the archive of a first archiving is still there,
+ * reduced to its declaration. The gesture must succeed and move the folder
+ * inside — the 409 "already exists" refusal was blocking the panel.
  */
-test('POST /archive se pose sur l’archive existante d’une clé re-déclarée', async (t) => {
+test('POST /archive settles on the existing archive of a re-declared key', async (t) => {
   const { dir, handler } = await mountArchive(t, { issue: CLOSED_42 })
   const declaration = 'key: MIS-42\nproject: missions\nbranch: feat/mis-42\nbase: main\n'
   await mkdir(join(dir, 'missions', 'archives', 'MIS-42'), { recursive: true })
@@ -3234,7 +3235,7 @@ test('POST /archive se pose sur l’archive existante d’une clé re-déclarée
   }
 })
 
-test('un refus d’archive ne déplace rien : méthode, corps, projet, dossier', async (t) => {
+test('an archive refusal moves nothing: method, body, project, folder', async (t) => {
   const { dir, handler } = await mountArchive(t, { issue: CLOSED_42 })
 
   const wrongMethod = await call(handler, { path: '/missions/api/archive' })
@@ -3269,7 +3270,7 @@ test('un refus d’archive ne déplace rien : méthode, corps, projet, dossier',
   assert.equal(await readFile(join(dir, 'missions', 'MIS-42', 'journal.md'), 'utf8'), '# Journal — MIS-42\n')
 })
 
-test('refuse une mission que le tracker ne dit pas done', async (t) => {
+test('refuses a mission the tracker does not say done', async (t) => {
   const { dir, handler } = await mountArchive(t, { issue: null })
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
@@ -3288,10 +3289,10 @@ test('refuse une mission que le tracker ne dit pas done', async (t) => {
   }
 })
 
-test('une destination déjà occupée est refusée sans écrasement', async (t) => {
+test('an already occupied destination is refused without overwriting', async (t) => {
   const { dir, handler } = await mountArchive(t, { issue: CLOSED_42 })
   await mkdir(join(dir, 'missions', 'archives', 'MIS-42'), { recursive: true })
-  await writeFile(join(dir, 'missions', 'archives', 'MIS-42', 'journal.md'), 'ancien\n')
+  await writeFile(join(dir, 'missions', 'archives', 'MIS-42', 'journal.md'), 'old\n')
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
   try {
@@ -3303,17 +3304,17 @@ test('une destination déjà occupée est refusée sans écrasement', async (t) 
     assert.equal(response.status, 409)
     assert.match(response.body.error, /missions\/archives\/MIS-42 already exists/)
     assert.equal(await readFile(join(dir, 'missions', 'MIS-42', 'journal.md'), 'utf8'), '# Journal — MIS-42\n')
-    assert.equal(await readFile(join(dir, 'missions', 'archives', 'MIS-42', 'journal.md'), 'utf8'), 'ancien\n')
+    assert.equal(await readFile(join(dir, 'missions', 'archives', 'MIS-42', 'journal.md'), 'utf8'), 'old\n')
   } finally {
     if (before === undefined) delete process.env.GH_TOKEN
     else process.env.GH_TOKEN = before
   }
 })
 
-test('un refus d’archive ne tronque pas la lecture Done', async (t) => {
+test('an archive refusal does not truncate the Done read', async (t) => {
   const { dir, handler } = await mountArchive(t, { issues: [CLOSED_42, CLOSED_43] })
   await mkdir(join(dir, 'missions', 'archives', 'MIS-42'), { recursive: true })
-  await writeFile(join(dir, 'missions', 'archives', 'MIS-42', 'journal.md'), 'ancien\n')
+  await writeFile(join(dir, 'missions', 'archives', 'MIS-42', 'journal.md'), 'old\n')
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
   try {
@@ -3328,23 +3329,23 @@ test('un refus d’archive ne tronque pas la lecture Done', async (t) => {
     assert.equal(refused.status, 409)
     assert.match(refused.body.error, /missions\/archives\/MIS-42 already exists/)
 
-    // Sans refresh : la lecture doit servir tout Done, pas la seule clé lue
-    // pour la preuve. Le défaut laissait ici MIS-42 seul, ou une liste vide.
+    // Without refresh: the read must serve all of Done, not the single key read
+    // for the proof. The defect left MIS-42 alone here, or an empty list.
     const after = await call(handler, { path: '/missions/api/list?done=1' })
     assert.deepEqual(after.body.missions.map((mission) => mission.key).sort(), ['MIS-42', 'MIS-43'])
     assert.equal(await readFile(join(dir, 'missions', 'MIS-42', 'journal.md'), 'utf8'), '# Journal — MIS-42\n')
-    assert.equal(await readFile(join(dir, 'missions', 'archives', 'MIS-42', 'journal.md'), 'utf8'), 'ancien\n')
+    assert.equal(await readFile(join(dir, 'missions', 'archives', 'MIS-42', 'journal.md'), 'utf8'), 'old\n')
   } finally {
     if (before === undefined) delete process.env.GH_TOKEN
     else process.env.GH_TOKEN = before
   }
 })
 
-test('un échec interne du déplacement répond 500 et ne déplace rien', async (t) => {
+test('an internal move failure answers 500 and moves nothing', async (t) => {
   const { dir, handler } = await mountArchive(t, { issue: CLOSED_42 })
-  // `missions/archives` est un fichier : mkdir échoue, hors ArchiveError. Un
-  // défaut de la machine se dit 500, pas 502 (qui est une panne du tracker).
-  await writeFile(join(dir, 'missions', 'archives'), 'pas un dossier\n')
+  // `missions/archives` is a file: mkdir fails, outside ArchiveError. A
+  // defect of the machine reads 500, not 502 (which is a tracker failure).
+  await writeFile(join(dir, 'missions', 'archives'), 'not a folder\n')
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
   try {
@@ -3356,14 +3357,14 @@ test('un échec interne du déplacement répond 500 et ne déplace rien', async 
     assert.equal(response.status, 500)
     assert.match(response.body.error, /EEXIST|file already exists/)
     assert.equal(await readFile(join(dir, 'missions', 'MIS-42', 'journal.md'), 'utf8'), '# Journal — MIS-42\n')
-    assert.equal(await readFile(join(dir, 'missions', 'archives'), 'utf8'), 'pas un dossier\n')
+    assert.equal(await readFile(join(dir, 'missions', 'archives'), 'utf8'), 'not a folder\n')
   } finally {
     if (before === undefined) delete process.env.GH_TOKEN
     else process.env.GH_TOKEN = before
   }
 })
 
-test('une panne du tracker répond 502 et ne déplace rien', async (t) => {
+test('a tracker failure answers 502 and moves nothing', async (t) => {
   const { dir, handler } = await mountArchive(t, { closedStatus: 401 })
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
@@ -3384,10 +3385,10 @@ test('une panne du tracker répond 502 et ne déplace rien', async (t) => {
 })
 
 /**
- * L'archivage en lot : les clés rendues par l'onglet Done en une requête. Une
- * ligne refusée ne défait pas les autres ; un dossier déplacé reste déplacé.
+ * Batch archiving: the keys returned by the Done tab in one request. A refused
+ * row does not undo the others; a moved folder stays moved.
  */
-test('POST /archive-batch archive les done et refuse les autres dans une réponse', async (t) => {
+test('POST /archive-batch archives the done ones and refuses the others in one response', async (t) => {
   const { dir, handler } = await mountArchive(t, { issues: [CLOSED_42, CLOSED_43] })
   await mkdir(join(dir, 'missions', 'MIS-44'), { recursive: true })
   await writeFile(join(dir, 'missions', 'MIS-44', MISSION_FILE), 'key: MIS-44\nproject: missions\nbranch: feat/mis-44\nbase: main\n')
@@ -3426,10 +3427,10 @@ test('POST /archive-batch archive les done et refuse les autres dans une répons
   }
 })
 
-test('POST /archive-batch dit le refus d’une ligne sans défaire les autres', async (t) => {
+test('POST /archive-batch reports the refusal of one row without undoing the others', async (t) => {
   const { dir, handler } = await mountArchive(t, { issues: [CLOSED_42, CLOSED_43] })
   await mkdir(join(dir, 'missions', 'archives', 'MIS-43'), { recursive: true })
-  await writeFile(join(dir, 'missions', 'archives', 'MIS-43', 'journal.md'), 'ancien\n')
+  await writeFile(join(dir, 'missions', 'archives', 'MIS-43', 'journal.md'), 'old\n')
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
   try {
@@ -3444,7 +3445,7 @@ test('POST /archive-batch dit le refus d’une ligne sans défaire les autres', 
     assert.deepEqual(response.body.refused, [
       { key: 'MIS-43', error: 'missions/archives/MIS-43 already exists: journal.md differs' },
     ])
-    assert.equal(await readFile(join(dir, 'missions', 'archives', 'MIS-43', 'journal.md'), 'utf8'), 'ancien\n')
+    assert.equal(await readFile(join(dir, 'missions', 'archives', 'MIS-43', 'journal.md'), 'utf8'), 'old\n')
     assert.equal(await readFile(join(dir, 'missions', 'archives', 'MIS-42', 'journal.md'), 'utf8'), '# Journal — MIS-42\n')
   } finally {
     if (before === undefined) delete process.env.GH_TOKEN
@@ -3452,7 +3453,7 @@ test('POST /archive-batch dit le refus d’une ligne sans défaire les autres', 
   }
 })
 
-test('POST /archive-batch refuse une requête invalide avant tout déplacement', async (t) => {
+test('POST /archive-batch refuses an invalid request before any move', async (t) => {
   const { dir, handler } = await mountArchive(t, { issues: [CLOSED_42] })
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
@@ -3476,7 +3477,7 @@ test('POST /archive-batch refuse une requête invalide avant tout déplacement',
   }
 })
 
-test('POST /archive-batch : une panne du tracker répond 502 et ne déplace rien', async (t) => {
+test('POST /archive-batch: a tracker failure answers 502 and moves nothing', async (t) => {
   const { dir, handler } = await mountArchive(t, { issues: [CLOSED_42, CLOSED_43], closedStatus: 401 })
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
@@ -3497,9 +3498,9 @@ test('POST /archive-batch : une panne du tracker répond 502 et ne déplace rien
   }
 })
 
-test('POST repositories/adopt ne supprime pas des fichiers ignorés sans un second oui', async (t) => {
+test('POST repositories/adopt does not delete ignored files without a second yes', async (t) => {
   const root = await workspace(t, ['alpha', { name: 'gamma', kind: 'worktree' }])
-  const { run, calls } = fauxGitRun({
+  const { run, calls } = fakeGitRun({
     'gamma worktree list --porcelain': `worktree ${join(root, 'alpha')}\nHEAD 1a2b3c4d\nbranch refs/heads/main\n`,
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n',
     'alpha status --porcelain=v2 --branch': '# branch.head main\n',
@@ -3512,11 +3513,11 @@ test('POST repositories/adopt ne supprime pas des fichiers ignorés sans un seco
 
   const refused = await call(handler, { method: 'POST', path: '/missions/api/repositories/adopt', body: { name: 'gamma' } })
   assert.equal(refused.status, 409)
-  assert.equal(refused.body.ignored, true, 'le corps dit pourquoi la question est posée')
+  assert.equal(refused.body.ignored, true, 'the body says why the question is asked')
   assert.equal(refused.body.side, 'worktree')
   assert.deepEqual(refused.body.files, ['node_modules', '.env'])
   assert.match(refused.body.error, /holds 2 ignored entries \(node_modules, \.env\)/)
-  assert.equal(calls.some((line) => line.includes(' switch ')), false, 'le premier refus n’écrit rien')
+  assert.equal(calls.some((line) => line.includes(' switch ')), false, 'the first refusal writes nothing')
 
   const accepted = await call(handler, {
     method: 'POST',
@@ -3528,9 +3529,9 @@ test('POST repositories/adopt ne supprime pas des fichiers ignorés sans un seco
   assert.equal(accepted.body.branch, 'gh-20-hover')
 })
 
-test('deux POST repositories/adopt ne se chevauchent pas', async (t) => {
+test('two POST repositories/adopt do not overlap', async (t) => {
   const root = await workspace(t, ['alpha', { name: 'gamma', kind: 'worktree' }])
-  const base = fauxGitRun({
+  const base = fakeGitRun({
     'gamma worktree list --porcelain': `worktree ${join(root, 'alpha')}\nHEAD 1a2b3c4d\nbranch refs/heads/main\n`,
     'gamma status --porcelain=v2 --branch': '# branch.head gh-20-hover\n',
     'alpha status --porcelain=v2 --branch': '# branch.head main\n',
@@ -3538,8 +3539,8 @@ test('deux POST repositories/adopt ne se chevauchent pas', async (t) => {
     'alpha switch gh-20-hover': '',
     [`alpha worktree remove ${join(root, 'gamma')}`]: '',
   })
-  // Le vrai git prend des millisecondes : sans verrou, les deux gestes liraient
-  // le même état puis écriraient tous les deux. On compte les chevauchements.
+  // Real git takes milliseconds: without a lock, both gestures would read the
+  // same state then both write. Overlaps are counted.
   let active = 0
   let peak = 0
   const run = async (file, args) => {
@@ -3560,10 +3561,10 @@ test('deux POST repositories/adopt ne se chevauchent pas', async (t) => {
   ])
   assert.equal(first.status, 200)
   assert.equal(second.status, 200)
-  assert.equal(peak, 1, 'le second geste attend que le premier ait fini')
+  assert.equal(peak, 1, 'the second gesture waits for the first to finish')
 })
 
-/* Tolgee: le diff de la mission devient un fichier XLIFF dans son dossier. */
+/* Tolgee: the mission diff becomes an XLIFF file in its folder. */
 
 function tolgeeProjects(repo, translations = true) {
   const block = translations
@@ -3609,7 +3610,7 @@ ${block}`
 
 async function mountTolgee(t, {
   source = "const greet = t('greet')\n",
-  locales = { fr: { greet: 'Bonjour' }, en: {} },
+  locales = { fr: { greet: 'Hello' }, en: {} },
   translations = true,
   run = null,
   fetchImpl = undefined,
@@ -3645,13 +3646,13 @@ function postTolgee(handler, key = 'MIS-171') {
   return call(handler, { method: 'POST', path: '/missions/api/tolgee', body: { key, project: 'missions' } })
 }
 
-test('POST tolgee écrit le XLIFF de la mission et rend le bilan', async (t) => {
-  const reseau = []
+test('POST tolgee writes the mission XLIFF and returns the summary', async (t) => {
+  const network = []
   const { dir, handler } = await mountTolgee(t, {
-    // Aucun accès Tolgee, direct ou indirect : la route ne doit rien demander
-    // au réseau, pas même un jeton ou une observation.
+    // No Tolgee access, direct or indirect: the route must ask nothing of the
+    // network, not even a token or an observation.
     fetchImpl: async (url) => {
-      reseau.push(String(url))
+      network.push(String(url))
       throw new Error('network must not be called')
     },
   })
@@ -3670,14 +3671,14 @@ test('POST tolgee écrit le XLIFF de la mission et rend le bilan', async (t) => 
   assert.match(xliff, /<xliff xmlns="urn:oasis:names:tc:xliff:document:1\.2" version="1\.2">/)
   assert.match(xliff, /<file source-language="fr" target-language="fr" original="MIS-171"/)
   assert.match(xliff, /<trans-unit id="greet" resname="greet">/)
-  assert.match(xliff, /<source>Bonjour<\/source>/)
-  assert.match(xliff, /<target>Bonjour<\/target>/)
+  assert.match(xliff, /<source>Hello<\/source>/)
+  assert.match(xliff, /<target>Hello<\/target>/)
   assert.match(xliff, /<note>src\/a\.js:1<\/note>/)
-  assert.deepEqual(reseau, [], 'la route ne fait aucun appel réseau')
+  assert.deepEqual(network, [], 'the route makes no network call')
 })
 
-test('POST tolgee sans clé manquante n’écrit aucun fichier', async (t) => {
-  const { dir, handler } = await mountTolgee(t, { locales: { fr: { greet: 'Bonjour' }, en: { greet: 'Hello' } } })
+test('POST tolgee without a missing key writes no file', async (t) => {
+  const { dir, handler } = await mountTolgee(t, { locales: { fr: { greet: 'Hello' }, en: { greet: 'Hi' } } })
 
   const response = await postTolgee(handler)
 
@@ -3687,7 +3688,7 @@ test('POST tolgee sans clé manquante n’écrit aucun fichier', async (t) => {
   await assert.rejects(access(join(dir, 'missions', 'MIS-171', 'import-tolgee.xliff')))
 })
 
-test('POST tolgee liste à part une clé sans valeur fr, hors XLIFF', async (t) => {
+test('POST tolgee lists a key without a fr value separately, outside the XLIFF', async (t) => {
   const { dir, handler } = await mountTolgee(t, { source: "t('newKey')\n", locales: { fr: {}, en: {} } })
 
   const response = await postTolgee(handler)
@@ -3699,7 +3700,7 @@ test('POST tolgee liste à part une clé sans valeur fr, hors XLIFF', async (t) 
   await assert.rejects(access(join(dir, 'missions', 'MIS-171', 'import-tolgee.xliff')))
 })
 
-test('POST tolgee refuse un diff vide avec une phrase', async (t) => {
+test('POST tolgee refuses an empty diff with a sentence', async (t) => {
   const { dir, handler } = await mountTolgee(t, { run: async () => ({ stdout: '' }) })
 
   const response = await postTolgee(handler)
@@ -3709,7 +3710,7 @@ test('POST tolgee refuse un diff vide avec une phrase', async (t) => {
   await assert.rejects(access(join(dir, 'missions', 'MIS-171', 'import-tolgee.xliff')))
 })
 
-test('POST tolgee refuse une branche absente sans écrire', async (t) => {
+test('POST tolgee refuses an absent branch without writing', async (t) => {
   const { dir, handler } = await mountTolgee(t, {
     run: async () => {
       throw Object.assign(new Error('git failed'), { stderr: "fatal: ambiguous argument 'main...feat/mis-171'" })
@@ -3723,7 +3724,7 @@ test('POST tolgee refuse une branche absente sans écrire', async (t) => {
   await assert.rejects(access(join(dir, 'missions', 'MIS-171', 'import-tolgee.xliff')))
 })
 
-test('POST tolgee refuse un projet qui ne déclare pas de traductions', async (t) => {
+test('POST tolgee refuses a project that declares no translations', async (t) => {
   const { handler } = await mountTolgee(t, { translations: false })
 
   const response = await postTolgee(handler)
@@ -3732,7 +3733,7 @@ test('POST tolgee refuse un projet qui ne déclare pas de traductions', async (t
   assert.equal(response.body.error, 'missions declares no translations')
 })
 
-test('la route tolgee est un POST qui demande une clé', async (t) => {
+test('the tolgee route is a POST that asks for a key', async (t) => {
   const { handler } = await mountTolgee(t)
 
   const read = await call(handler, { method: 'GET', path: '/missions/api/tolgee?key=MIS-171' })
@@ -3748,46 +3749,46 @@ test('la route tolgee est un POST qui demande une clé', async (t) => {
   assert.match(unknown.body.error, /no project declares OTHER-1/)
 })
 
-test('le dossier des missions suit le fichier de projets même sans configuration', () => {
-  // Le panneau tourne sans `projectsFile` dans sa config : la racine des
-  // missions est alors celle du `projects.yml` par défaut. Avant, elle restait
-  // `undefined` et l'import Tolgee répondait `Invalid URL`.
+test('the mission folder follows the projects file even without configuration', () => {
+  // The panel runs without `projectsFile` in its config: the missions root is
+  // then the one of the default `projects.yml`. Before, it stayed `undefined`
+  // and the Tolgee import answered `Invalid URL`.
   const ctx = { effect: (fn) => fn(), webServer: { register: () => {} } }
 
   const { projectsFile, branchesDir } = apply(ctx, {})
 
-  assert.ok(projectsFile instanceof URL, 'le fichier de projets par défaut est résolu')
-  assert.ok(branchesDir instanceof URL, 'la racine des missions est toujours définie')
-  assert.equal(branchesDir.href, new URL('./', projectsFile).href, 'la racine suit le projects.yml')
-  assert.match(branchesDir.href, /\/missions\/$/, 'les missions vivent dans missions/')
+  assert.ok(projectsFile instanceof URL, 'the default projects file is resolved')
+  assert.ok(branchesDir instanceof URL, 'the missions root is always defined')
+  assert.equal(branchesDir.href, new URL('./', projectsFile).href, 'the root follows projects.yml')
+  assert.match(branchesDir.href, /\/missions\/$/, 'the missions live in missions/')
 })
 
-test('GET repositories/summary est une route inconnue, le scan des dépôts reste', async (t) => {
-  // Given un hôte monté sur une racine de workspace.
+test('GET repositories/summary is an unknown route, the repository scan remains', async (t) => {
+  // Given a host mounted on a workspace root.
   const root = await workspace(t, ['alpha'])
-  const { run } = fauxGitRun({
+  const { run } = fakeGitRun({
     'alpha status --porcelain=v2 --branch': ROUTE_STATUS,
     'alpha log -1 --no-decorate --format=%h%x1f%ct%x1f%s': ROUTE_COMMIT,
   })
   const { handler } = await mount(t, { workspaceRoot: root, runGit: run })
 
-  // When le digest retiré et le scan des dépôts sont demandés.
+  // When the removed digest and the repository scan are requested.
   const summary = await call(handler, { path: '/missions/api/repositories/summary' })
   const scan = await call(handler, { path: '/missions/api/repositories' })
 
-  // Then le digest répond « unknown route », et le scan reste servi.
+  // Then the digest answers "unknown route", and the scan stays served.
   assert.equal(summary.status, 404)
   assert.equal(summary.body.error, 'unknown route')
   assert.equal(scan.status, 200)
   assert.deepEqual(scan.body.repositories.map((row) => row.name), ['alpha'])
 })
 
-/** Le playbook du dépôt, copié dans le dossier temporaire que la route lit. */
+/** The repository playbook, copied into the temporary folder the route reads. */
 async function playbookFixture(dir) {
   await cp(join(ROOT, 'test', 'fixtures', 'playbook'), join(dir, 'playbook'), { recursive: true })
 }
 
-test('GET playbooks liste les cinq pages sans leur texte', async (t) => {
+test('GET playbooks lists the five pages without their text', async (t) => {
   // Given
   const { dir, handler } = await mount(t)
   await playbookFixture(dir)
@@ -3809,22 +3810,22 @@ test('GET playbooks liste les cinq pages sans leur texte', async (t) => {
   for (const page of response.body.pages) {
     assert.equal('text' in page, false)
     assert.equal('mtimeMs' in page, false)
-    assert.equal('maxLines' in page, false, `${page.page} ne porte pas la projection entière`)
+    assert.equal('maxLines' in page, false, `${page.page} does not carry the whole projection`)
     assert.equal(page.exists, true)
     assert.match(page.file, /^playbook\/.+\.md$/)
     assert.equal(typeof page.lines, 'number')
     assert.equal(typeof page.title, 'string')
   }
-  // L'index n'est pas une page, et la liste ne le sert pas.
+  // The index is not a page, and the list does not serve it.
   assert.ok(response.body.pages.every((page) => !page.file.endsWith('README.md')))
 
-  // Les méthodes autres que GET sont refusées.
+  // Methods other than GET are refused.
   const post = await call(handler, { method: 'POST', path: '/missions/api/playbooks', body: {} })
   assert.equal(post.status, 405)
   assert.equal(post.headers.allow, 'GET')
 })
 
-test('GET playbooks/page rend le texte et sa version, 400 puis 404 sinon', async (t) => {
+test('GET playbooks/page returns the text and its version, 400 then 404 otherwise', async (t) => {
   // Given
   const { dir, handler } = await mount(t)
   await playbookFixture(dir)
@@ -3845,11 +3846,11 @@ test('GET playbooks/page rend le texte et sa version, 400 puis 404 sinon', async
   assert.ok(response.body.sections.every((section) => section.ok))
   assert.deepEqual(response.body.stateLine, { ok: true, entry: 'ready', exit: 'in-review' })
   assert.deepEqual(response.body.document, { path: 'workflows/execution.md', ok: true })
-  assert.match(response.body.html, /<h2 id="avant-d-agir">/)
+  assert.match(response.body.html, /<h2 id="before-acting">/)
   assert.match(response.body.html, /<table>/)
-  assert.doesNotMatch(response.body.html, /## Avant d'agir/)
+  assert.doesNotMatch(response.body.html, /## Before acting/)
 
-  const unknown = await call(handler, { path: '/missions/api/playbooks/page?page=inconnue' })
+  const unknown = await call(handler, { path: '/missions/api/playbooks/page?page=unknown' })
   assert.equal(unknown.status, 400)
   assert.match(unknown.body.error, /unknown playbook page/)
 
@@ -3865,12 +3866,12 @@ test('GET playbooks/page rend le texte et sa version, 400 puis 404 sinon', async
   assert.equal(put.headers.allow, 'GET, POST')
 })
 
-test('POST playbooks/page écrit une page valide et refuse une page fautive', async (t) => {
+test('POST playbooks/page writes a valid page and refuses a faulty page', async (t) => {
   // Given
   const { dir, handler } = await mount(t)
   await playbookFixture(dir)
   const read = await call(handler, { path: '/missions/api/playbooks/page?page=framing' })
-  const changed = `${read.body.text}\nUne ligne de plus.\n`
+  const changed = `${read.body.text}\nOne more line.\n`
 
   // When
   const saved = await call(handler, {
@@ -3891,17 +3892,17 @@ test('POST playbooks/page écrit une page valide et refuse une page fautive', as
   assert.match(saved.body.html, /<span class="pb-doc-num">01<\/span>/)
   assert.equal(await readFile(join(dir, 'playbook', 'framing.md'), 'utf8'), changed)
 
-  // Une version périmée ne réécrit rien.
+  // A stale version rewrites nothing.
   const stale = await call(handler, {
     method: 'POST',
     path: '/missions/api/playbooks/page',
-    body: { page: 'framing', text: `${changed}Autre.\n`, mtimeMs: read.body.mtimeMs },
+    body: { page: 'framing', text: `${changed}Another.\n`, mtimeMs: read.body.mtimeMs },
   })
   assert.equal(stale.status, 409)
   assert.equal(await readFile(join(dir, 'playbook', 'framing.md'), 'utf8'), changed)
 
-  // Une page fautive revient avec les erreurs du CLI, sans toucher au fichier.
-  const broken = read.body.text.replace('## Pièges observés', '## Pièges')
+  // A faulty page comes back with the CLI's errors, without touching the file.
+  const broken = read.body.text.replace('## Observed traps', '## Traps')
   const refused = await call(handler, {
     method: 'POST',
     path: '/missions/api/playbooks/page',
@@ -3909,10 +3910,10 @@ test('POST playbooks/page écrit une page valide et refuse une page fautive', as
   })
   assert.equal(refused.status, 400)
   assert.match(refused.body.error, /page invalid/)
-  assert.ok(refused.body.errors.some((error) => /section manquante/.test(error)))
+  assert.ok(refused.body.errors.some((error) => /missing section/.test(error)))
   assert.equal(await readFile(join(dir, 'playbook', 'framing.md'), 'utf8'), changed)
 
-  // L'index reste hors panneau, et aucune route ne crée de page.
+  // The index stays outside the panel, and no route creates a page.
   const readme = await call(handler, {
     method: 'POST',
     path: '/missions/api/playbooks/page',
@@ -3927,63 +3928,63 @@ test('POST playbooks/page écrit une page valide et refuse une page fautive', as
   assert.equal(traversal.status, 400)
 })
 
-test('POST /workflows range la création locale sous workflows/local/ et la liste la marque', async (t) => {
+test('POST /workflows files the local creation under workflows/local/ and the list marks it', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
   const created = await call(handler, {
     method: 'POST',
     path: '/missions/api/workflows',
-    body: { title: 'Brouillon local', description: 'deux\nlignes', kind: 'step', local: true },
+    body: { title: 'Local draft', description: 'two\nlines', kind: 'step', local: true },
   })
 
   assert.equal(created.status, 201)
   assert.equal(created.body.local, true)
-  assert.equal(created.body.file, 'workflows/local/model/brouillon-local.yml')
-  assert.equal(created.body.document, 'workflows/local/brouillon-local.md')
+  assert.equal(created.body.file, 'workflows/local/model/local-draft.yml')
+  assert.equal(created.body.document, 'workflows/local/local-draft.md')
   assert.equal(created.body.entry.local, true)
-  assert.match(await readFile(join(dir, 'workflows', 'local', 'model', 'brouillon-local.yml'), 'utf8'), /description: \|-/)
-  assert.equal(await readFile(join(dir, 'workflows', 'local', 'brouillon-local.md'), 'utf8'), '# Brouillon local\n\n## Ce qu\'on fait\n')
-  assert.equal(await readFile(join(dir, 'workflows', 'model', 'brouillon-local.yml'), 'utf8').catch(() => null), null)
+  assert.match(await readFile(join(dir, 'workflows', 'local', 'model', 'local-draft.yml'), 'utf8'), /description: \|-/)
+  assert.equal(await readFile(join(dir, 'workflows', 'local', 'local-draft.md'), 'utf8'), '# Local draft\n\n## What we do\n')
+  assert.equal(await readFile(join(dir, 'workflows', 'model', 'local-draft.yml'), 'utf8').catch(() => null), null)
 
   const list = await call(handler, { path: '/missions/api/workflows' })
-  const local = list.body.workflows.find((entry) => entry.workflow === 'brouillon-local')
-  assert.ok(local, 'la liste réunit les deux dossiers')
+  const local = list.body.workflows.find((entry) => entry.workflow === 'local-draft')
+  assert.ok(local, 'the list gathers both folders')
   assert.equal(local.local, true)
-  assert.equal(local.file, 'workflows/local/model/brouillon-local.yml')
-  assert.equal(local.document, 'workflows/local/brouillon-local.md')
-  assert.ok(list.body.workflows.slice(0, 4).every((entry) => entry.local === false), 'les steps restent versionnées')
+  assert.equal(local.file, 'workflows/local/model/local-draft.yml')
+  assert.equal(local.document, 'workflows/local/local-draft.md')
+  assert.ok(list.body.workflows.slice(0, 4).every((entry) => entry.local === false), 'the steps stay versioned')
 
-  const read = await call(handler, { path: '/missions/api/workflows/model?workflow=brouillon-local' })
+  const read = await call(handler, { path: '/missions/api/workflows/model?workflow=local-draft' })
   assert.equal(read.status, 200)
   assert.equal(read.body.local, true)
-  assert.equal(read.body.file, 'workflows/local/model/brouillon-local.yml')
-  assert.match(read.body.text, /document: workflows\/local\/brouillon-local\.md/)
+  assert.equal(read.body.file, 'workflows/local/model/local-draft.yml')
+  assert.match(read.body.text, /document: workflows\/local\/local-draft\.md/)
 })
 
-test('POST /workflows refuse une description de 281 caractères sans rien écrire', async (t) => {
-  // Given : un dépôt temporaire dont seuls les cinq modèles versionnés existent.
+test('POST /workflows refuses a 281-character description without writing anything', async (t) => {
+  // Given: a temporary repository where only the five versioned models exist.
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
 
-  // When : la création poste une description d'un caractère de trop.
+  // When: the creation posts a description one character too long.
   const refused = await call(handler, {
     method: 'POST',
     path: '/missions/api/workflows',
-    body: { title: 'Description trop longue', description: 'x'.repeat(281), kind: 'step', local: true },
+    body: { title: 'Description too long', description: 'x'.repeat(281), kind: 'step', local: true },
   })
 
-  // Then : le refus nomme la description, et rien n'est écrit dans les deux dossiers.
+  // Then: the refusal names the description, and nothing is written in either folder.
   assert.equal(refused.status, 400)
   assert.equal(refused.body.error, 'workflow invalid')
   assert.equal(refused.body.errors[0].field, 'description')
   assert.equal(refused.body.errors[0].code, 'invalid-description')
-  assert.equal(await readFile(join(dir, 'workflows', 'local', 'model', 'description-trop-longue.yml'), 'utf8').catch(() => null), null)
-  assert.equal(await readFile(join(dir, 'workflows', 'local', 'description-trop-longue.md'), 'utf8').catch(() => null), null)
-  assert.equal(await readFile(join(dir, 'workflows', 'model', 'description-trop-longue.yml'), 'utf8').catch(() => null), null)
+  assert.equal(await readFile(join(dir, 'workflows', 'local', 'model', 'description-too-long.yml'), 'utf8').catch(() => null), null)
+  assert.equal(await readFile(join(dir, 'workflows', 'local', 'description-too-long.md'), 'utf8').catch(() => null), null)
+  assert.equal(await readFile(join(dir, 'workflows', 'model', 'description-too-long.yml'), 'utf8').catch(() => null), null)
 })
 
-test('POST /workflows/model bascule un workflow local puis le ramène, en un geste', async (t) => {
+test('POST /workflows/model switches a local workflow then brings it back, in one gesture', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
   const list = await call(handler, { path: '/missions/api/workflows' })
@@ -4012,7 +4013,7 @@ test('POST /workflows/model bascule un workflow local puis le ramène, en un ges
   assert.equal(await readFile(join(dir, 'workflows', 'local', 'model', 'framing.yml'), 'utf8').catch(() => null), null)
 })
 
-test('un déplacement qui collisionne répond 409 sans toucher la source', async (t) => {
+test('a colliding move answers 409 without touching the source', async (t) => {
   const { dir, handler } = await mount(t)
   await copyWorkflows(dir)
   await mkdir(join(dir, 'workflows', 'local', 'model'), { recursive: true })
@@ -4030,12 +4031,12 @@ test('un déplacement qui collisionne répond 409 sans toucher la source', async
   assert.equal(refused.status, 409)
   assert.equal(refused.body.error, 'workflow conflict')
   assert.equal(refused.body.errors[0].code, 'duplicate-key')
-  assert.equal(await readFile(join(dir, 'workflows', 'model', 'framing.yml'), 'utf8'), source, 'la source reste intacte')
+  assert.equal(await readFile(join(dir, 'workflows', 'model', 'framing.yml'), 'utf8'), source, 'the source stays intact')
 })
 
 /**
- * La déclaration de la création : deux boards GitHub au vocabulaire différent et
- * deux dépôts, pour prouver que le formulaire sépare la carte du checkout.
+ * The creation declaration: two GitHub boards with a different vocabulary and
+ * two repositories, to prove the form separates the board from the checkout.
  */
 const CREATE_PROJECTS = `canonical:
   states: [to-refine, ready, in-progress, in-review]
@@ -4100,7 +4101,7 @@ async function mountCreate(t, fetchImpl, config = {}) {
   return mounted
 }
 
-test('GET /create rend les boards et les dépôts, séparés', async (t) => {
+test('GET /create returns the boards and the repositories, separated', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   const { handler } = await mountCreate(t, async () => trackerResponse({}))
 
@@ -4125,7 +4126,7 @@ test('GET /create rend les boards et les dépôts, séparés', async (t) => {
   assert.equal(refused.headers.allow, 'GET')
 })
 
-test('GET /create/epics exige une board connue et rend ses milestones', async (t) => {
+test('GET /create/epics requires a known board and returns its milestones', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   forgetToken()
   const calls = []
@@ -4133,7 +4134,7 @@ test('GET /create/epics exige une board connue et rend ses milestones', async (t
     const target = String(url)
     calls.push(target)
     if (target.includes('/milestones')) {
-      return trackerResponse([{ number: 1, title: 'Fondations' }])
+      return trackerResponse([{ number: 1, title: 'Foundations' }])
     }
     return trackerResponse({ message: 'unexpected' }, { status: 500 })
   }
@@ -4143,21 +4144,21 @@ test('GET /create/epics exige une board connue et rend ses milestones', async (t
   assert.equal(missing.status, 400)
   assert.match(missing.body.error, /tracker is missing/)
 
-  const unknown = await call(handler, { path: '/missions/api/create/epics?tracker=inconnu' })
+  const unknown = await call(handler, { path: '/missions/api/create/epics?tracker=unknown' })
   assert.equal(unknown.status, 404)
-  assert.match(unknown.body.error, /unknown tracker: inconnu/)
+  assert.match(unknown.body.error, /unknown tracker: unknown/)
   assert.deepEqual(calls, [])
 
   const response = await call(handler, { path: '/missions/api/create/epics?tracker=mis' })
   assert.equal(response.status, 200)
   assert.deepEqual(response.body, {
     tracker: 'mis',
-    epics: [{ id: '1', label: 'MIS-1 · Fondations' }],
+    epics: [{ id: '1', label: 'MIS-1 · Foundations' }],
   })
   assert.deepEqual(calls, ['https://api.github.com/repos/daedalforge/missions/milestones?state=all&per_page=100'])
 })
 
-test('GET /create/epics nomme un refus du tracker en 502', async (t) => {
+test('GET /create/epics names a tracker refusal as 502', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   forgetToken()
   const { handler } = await mountCreate(t, async () => trackerResponse({ message: 'Bad credentials' }, { status: 401 }))
@@ -4168,12 +4169,12 @@ test('GET /create/epics nomme un refus du tracker en 502', async (t) => {
   assert.match(response.body.error, /GitHub token missing or invalid/)
 })
 
-test('POST /create refuse chaque champ invalide avant tout appel au tracker', async (t) => {
+test('POST /create refuses each invalid field before any tracker call', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   let touched = 0
   const { handler } = await mountCreate(t, async (url) => {
     touched += 1
-    if (String(url).endsWith('/user')) return trackerResponse({ login: 'moi' })
+    if (String(url).endsWith('/user')) return trackerResponse({ login: 'me' })
     return trackerResponse({ number: 1 }, { status: 201 })
   })
 
@@ -4187,8 +4188,8 @@ test('POST /create refuse chaque champ invalide avant tout appel au tracker', as
     [{ tracker: 'mis', project: 'missions', title: 'T', type: 'epic', priority: 'normal' }, 400, /unknown type: epic/],
     [{ tracker: 'mis', project: 'missions', title: 'T', type: 'story', priority: 'critical' }, 400, /unknown priority: critical/],
     [{ tracker: 'mis', project: 'missions', title: 'T', type: 'story', priority: 'normal', epic: 'MIS-7' }, 400, /epic must be a GitHub milestone number/],
-    [{ tracker: 'inconnu', project: 'missions', title: 'T', type: 'story', priority: 'normal' }, 404, /unknown tracker: inconnu/],
-    [{ tracker: 'mis', project: 'inconnu', title: 'T', type: 'story', priority: 'normal' }, 404, /unknown project: inconnu/],
+    [{ tracker: 'unknown', project: 'missions', title: 'T', type: 'story', priority: 'normal' }, 404, /unknown tracker: unknown/],
+    [{ tracker: 'mis', project: 'unknown', title: 'T', type: 'story', priority: 'normal' }, 404, /unknown project: unknown/],
   ]
   for (const [body, status, error] of invalid) {
     const response = await call(handler, { method: 'POST', path: '/missions/api/create', body })
@@ -4198,7 +4199,7 @@ test('POST /create refuse chaque champ invalide avant tout appel au tracker', as
   assert.equal(touched, 0)
 })
 
-test('POST /create écrit la mission, son dossier, et ouvre la liste rafraîchie', async (t) => {
+test('POST /create writes the mission, its folder, and opens the refreshed list', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   forgetToken()
   clearCache()
@@ -4213,9 +4214,9 @@ test('POST /create écrit la mission, son dossier, et ouvre la liste rafraîchie
       createdFlag = true
       return trackerResponse({
         number: 42,
-        title: 'Créer une mission',
+        title: 'Create a mission',
         labels: [{ name: 'to-refine' }, { name: 'priority:high' }],
-        milestone: { number: 3, title: 'Fondations' },
+        milestone: { number: 3, title: 'Foundations' },
         type: { name: 'Feature' },
         html_url: 'https://github.com/daedalforge/missions/issues/42',
         updated_at: '2026-11-14T10:00:00Z',
@@ -4225,7 +4226,7 @@ test('POST /create écrit la mission, son dossier, et ouvre la liste rafraîchie
     reads += 1
     const created = [{
       number: 42,
-      title: 'Créer une mission',
+      title: 'Create a mission',
       labels: [{ name: 'to-refine' }, { name: 'priority:high' }],
       milestone: null,
       type: { name: 'Feature' },
@@ -4245,8 +4246,8 @@ test('POST /create écrit la mission, son dossier, et ouvre la liste rafraîchie
     body: {
       tracker: 'mis',
       project: 'missions',
-      title: 'Créer une mission',
-      description: 'Le formulaire du tiroir.',
+      title: 'Create a mission',
+      description: 'The drawer form.',
       type: 'story',
       priority: 'high',
       epic: '3',
@@ -4260,8 +4261,8 @@ test('POST /create écrit la mission, son dossier, et ouvre la liste rafraîchie
     tracker: 'github',
     number: 42,
     url: 'https://github.com/daedalforge/missions/issues/42',
-    // Le 201 prouve la ligne : le panneau la reçoit déjà normalisée, comme la
-    // lirait une liste, pour l'afficher sans une seconde lecture du tracker.
+    // The 201 proves the row: the panel receives it already normalized, as a
+    // list would read it, so it can display it without a second tracker read.
     mission: {
       project: 'missions',
       projectName: 'Workspace missions',
@@ -4269,7 +4270,7 @@ test('POST /create écrit la mission, son dossier, et ouvre la liste rafraîchie
       trackerName: 'Missions board',
       key: 'MIS-42',
       number: 42,
-      title: 'Créer une mission',
+      title: 'Create a mission',
       state: 'to-refine',
       stateConflict: [],
       blockedByLabel: false,
@@ -4281,33 +4282,33 @@ test('POST /create écrit la mission, son dossier, et ouvre la liste rafraîchie
       repo: '~/projects/missions',
       tracker: 'github',
       translations: null,
-      epic: 'MIS-3 · Fondations',
+      epic: 'MIS-3 · Foundations',
       url: 'https://github.com/daedalforge/missions/issues/42',
       updatedAt: '2026-11-14T10:00:00Z',
     },
     project: 'missions',
   })
   assert.deepEqual(posted[0].body, {
-    title: 'Créer une mission',
-    body: 'Le formulaire du tiroir.',
+    title: 'Create a mission',
+    body: 'The drawer form.',
     labels: ['to-refine', 'priority:high'],
     assignees: ['slucienvauthier-so'],
     type: 'Feature',
     milestone: 3,
   })
 
-  // Le dossier de la mission est écrit juste après l'issue : la clé et le
-  // dépôt choisi, rien de la board.
+  // The mission folder is written right after the issue: the key and the
+  // chosen repository, nothing from the board.
   const declaration = parse(await readFile(join(dir, 'missions', 'MIS-42', MISSION_FILE), 'utf8'))
   assert.deepEqual(declaration, { key: 'MIS-42', project: 'missions' })
 
   const reloaded = await call(handler, { path: '/missions/api/list' })
-  assert.equal(reads, 2, 'la création jette la liste ouverte en cache')
+  assert.equal(reads, 2, 'the creation drops the cached open list')
   assert.deepEqual(reloaded.body.missions.map((mission) => mission.key), ['MIS-42'])
-  assert.equal(reloaded.body.missions[0].state, 'to-refine', 'la mission relue est née to-refine')
+  assert.equal(reloaded.body.missions[0].state, 'to-refine', 'the re-read mission was born to-refine')
 })
 
-test('POST /create écrit le dossier qu’une board Jira ne rend pas', async (t) => {
+test('POST /create writes the folder a Jira board does not return', async (t) => {
   const before = { token: process.env.JIRA_API_TOKEN, email: process.env.JIRA_EMAIL }
   process.env.JIRA_API_TOKEN = 'test-jira-token'
   process.env.JIRA_EMAIL = 'me@example.test'
@@ -4328,15 +4329,15 @@ test('POST /create écrit le dossier qu’une board Jira ne rend pas', async (t)
       body: {
         tracker: 'ex',
         project: 'alpha',
-        title: 'Créer sur une board Jira',
-        description: 'Le formulaire.',
+        title: 'Create on a Jira board',
+        description: 'The form.',
         type: 'story',
         priority: 'normal',
       },
     })
 
     assert.equal(response.status, 201)
-    assert.equal(response.body.warning, undefined, 'aucun avertissement : le dossier est écrit')
+    assert.equal(response.body.warning, undefined, 'no warning: the folder is written')
     assert.deepEqual(response.body, {
       key: 'EX-7',
       tracker: 'jira',
@@ -4358,7 +4359,7 @@ test('POST /create écrit le dossier qu’une board Jira ne rend pas', async (t)
       parse(await readFile(join(dir, 'missions', 'EX-7', MISSION_FILE), 'utf8')),
       { key: 'EX-7', project: 'alpha' },
     )
-    assert.ok(calls.some((entry) => entry.url.endsWith('/rest/api/3/issue')), 'l’issue naît sur la board Jira')
+    assert.ok(calls.some((entry) => entry.url.endsWith('/rest/api/3/issue')), 'the issue is born on the Jira board')
   } finally {
     if (before.token === undefined) delete process.env.JIRA_API_TOKEN
     else process.env.JIRA_API_TOKEN = before.token
@@ -4367,7 +4368,7 @@ test('POST /create écrit le dossier qu’une board Jira ne rend pas', async (t)
   }
 })
 
-test('POST /create écrit l’issue sur la board choisie, pas dans le dépôt', async (t) => {
+test('POST /create writes the issue on the chosen board, not in the repository', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   forgetToken()
   clearCache()
@@ -4378,7 +4379,7 @@ test('POST /create écrit l’issue sur la board choisie, pas dans le dépôt', 
       posted.push({ url: String(url), body: JSON.parse(init.body) })
       return trackerResponse({
         number: 42,
-        title: 'Une mission du dépôt missions',
+        title: 'A mission from the missions repository',
         labels: [{ name: 'to-refine' }, { name: 'block' }],
         milestone: null,
         type: { name: 'User Story' },
@@ -4393,14 +4394,14 @@ test('POST /create écrit l’issue sur la board choisie, pas dans le dépôt', 
   const created = await call(handler, {
     method: 'POST',
     path: '/missions/api/create',
-    body: { tracker: 'leg', project: 'missions', title: 'Une mission du dépôt missions', type: 'story', priority: 'urgent' },
+    body: { tracker: 'leg', project: 'missions', title: 'A mission from the missions repository', type: 'story', priority: 'urgent' },
   })
 
   assert.equal(created.status, 201)
   assert.equal(created.body.key, 'LEG-42')
   assert.equal(created.body.mission.project, 'missions')
   assert.equal(created.body.mission.trackerId, 'leg')
-  // Le vocabulaire est celui de la board, pas celui du dépôt.
+  // The vocabulary is the board's, not the repository's.
   assert.deepEqual(posted[0].body.labels, ['to-refine', 'block'])
   assert.equal(posted[0].body.type, 'User Story')
   assert.equal(posted[0].url, 'https://api.github.com/repos/daedalforge/legacy/issues')
@@ -4410,11 +4411,11 @@ test('POST /create écrit l’issue sur la board choisie, pas dans le dépôt', 
   )
 })
 
-test('POST /create n’écrit aucun dossier quand la board refuse', async (t) => {
+test('POST /create writes no folder when the board refuses', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   forgetToken()
   const fetchImpl = async (url, init = {}) => {
-    if (String(url).endsWith('/user')) return trackerResponse({ login: 'moi' })
+    if (String(url).endsWith('/user')) return trackerResponse({ login: 'me' })
     if (init.method === 'POST') return trackerResponse({ message: 'Validation Failed' }, { status: 422 })
     return trackerResponse([])
   }
@@ -4431,7 +4432,7 @@ test('POST /create n’écrit aucun dossier quand la board refuse', async (t) =>
   assert.deepEqual(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name), [])
 })
 
-test('POST /create répond 201 et prévient quand le dossier ne s’écrit pas', async (t) => {
+test('POST /create answers 201 and warns when the folder cannot be written', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   forgetToken()
   clearCache()
@@ -4441,8 +4442,8 @@ test('POST /create répond 201 et prévient quand le dossier ne s’écrit pas',
     return trackerResponse([])
   }
   const { dir, handler } = await mountCreate(t, fetchImpl)
-  // Le dossier des missions n'accueille plus aucune écriture : la déclaration
-  // échoue après l'issue. La réponse le dit sans faire rejouer le formulaire.
+  // The missions folder accepts no further write: the declaration fails after
+  // the issue. The response says so without replaying the form.
   const root = join(dir, 'missions')
   await chmod(root, 0o555)
 
@@ -4450,7 +4451,7 @@ test('POST /create répond 201 et prévient quand le dossier ne s’écrit pas',
     const response = await call(handler, {
       method: 'POST',
       path: '/missions/api/create',
-      body: { tracker: 'mis', project: 'missions', title: 'Créer une mission', type: 'story', priority: 'high' },
+      body: { tracker: 'mis', project: 'missions', title: 'Create a mission', type: 'story', priority: 'high' },
     })
 
     assert.equal(response.status, 201)
@@ -4462,10 +4463,10 @@ test('POST /create répond 201 et prévient quand le dossier ne s’écrit pas',
   }
 })
 
-test('POST /create nomme un refus du tracker en 502', async (t) => {
+test('POST /create names a tracker refusal as 502', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   const fetchImpl = async (url, init = {}) => {
-    if (String(url).endsWith('/user')) return trackerResponse({ login: 'moi' })
+    if (String(url).endsWith('/user')) return trackerResponse({ login: 'me' })
     if (init.method === 'POST') return trackerResponse({ message: 'Validation Failed' }, { status: 422 })
     return trackerResponse([])
   }
@@ -4481,10 +4482,10 @@ test('POST /create nomme un refus du tracker en 502', async (t) => {
   assert.match(response.body.error, /GitHub/)
 })
 
-/** Le 201 que GitHub rend pour une mission créée, réduit à ce que la ligne lit. */
+/** The 201 GitHub returns for a created mission, reduced to what the row reads. */
 const CREATED_ISSUE_42 = {
   number: 42,
-  title: 'Créer une mission',
+  title: 'Create a mission',
   labels: [{ name: 'to-refine' }, { name: 'priority:high' }],
   milestone: null,
   type: { name: 'Feature' },
@@ -4492,14 +4493,14 @@ const CREATED_ISSUE_42 = {
   updated_at: '2026-11-14T10:00:00Z',
 }
 
-test('la liste rafraîchie porte la mission créée même quand le tracker ne la liste pas encore', async (t) => {
+test('the refreshed list carries the created mission even when the tracker does not list it yet', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   forgetToken()
   clearCache()
   const fetchImpl = async (url, init = {}) => {
     if (String(url).endsWith('/user')) return trackerResponse({ login: 'slucienvauthier-so' })
     if (init.method === 'POST') return trackerResponse(CREATED_ISSUE_42, { status: 201 })
-    // Le tracker sert encore la page d'avant la création : la preuve est le 201.
+    // The tracker still serves the page from before the creation: the proof is the 201.
     return trackerResponse([])
   }
   const { handler } = await mountCreate(t, fetchImpl)
@@ -4507,7 +4508,7 @@ test('la liste rafraîchie porte la mission créée même quand le tracker ne la
   const created = await call(handler, {
     method: 'POST',
     path: '/missions/api/create',
-    body: { tracker: 'mis', project: 'missions', title: 'Créer une mission', type: 'story', priority: 'high', epic: '3' },
+    body: { tracker: 'mis', project: 'missions', title: 'Create a mission', type: 'story', priority: 'high', epic: '3' },
   })
   assert.equal(created.status, 201)
 
@@ -4519,7 +4520,7 @@ test('la liste rafraîchie porte la mission créée même quand le tracker ne la
   assert.equal(reloaded.body.missions[0].priority, 'high')
 })
 
-test('la ligne créée ne se double pas et disparaît dès que le tracker porte la clé', async (t) => {
+test('the created row does not double and disappears as soon as the tracker carries the key', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   forgetToken()
   clearCache()
@@ -4535,24 +4536,24 @@ test('la ligne créée ne se double pas et disparaît dès que le tracker porte 
   await call(handler, {
     method: 'POST',
     path: '/missions/api/create',
-    body: { tracker: 'mis', project: 'missions', title: 'Créer une mission', type: 'story', priority: 'high' },
+    body: { tracker: 'mis', project: 'missions', title: 'Create a mission', type: 'story', priority: 'high' },
   })
   const before = await call(handler, { path: '/missions/api/list?refresh=1' })
   assert.deepEqual(before.body.missions.map((mission) => mission.key), ['MIS-42'])
 
-  // Then la page du tracker porte enfin la clé : une seule ligne.
+  // Then the tracker page finally carries the key: a single row.
   listed = true
   const after = await call(handler, { path: '/missions/api/list?refresh=1' })
   assert.deepEqual(after.body.missions.map((mission) => mission.key), ['MIS-42'])
 
-  // Then la ligne créée est retirée, pas recollée : une page qui cesse de la
-  // porter n'est pas masquée par la preuve de création.
+  // Then the created row is removed, not glued back: a page that stops
+  // carrying it is not masked by the creation proof.
   listed = false
   const gone = await call(handler, { path: '/missions/api/list?refresh=1' })
   assert.deepEqual(gone.body.missions, [])
 })
 
-test('la ligne créée ne survit pas à la fenêtre courte', async (t) => {
+test('the created row does not survive the short window', async (t) => {
   process.env.GH_TOKEN = 'test-token'
   forgetToken()
   clearCache()
@@ -4567,29 +4568,29 @@ test('la ligne créée ne survit pas à la fenêtre courte', async (t) => {
   await call(handler, {
     method: 'POST',
     path: '/missions/api/create',
-    body: { tracker: 'mis', project: 'missions', title: 'Créer une mission', type: 'story', priority: 'high' },
+    body: { tracker: 'mis', project: 'missions', title: 'Create a mission', type: 'story', priority: 'high' },
   })
   const present = await call(handler, { path: '/missions/api/list?refresh=1' })
   assert.deepEqual(present.body.missions.map((mission) => mission.key), ['MIS-42'])
 
-  // When la fenêtre est passée, Then le tracker seul décide.
+  // When the window has passed, Then the tracker alone decides.
   clock += 5 * 60_000
   const expired = await call(handler, { path: '/missions/api/list?refresh=1' })
   assert.deepEqual(expired.body.missions, [])
 })
 
-test('une board partagée se lit une fois, chaque ligne porte son dépôt ou rien', async (t) => {
-  // Given deux projets sur la même board et une mission que nul dossier ne déclare
-  const appels = []
+test('a shared board is read once, each row carries its repository or nothing', async (t) => {
+  // Given two projects on the same board and a mission no folder declares
+  const calls = []
   const fetchImpl = async (url) => {
     const href = String(url)
-    appels.push(href)
+    calls.push(href)
     const json = (body) => trackerResponse(body)
     if (href.endsWith('/user')) return json({ login: 'me' })
     return json([
       { number: 1, state: 'open', title: 'Clienthub', labels: [{ name: 'ready' }] },
       { number: 2, state: 'open', title: 'Backend', labels: [{ name: 'ready' }] },
-      { number: 3, state: 'open', title: 'Sans dossier', labels: [{ name: 'ready' }] },
+      { number: 3, state: 'open', title: 'Without a folder', labels: [{ name: 'ready' }] },
     ])
   }
   const { dir, handler } = await mount(t, { fetchImpl })
@@ -4636,35 +4637,35 @@ projects:
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
   try {
-    // When la liste est lue
-    const liste = await call(handler, { path: '/missions/api/list' })
-    assert.equal(liste.status, 200)
-    // Then la board n'a été lue qu'une fois, pas une fois par dépôt
-    assert.equal(appels.filter((href) => href.includes('/issues?')).length, 1)
-    // Then chaque ligne porte le projet de son dossier, la non déclarée reste sans projet
+    // When the list is read
+    const list = await call(handler, { path: '/missions/api/list' })
+    assert.equal(list.status, 200)
+    // Then the board was read once, not once per repository
+    assert.equal(calls.filter((href) => href.includes('/issues?')).length, 1)
+    // Then each row carries the project of its folder, the undeclared one stays without a project
     assert.deepEqual(
-      liste.body.missions.map((mission) => [mission.key, mission.project, mission.projectName, mission.repo]),
+      list.body.missions.map((mission) => [mission.key, mission.project, mission.projectName, mission.repo]),
       [
         ['SOC-1', 'clienthub', 'Clienthub', '~/projects/clienthub'],
         ['SOC-2', 'backend', 'Backend', '~/projects/backend'],
         ['SOC-3', null, null, null],
       ],
     )
-    // Then le volet reçoit les dépôts de la board, pour offrir le champ Project
-    assert.deepEqual(liste.body.missions[2].projectChoices.map((choice) => choice.id), ['clienthub', 'backend'])
+    // Then the drawer receives the board's repositories, to offer the Project field
+    assert.deepEqual(list.body.missions[2].projectChoices.map((choice) => choice.id), ['clienthub', 'backend'])
   } finally {
     if (before === undefined) delete process.env.GH_TOKEN
     else process.env.GH_TOKEN = before
   }
 })
 
-test('une même clé travaillée dans deux projets donne deux missions, chacune son dépôt', async (t) => {
+test('the same key worked in two projects gives two missions, each with its repository', async (t) => {
   clearCache()
   t.after(() => clearCache())
-  // Given deux projets sur la même board et la même clé déclarée dans les deux
+  // Given two projects on the same board and the same key declared in both
   const fetchImpl = async (url) => {
     if (String(url).endsWith('/user')) return trackerResponse({ login: 'me' })
-    return trackerResponse([{ number: 9, state: 'open', title: 'Partagée', labels: [{ name: 'ready' }] }])
+    return trackerResponse([{ number: 9, state: 'open', title: 'Shared', labels: [{ name: 'ready' }] }])
   }
   const { dir, handler } = await mount(t, { fetchImpl })
   await writeFile(join(dir, 'missions', 'projects.yml'), `
@@ -4710,12 +4711,12 @@ projects:
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
   try {
-    // When la liste est lue
-    const liste = await call(handler, { path: '/missions/api/list' })
-    assert.equal(liste.status, 200)
-    // Then la même clé donne deux lignes, une par projet, avec le bon dossier
+    // When the list is read
+    const list = await call(handler, { path: '/missions/api/list' })
+    assert.equal(list.status, 200)
+    // Then the same key gives two rows, one per project, with the right folder
     assert.deepEqual(
-      liste.body.missions
+      list.body.missions
         .map((mission) => [mission.key, mission.project, mission.repo, mission.folder])
         .sort((left, right) => String(left[1]).localeCompare(String(right[1]))),
       [
@@ -4729,12 +4730,12 @@ projects:
   }
 })
 
-test('les routes de board lisent la clé seule, les routes de dossier le dépôt', async (t) => {
-  // Given deux dépôts et une mission dont le dossier ne nomme aucun d'eux
-  const appels = []
+test('board routes read the key alone, folder routes read the repository', async (t) => {
+  // Given two repositories and a mission whose folder names neither of them
+  const calls = []
   const fetchImpl = async (url, init = {}) => {
     const href = String(url)
-    appels.push({ href, method: init.method ?? 'GET', body: init.body ?? null })
+    calls.push({ href, method: init.method ?? 'GET', body: init.body ?? null })
     if (href.endsWith('/user')) return trackerResponse({ login: 'me' })
     if (href.includes('/issues/3') && (init.method ?? 'GET') === 'GET') return trackerResponse({ labels: [] })
     return trackerResponse({})
@@ -4779,7 +4780,7 @@ projects:
   const before = process.env.GH_TOKEN
   process.env.GH_TOKEN = 'test-token'
   try {
-    // When points est appelée sans dépôt, Then la clé suffit et la board reçoit
+    // When points is called without a repository, Then the key is enough and the board receives it
     const points = await call(handler, {
       method: 'POST',
       path: '/missions/api/points',
@@ -4787,9 +4788,9 @@ projects:
     })
     assert.equal(points.status, 200)
     assert.deepEqual(points.body, { key: 'SOC-3', points: 3, project: null, value: 'sp:3' })
-    assert.ok(appels.some((entry) => entry.method === 'POST' && entry.href.includes('/issues/3/labels')))
+    assert.ok(calls.some((entry) => entry.method === 'POST' && entry.href.includes('/issues/3/labels')))
 
-    // When priorité et blocage la suivent, Then elles n'ont pas plus besoin du dépôt
+    // When priority and blocked follow, Then they need the repository no more
     const priority = await call(handler, {
       method: 'POST',
       path: '/missions/api/priority',
@@ -4805,20 +4806,20 @@ projects:
     assert.equal(blocked.status, 200)
     assert.equal(blocked.body.project, null)
 
-    // When un dépôt est quand même envoyé, Then il n'est pas relu
-    const avec = await call(handler, {
+    // When a repository is sent all the same, Then it is not re-read
+    const withProject = await call(handler, {
       method: 'POST',
       path: '/missions/api/points',
       body: { key: 'SOC-3', project: 'clienthub', points: 3 },
     })
-    assert.equal(avec.status, 200)
-    assert.equal(avec.body.project, null)
+    assert.equal(withProject.status, 200)
+    assert.equal(withProject.body.project, null)
 
-    // When une route de dossier part sans dépôt, Then elle refuse en le nommant
+    // When a folder route leaves without a repository, Then it refuses by naming it
     for (const path of ['/missions/api/local-close', '/missions/api/archive', '/missions/api/tolgee']) {
       const refused = await call(handler, { method: 'POST', path, body: { key: 'SOC-3' } })
-      assert.equal(refused.status, 400, `${path} sans dépôt`)
-      assert.equal(refused.body.error, 'project is required', `${path} sans dépôt`)
+      assert.equal(refused.status, 400, `${path} without a project`)
+      assert.equal(refused.body.error, 'project is required', `${path} without a project`)
     }
   } finally {
     if (before === undefined) delete process.env.GH_TOKEN
@@ -4887,7 +4888,7 @@ projects:
 `
 
 /** Fake Jira: one issue, its description kept across the PUT, and its comments. */
-function jiraTicketFetch({ description = 'Le besoin est flou.', updated = 't1', comments = [] } = {}) {
+function jiraTicketFetch({ description = 'The need is unclear.', updated = 't1', comments = [] } = {}) {
   const state = { description, descriptionDoc: null, updated, puts: [], posts: [] }
   const fetchImpl = async (url, init = {}) => {
     const href = String(url)
@@ -4925,7 +4926,7 @@ function jiraTicketFetch({ description = 'Le besoin est flou.', updated = 't1', 
     return json({
       key: 'EX-1',
       fields: {
-        summary: 'Une mission',
+        summary: 'A mission',
         status: { name: 'Ready to Dev' },
         issuetype: { name: 'Story' },
         priority: { name: 'High' },
@@ -4959,9 +4960,9 @@ function jiraEnv(t) {
   })
 }
 
-test('GET /ticket lit un ticket Jira par l’hôte, commentaires compris', async (t) => {
+test('GET /ticket reads a Jira ticket through the host, comments included', async (t) => {
   jiraEnv(t)
-  const { fetchImpl } = jiraTicketFetch({ comments: [{ author: 'Ada', body: 'Un commentaire' }] })
+  const { fetchImpl } = jiraTicketFetch({ comments: [{ author: 'Ada', body: 'A comment' }] })
   const { dir, handler } = await mount(t, { fetchImpl })
   await writeFile(join(dir, 'missions', 'projects.yml'), JIRA_TICKET_PROJECTS)
 
@@ -4973,12 +4974,12 @@ test('GET /ticket lit un ticket Jira par l’hôte, commentaires compris', async
   assert.equal(response.body.rawState, 'Ready to Dev')
   assert.equal(response.body.points, 2)
   assert.equal(response.body.assignee, 'Ada')
-  assert.match(response.body.description, /Le besoin est flou\./)
-  assert.equal(response.body.comments[0].body, 'Un commentaire')
+  assert.match(response.body.description, /The need is unclear\./)
+  assert.equal(response.body.comments[0].body, 'A comment')
   assert.equal(response.body.comments[0].author, 'Ada')
 })
 
-test('GET /ticket refuse une clé GitHub, une clé inconnue et une autre méthode', async (t) => {
+test('GET /ticket refuses a GitHub key, an unknown key and another method', async (t) => {
   jiraEnv(t)
   const { fetchImpl } = jiraTicketFetch()
   const { dir, handler } = await mount(t, { fetchImpl })
@@ -4998,7 +4999,7 @@ test('GET /ticket refuse une clé GitHub, une clé inconnue et une autre méthod
   assert.equal(method.status, 405)
 })
 
-test('POST /ticket/body applique une correction ciblée, avec l’updated lu', async (t) => {
+test('POST /ticket/body applies a targeted correction, with the read updated', async (t) => {
   jiraEnv(t)
   const { fetchImpl, state } = jiraTicketFetch()
   const { dir, handler } = await mount(t, { fetchImpl })
@@ -5007,25 +5008,25 @@ test('POST /ticket/body applique une correction ciblée, avec l’updated lu', a
   const response = await call(handler, {
     method: 'POST',
     path: '/missions/api/ticket/body',
-    body: { key: 'EX-1', expectedUpdated: 't1', find: 'est flou.', replace: 'est clair.' },
+    body: { key: 'EX-1', expectedUpdated: 't1', find: 'is unclear.', replace: 'is clear.' },
   })
 
   assert.equal(response.status, 200)
   assert.equal(state.puts.length, 1)
-  assert.match(response.body.description, /Le besoin est clair\./)
+  assert.match(response.body.description, /The need is clear\./)
   assert.equal(response.body.updated, 't2')
 })
 
-test('POST /ticket/body refuse un ticket changé, un passage ambigu et un corps incomplet', async (t) => {
+test('POST /ticket/body refuses a changed ticket, an ambiguous passage and an incomplete body', async (t) => {
   jiraEnv(t)
-  const { fetchImpl, state } = jiraTicketFetch({ description: 'le besoin et le besoin' })
+  const { fetchImpl, state } = jiraTicketFetch({ description: 'the need and the need' })
   const { dir, handler } = await mount(t, { fetchImpl })
   await writeFile(join(dir, 'missions', 'projects.yml'), JIRA_TICKET_PROJECTS)
 
   const stale = await call(handler, {
     method: 'POST',
     path: '/missions/api/ticket/body',
-    body: { key: 'EX-1', expectedUpdated: 't0', find: 'le besoin', replace: 'x' },
+    body: { key: 'EX-1', expectedUpdated: 't0', find: 'the need', replace: 'x' },
   })
   assert.equal(stale.status, 409)
   assert.match(stale.body.error, /changed since the read/)
@@ -5033,7 +5034,7 @@ test('POST /ticket/body refuse un ticket changé, un passage ambigu et un corps 
   const ambiguous = await call(handler, {
     method: 'POST',
     path: '/missions/api/ticket/body',
-    body: { key: 'EX-1', expectedUpdated: 't1', find: 'le besoin', replace: 'x' },
+    body: { key: 'EX-1', expectedUpdated: 't1', find: 'the need', replace: 'x' },
   })
   assert.equal(ambiguous.status, 422)
   assert.match(ambiguous.body.error, /ambiguous \(2 occurrences\)/)
@@ -5041,15 +5042,15 @@ test('POST /ticket/body refuse un ticket changé, un passage ambigu et un corps 
   const missing = await call(handler, {
     method: 'POST',
     path: '/missions/api/ticket/body',
-    body: { key: 'EX-1', find: 'le besoin', replace: 'x' },
+    body: { key: 'EX-1', find: 'the need', replace: 'x' },
   })
   assert.equal(missing.status, 400)
   assert.match(missing.body.error, /expectedUpdated is missing/)
 
-  assert.equal(state.puts.length, 0, 'aucune écriture refusée')
+  assert.equal(state.puts.length, 0, 'no refused write')
 })
 
-test('POST /ticket/comment poste le commentaire daté et rend son permalien', async (t) => {
+test('POST /ticket/comment posts the dated comment and returns its permalink', async (t) => {
   jiraEnv(t)
   const { fetchImpl, state } = jiraTicketFetch()
   const { dir, handler } = await mount(t, { fetchImpl })
@@ -5058,11 +5059,11 @@ test('POST /ticket/comment poste le commentaire daté et rend son permalien', as
   const response = await call(handler, {
     method: 'POST',
     path: '/missions/api/ticket/comment',
-    body: { key: 'EX-1', text: 'Validation du 2026-12-01\nDeux constats corrigés' },
+    body: { key: 'EX-1', text: 'Validation of 2026-12-01\nTwo findings fixed' },
   })
 
   assert.equal(response.status, 200)
   assert.equal(state.posts.length, 1)
-  assert.equal(state.posts[0].body.content.length, 2, 'une ligne par paragraphe')
+  assert.equal(state.posts[0].body.content.length, 2, 'one line per paragraph')
   assert.match(response.body.url, /browse\/EX-1\?focusedCommentId=1001/)
 })
