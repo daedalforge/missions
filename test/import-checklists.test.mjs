@@ -7,12 +7,12 @@ import test from 'node:test'
 import { importChecklists } from '../tools/import-checklists.mjs'
 
 /**
- * La migration des checklists de l'ancien système : `checklist-manuelle.md` →
- * `checklist.md`, contenu recopié tel quel, `mission.yml` réduit à la clé créé
- * quand le dossier n'en a pas.
+ * The migration of the old system's checklists: `checklist-manuelle.md` →
+ * `checklist.md`, content copied as is, `mission.yml` reduced to the key created
+ * when the folder has none.
  *
- * L'outil tourne une fois par workspace, mais son contrat se lit ici : jamais
- * d'écrasement, découverte des seuls dossiers qui portent une checklist.
+ * The tool runs once per workspace, but its contract reads here: never
+ * overwriting, discovering only the folders that carry a checklist.
  */
 async function fixtures(t, files) {
   const root = await mkdtemp(join(tmpdir(), 'missions-import-'))
@@ -25,11 +25,11 @@ async function fixtures(t, files) {
   return root
 }
 
-test("importe une checklist dans le dossier de mission, sans toucher au contenu", async (t) => {
+test('imports a checklist into the mission folder, without touching the content', async (t) => {
   const source = await fixtures(t, {
-    'EX-1184/checklist-manuelle.md': '# EX-1184 — Checklist manuelle\n\n- [x] Fait. — *test* : `npm test`\n',
-    'EX-1184/mission.md': '# Une fiche\n',
-    'EX-999/notes.md': 'pas de checklist\n',
+    'EX-1184/checklist-manuelle.md': '# EX-1184 — Manual checklist\n\n- [x] Done. — *test*: `npm test`\n',
+    'EX-1184/mission.md': '# A brief\n',
+    'EX-999/notes.md': 'no checklist\n',
   })
   const dest = await fixtures(t, {})
 
@@ -38,31 +38,31 @@ test("importe une checklist dans le dossier de mission, sans toucher au contenu"
   assert.deepEqual(report.map((line) => [line.key, line.status]), [['EX-1184', 'imported']])
   assert.equal(
     await readFile(join(dest, 'EX-1184', 'checklist.md'), 'utf8'),
-    '# EX-1184 — Checklist manuelle\n\n- [x] Fait. — *test* : `npm test`\n',
+    '# EX-1184 — Manual checklist\n\n- [x] Done. — *test*: `npm test`\n',
   )
   assert.equal(await readFile(join(dest, 'EX-1184', 'mission.yml'), 'utf8'), [
-    '# Déclaration de la mission EX-1184',
-    '# Fichier local du panneau Missions, jamais versionné.',
+    '# Mission declaration EX-1184',
+    '# Local file of the Missions panel, never versioned.',
     '',
     'key: EX-1184',
     '',
   ].join('\n'))
-  // La fiche de l'ancien système n'est pas du périmètre : elle ne migre pas.
+  // The old system's brief is out of scope: it does not migrate.
   await assert.rejects(readFile(join(dest, 'EX-1184', 'mission.md'), 'utf8'), { code: 'ENOENT' })
 })
 
-test('ne réécrit pas une checklist déjà migrée', async (t) => {
-  const source = await fixtures(t, { 'EX-539/checklist-manuelle.md': 'ancienne version\n' })
-  const dest = await fixtures(t, { 'EX-539/checklist.md': 'version retravaillée\n', 'EX-539/mission.yml': 'key: EX-539\nbranch: feat/ex-539\nbase: main\n' })
+test('does not rewrite an already migrated checklist', async (t) => {
+  const source = await fixtures(t, { 'EX-539/checklist-manuelle.md': 'old version\n' })
+  const dest = await fixtures(t, { 'EX-539/checklist.md': 'reworked version\n', 'EX-539/mission.yml': 'key: EX-539\nbranch: feat/ex-539\nbase: main\n' })
 
   const report = await importChecklists({ from: source, to: dest })
 
   assert.deepEqual(report.map((line) => [line.key, line.status, line.declared]), [['EX-539', 'kept', false]])
-  assert.equal(await readFile(join(dest, 'EX-539', 'checklist.md'), 'utf8'), 'version retravaillée\n')
+  assert.equal(await readFile(join(dest, 'EX-539', 'checklist.md'), 'utf8'), 'reworked version\n')
   assert.equal(await readFile(join(dest, 'EX-539', 'mission.yml'), 'utf8'), 'key: EX-539\nbranch: feat/ex-539\nbase: main\n')
 })
 
-test('une clé demandée mais absente est signalée, pas inventée', async (t) => {
+test('a requested but absent key is reported, not invented', async (t) => {
   const source = await fixtures(t, { 'EX-1185/checklist-manuelle.md': 'x\n' })
   const dest = await fixtures(t, {})
 
@@ -72,10 +72,10 @@ test('une clé demandée mais absente est signalée, pas inventée', async (t) =
   await assert.rejects(readFile(join(dest, 'EX-404', 'checklist.md'), 'utf8'), { code: 'ENOENT' })
 })
 
-test('refuse une clé qui sortirait du dossier de missions', async (t) => {
+test('refuses a key that would leave the missions folder', async (t) => {
   const source = await fixtures(t, { 'EX-1185/checklist-manuelle.md': 'x\n' })
   const dest = await fixtures(t, {})
 
-  await assert.rejects(importChecklists({ from: source, to: dest, keys: ['../evade'] }), /clé invalide/)
+  await assert.rejects(importChecklists({ from: source, to: dest, keys: ['../evade'] }), /invalid key/)
   await assert.rejects(readFile(join(dest, '..', 'evade', 'checklist.md'), 'utf8'), { code: 'ENOENT' })
 })

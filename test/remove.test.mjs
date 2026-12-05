@@ -18,23 +18,23 @@ import { removeWorktree } from '../lib/repositories.js'
 const exec = promisify(execFile)
 const git = async (cwd, ...args) => (await exec('git', ['-C', cwd, ...args], { env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout
 
-let disponible = true
+let available = true
 try {
   await exec('git', ['--version'])
 } catch {
-  disponible = false
+  available = false
 }
 
 const gitTest = (name, fn) => test(name, async (t) => {
-  if (!disponible) return t.skip('git absent de la machine')
+  if (!available) return t.skip('git missing from this machine')
   await fn(t)
 })
 
-/** Un dépôt avec un commit, dans un dossier portant son nom. */
-async function depot(t, root, nom, branche = 'main') {
-  const dir = join(root, nom)
+/** A repository with one commit, in a folder bearing its name. */
+async function repository(t, root, name, branch = 'main') {
+  const dir = join(root, name)
   await mkdir(dir, { recursive: true })
-  await git(dir, 'init', '-q', '-b', branche)
+  await git(dir, 'init', '-q', '-b', branch)
   await git(dir, 'config', 'user.email', 'test@example.com')
   await git(dir, 'config', 'user.name', 'test')
   await writeFile(join(dir, 'README.md'), 'one\n')
@@ -43,114 +43,114 @@ async function depot(t, root, nom, branche = 'main') {
   return dir
 }
 
-/** La racine d'un test : le principal `repo` et son worktree `repo-feat`. */
-async function duo(t, { sale = null, ignore = false } = {}) {
+/** A test's root: the main `repo` checkout and its `repo-feat` worktree. */
+async function pair(t, { dirty = null, ignore = false } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'missions-remove-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const principal = await depot(t, root, 'repo')
-  // Les règles d'ignorés du principal valent pour ses worktrees : elles se
-  // posent avant que `repo-feat` n'existe, sinon il naît sur un commit qui ne
-  // les a pas et son dossier paraît sale.
+  const main = await repository(t, root, 'repo')
+  // The main checkout's ignore rules apply to its worktrees: they are set
+  // before `repo-feat` exists, otherwise it starts on a commit that lacks them
+  // and its folder looks dirty.
   if (ignore) {
-    await writeFile(join(principal, '.gitignore'), 'node_modules/\n')
-    await git(principal, 'add', '.gitignore')
-    await git(principal, 'commit', '-q', '-m', 'ignore node_modules')
+    await writeFile(join(main, '.gitignore'), 'node_modules/\n')
+    await git(main, 'add', '.gitignore')
+    await git(main, 'commit', '-q', '-m', 'ignore node_modules')
   }
   const worktree = join(root, 'repo-feat')
-  await git(principal, 'worktree', 'add', '-q', '-b', 'feat/x', worktree)
-  if (sale === 'worktree') await writeFile(join(worktree, 'README.md'), 'dirty\n')
-  if (sale === 'main') await writeFile(join(principal, 'README.md'), 'dirty\n')
-  return { root, principal, worktree }
+  await git(main, 'worktree', 'add', '-q', '-b', 'feat/x', worktree)
+  if (dirty === 'worktree') await writeFile(join(worktree, 'README.md'), 'dirty\n')
+  if (dirty === 'main') await writeFile(join(main, 'README.md'), 'dirty\n')
+  return { root, main, worktree }
 }
 
-/** Une branche locale existe-t-elle encore, par son nom ? */
-const aLaBranche = async (cwd, nom) => (await git(cwd, 'for-each-ref', '--format=%(refname:short)', 'refs/heads'))
+/** Does a local branch still exist, by name? */
+const hasBranch = async (cwd, name) => (await git(cwd, 'for-each-ref', '--format=%(refname:short)', 'refs/heads'))
   .split('\n')
   .map((line) => line.trim())
-  .includes(nom)
+  .includes(name)
 
-/** Le nombre de worktrees enregistrés dans un dépôt. */
+/** The number of worktrees registered in a repository. */
 const worktrees = async (cwd) => (await git(cwd, 'worktree', 'list', '--porcelain')).trim().split('\n\n').length
 
-gitTest('un worktree propre part, sa branche reste, et le principal se retrouve seul', async (t) => {
-  // Given un dépôt et son worktree propres
-  const { root, principal, worktree } = await duo(t)
+gitTest('a clean worktree leaves, its branch stays, and the main checkout is left alone', async (t) => {
+  // Given a clean repository and its clean worktree
+  const { root, main, worktree } = await pair(t)
 
-  // When la suppression aboutit
-  const resultat = await removeWorktree(root, 'repo-feat')
+  // When the removal succeeds
+  const result = await removeWorktree(root, 'repo-feat')
 
-  // Then le dossier est parti, la branche et le principal restent
-  assert.deepEqual(resultat, { name: 'repo-feat', removed: true })
-  assert.equal(existsSync(worktree), false, 'le dossier du worktree a disparu')
-  assert.equal(await aLaBranche(principal, 'feat/x'), true, 'la branche locale reste')
-  assert.equal(await worktrees(principal), 1, 'git ne connaît plus que le principal')
+  // Then the folder is gone, the branch and the main checkout remain
+  assert.deepEqual(result, { name: 'repo-feat', removed: true })
+  assert.equal(existsSync(worktree), false, 'the worktree folder is gone')
+  assert.equal(await hasBranch(main, 'feat/x'), true, 'the local branch stays')
+  assert.equal(await worktrees(main), 1, 'git knows only the main checkout now')
 })
 
-gitTest('un worktree sale refuse et nomme ses fichiers, dossier et branche intacts', async (t) => {
-  // Given une modification non commitée dans le worktree
-  const { root, principal, worktree } = await duo(t, { sale: 'worktree' })
+gitTest('a dirty worktree refuses and names its files, folder and branch intact', async (t) => {
+  // Given an uncommitted change in the worktree
+  const { root, main, worktree } = await pair(t, { dirty: 'worktree' })
 
-  // When la suppression est demandée
-  const erreur = await removeWorktree(root, 'repo-feat').then(() => null, (cause) => cause)
+  // When the removal is requested
+  const error = await removeWorktree(root, 'repo-feat').then(() => null, (cause) => cause)
 
-  // Then le refus nomme le fichier et ne touche à rien
-  assert.equal(erreur?.status, 409)
-  assert.equal(erreur?.side, 'worktree')
-  assert.deepEqual(erreur?.files, ['README.md'])
-  assert.match(erreur?.message, /^the worktree repo-feat has uncommitted changes \(one file: README\.md\)/)
-  assert.equal(existsSync(worktree), true, 'le dossier est toujours là')
-  assert.equal(await aLaBranche(principal, 'feat/x'), true, 'la branche est toujours là')
+  // Then the refusal names the file and touches nothing
+  assert.equal(error?.status, 409)
+  assert.equal(error?.side, 'worktree')
+  assert.deepEqual(error?.files, ['README.md'])
+  assert.match(error?.message, /^the worktree repo-feat has uncommitted changes \(one file: README\.md\)/)
+  assert.equal(existsSync(worktree), true, 'the folder is still there')
+  assert.equal(await hasBranch(main, 'feat/x'), true, 'the branch is still there')
 })
 
-gitTest('des fichiers ignorés demandent le consentement, puis partent avec le dossier', async (t) => {
-  // Given un worktree propre qui contient un dossier ignoré
-  const { root, principal, worktree } = await duo(t, { ignore: true })
+gitTest('ignored files ask for consent, then leave with the folder', async (t) => {
+  // Given a clean worktree that holds an ignored folder
+  const { root, main, worktree } = await pair(t, { ignore: true })
   await mkdir(join(worktree, 'node_modules'))
   await writeFile(join(worktree, 'node_modules', 'junk.js'), 'x\n')
 
-  // When la suppression est demandée sans consentement
-  const refus = await removeWorktree(root, 'repo-feat').then(() => null, (cause) => cause)
+  // When the removal is requested without consent
+  const refusal = await removeWorktree(root, 'repo-feat').then(() => null, (cause) => cause)
 
-  // Then le refus nomme l'entrée ignorée et laisse le dossier
-  assert.equal(refus?.status, 409)
-  assert.equal(refus?.side, 'worktree')
-  assert.equal(refus?.ignored, true)
-  assert.deepEqual(refus?.files, ['node_modules'])
-  assert.match(refus?.message, /^the worktree repo-feat holds 1 ignored entry \(node_modules\)/)
+  // Then the refusal names the ignored entry and leaves the folder
+  assert.equal(refusal?.status, 409)
+  assert.equal(refusal?.side, 'worktree')
+  assert.equal(refusal?.ignored, true)
+  assert.deepEqual(refusal?.files, ['node_modules'])
+  assert.match(refusal?.message, /^the worktree repo-feat holds 1 ignored entry \(node_modules\)/)
   assert.equal(existsSync(worktree), true)
 
-  // When le client consent
-  const resultat = await removeWorktree(root, 'repo-feat', { acceptIgnored: true })
+  // When the client consents
+  const result = await removeWorktree(root, 'repo-feat', { acceptIgnored: true })
 
-  // Then le dossier part avec ses ignorés, et la branche reste
-  assert.deepEqual(resultat, { name: 'repo-feat', removed: true })
+  // Then the folder leaves with its ignored files, and the branch stays
+  assert.deepEqual(result, { name: 'repo-feat', removed: true })
   assert.equal(existsSync(worktree), false)
-  assert.equal(await aLaBranche(principal, 'feat/x'), true)
+  assert.equal(await hasBranch(main, 'feat/x'), true)
 })
 
-gitTest('un clone n’a pas de dossier à retirer : la demande est refusée en 400', async (t) => {
-  // Given le principal, qui est un clone
-  const { root } = await duo(t)
+gitTest('a clone has no folder to remove: the request is refused with 400', async (t) => {
+  // Given the main checkout, which is a clone
+  const { root } = await pair(t)
 
-  // When on demande de le retirer
-  const erreur = await removeWorktree(root, 'repo').then(() => null, (cause) => cause)
+  // When its removal is requested
+  const error = await removeWorktree(root, 'repo').then(() => null, (cause) => cause)
 
-  // Then le refus dit qu'il n'y a pas de dossier de worktree
-  assert.equal(erreur?.status, 400)
-  assert.match(erreur?.message, /repo is not a worktree/)
+  // Then the refusal says there is no worktree folder
+  assert.equal(error?.status, 400)
+  assert.match(error?.message, /repo is not a worktree/)
 })
 
-gitTest('un nom inconnu est un 404, un nom invalide un 400', async (t) => {
-  // Given une racine avec un seul dépôt
-  const { root } = await duo(t)
+gitTest('an unknown name is a 404, an invalid name a 400', async (t) => {
+  // Given a root with a single repository
+  const { root } = await pair(t)
 
-  // When le nom ne désigne aucun dossier, ou sort de la racine
-  const inconnu = await removeWorktree(root, 'ghost').then(() => null, (cause) => cause)
-  const invalide = await removeWorktree(root, '../etc').then(() => null, (cause) => cause)
+  // When the name designates no folder, or escapes the root
+  const unknown = await removeWorktree(root, 'ghost').then(() => null, (cause) => cause)
+  const invalid = await removeWorktree(root, '../etc').then(() => null, (cause) => cause)
 
-  // Then chacun reçoit le refus de son espèce
-  assert.equal(inconnu?.status, 404)
-  assert.match(inconnu?.message, /no git repository named ghost/)
-  assert.equal(invalide?.status, 400)
-  assert.match(invalide?.message, /invalid repository name/)
+  // Then each receives the refusal of its kind
+  assert.equal(unknown?.status, 404)
+  assert.match(unknown?.message, /no git repository named ghost/)
+  assert.equal(invalid?.status, 400)
+  assert.match(invalid?.message, /invalid repository name/)
 })

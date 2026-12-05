@@ -51,7 +51,7 @@ function response(body) {
   }
 }
 
-/** Répond au compte courant, puis délègue aux issues données. */
+/** Answers the current account, then delegates to the given issues. */
 function routeIssues(issues) {
   return async (url) =>
     String(url).endsWith('/user') ? response({ login: 'slucienvauthier-so' }) : response(issues)
@@ -104,13 +104,13 @@ test('missions are sorted by state then key', async () => {
   assert.deepEqual(missions.map((m) => m.number), [1, 3, 5])
 })
 
-test('une mission done sans dossier déclaré n’est pas listée', async () => {
+test('a done mission without a declared folder is not listed', async () => {
   const fetchImpl = async (url) => {
     if (String(url).endsWith('/myself')) return response({ accountId: 'me' })
     return response({
       issues: [
-        { key: 'EX-1', fields: { summary: 'Terminée', status: { name: 'Done' }, issuetype: { name: 'Story' } } },
-        { key: 'EX-2', fields: { summary: 'En cours', status: { name: 'In Progress' }, issuetype: { name: 'Story' } } },
+        { key: 'EX-1', fields: { summary: 'Done', status: { name: 'Done' }, issuetype: { name: 'Story' } } },
+        { key: 'EX-2', fields: { summary: 'In progress', status: { name: 'In Progress' }, issuetype: { name: 'Story' } } },
       ],
     })
   }
@@ -120,42 +120,42 @@ test('une mission done sans dossier déclaré n’est pas listée', async () => 
   assert.deepEqual(missions.map((m) => m.key), ['EX-2'])
 })
 
-test('le périmètre ouvert et le périmètre done ont chacun leur cache', async () => {
-  let ouvertes = 0
-  let closes = 0
+test('the open scope and the done scope each have their own cache', async () => {
+  let openReads = 0
+  let closedReads = 0
   const fetchImpl = async (url) => {
     const href = String(url)
     if (href.endsWith('/user')) return response({ login: 'slucienvauthier-so' })
     if (href.includes('state=closed')) {
-      closes += 1
+      closedReads += 1
       return response([{ number: 9, state: 'closed', title: 'Close', labels: [] }])
     }
-    ouvertes += 1
-    return response([{ number: 2, state: 'open', title: 'Ouverte', labels: [{ name: 'ready' }] }])
+    openReads += 1
+    return response([{ number: 2, state: 'open', title: 'Open', labels: [{ name: 'ready' }] }])
   }
 
-  const ouvert = await listAll([PROJECT_OK], { fetchImpl })
-  assert.deepEqual(ouvert.missions.map((m) => m.key), ['MIS-2'])
+  const openList = await listAll([PROJECT_OK], { fetchImpl })
+  assert.deepEqual(openList.missions.map((m) => m.key), ['MIS-2'])
 
-  // Entrer dans Done ne relit pas l'ouvert et ne le sert pas non plus.
+  // Entering Done neither re-reads the open scope nor serves it.
   const done = await listAll([PROJECT_OK], { fetchImpl, declaredKeys: new Set(['MIS-9']), scope: 'done' })
   assert.deepEqual(done.missions.map((m) => m.key), ['MIS-9'])
-  assert.deepEqual([ouvertes, closes], [1, 1])
+  assert.deepEqual([openReads, closedReads], [1, 1])
 
-  // Rejouer chaque périmètre lit son propre cache : aucun troisième appel.
+  // Replaying each scope reads its own cache: no third call.
   await listAll([PROJECT_OK], { fetchImpl })
   await listAll([PROJECT_OK], { fetchImpl, declaredKeys: new Set(['MIS-9']), scope: 'done' })
-  assert.deepEqual([ouvertes, closes], [1, 1])
+  assert.deepEqual([openReads, closedReads], [1, 1])
 })
 
-test('un périmètre inconnu est refusé, pas deviné', async () => {
+test('an unknown scope is rejected, not guessed', async () => {
   await assert.rejects(
     () => listAll([PROJECT_OK], { fetchImpl: routeIssues([]), scope: 'closed' }),
     /unknown scope: closed/,
   )
 })
 
-test('une mission done déclarée se lit sur le périmètre done, les autres restent closes', async () => {
+test('a declared done mission is read on the done scope, the others stay closed', async () => {
   const requested = []
   const fetchImpl = async (url) => {
     const href = String(url)
@@ -163,22 +163,22 @@ test('une mission done déclarée se lit sur le périmètre done, les autres res
     requested.push(href)
     if (href.includes('state=closed')) {
       return response([
-        // Une issue fermée garde ses labels : c'est la fermeture qui la rend
-        // done, et ses deux états connus ne sont plus un conflit.
-        { number: 9, state: 'closed', title: 'Close déclarée', labels: [{ name: 'in-review' }, { name: 'ready-for-prod' }] },
-        { number: 8, state: 'closed', title: 'Close non déclarée', labels: [] },
+        // A closed issue keeps its labels: closure is what makes it
+        // done, and its two known states are no longer a conflict.
+        { number: 9, state: 'closed', title: 'Declared close', labels: [{ name: 'in-review' }, { name: 'ready-for-prod' }] },
+        { number: 8, state: 'closed', title: 'Undeclared close', labels: [] },
       ])
     }
-    return response([{ number: 2, state: 'open', title: 'Ouverte', labels: [{ name: 'ready' }] }])
+    return response([{ number: 2, state: 'open', title: 'Open', labels: [{ name: 'ready' }] }])
   }
 
-  // Le périmètre ouvert ne lit jamais done, même avec des clés déclarées.
-  const ouvert = await listAll([PROJECT_OK], { fetchImpl, declaredKeys: new Set(['MIS-9']) })
-  assert.deepEqual(ouvert.errors, [])
-  assert.deepEqual(ouvert.missions.map((m) => m.key), ['MIS-2'])
+  // The open scope never reads done, even with declared keys.
+  const openList = await listAll([PROJECT_OK], { fetchImpl, declaredKeys: new Set(['MIS-9']) })
+  assert.deepEqual(openList.errors, [])
+  assert.deepEqual(openList.missions.map((m) => m.key), ['MIS-2'])
   assert.equal(requested.filter((href) => href.includes('state=closed')).length, 0)
 
-  // Le périmètre done rend la close déclarée, et elle seule.
+  // The done scope returns the declared close, and only it.
   const done = await listAll([PROJECT_OK], { fetchImpl, declaredKeys: new Set(['MIS-9']), scope: 'done' })
   assert.deepEqual(done.errors, [])
   assert.deepEqual(done.missions.map((m) => m.key), ['MIS-9'])
@@ -188,17 +188,17 @@ test('une mission done déclarée se lit sur le périmètre done, les autres res
   assert.equal(requested.filter((href) => href.includes('state=closed')).length, 1)
 })
 
-test('sans dossier déclaré, les missions closes ne sont jamais lues', async () => {
+test('without a declared folder, closed missions are never read', async () => {
   const requested = []
   const fetchImpl = async (url) => {
     const href = String(url)
     if (href.endsWith('/user')) return response({ login: 'slucienvauthier-so' })
     requested.push(href)
-    return response([{ number: 2, state: 'open', title: 'Ouverte', labels: [{ name: 'ready' }] }])
+    return response([{ number: 2, state: 'open', title: 'Open', labels: [{ name: 'ready' }] }])
   }
 
-  const ouvert = await listAll([PROJECT_OK], { fetchImpl })
-  assert.deepEqual(ouvert.missions.map((m) => m.key), ['MIS-2'])
+  const openList = await listAll([PROJECT_OK], { fetchImpl })
+  assert.deepEqual(openList.missions.map((m) => m.key), ['MIS-2'])
 
   const done = await listAll([PROJECT_OK], { fetchImpl, scope: 'done' })
   assert.deepEqual(done.missions, [])
@@ -206,43 +206,43 @@ test('sans dossier déclaré, les missions closes ne sont jamais lues', async ()
   assert.equal(requested.filter((href) => href.includes('state=closed')).length, 0)
 })
 
-test('un échec de la lecture des done reste sur son périmètre, la liste ouverte survit', async () => {
+test('a failure reading done stays within its scope, the open list survives', async () => {
   const fetchImpl = async (url) => {
     const href = String(url)
     if (href.endsWith('/user')) return response({ login: 'slucienvauthier-so' })
     if (href.includes('state=closed')) {
       return { ok: false, status: 500, headers: { get: () => null }, text: async () => 'boom' }
     }
-    return response([{ number: 2, state: 'open', title: 'Ouverte', labels: [{ name: 'ready' }] }])
+    return response([{ number: 2, state: 'open', title: 'Open', labels: [{ name: 'ready' }] }])
   }
 
-  const ouvert = await listAll([PROJECT_OK], { fetchImpl })
-  assert.deepEqual(ouvert.missions.map((m) => m.key), ['MIS-2'])
-  assert.deepEqual(ouvert.errors, [])
+  const openList = await listAll([PROJECT_OK], { fetchImpl })
+  assert.deepEqual(openList.missions.map((m) => m.key), ['MIS-2'])
+  assert.deepEqual(openList.errors, [])
 
   const done = await listAll([PROJECT_OK], { fetchImpl, declaredKeys: new Set(['MIS-9']), scope: 'done' })
   assert.deepEqual(done.missions, [])
   assert.equal(done.errors.length, 1)
   assert.match(done.errors[0].message, /done missions/)
 
-  // L'échec n'empoisonne pas le cache ouvert : on le relit intact.
-  const encore = await listAll([PROJECT_OK], { fetchImpl })
-  assert.deepEqual(encore.missions.map((m) => m.key), ['MIS-2'])
+  // The failure does not poison the open cache: it is re-read intact.
+  const again = await listAll([PROJECT_OK], { fetchImpl })
+  assert.deepEqual(again.missions.map((m) => m.key), ['MIS-2'])
 })
 
-test('une mission Jira done déclarée est relue par sa clé, sur le périmètre done', async () => {
+test('a declared Jira done mission is re-read by its key, on the done scope', async () => {
   const fetchImpl = async (url) => {
     if (String(url).endsWith('/myself')) return response({ accountId: 'me' })
     return response({
       issues: [
-        { key: 'EX-1', fields: { summary: 'Terminée', status: { name: 'Done' }, issuetype: { name: 'Story' } } },
-        { key: 'EX-3', fields: { summary: 'En cours', status: { name: 'In Progress' }, issuetype: { name: 'Story' } } },
+        { key: 'EX-1', fields: { summary: 'Done', status: { name: 'Done' }, issuetype: { name: 'Story' } } },
+        { key: 'EX-3', fields: { summary: 'In progress', status: { name: 'In Progress' }, issuetype: { name: 'Story' } } },
       ],
     })
   }
 
-  const ouvert = await listAll([PROJECT_JIRA], { fetchImpl })
-  assert.deepEqual(ouvert.missions.map((m) => m.key), ['EX-3'])
+  const openList = await listAll([PROJECT_JIRA], { fetchImpl })
+  assert.deepEqual(openList.missions.map((m) => m.key), ['EX-3'])
 
   const done = await listAll([PROJECT_JIRA], { fetchImpl, declaredKeys: new Set(['EX-1', 'EX-77']), scope: 'done' })
   assert.deepEqual(done.errors, [])
@@ -329,7 +329,7 @@ test('a tracker without a priority writer refuses instead of pretending', async 
   )
 })
 
-test('une écriture de points vide la lecture en cache du projet', async () => {
+test('a points write clears the cached read of the project', async () => {
   const project = { ...PROJECT_OK, map: { ...MAP, points: 'sp:' } }
   let label = 'sp:3'
   let reads = 0
@@ -337,7 +337,7 @@ test('une écriture de points vide la lecture en cache du projet', async () => {
     const href = String(url)
     if (href.endsWith('/user')) return response({ login: 'slucienvauthier-so' })
     if (href.includes('/labels')) return response({})
-    // L'écriture lit l'issue avant de retirer : ce n'est pas une lecture de liste.
+    // The write reads the issue before removing: that is not a list read.
     if (href.endsWith('/issues/2')) return response({ labels: [{ name: 'ready' }, { name: label }] })
     if (href.includes('/issues?')) reads += 1
     return response([{ number: 2, title: 'Mission 2', labels: [{ name: 'ready' }, { name: label }], type: { name: 'Feature' } }])
@@ -347,7 +347,7 @@ test('une écriture de points vide la lecture en cache du projet', async () => {
   assert.equal(first.missions[0].points, 3)
   assert.equal(reads, 1)
 
-  // L'écriture ne lit pas ; la liste suivante doit relire et voir la nouvelle taille.
+  // The write does not read; the next list must re-read and see the new size.
   await setPoints(project, 'MIS-2', { points: 8, fetchImpl })
   assert.equal(reads, 1)
   label = 'sp:8'
@@ -357,7 +357,7 @@ test('une écriture de points vide la lecture en cache du projet', async () => {
   assert.equal(second.missions[0].points, 8)
 })
 
-test('une écriture de points vide aussi le périmètre des missions terminées', async () => {
+test('a points write also clears the done missions scope', async () => {
   const project = { ...PROJECT_OK, map: { ...MAP, points: 'sp:' } }
   const declaredKeys = new Set(['MIS-2'])
   let reads = 0
@@ -378,20 +378,20 @@ test('une écriture de points vide aussi le périmètre des missions terminées'
   assert.equal(reads, 2)
 })
 
-test('un tracker sans écriture de points refuse au lieu de faire semblant', async () => {
+test('a tracker without a points writer refuses instead of pretending', async () => {
   await assert.rejects(
     () => setPoints({ id: 'x', tracker: 'notion', map: MAP }, 'MIS-2', { points: 3 }),
     /unknown tracker: notion/,
   )
 })
 
-test('pointsOf dit la forme native du projet, ou rien', () => {
+test('pointsOf gives the native form of the project, or nothing', () => {
   assert.equal(pointsOf({ ...PROJECT_OK, map: { ...MAP, points: 'sp:' } }), 'sp:')
   assert.equal(pointsOf(PROJECT_OK), null)
   assert.equal(pointsOf(PROJECT_JIRA), 'customfield_10016')
 })
 
-/** Le compte courant, puis les issues : les commentaires sont routés par l'appelant. */
+/** The current account, then the issues: comments are routed by the caller. */
 function routeWithComments(issues, comment) {
   return async (url) => {
     const target = String(url)
@@ -401,16 +401,16 @@ function routeWithComments(issues, comment) {
   }
 }
 
-const BLOCKED_ISSUE = { number: 7, title: 'bloquée', labels: [{ name: 'ready' }, { name: 'blocked' }], type: { name: 'Feature' } }
-const FREE_ISSUE = { number: 8, title: 'libre', labels: [{ name: 'ready' }], type: { name: 'Feature' } }
+const BLOCKED_ISSUE = { number: 7, title: 'blocked', labels: [{ name: 'ready' }, { name: 'blocked' }], type: { name: 'Feature' } }
+const FREE_ISSUE = { number: 8, title: 'free', labels: [{ name: 'ready' }], type: { name: 'Feature' } }
 
-test('une mission bloquée porte la raison de son dernier commentaire', async () => {
+test('a blocked mission carries the reason from its latest comment', async () => {
   const calls = []
   const fetchImpl = routeWithComments([BLOCKED_ISSUE, FREE_ISSUE], (url) => {
     calls.push(url)
     return response([{
       user: { login: 'slucienvauthier-so' },
-      body: 'Attente du ticket de données.',
+      body: 'Waiting for the data ticket.',
       created_at: '2026-11-11T09:00:00Z',
       html_url: 'https://github.com/daedalforge/missions/issues/7#issuecomment-1',
     }])
@@ -422,7 +422,7 @@ test('une mission bloquée porte la raison de son dernier commentaire', async ()
   assert.deepEqual(missions.find((mission) => mission.key === 'MIS-7').blockedReason, {
     state: 'found',
     author: 'slucienvauthier-so',
-    body: 'Attente du ticket de données.',
+    body: 'Waiting for the data ticket.',
     createdAt: '2026-11-11T09:00:00Z',
     url: 'https://github.com/daedalforge/missions/issues/7#issuecomment-1',
   })
@@ -430,7 +430,7 @@ test('une mission bloquée porte la raison de son dernier commentaire', async ()
   assert.equal(calls.length, 1)
 })
 
-test('un commentaire refusé ne rend indisponible que cette raison', async () => {
+test('a refused comment makes only that reason unavailable', async () => {
   const fetchImpl = routeWithComments([BLOCKED_ISSUE], () => ({
     ok: false,
     status: 403,
@@ -450,7 +450,7 @@ test('un commentaire refusé ne rend indisponible que cette raison', async () =>
   })
 })
 
-test('une mission bloquée sans commentaire dit que la raison n’est pas écrite', async () => {
+test('a blocked mission without a comment says the reason is not written', async () => {
   const fetchImpl = routeWithComments([BLOCKED_ISSUE], () => response([]))
 
   const { missions } = await listAll([PROJECT_OK], { fetchImpl })
@@ -464,11 +464,11 @@ test('une mission bloquée sans commentaire dit que la raison n’est pas écrit
   })
 })
 
-test('la liste cachée garde la raison : un seul commentaire lu', async () => {
+test('the cached list keeps the reason: a single comment read', async () => {
   let comments = 0
   const fetchImpl = routeWithComments([BLOCKED_ISSUE], () => {
     comments += 1
-    return response([{ user: { login: 'slucienvauthier-so' }, body: 'Attente.', created_at: '2026-11-11T09:00:00Z' }])
+    return response([{ user: { login: 'slucienvauthier-so' }, body: 'Waiting.', created_at: '2026-11-11T09:00:00Z' }])
   })
 
   await listAll([PROJECT_OK], { fetchImpl })
@@ -477,9 +477,9 @@ test('la liste cachée garde la raison : un seul commentaire lu', async () => {
   assert.equal(comments, 1)
 })
 
-test('une mission retenue par une seule dépendance ne lit aucun commentaire', async () => {
-  // Given une mission bloquée par le label et une mission retenue par un lien
-  // Blocks entrant, sans label.
+test('a mission held by a dependency alone reads no comment', async () => {
+  // Given a mission blocked by the label and a mission held by an incoming
+  // Blocks link, without a label.
   const commentReads = []
   const fetchImpl = async (url) => {
     const href = String(url)
@@ -494,13 +494,13 @@ test('une mission retenue par une seule dépendance ne lit aucun commentaire', a
         {
           key: 'EX-2',
           fields: {
-            summary: 'Dépendance',
+            summary: 'Dependency',
             status: { name: 'In Progress' },
             issuetype: { name: 'Story' },
             labels: [],
             issuelinks: [{
               type: { name: 'Blocks', inward: 'is blocked by', outward: 'blocks' },
-              inwardIssue: { key: 'EX-3', fields: { summary: 'Bloqueuse', status: { name: 'To Do' } } },
+              inwardIssue: { key: 'EX-3', fields: { summary: 'Blocker', status: { name: 'To Do' } } },
             }],
             updated: '2026-11-10T10:00:00.000+0000',
           },
@@ -509,11 +509,11 @@ test('une mission retenue par une seule dépendance ne lit aucun commentaire', a
     })
   }
 
-  // When la liste est lue.
+  // When the list is read.
   const { missions } = await listAll([PROJECT_JIRA], { fetchImpl })
 
-  // Then seule la mission du label lit un commentaire, et la dépendance suffit
-  // à retenir l'autre.
+  // Then only the label's mission reads a comment, and the dependency is enough
+  // to hold the other.
   assert.equal(commentReads.length, 1)
   assert.match(commentReads[0], /EX-1/)
   assert.equal(missions.find((mission) => mission.key === 'EX-1').blockedByLabel, true)
@@ -523,12 +523,12 @@ test('une mission retenue par une seule dépendance ne lit aucun commentaire', a
   assert.deepEqual(dependency.blockers.map((blocker) => blocker.key), ['EX-3'])
 })
 
-test('l’historique done ne demande pas de raison', async () => {
+test('the done history does not ask for a reason', async () => {
   const calls = []
   const fetchImpl = async (url) => {
     calls.push(String(url))
     if (String(url).endsWith('/user')) return response({ login: 'slucienvauthier-so' })
-    return response([{ number: 7, title: 'terminée', state: 'closed', labels: [{ name: 'blocked' }], type: { name: 'Feature' } }])
+    return response([{ number: 7, title: 'done', state: 'closed', labels: [{ name: 'blocked' }], type: { name: 'Feature' } }])
   }
 
   const { missions } = await listAll([PROJECT_OK], { fetchImpl, scope: 'done', declaredKeys: new Set(['MIS-7']) })
@@ -538,8 +538,8 @@ test('l’historique done ne demande pas de raison', async () => {
   assert.equal(calls.filter((url) => url.includes('/comments')).length, 0)
 })
 
-test('une lecture ouverte en vol pendant forget ne réécrit pas le mémo', async () => {
-  // Given une lecture de liste commencée, et le tracker retenu avant sa réponse
+test('an open read in flight during forget does not rewrite the memo', async () => {
+  // Given a list read started, and the tracker forgotten before its answer
   let calls = 0
   let release
   let entered
@@ -560,19 +560,19 @@ test('une lecture ouverte en vol pendant forget ne réécrit pas le mémo', asyn
   const pending = listAll([PROJECT_OK], { fetchImpl })
   await gate
 
-  // When la création invalide la liste ouverte, puis la lecture en vol revient
+  // When creation invalidates the open list, then the in-flight read returns
   forget(PROJECT_OK, 'open')
   release()
   const stale = await pending
   assert.deepEqual(stale.missions.map((mission) => mission.key), ['MIS-2'])
 
-  // Then la lecture suivante sans refresh rappelle le tracker, et son mémo
-  // n'est plus la page d'avant la création.
+  // Then the next read without refresh calls the tracker again, and its memo
+  // is no longer the page from before the creation.
   issues.push({ number: 3, title: 'Mission 3', labels: [{ name: 'ready' }] })
   const next = await listAll([PROJECT_OK], { fetchImpl })
   assert.equal(calls, 2)
   assert.deepEqual(next.missions.map((mission) => mission.key), ['MIS-2', 'MIS-3'])
 
   await listAll([PROJECT_OK], { fetchImpl })
-  assert.equal(calls, 2, 'la lecture neuve est celle qui reste en cache')
+  assert.equal(calls, 2, 'the fresh read is the one that stays cached')
 })

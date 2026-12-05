@@ -1,132 +1,132 @@
 workflow: execution
-title: Exécution
+title: Execution
 document: workflows/execution.md
 entry: ready
 exit:
   - in-review
   - to-refine
 nodes:
-  - id: ouvrir-branche
-    label: Ouvrir la branche déclarée
-    section: Ce qu'on fait
+  - id: open-branch
+    label: Open the declared branch
+    section: What we do
     writer: session
-    condition: la branche et sa base sont déclarées
-    artifact: la branche locale
-  - id: passer-en-cours
-    label: Passer le ticket en cours
-    section: Sur le tracker
+    condition: the branch and its base are declared
+    artifact: the local branch
+  - id: move-to-in-progress
+    label: Move the ticket to in progress
+    section: On the tracker
     writer: session
-    condition: la branche est poussée
-    artifact: le statut natif In progress
-  - id: petits-commits
-    label: Travailler par petits commits
-    section: Ce qu'on fait
+    condition: the branch is pushed
+    artifact: the native In progress status
+  - id: small-commits
+    label: Work in small commits
+    section: What we do
     writer: session
-    gate: un sujet par commit, préfixé de la clé
-  - id: verifier-travail
-    label: Vérifier au fur et à mesure
-    section: Ce qu'on fait
+    gate: one subject per commit, prefixed with the key
+  - id: check-work
+    label: Check as you go
+    section: What we do
     writer: session
-    artifact: les tests ciblés au vert, la suite complète une fois avant la PR
-  - id: ouvrir-pr
-    label: Ouvrir la PR vers la base
-    section: Ce qu'on fait
+    artifact: the targeted tests green, the full suite once before the PR
+  - id: open-pr
+    label: Open the PR toward the base
+    section: What we do
     writer: session
-    artifact: la PR liée au ticket
-  - id: tenir-journal
-    label: Tenir le journal
-    section: Ce qu'on fait
+    artifact: the PR linked to the ticket
+  - id: keep-journal
+    label: Keep the journal
+    section: What we do
     writer: session
-  - id: cocher-checklist
-    label: Cocher la checklist
-    section: Ce qu'on fait
+  - id: tick-checklist
+    label: Tick the checklist
+    section: What we do
     writer: session
-  - id: renseigner-pr
-    label: Renseigner la PR
-    section: Renseigner la PR
+  - id: fill-pr
+    label: Fill in the PR
+    section: Fill in the PR
     writer: session
-    gate: assignée, typée, liée au ticket, même milestone, sans label d'état
-  - id: revue-interne
-    label: Faire relire le diff à l'aveugle
-    section: Revue interne à l'aveugle
+    gate: assigned, typed, linked to the ticket, same milestone, no state label
+  - id: internal-review
+    label: Have the diff reviewed blind
+    section: Internal blind review
     writer: session
-    condition: la PR est renseignée
-    artifact: le verdict et ses constats
-  - id: corriger-constats
-    label: Corriger les constats de la relecture
-    section: Revue interne à l'aveugle
+    condition: the PR is filled in
+    artifact: the verdict and its findings
+  - id: fix-findings
+    label: Fix the review findings
+    section: Internal blind review
     writer: session
-    condition: la relecture refuse
-    artifact: les correctifs poussés sur la branche
-  - id: consigner-constat
-    label: Consigner le constat résiduel
-    section: Revue interne à l'aveugle
+    condition: the review refuses
+    artifact: the fixes pushed on the branch
+  - id: record-residual-finding
+    label: Record the residual finding
+    section: Internal blind review
     writer: session
-    condition: un constat revient à l'identique
-    artifact: le constat résiduel, le critère visé et la preuve manquante au ticket et au journal
-  - id: retour-cadrage
-    label: Renvoyer au cadrage
-    section: Règles de conduite
-    writer: demandeur
-    condition: le périmètre change
-  - id: verifier-sortie
-    label: Vérifier la condition de sortie
-    section: Condition de sortie — la mission est « en revue »
+    condition: a finding comes back identical
+    artifact: the residual finding, the targeted criterion and the missing proof in the ticket and the journal
+  - id: back-to-framing
+    label: Send back to framing
+    section: Rules of conduct
+    writer: requester
+    condition: the scope changes
+  - id: check-exit
+    label: Check the exit condition
+    section: 'Exit condition — the mission is "in review"'
     writer: session
-    gate: les neuf cases sont cochées
-  - id: passer-en-revue
-    label: Passer le ticket en revue
-    section: Sur le tracker
+    gate: the nine boxes are ticked
+  - id: move-to-in-review
+    label: Move the ticket to in review
+    section: On the tracker
     writer: session
-    artifact: le statut natif In review sur le ticket
+    artifact: the native In review status on the ticket
 edges:
   - from: ready
-    to: ouvrir-branche
-  - from: ouvrir-branche
-    to: passer-en-cours
-  - from: passer-en-cours
-    to: petits-commits
-  - from: petits-commits
-    to: verifier-travail
-  - from: verifier-travail
-    to: petits-commits
-    when: un test casse
-  - from: verifier-travail
-    to: ouvrir-pr
-    when: le travail est prêt
-  - from: ouvrir-pr
-    to: renseigner-pr
-  - from: renseigner-pr
-    to: revue-interne
-  - from: revue-interne
-    to: corriger-constats
-    when: la relecture refuse
-  - from: revue-interne
-    to: consigner-constat
-    when: un constat revient à l'identique
-  - from: corriger-constats
-    to: revue-interne
-    when: les correctifs sont poussés
-  - from: consigner-constat
-    to: tenir-journal
-    when: le constat résiduel est consigné
-  - from: revue-interne
-    to: tenir-journal
-    when: la relecture valide
-  - from: tenir-journal
-    to: cocher-checklist
-  - from: cocher-checklist
-    to: verifier-sortie
-  - from: verifier-sortie
-    to: tenir-journal
-    when: une case n'est pas cochée
-  - from: verifier-sortie
-    to: passer-en-revue
-    when: les neuf cases sont cochées
-  - from: passer-en-revue
+    to: open-branch
+  - from: open-branch
+    to: move-to-in-progress
+  - from: move-to-in-progress
+    to: small-commits
+  - from: small-commits
+    to: check-work
+  - from: check-work
+    to: small-commits
+    when: a test breaks
+  - from: check-work
+    to: open-pr
+    when: the work is ready
+  - from: open-pr
+    to: fill-pr
+  - from: fill-pr
+    to: internal-review
+  - from: internal-review
+    to: fix-findings
+    when: the review refuses
+  - from: internal-review
+    to: record-residual-finding
+    when: a finding comes back identical
+  - from: fix-findings
+    to: internal-review
+    when: the fixes are pushed
+  - from: record-residual-finding
+    to: keep-journal
+    when: the residual finding is recorded
+  - from: internal-review
+    to: keep-journal
+    when: the review validates
+  - from: keep-journal
+    to: tick-checklist
+  - from: tick-checklist
+    to: check-exit
+  - from: check-exit
+    to: keep-journal
+    when: a box is not ticked
+  - from: check-exit
+    to: move-to-in-review
+    when: the nine boxes are ticked
+  - from: move-to-in-review
     to: in-review
-  - from: petits-commits
-    to: retour-cadrage
-    when: le périmètre change
-  - from: retour-cadrage
+  - from: small-commits
+    to: back-to-framing
+    when: the scope changes
+  - from: back-to-framing
     to: to-refine

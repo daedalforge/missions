@@ -26,7 +26,7 @@ try {
   process.exit(1)
 }
 
-// The versioned directory is the method: its four steps and `statuts` are
+// The versioned directory is the method: its four steps and `statuses` are
 // required. The local directory is whatever the workstation keeps out of git;
 // an absent one is a fresh clone, not a failure.
 const { workflows } = await loadWorkflows(join(root, MODEL_DIR), { states })
@@ -40,16 +40,16 @@ const { actionFlows: localFlows } = await loadActionFlows(join(root, LOCAL_ACTIO
 })
 let failures = 0
 
-console.log(`workflows · ${workflows.length} modèles versionnés · ${local.length} locaux · vocabulaire ${states.join(', ')}`)
-console.log(`action flows · ${actionFlows.length} versionnés · ${localFlows.length} locaux`)
+console.log(`workflows · ${workflows.length} versioned models · ${local.length} local · vocabulary ${states.join(', ')}`)
+console.log(`action flows · ${actionFlows.length} versioned · ${localFlows.length} local`)
 
 for (const entry of [...workflows, ...local]) {
   const broken = entry.errors.length > 0
   if (broken) failures += 1
-  const exit = entry.exit.length ? entry.exit.join(', ') : '(aucune sortie)'
-  const counts = entry.kind === 'statuts'
-    ? `${entry.counts.nodes} états · ${entry.counts.edges} événements`
-    : `${entry.counts.nodes} gestes · ${entry.counts.edges} arcs`
+  const exit = entry.exit.length ? entry.exit.join(', ') : '(no exit)'
+  const counts = entry.kind === 'statuses'
+    ? `${entry.counts.nodes} states · ${entry.counts.edges} events`
+    : `${entry.counts.nodes} steps · ${entry.counts.edges} arcs`
   console.log('')
   console.log(`${broken ? '✖' : '✔'} ${entry.workflow} — ${entry.title} (${entry.entry ?? '?'} → ${exit})`)
   console.log(`  ${entry.file} · ${entry.kind} · ${counts}`)
@@ -58,7 +58,7 @@ for (const entry of [...workflows, ...local]) {
     console.log(`  ${where}${error.code} : ${error.message}`)
   }
   if (entry.orphanSections.length) {
-    console.log(`  sections orphelines : ${entry.orphanSections.join(' · ')}`)
+    console.log(`  orphan sections: ${entry.orphanSections.join(' · ')}`)
   }
 }
 
@@ -67,7 +67,7 @@ for (const flow of [...actionFlows, ...localFlows]) {
   if (broken) failures += 1
   console.log('')
   console.log(`${broken ? '✖' : '✔'} ${flow.flow} — ${flow.title} (${flow.workflow || '?'} › ${flow.action || '?'})`)
-  console.log(`  ${flow.file} · ${flow.counts.entry} conditions · ${flow.counts.steps} étapes · ${flow.counts.forbidden} interdits`)
+  console.log(`  ${flow.file} · ${flow.counts.entry} conditions · ${flow.counts.steps} steps · ${flow.counts.forbidden} interdictions`)
   for (const error of flow.errors) {
     const where = error.field ? `${error.field} · ` : ''
     console.log(`  ${where}${error.code} : ${error.message}`)
@@ -77,17 +77,17 @@ for (const flow of [...actionFlows, ...localFlows]) {
 const missing = WORKFLOWS.filter((workflow) => !workflows.some((entry) => entry.workflow === workflow))
 if (missing.length) {
   console.log('')
-  console.log(`✖ étapes sans modèle : ${missing.join(', ')}`)
+  console.log(`✖ steps without a model: ${missing.join(', ')}`)
   failures += 1
 }
 
-const statuts = workflows.find((entry) => entry.workflow === 'statuts')
-if (!statuts) {
+const statuses = workflows.find((entry) => entry.workflow === 'statuses')
+if (!statuses) {
   console.log('')
-  console.log('✖ le workflow des statuts est absent')
+  console.log('✖ the statuses workflow is absent')
   failures += 1
 }
 
 console.log('')
-console.log(failures === 0 ? 'modèles valides.' : `${failures} modèle(s) invalide(s).`)
+console.log(failures === 0 ? 'valid models.' : `${failures} invalid model(s).`)
 process.exit(failures === 0 ? 0 : 1)

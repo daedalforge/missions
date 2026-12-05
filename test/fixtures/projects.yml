@@ -1,4 +1,4 @@
-# Fixture de test : trois trackers et trois dépôts génériques, aucun projet réel.
+# Test fixture: three trackers and three generic repositories, no real project.
 canonical:
   states: [to-refine, ready, in-progress, in-review, ready-for-prod, done]
   types: [bug, story]

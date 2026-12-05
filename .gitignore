@@ -2,28 +2,28 @@ node_modules/
 .DS_Store
 dist/
 missions/*/
-# Déclarations locales des projets : le gabarit est versionné, la déclaration
-# du poste ne l'est pas. Les épingles de la liste sont du même genre : une
-# préférence de lecture de ce poste, jamais partagée.
+# Local project declarations: the template is versioned, the machine's
+# declaration is not. The list pins are of the same kind: a reading
+# preference of this machine, never shared.
 missions/projects.yml
 missions/pins.yml
-# Les tâches personnelles du poste : elles ne sont pas des missions, ne
-# s'échangent pas et ne partent jamais dans un commit.
+# The machine's personal tasks: they are not missions, they are not
+# exchanged, and they never go into a commit.
 missions/tasks.yml
-# Playbooks du workspace : ils portent des règles propres à un projet ou à une
-# entreprise, donc ils restent locaux. Le panneau les lit sur le poste.
+# Workspace playbooks: they carry rules specific to a project or a
+# company, so they stay local. The panel reads them on the machine.
 /playbook/
-# Configuration personnelle du poste (dotfiles Emacs/Ghostty, manifeste de
-# liens, empreinte GPG) : elle se recrée localement, voir le README.
+# Personal configuration of the machine (Emacs/Ghostty dotfiles, link
+# manifest, GPG fingerprint): it is recreated locally, see the README.
 /config/
-# Workflows rangés hors du dépôt : le dossier suit `workflows/model/`, ses
-# fichiers ne partent pas avec le clone.
+# Workflows kept out of the repository: the folder follows `workflows/model/`,
+# its files do not leave with the clone.
 workflows/local/
 
-# Configuration Emacs propre au poste (MIS-135) : le gabarit et le script
-# sont versionnés, le fichier du système et sa liste générée ne le sont pas.
+# Emacs configuration specific to the machine (MIS-135): the template and the
+# script are versioned, the system file and its generated list are not.
 config/tools/emacs/system.yml
 config/tools/emacs/system-plugins.el
 
-# Brouillons et caches de travail locaux.
+# Local work drafts and caches.
 /.tmp/

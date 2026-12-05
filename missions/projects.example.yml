@@ -1,79 +1,79 @@
-# Gabarit de déclaration des trackers et des projets.
+# Template for declaring trackers and projects.
 #
-# Copiez ce fichier en `missions/projects.yml` — ignoré par git — puis adaptez
-# les deux sections à votre poste. Aucun tracker ni projet réel n'est versionné.
+# Copy this file to `missions/projects.yml` — ignored by git — then adapt
+# both sections to your machine. No real tracker or project is versioned.
 #
-# Deux notions séparées :
-#   - un *tracker* est la board qui se lit : un dépôt GitHub, ou un projet Jira.
-#     Il porte la `reference` qui préfixe les clés de mission (EX-52), le
-#     vocabulaire (`map`) et les accès de lecture/écriture.
-#   - un *projet* est le dépôt où la mission se travaille. Il porte le `repo`
-#     (le clone sur le poste) et, pour Tolgee, ses `translations`. Il ne porte
-#     pas de board.
+# Two separate notions:
+#   - a *tracker* is the board that is read: a GitHub repository, or a Jira project.
+#     It carries the `reference` that prefixes mission keys (EX-52), the
+#     vocabulary (`map`) and the read/write accesses.
+#   - a *project* is the repository where the mission is worked. It carries the
+#     `repo` (the clone on the machine) and, for Tolgee, its `translations`. It
+#     does not carry a board.
 #
-# La board d'une mission vient de sa clé : la `reference` du tracker qui la
-# préfixe, la plus longue d'abord. Le dépôt vient du `project` de son
-# `mission.yml`, donc du choix fait à la création ou dans le volet. Plusieurs
-# dépôts travaillent donc la même board sans la déclarer deux fois, et un dépôt
-# peut travailler des missions de plusieurs boards.
+# A mission's board comes from its key: the `reference` of the tracker that
+# prefixes it, the longest first. The repository comes from the `project` of its
+# `mission.yml`, hence from the choice made at creation or in the pane. Several
+# repositories therefore work the same board without declaring it twice, and a
+# repository can work missions from several boards.
 #
-# Le workspace a un vocabulaire canonique, fixé par le workflow : les états
+# The workspace has a canonical vocabulary, fixed by the workflow: the states
 # `to-refine`, `ready`, `in-progress`, `in-review`, `ready-for-prod`, `done`,
-# les types `bug`, `story` et les priorités `urgent`, `high`, `normal`, `low`.
-# Chaque tracker les projette sur sa board par le bloc `map`.
+# the types `bug`, `story` and the priorities `urgent`, `high`, `normal`, `low`.
+# Each tracker projects them onto its board through the `map` block.
 #
-# Règles de la projection :
-#   - la clé est le nom canonique, la valeur est le nom exact dans le tracker ;
-#   - une valeur `null` signifie « pas de représentation » : l'état se traduit
-#     par autre chose que le vocabulaire (fermeture de l'issue, par exemple) ;
-#   - quand le workflow du tracker a moins d'états que le canonique, on garde le
-#     statut le plus proche et on ajoute un libellé pour la nuance ;
-#   - quand il en a plus, la valeur peut être une liste : plusieurs statuts du
-#     tracker disent le même état canonique. Un statut ne peut appartenir qu'à un
-#     seul état, et un statut absent de la table reste « inconnu » — jamais
-#     rabattu sur un voisin.
+# Projection rules:
+#   - the key is the canonical name, the value is the exact name in the tracker;
+#   - a `null` value means "no representation": the state is translated by
+#     something other than the vocabulary (issue closure, for example);
+#   - when the tracker workflow has fewer states than the canonical one, keep
+#     the closest status and add a label for the nuance;
+#   - when it has more, the value can be a list: several tracker statuses say
+#     the same canonical state. A status can belong to only one state, and a
+#     status absent from the table remains "unknown" — never folded onto a
+#     neighbor.
 #
-# Champs d'un tracker :
-#   id         identifiant court du workspace (minuscules)
-#   name       nom lisible (facultatif, `id` par défaut)
-#   reference  référence courte obligatoire, en majuscules et unique entre
-#              trackers : elle préfixe les clés de mission (EX-52) et les
-#              epics (EX-1 · …) ; côté Jira, c'est aussi la clé du projet
-#              interrogé par la JQL
+# Fields of a tracker:
+#   id         short workspace identifier (lowercase)
+#   name       readable name (optional, `id` by default)
+#   reference  mandatory short reference, uppercase and unique across
+#              trackers: it prefixes mission keys (EX-52) and epics
+#              (EX-1 · …); on the Jira side, it is also the key of the project
+#              queried by JQL
 #   tracker    jira | github
-#   jira       site, cloud_id (facultatif, résolu depuis le site sinon), adresse
-#              du compte et champ des story points (tracker: jira) ; le jeton
-#              vient du Trousseau (service `atlassian-token`) ou de
-#              JIRA_API_TOKEN, jamais de ce fichier
-#   github     owner et repo du dépôt distant (tracker: github)
-#   statuses   (GitHub) statuts natifs qui portent les cinq états de parcours,
-#              par état canonique : { to-refine: Backlog, ready: Todo,
+#   jira       site, cloud_id (optional, resolved from the site otherwise),
+#              account address and story points field (tracker: jira); the
+#              token comes from the Keychain (service `atlassian-token`) or
+#              from JIRA_API_TOKEN, never from this file
+#   github     owner and repo of the remote repository (tracker: github)
+#   statuses   (GitHub) native statuses that carry the five path states,
+#              per canonical state: { to-refine: Backlog, ready: Todo,
 #              in-progress: In progress, in-review: In review, done: Done }.
-#              GitHub fait avancer le statut lui-même (assignation, PR liée,
-#              fermeture) ; le panneau le lit, il n'est plus un champ.
-#   fields     (GitHub) champs d'organisation qui portent la priorité et
-#              l'estimation, par rôle : { priority: Priority, points:
-#              Story point }. Déclarés, la `map` nomme leurs options. Le
-#              sixième état, `ready-for-prod`, reste un label déclaré dans
-#              `map.states` ; `blocked` est l'autre label de la board. Sans
-#              `statuses`, la `map` nomme des labels d'état (ancien schéma).
-#   map        correspondance canonique -> tracker (obligatoire)
+#              GitHub advances the status itself (assignment, linked PR,
+#              closure); the panel reads it, it is no longer a field.
+#   fields     (GitHub) organization fields that carry the priority and
+#              the estimate, per role: { priority: Priority, points:
+#              Story point }. Declared, the `map` names their options. The
+#              sixth state, `ready-for-prod`, remains a label declared in
+#              `map.states`; `blocked` is the board's other label. Without
+#              `statuses`, the `map` names state labels (old schema).
+#   map        canonical -> tracker mapping (mandatory)
 #
-# Champs d'un projet :
-#   id           identifiant court du workspace (minuscules)
-#   name         nom lisible (facultatif, `id` par défaut)
-#   repo         chemin du clone sur le poste (obligatoire)
-#   translations facultatif : locales Tolgee à vérifier, fichier de chaque
-#                locale et locale de référence
+# Project fields:
+#   id           short workspace identifier (lowercase)
+#   name         readable name (optional, `id` by default)
+#   repo         clone path on the machine (mandatory)
+#   translations optional: Tolgee locales to check, each locale's file and
+#                the reference locale
 #
-# Un `tracker` sur un projet est refusé : la board vient de la clé de mission.
+# A `tracker` on a project is refused: the board comes from the mission key.
 
 canonical:
   states: [to-refine, ready, in-progress, in-review, ready-for-prod, done]
   types: [bug, story]
   priorities: [urgent, high, normal, low]
 
-# Facultatif : libellés Jira -> nom lisible affiché dans le panneau.
+# Optional: Jira labels -> readable name shown in the panel.
 # products:
 #   example: Example
 
@@ -85,20 +85,20 @@ trackers:
     github:
       owner: your-github-org
       repo: example
-    # Les cinq états de parcours portés par le statut natif de l'issue.
+    # The five path states carried by the issue's native status.
     statuses:
       to-refine: Backlog
       ready: Todo
       in-progress: In progress
       in-review: In review
       done: Done
-    # Les deux champs d'organisation, tels qu'ils sont nommés sur GitHub.
+    # The two organization fields, as they are named on GitHub.
     fields:
       priority: Priority
       points: Story point
     map:
-      # `ready-for-prod` n'a pas de statut natif : c'est un label. La `map`
-      # nomme ce label, jamais l'option d'un champ d'état.
+      # `ready-for-prod` has no native status: it is a label. The `map`
+      # names that label, never the option of a state field.
       states:
         ready-for-prod: ready-for-prod
       types:
@@ -110,7 +110,7 @@ trackers:
         normal: Medium
         low: Low
 
-  # Tracker Jira : décommentez ce bloc et remplacez les valeurs.
+  # Jira tracker: uncomment this block and replace the values.
   # - id: example-jira
   #   name: Example (Jira)
   #   reference: EXJ
@@ -142,9 +142,9 @@ projects:
     name: Example (GitHub)
     repo: ~/projects/example
 
-  # Un dépôt de plus, sans board : il reste un dépôt de la vue Repositories et
-  # apparaît dans le filtre Repository de la liste dès qu'une mission le
-  # déclare dans son `mission.yml`.
+  # One more repository, without a board: it remains a repository of the
+  # Repositories view and appears in the Repository filter of the list as soon
+  # as a mission declares it in its `mission.yml`.
   # - id: docs
   #   name: Documentation
   #   repo: ~/projects/docs

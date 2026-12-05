@@ -29,7 +29,7 @@ async function fixture(t) {
   return root
 }
 
-test('le playbook du dépôt passe le contrôle', async (t) => {
+test('the repository playbook passes the check', async (t) => {
   // Given
   const root = await fixture(t)
 
@@ -41,7 +41,7 @@ test('le playbook du dépôt passe le contrôle', async (t) => {
   assert.match(result.stdout, /^OK — /)
 })
 
-test('le contrat de lecture cite les pages de PLAYBOOK_STEP_FILES', async () => {
+test('the reading contract cites the pages of PLAYBOOK_STEP_FILES', async (t) => {
   // Given
   const source = await readFile(join(ROOT, 'test', 'fixtures', 'playbook', 'README.md'), 'utf8')
   const contract = new Map()
@@ -62,23 +62,23 @@ test('le contrat de lecture cite les pages de PLAYBOOK_STEP_FILES', async () => 
   }
 })
 
-test('une page indexée mais absente du disque échoue en la nommant', async (t) => {
+test('a page indexed but absent from disk fails naming it', async (t) => {
   // Given
   const root = await fixture(t)
-  await rm(join(root, 'playbook', 'revue.md'))
+  await rm(join(root, 'playbook', 'review.md'))
 
   // When
   const result = await run(root)
 
   // Then
   assert.notEqual(result.code, 0)
-  assert.match(result.stderr, /playbook\/revue\.md/)
+  assert.match(result.stderr, /playbook\/review\.md/)
 })
 
-test('une page présente mais non indexée échoue en la nommant', async (t) => {
+test('a page present but not indexed fails naming it', async (t) => {
   // Given
   const root = await fixture(t)
-  await cp(join(root, 'playbook', 'cadrage.md'), join(root, 'playbook', 'bonus.md'))
+  await cp(join(root, 'playbook', 'framing.md'), join(root, 'playbook', 'bonus.md'))
 
   // When
   const result = await run(root)
@@ -86,15 +86,15 @@ test('une page présente mais non indexée échoue en la nommant', async (t) => 
   // Then
   assert.notEqual(result.code, 0)
   assert.match(result.stderr, /playbook\/bonus\.md/)
-  assert.match(result.stderr, /absente de l'index/)
+  assert.match(result.stderr, /absent from the index/)
 })
 
-test('une section manquante échoue en nommant la page et la section', async (t) => {
+test('a missing section fails naming the page and the section', async (t) => {
   // Given
   const root = await fixture(t)
   const path = join(root, 'playbook', 'execution.md')
   const source = await readFile(path, 'utf8')
-  await writeFile(path, source.replace('## Pièges observés', '## Pièges constatés'))
+  await writeFile(path, source.replace('## Observed traps', '## Traps observed'))
 
   // When
   const result = await run(root)
@@ -102,10 +102,10 @@ test('une section manquante échoue en nommant la page et la section', async (t)
   // Then
   assert.notEqual(result.code, 0)
   assert.match(result.stderr, /playbook\/execution\.md/)
-  assert.match(result.stderr, /Pièges observés/)
+  assert.match(result.stderr, /Observed traps/)
 })
 
-test('une page de dépôt passe sans numéroter les quatorze interdits', async (t) => {
+test('a repository page passes without numbering the fourteen interdictions', async (t) => {
   // Given
   const root = await fixture(t)
 
@@ -114,15 +114,15 @@ test('une page de dépôt passe sans numéroter les quatorze interdits', async (
 
   // Then
   assert.equal(result.code, 0, result.stderr)
-  assert.match(result.stdout, /^OK — 6 pages, 4 étapes, 6 sections\./)
+  assert.match(result.stdout, /^OK — 6 pages, 4 steps, 6 sections\./)
 })
 
-test('une page de dépôt sans une section échoue en la nommant', async (t) => {
+test('a repository page without a section fails naming it', async (t) => {
   // Given
   const root = await fixture(t)
   const path = join(root, 'playbook', 'clienthub.md')
   const source = await readFile(path, 'utf8')
-  await writeFile(path, source.replace('## Pièges observés', '## Pièges constatés'))
+  await writeFile(path, source.replace('## Observed traps', '## Traps observed'))
 
   // When
   const result = await run(root)
@@ -130,26 +130,26 @@ test('une page de dépôt sans une section échoue en la nommant', async (t) => 
   // Then
   assert.notEqual(result.code, 0)
   assert.match(result.stderr, /playbook\/clienthub\.md/)
-  assert.match(result.stderr, /Pièges observés/)
+  assert.match(result.stderr, /Observed traps/)
 })
 
-test('une page qui ne nomme pas son document workflows/ échoue en la nommant', async (t) => {
+test('a page that does not name its workflows/ document fails naming it', async (t) => {
   // Given
   const root = await fixture(t)
-  const path = join(root, 'playbook', 'cadrage.md')
+  const path = join(root, 'playbook', 'framing.md')
   const source = await readFile(path, 'utf8')
-  await writeFile(path, source.split('workflows/cadrage.md').join('workflows/autre.md'))
+  await writeFile(path, source.split('workflows/framing.md').join('workflows/other.md'))
 
   // When
   const result = await run(root)
 
   // Then
   assert.notEqual(result.code, 0)
-  assert.match(result.stderr, /playbook\/cadrage\.md/)
-  assert.match(result.stderr, /workflows\/cadrage\.md/)
+  assert.match(result.stderr, /playbook\/framing\.md/)
+  assert.match(result.stderr, /workflows\/framing\.md/)
 })
 
-test('un interdit retiré de workspace.md échoue en le nommant', async (t) => {
+test('an interdiction removed from workspace.md fails naming it', async (t) => {
   // Given
   const root = await fixture(t)
   const path = join(root, 'playbook', 'workspace.md')
@@ -166,5 +166,5 @@ test('un interdit retiré de workspace.md échoue en le nommant', async (t) => {
   // Then
   assert.notEqual(result.code, 0)
   assert.match(result.stderr, /playbook\/workspace\.md/)
-  assert.match(result.stderr, /14 interdits/)
+  assert.match(result.stderr, /14 interdictions/)
 })

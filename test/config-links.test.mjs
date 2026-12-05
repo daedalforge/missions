@@ -19,11 +19,11 @@ import {
 } from '../lib/config-links.js'
 
 /**
- * Les liens de la configuration du poste : un manifeste, un calcul pur, une
- * pose.
+ * The machine configuration links: a manifest, a pure computation, an
+ * application.
  *
- * Ces tests lisent un manifeste et des fichiers de config de test ; la pose, elle, se joue dans un `$HOME` temporaire, jamais dans le
- * dossier personnel de qui lance la suite.
+ * These tests read a manifest and test config files; the setting itself plays in a temporary `$HOME`, never in the
+ * personal folder of whoever runs the suite.
  */
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const MANIFEST = fileURLToPath(new URL('../test/fixtures/config/links-home.yml', import.meta.url))
@@ -40,7 +40,7 @@ async function temporaryHome(t) {
   return home
 }
 
-/** Lance la commande et rend son code de sortie, sans lever d'exception. */
+/** Run the command and return its exit code, without throwing. */
 async function command(...args) {
   try {
     const { stdout, stderr } = await run(process.execPath, [COMMAND, '--manifest', MANIFEST, ...args], { cwd: ROOT })
@@ -53,7 +53,7 @@ async function command(...args) {
 const DARWIN_TARGET = 'Library/Application Support/com.mitchellh.ghostty/config'
 const LINUX_TARGET = '.config/ghostty/config'
 
-test('le manifeste de test est valide et déclare les deux variantes', async () => {
+test('the test manifest is valid and declares the two variants', async () => {
   const manifest = parseManifest(await manifestText())
 
   assert.deepEqual(
@@ -66,7 +66,7 @@ test('le manifeste de test est valide et déclare les deux variantes', async () 
   assert.ok(manifest.links.every((link) => link.target.startsWith('~/')))
 })
 
-test('une plateforme inconnue est refusée, celle du poste ouvre les bons liens', async () => {
+test('an unknown platform is refused, the machine one opens the right links', async () => {
   const manifest = parseManifest(await manifestText())
 
   assert.throws(() => parseManifest('links:\n  - {source: a, target: ~/a, platform: solaris}\n'), /unknown platform/)
@@ -81,7 +81,7 @@ test('une plateforme inconnue est refusée, celle du poste ouvre les bons liens'
   assert.equal(darwin[0].source, join(ROOT, 'test/fixtures/config/ghostty/config-darwin'))
 })
 
-test('une source absente du dépôt est signalée', async () => {
+test('a source absent from the repository is reported', async () => {
   const manifest = parseManifest(await manifestText())
   const present = new Set(manifest.links.map((link) => join(ROOT, link.source)))
 
@@ -92,14 +92,14 @@ test('une source absente du dépôt est signalée', async () => {
   )
 })
 
-test('une source qui sort du dépôt et une cible qui sort de $HOME sont refusées', () => {
+test('a source outside the repository and a target outside $HOME are refused', () => {
   assert.throws(() => parseManifest('links:\n  - {source: ../konoha/config, target: ~/a}\n'), /inside the repository/)
   assert.throws(() => parseManifest('links:\n  - {source: /etc/passwd, target: ~/a}\n'), /inside the repository/)
   assert.throws(() => parseManifest('links:\n  - {source: config/a, target: ~/../b}\n'), /inside \$HOME/)
   assert.throws(() => parseManifest('links:\n  - {source: config/a, target: /etc/a}\n'), /must start with "~\/"/)
 })
 
-test('un manifeste incomplet ou une cible déclarée deux fois sont refusés', () => {
+test('an incomplete manifest or a target declared twice is refused', () => {
   assert.throws(() => parseManifest('links:\n  - {target: ~/a}\n'), /"source" is missing/)
   assert.throws(() => parseManifest('links:\n  - {source: config/a}\n'), /"target" is missing/)
   assert.throws(() => parseManifest('links: []\n'), /non-empty list/)
@@ -110,7 +110,7 @@ test('un manifeste incomplet ou une cible déclarée deux fois sont refusés', (
   )
 })
 
-test('un lien bon, en dérive, absent ou bloqué sont distingués', () => {
+test('a good, drifting, absent or blocked link are told apart', () => {
   const source = join(ROOT, 'test/fixtures/config/ghostty/config-darwin')
 
   assert.equal(classifyTarget({ kind: 'link', linkTarget: source, source }), LINK_OK)
@@ -120,7 +120,7 @@ test('un lien bon, en dérive, absent ou bloqué sont distingués', () => {
   assert.equal(classifyTarget({ kind: 'directory', source }), LINK_BLOCKED)
 })
 
-test('--check sort en 1 avant la pose et en 0 après, --apply pose les deux liens', async (t) => {
+test('--check exits 1 before setting and 0 after, --apply sets both links', async (t) => {
   const home = await temporaryHome(t)
   const darwin = join(home, DARWIN_TARGET)
   const linux = join(home, LINUX_TARGET)
@@ -139,7 +139,7 @@ test('--check sort en 1 avant la pose et en 0 après, --apply pose les deux lien
   assert.equal((await command('--check', '--home', home, '--platform', 'linux')).code, 0)
 })
 
-test('un fichier régulier à la place d’une cible n’est pas écrasé sans --force', async (t) => {
+test('a regular file in place of a target is not overwritten without --force', async (t) => {
   const home = await temporaryHome(t)
   const target = join(home, DARWIN_TARGET)
   await mkdir(join(home, 'Library/Application Support/com.mitchellh.ghostty'), { recursive: true })
@@ -155,7 +155,7 @@ test('un fichier régulier à la place d’une cible n’est pas écrasé sans -
   assert.equal(await readlink(target), join(ROOT, 'test/fixtures/config/ghostty/config-darwin'))
 })
 
-test('un lien qui pointe ailleurs est repoointé par --apply', async (t) => {
+test('a link pointing elsewhere is repointed by --apply', async (t) => {
   const home = await temporaryHome(t)
   const target = join(home, DARWIN_TARGET)
   await mkdir(join(home, 'Library/Application Support/com.mitchellh.ghostty'), { recursive: true })
@@ -163,22 +163,22 @@ test('un lien qui pointe ailleurs est repoointé par --apply', async (t) => {
 
   const check = await command('--check', '--home', home, '--platform', 'darwin')
   assert.equal(check.code, 1)
-  assert.match(check.stdout, /en dérive/)
+  assert.match(check.stdout, /drifting/)
 
   assert.equal((await command('--apply', '--home', home, '--platform', 'darwin')).code, 0)
   assert.equal((await command('--check', '--home', home, '--platform', 'darwin')).code, 0)
 })
 
-test('la commande refuse un argument inconnu', async () => {
+test('the command refuses an unknown argument', async () => {
   const unknown = await command('--nope')
   assert.equal(unknown.code, 2)
-  assert.match(unknown.stderr, /argument inconnu/)
+  assert.match(unknown.stderr, /unknown argument/)
 })
 
-test('une option sans valeur est refusée, --help sort en 0', async () => {
+test('an option without a value is refused, --help exits 0', async () => {
   const orphan = await command('--home', '--force')
   assert.equal(orphan.code, 2)
-  assert.match(orphan.stderr, /--home attend une valeur/)
+  assert.match(orphan.stderr, /--home expects a value/)
 
   assert.equal((await command('--platform')).code, 2)
 

@@ -121,13 +121,13 @@ import {
   worktreeLabel,
   writeTab,
 } from '../lib/view.js'
-// L'échelle est définie dans `view.js` et ré-exportée par `mission.js` : la
-// route lit ce second nom, le volet lit le premier, et les deux sont la même
-// liste. Le test le prouve au lieu de le supposer.
+// The scale lives in `view.js` and is re-exported by `mission.js`: the route
+// reads the second name, the drawer reads the first, and both are the same
+// list. The test proves it instead of assuming it.
 import { POINTS_SCALE as missionScale } from '../lib/mission.js'
 import { loadWorkflows, MODELS_DIR, readWorkflow } from '../lib/workflows.js'
 
-/** Un stockage de session en mémoire, comme celui de la fenêtre. */
+/** An in-memory session storage, like the one the window has. */
 function memoryStorage() {
   const entries = new Map()
   return {
@@ -141,7 +141,7 @@ function memoryStorage() {
 const MISSIONS = [
   {
     key: 'a#1',
-    title: 'Panneau vide',
+    title: 'Empty panel',
     project: 'missions',
     projectName: 'Workspace missions',
     epic: 'Workspace',
@@ -152,7 +152,7 @@ const MISSIONS = [
   },
   {
     key: 'a#2',
-    title: 'Lecture Jira',
+    title: 'Jira reading',
     project: 'alpha',
     projectName: 'Alpha',
     epic: null,
@@ -163,7 +163,7 @@ const MISSIONS = [
   },
   {
     key: 'a#3',
-    title: 'Cartes et filtres',
+    title: 'Cards and filters',
     project: 'missions',
     projectName: 'Workspace missions',
     epic: 'Workspace',
@@ -174,88 +174,88 @@ const MISSIONS = [
   },
 ]
 
-test('la recherche porte sur le titre, la clé, le dépôt et l’epic', () => {
-  assert.deepEqual(filterMissions(MISSIONS, { query: 'panneau' }).map((m) => m.key), ['a#1'])
+test('should search the title, the key, the repository and the epic', () => {
+  assert.deepEqual(filterMissions(MISSIONS, { query: 'panel' }).map((m) => m.key), ['a#1'])
   assert.deepEqual(filterMissions(MISSIONS, { query: 'A#3' }).map((m) => m.key), ['a#3'])
   assert.deepEqual(filterMissions(MISSIONS, { query: 'alpha' }).map((m) => m.key), ['a#2'])
   assert.deepEqual(filterMissions(MISSIONS, { query: 'workspace' }).map((m) => m.key), ['a#1', 'a#3'])
 })
 
-test('le filtre de type se combine avec la recherche', () => {
+test('should combine the type filter with the search', () => {
   assert.deepEqual(filterMissions(MISSIONS, { type: 'story' }).map((m) => m.key), ['a#2', 'a#3'])
-  assert.deepEqual(filterMissions(MISSIONS, { type: 'bug', query: 'cartes' }), [])
+  assert.deepEqual(filterMissions(MISSIONS, { type: 'bug', query: 'cards' }), [])
 })
 
-test('les filtres epic, priorité et dépôt se combinent en ET', () => {
+test('should combine the epic, priority and repository filters with AND', () => {
   assert.deepEqual(filterMissions(MISSIONS, { epic: 'Workspace' }).map((m) => m.key), ['a#1', 'a#3'])
   assert.deepEqual(filterMissions(MISSIONS, { priority: 'normal' }).map((m) => m.key), ['a#2'])
   assert.deepEqual(filterMissions(MISSIONS, { project: 'missions' }).map((m) => m.key), ['a#1', 'a#3'])
   assert.deepEqual(filterMissions(MISSIONS, { project: 'missions', type: 'story' }).map((m) => m.key), ['a#3'])
   assert.deepEqual(filterMissions(MISSIONS, { epic: 'Workspace', priority: 'urgent' }).map((m) => m.key), ['a#1'])
-  assert.deepEqual(filterMissions(MISSIONS, { query: 'cartes', project: 'missions' }).map((m) => m.key), ['a#3'])
+  assert.deepEqual(filterMissions(MISSIONS, { query: 'cards', project: 'missions' }).map((m) => m.key), ['a#3'])
   assert.deepEqual(filterMissions(MISSIONS, { project: 'alpha', type: 'bug' }), [])
 })
 
-test('le filtre dépôt sépare les dépôts et garde les missions sans dépôt', () => {
-  // Given une mission que nul dépôt ne travaille
-  const sansProjet = { ...MISSIONS[0], key: 'a#9', project: null, projectName: null }
-  // When le filtre demande « sans dépôt », Then seule cette ligne reste
+test('should separate repositories and keep missions without a repository', () => {
+  // Given a mission no repository works
+  const withoutProject = { ...MISSIONS[0], key: 'a#9', project: null, projectName: null }
+  // When the filter asks for "no repository", Then only that row remains
   assert.deepEqual(
-    filterMissions([...MISSIONS, sansProjet], { project: [NO_PROJECT] }).map((mission) => mission.key),
+    filterMissions([...MISSIONS, withoutProject], { project: [NO_PROJECT] }).map((mission) => mission.key),
     ['a#9'],
   )
-  // Then les dépôts nommés ne la retiennent pas
-  assert.deepEqual(filterMissions([...MISSIONS, sansProjet], { project: ['missions'] }).map((mission) => mission.key), ['a#1', 'a#3'])
-  // Then l'option « sans dépôt » n'apparaît que si une ligne en a besoin
+  // Then the named repositories do not keep it
+  assert.deepEqual(filterMissions([...MISSIONS, withoutProject], { project: ['missions'] }).map((mission) => mission.key), ['a#1', 'a#3'])
+  // Then the "no repository" option shows only when a row needs it
   assert.deepEqual(projectOptions(MISSIONS), [
     { id: 'alpha', name: 'Alpha' },
     { id: 'missions', name: 'Workspace missions' },
   ])
-  assert.deepEqual(projectOptions([...MISSIONS, sansProjet]), [
+  assert.deepEqual(projectOptions([...MISSIONS, withoutProject]), [
     { id: 'alpha', name: 'Alpha' },
     { id: NO_PROJECT, name: 'No repository' },
     { id: 'missions', name: 'Workspace missions' },
   ])
 })
 
-test('les filtres type, epic et dépôt prennent plusieurs valeurs, réunies en OU', () => {
-  // Cocher deux valeurs dans une dimension élargit au lieu de restreindre : la
-  // mission doit porter l'une ou l'autre, et les dimensions restent en ET.
+test('should accept several values for type, epic and repository, combined with OR', () => {
+  // Checking two values in one dimension widens instead of narrowing: the
+  // mission must carry one or the other, and the dimensions stay AND.
   assert.deepEqual(filterMissions(MISSIONS, { type: ['bug', 'story'] }).map((m) => m.key), ['a#1', 'a#2', 'a#3'])
   assert.deepEqual(filterMissions(MISSIONS, { type: ['bug'] }).map((m) => m.key), ['a#1'])
   assert.deepEqual(filterMissions(MISSIONS, { epic: ['Workspace'] }).map((m) => m.key), ['a#1', 'a#3'])
-  // Un épic nul n'est pas « une valeur » : cocher un épic ne ramène pas les
-  // missions sans épic.
-  assert.deepEqual(filterMissions(MISSIONS, { epic: ['Workspace', 'Autre'] }).map((m) => m.key), ['a#1', 'a#3'])
+  // A null epic is not "a value": checking an epic does not bring back the
+  // missions without an epic.
+  assert.deepEqual(filterMissions(MISSIONS, { epic: ['Workspace', 'Other'] }).map((m) => m.key), ['a#1', 'a#3'])
   assert.deepEqual(filterMissions(MISSIONS, { project: ['missions', 'alpha'] }).map((m) => m.key), ['a#1', 'a#2', 'a#3'])
   assert.deepEqual(
     filterMissions(MISSIONS, { project: ['missions'], type: ['story'], priority: ['urgent', 'low'] }).map((m) => m.key),
     ['a#3'],
   )
-  assert.deepEqual(filterMissions(MISSIONS, { epic: ['Workspace'], query: 'cartes' }).map((m) => m.key), ['a#3'])
-  // Une liste vide ne filtre rien, comme pour la priorité et le statut.
+  assert.deepEqual(filterMissions(MISSIONS, { epic: ['Workspace'], query: 'cards' }).map((m) => m.key), ['a#3'])
+  // An empty list filters nothing, as for priority and state.
   assert.deepEqual(filterMissions(MISSIONS, { type: [], epic: [], project: [] }).map((m) => m.key), ['a#1', 'a#2', 'a#3'])
 })
 
-test('la priorité prend plusieurs valeurs, et un tableau vide ne filtre rien', () => {
+test('should accept several priorities, and an empty array filters nothing', () => {
   const withHigh = [...MISSIONS, { key: 'a#4', state: 'ready', type: 'story', priority: 'high', points: 1 }]
   assert.deepEqual(filterMissions(withHigh, { priority: ['urgent', 'high'] }).map((m) => m.key), ['a#1', 'a#4'])
   assert.deepEqual(filterMissions(withHigh, { priority: ['normal'] }).map((m) => m.key), ['a#2'])
   assert.deepEqual(filterMissions(withHigh, { priority: [] }).map((m) => m.key), ['a#1', 'a#2', 'a#3', 'a#4'])
   assert.deepEqual(filterMissions(withHigh, { priority: 'high' }).map((m) => m.key), ['a#4'])
-  // La barre garde la liste telle que le widget la transporte, et la session
-  // doit la retrouver au montage.
+  // The bar keeps the list the way the widget carries it, and the session must
+  // find it again on mount.
   assert.deepEqual(filterSnapshot({ filters: { priority: ['urgent', 'high'] } }).priority, ['urgent', 'high'])
 })
 
-test('le statut prend plusieurs valeurs, et un tableau vide ne filtre rien', () => {
-  // La barre ouvre la liste sur tous ses états d'un coup : le filtre doit donc
-  // accepter une liste, pas seulement une valeur.
+test('should accept several states, and an empty array filters nothing', () => {
+  // The bar opens the list on all its states at once: the filter must therefore
+  // accept a list, not only a value.
   assert.deepEqual(filterMissions(MISSIONS, { state: ['ready', 'in-review'] }).map((m) => m.key), ['a#1', 'a#3'])
   assert.deepEqual(filterMissions(MISSIONS, { state: ['in-review'] }).map((m) => m.key), ['a#1'])
-  // Aucun état coché, c'est la barre au repos : tout passe.
+  // No state checked is the bar at rest: everything passes.
   assert.deepEqual(filterMissions(MISSIONS, { state: [] }).map((m) => m.key), ['a#1', 'a#2', 'a#3'])
-  // « unknown » dans une liste garde les états hors workflow, sans les autres.
+  // "unknown" in a list keeps the states outside the workflow, without the others.
   const withUnknown = [...MISSIONS, { key: 'a#4', state: null, type: 'story', priority: null, points: null }]
   assert.deepEqual(
     filterMissions(withUnknown, { state: ['ready', 'unknown'] }).map((m) => m.key),
@@ -263,7 +263,7 @@ test('le statut prend plusieurs valeurs, et un tableau vide ne filtre rien', () 
   )
 })
 
-test('le filtre de statut isole un groupe et distingue unknown', () => {
+test('should isolate one state group and distinguish unknown', () => {
   assert.deepEqual(filterMissions(MISSIONS, { state: 'in-review' }).map((m) => m.key), ['a#1'])
   assert.deepEqual(filterMissions(MISSIONS, { state: 'to-refine' }).map((m) => m.key), ['a#2'])
   assert.deepEqual(filterMissions(MISSIONS, { state: 'ready' }).map((m) => m.key), ['a#3'])
@@ -273,7 +273,7 @@ test('le filtre de statut isole un groupe et distingue unknown', () => {
   assert.deepEqual(filterMissions(withUnknown, { state: 'ready' }).map((m) => m.key), ['a#3'])
 })
 
-test('les statuts proposés suivent l’ordre du workflow, unknown en dernier', () => {
+test('should list the proposed states in workflow order, unknown last', () => {
   assert.deepEqual(stateOptions(MISSIONS), ['to-refine', 'ready', 'in-review'])
   const withMore = [
     ...MISSIONS,
@@ -287,68 +287,68 @@ test('les statuts proposés suivent l’ordre du workflow, unknown en dernier', 
   assert.deepEqual(stateOptions([]), [])
 })
 
-test('le seuil d’état couvre le travail en cours et sa relecture, bornes comprises', () => {
-  // Given: la fenêtre du geste, du travail en cours à la relecture.
+test('should cover the work in progress and its review in the state range, bounds included', () => {
+  // Given: the window of the gesture, from the work in progress to the review.
   const from = 'in-progress'
   const to = 'in-review'
-  const parcours = ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod', 'done']
+  const path = ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod', 'done']
 
-  // When: le seuil juge les six états du workflow, puis il ouvre la fenêtre
-  // entière du parcours.
-  const verdicts = parcours.map((state) => stateInRange(state, from, to))
-  const ouverts = parcours.filter((state) => stateInRange(state, 'to-refine', 'done'))
+  // When: the range judges the six states of the workflow, then it opens the
+  // whole window of the path.
+  const verdicts = path.map((state) => stateInRange(state, from, to))
+  const inRange = path.filter((state) => stateInRange(state, 'to-refine', 'done'))
 
-  // Then: seuls les deux états de la fenêtre passent, et l'ordre lu est celui
-  // du workflow : une fenêtre ouverte sur tout le parcours laisse tout passer.
+  // Then: only the two states of the window pass, and the order read is the
+  // workflow's: a window open on the whole path lets everything through.
   assert.deepEqual(verdicts, [false, false, true, true, false, false])
-  assert.deepEqual(ouverts, parcours)
+  assert.deepEqual(inRange, path)
 })
 
-test('un état inconnu ne tombe dans aucune fenêtre', () => {
-  // Given: des valeurs que le workflow ne connaît pas.
-  const inconnus = [null, 'unknown', 'shipped']
+test('should let no unknown state fall into a range', () => {
+  // Given: values the workflow does not know.
+  const unknowns = [null, 'unknown', 'shipped']
 
-  // When: le seuil les juge contre la fenêtre du geste, puis contre deux
-  // bornes qui ne sont pas des états.
-  const verdicts = inconnus.map((state) => stateInRange(state, 'in-progress', 'in-review'))
-  const bornes = [
+  // When: the range judges them against the gesture window, then against two
+  // bounds that are not states.
+  const verdicts = unknowns.map((state) => stateInRange(state, 'in-progress', 'in-review'))
+  const bounds = [
     stateInRange('in-progress', 'nowhere', 'in-review'),
     stateInRange('in-progress', 'in-progress', 'nowhere'),
   ]
 
-  // Then: aucun n'est offert par défaut, et une borne hors liste ferme tout.
+  // Then: none is offered by default, and a bound outside the list closes all.
   assert.deepEqual(verdicts, [false, false, false])
-  assert.deepEqual(bornes, [false, false])
+  assert.deepEqual(bounds, [false, false])
 })
 
-test('done garde son groupe en dernier, mais la liste ouverte ne le relit jamais', () => {
+test('should keep done last but never let the open list read it back', () => {
   const done = [{ key: 'a#5', state: 'done', type: 'story', priority: 'high', project: 'missions' }]
-  // L'onglet Missions est le périmètre ouvert : ni la recherche, ni un filtre
-  // Statut nommant done ne font entrer une mission close.
+  // The Missions tab is the open scope: neither the search nor a State filter
+  // naming done lets a closed mission in.
   assert.deepEqual(filterMissions(done, {}), [])
   assert.deepEqual(filterMissions(done, { state: ['ready'] }), [])
   assert.deepEqual(filterMissions(done, { query: 'a#5' }), [])
   assert.deepEqual(filterMissions(done, { state: ['done'] }), [])
-  // Le périmètre Done est le seul à demander explicitement les closes.
+  // The Done scope is the only one that explicitly asks for the closed ones.
   assert.deepEqual(filterMissions(done, { allowDone: true }).map((m) => m.key), ['a#5'])
   assert.deepEqual(
     filterMissions([...MISSIONS, ...done], { allowDone: true }).map((m) => m.key),
     ['a#1', 'a#2', 'a#3', 'a#5'],
   )
-  // Le groupe reste en dernier : la liste ouverte garde la file en tête.
+  // The group stays last: the open list keeps the queue first.
   assert.deepEqual(groupByState([...MISSIONS, ...done]).map((g) => g.state), ['in-review', 'ready', 'to-refine', 'done'])
-  // Missions ne propose pas done ; Done le propose, et lui seul.
+  // Missions does not offer done; Done offers it, and it alone.
   assert.deepEqual(stateOptions([...MISSIONS, ...done]), ['to-refine', 'ready', 'in-review'])
   assert.deepEqual(
     stateOptions([...MISSIONS, ...done], { allowDone: true }),
     ['to-refine', 'ready', 'in-review', 'done'],
   )
-  // Une barre ouverte relue ne rouvre pas done ; celle de Done le garde.
+  // A reopened open bar does not reopen done; the Done bar keeps it.
   assert.equal(filterSnapshot({ filters: { state: ['done'] } }).state, null)
   assert.deepEqual(filterSnapshot({ filters: { state: ['done'] } }, { allowDone: true }).state, ['done'])
 })
 
-test('les deux barres de session sont séparées, y compris pour done', () => {
+test('should keep the two session bars separate, done included', () => {
   const storage = memoryStorage()
   const doneBar = { query: 'close', filters: { ...EMPTY_FILTERS, state: ['done'], project: 'missions' } }
   writeFilterSnapshot(storage, doneBar, DONE_FILTERS_KEY, { allowDone: true })
@@ -359,7 +359,7 @@ test('les deux barres de session sont séparées, y compris pour done', () => {
     readFilterSnapshot(storage, DONE_FILTERS_KEY, { allowDone: true }),
     filterSnapshot(doneBar, { allowDone: true }),
   )
-  // Vider la barre ouverte ne touche pas celle de Done, et réciproquement.
+  // Emptying the open bar does not touch the Done one, and vice versa.
   writeFilterSnapshot(storage, {})
   assert.deepEqual(
     readFilterSnapshot(storage, DONE_FILTERS_KEY, { allowDone: true }),
@@ -369,8 +369,8 @@ test('les deux barres de session sont séparées, y compris pour done', () => {
   assert.equal(storage.entries.has(DONE_FILTERS_KEY), false)
 })
 
-test('l’ordre est fixe : priorité décroissante, puis points croissants, puis clé', () => {
-  // Given six missions : deux urgentes, deux normales, deux à un point.
+test('should order by descending priority, then ascending points, then key', () => {
+  // Given six missions: two urgent, two normal, two at one point.
   const missions = [
     { key: 'm#5', priority: 'low', points: 3 },
     { key: 'm#1', priority: 'urgent', points: 5 },
@@ -380,19 +380,19 @@ test('l’ordre est fixe : priorité décroissante, puis points croissants, puis
     { key: 'm#2', priority: 'urgent', points: 1 },
   ]
 
-  // When la liste est triée, sans réglage à passer.
+  // When the list is sorted, with no setting to pass.
   const ordered = sortMissions(missions)
 
-  // Then l'urgence passe devant, les points départagent dans une priorité, et
-  // la clé sépare deux missions de même priorité et de mêmes points.
+  // Then urgency comes first, the points break a tie inside a priority, and
+  // the key separates two missions with the same priority and the same points.
   assert.deepEqual(ordered.map((mission) => mission.key), ['m#2', 'm#1', 'm#3', 'm#4', 'm#6', 'm#5'])
-  // Then l'entrée n'est pas mutée : le tri travaille sur une copie.
+  // Then the input is not mutated: the sort works on a copy.
   assert.deepEqual(missions.map((mission) => mission.key), ['m#5', 'm#1', 'm#4', 'm#3', 'm#6', 'm#2'])
 })
 
-test('les missions sans priorité ni points connus ferment la liste', () => {
-  // Given une priorité absente, une priorité inconnue, des points nuls,
-  // illisibles, et zéro — qui reste un point connu.
+test('should push missions without a known priority or points to the end', () => {
+  // Given a missing priority, an unknown priority, null points, unreadable
+  // points, and zero — which stays a known point.
   const missions = [
     { key: 'b#1', priority: 'low', points: 3 },
     { key: 'b#3', priority: 'blocker', points: 1 },
@@ -402,59 +402,59 @@ test('les missions sans priorité ni points connus ferment la liste', () => {
     { key: 'b#6', priority: 'high', points: 0 },
   ]
 
-  // When la liste est triée.
+  // When the list is sorted.
   const ordered = sortMissions(missions).map((mission) => mission.key)
 
-  // Then `high` ouvre sur `0 pt`, les points manquants suivent, `low` vient
-  // après, et les priorités inconnues ferment le tout.
+  // Then `high` opens on `0 pt`, the missing points follow, `low` comes after,
+  // and the unknown priorities close the whole list.
   assert.deepEqual(ordered, ['b#6', 'b#4', 'b#5', 'b#1', 'b#2', 'b#3'])
 })
 
-test('isWaitingOnBlock ignore une mission close', () => {
-  // Given une bloquée ouverte, une bloquée close et une ouverte actionnable.
+test('should make isWaitingOnBlock ignore a closed mission', () => {
+  // Given an open blocked mission, a closed blocked one and an actionable open one.
   const open = { state: 'ready', blocked: true }
   const closed = { state: 'done', blocked: true }
   const workable = { state: 'ready' }
 
-  // When le prédicat les lit.
+  // When the predicate reads them.
   const waiting = [open, closed, workable].map(isWaitingOnBlock)
 
-  // Then seule la bloquée ouverte attend.
+  // Then only the open blocked one waits.
   assert.deepEqual(waiting, [true, false, false])
 })
 
-test('blockerKeys ne lit que les clés des missions bloquées visibles', () => {
-  // Given une raison qui cite une clé connue, sa propre clé et une inconnue.
-  const mission = { key: 'MIS-5', blockedReason: { state: 'found', body: 'Bloquée par mis-7 puis MIS-5, hors MIS-99' } }
+test('should read only the keys of the visible blocked missions in blockerKeys', () => {
+  // Given a reason that names a known key, its own key and an unknown one.
+  const mission = { key: 'MIS-5', blockedReason: { state: 'found', body: 'Blocked by mis-7 then MIS-5, outside MIS-99' } }
   const known = ['MIS-7', 'MIS-5']
 
-  // When les clés sont extraites pour les bloquées visibles.
+  // When the keys are extracted for the visible blocked missions.
   const keys = blockerKeys(mission, known)
   const unread = blockerKeys({ key: 'MIS-5', blockedReason: { state: 'empty' } }, known)
 
-  // Then la clé connue sort en majuscules, la sienne et l'inconnue sont
-  // écartées, et une raison non lue ne crée aucune arête.
+  // Then the known key comes out uppercased, its own key and the unknown one
+  // are dropped, and an unread reason creates no edge.
   assert.deepEqual(keys, ['MIS-7'])
   assert.deepEqual(unread, [])
 })
 
-test('une mission bloquée ferme la liste', () => {
-  // Given une mission urgente bloquée et une mission basse actionnable.
+test('should push a blocked mission to the end', () => {
+  // Given an urgent blocked mission and a low actionable one.
   const missions = [
     { key: 'MIS-1', state: 'ready', priority: 'urgent', points: 1, blocked: true },
     { key: 'MIS-2', state: 'ready', priority: 'low', points: 8 },
   ]
 
-  // When la liste est triée.
+  // When the list is sorted.
   const ordered = sortMissions(missions).map((mission) => mission.key)
 
-  // Then l'actionnable ouvre, quels que soient l'urgence et les points de la
-  // bloquée.
+  // Then the actionable one opens, whatever the urgency and points of the
+  // blocked one.
   assert.deepEqual(ordered, ['MIS-2', 'MIS-1'])
 })
 
-test('l’ordre actuel reste inchangé à l’intérieur de chaque groupe', () => {
-  // Given quatre missions actionnables et deux bloquées, dans le désordre.
+test('should keep the current order inside each group', () => {
+  // Given four actionable missions and two blocked ones, out of order.
   const missions = [
     { key: 'MIS-1', state: 'ready', priority: 'high', points: 3 },
     { key: 'MIS-2', state: 'ready', priority: 'low', points: 1 },
@@ -478,137 +478,138 @@ test('l’ordre actuel reste inchangé à l’intérieur de chaque groupe', () =
       (a, b) => priorityRank(a) - priorityRank(b) || pointsRank(a) - pointsRank(b) || String(a.key).localeCompare(String(b.key)),
     )
 
-  // When la liste est triée.
+  // When the list is sorted.
   const ordered = sortMissions(missions).map((mission) => mission.key)
   const workable = missions.filter((mission) => !isWaitingOnBlock(mission))
   const waiting = missions.filter(isWaitingOnBlock)
 
-  // Then chaque groupe garde exactement l'ordre de la réplique du comparateur.
+  // Then each group keeps exactly the order of the comparator's replica.
   assert.deepEqual(ordered, [...replica(workable), ...replica(waiting)].map((mission) => mission.key))
 })
 
-test('une mission bloquée attend celle que sa raison nomme, et la contrainte se propage', () => {
-  // Given A bloquée par B, B bloquée par C, C bloquée sans raison, toutes
-  // visibles et triées A, B, C par le comparateur actuel.
+test('should make a blocked mission wait for the one its reason names, and propagate the constraint', () => {
+  // Given A blocked by B, B blocked by C, C blocked without a reason, all
+  // visible and sorted A, B, C by the current comparator.
   const missions = [
     {
       key: 'MIS-1',
       state: 'ready',
       priority: 'urgent',
       blocked: true,
-      blockedReason: { state: 'found', body: 'Bloquée par MIS-2 : contrat non signé' },
+      blockedReason: { state: 'found', body: 'Blocked by MIS-2: contract not signed' },
     },
     {
       key: 'MIS-2',
       state: 'ready',
       priority: 'high',
       blocked: true,
-      blockedReason: { state: 'found', body: 'Bloquée par MIS-3 : maquette absente' },
+      blockedReason: { state: 'found', body: 'Blocked by MIS-3: mockup missing' },
     },
     { key: 'MIS-3', state: 'ready', priority: 'low', blocked: true },
   ]
 
-  // When la liste est triée.
+  // When the list is sorted.
   const ordered = sortMissions(missions).map((mission) => mission.key)
 
-  // Then C passe avant B, qui passe avant A.
+  // Then C comes before B, which comes before A.
   assert.deepEqual(ordered, ['MIS-3', 'MIS-2', 'MIS-1'])
 })
 
-test('une clé absente des missions bloquées visibles ne déplace rien', () => {
-  // Given une mission bloquée urgente qui cite une clé inconnue, et une basse.
+test('should move nothing when a key is absent from the visible blocked missions', () => {
+  // Given an urgent blocked mission that names an unknown key, and a low one.
   const missions = [
     {
       key: 'MIS-1',
       state: 'ready',
       priority: 'urgent',
       blocked: true,
-      blockedReason: { state: 'found', body: 'Bloquée par MIS-9 : hors du panneau' },
+      blockedReason: { state: 'found', body: 'Blocked by MIS-9: outside the panel' },
     },
     { key: 'MIS-2', state: 'ready', priority: 'low', blocked: true },
   ]
 
-  // When la liste est triée.
+  // When the list is sorted.
   const ordered = sortMissions(missions).map((mission) => mission.key)
 
-  // Then la clé inconnue ne crée aucune arête et l'ordre de base demeure.
+  // Then the unknown key creates no edge and the base order remains.
   assert.deepEqual(ordered, ['MIS-1', 'MIS-2'])
 })
 
-test('la clé d’une mission done ne retient pas une mission bloquée', () => {
-  // Given une mission done urgente, une bloquée urgente qui la cite, et une
-  // bloquée basse.
+test("should not let a done mission's key hold back a blocked mission", () => {
+  // Given an urgent done mission, an urgent blocked one that names it, and a
+  // low blocked one.
   const missions = [
     {
       key: 'MIS-1',
       state: 'ready',
       priority: 'urgent',
       blocked: true,
-      blockedReason: { state: 'found', body: 'Bloquée par MIS-9 : livraison close' },
+      blockedReason: { state: 'found', body: 'Blocked by MIS-9: delivery closed' },
     },
     { key: 'MIS-2', state: 'ready', priority: 'low', blocked: true },
     { key: 'MIS-9', state: 'done', priority: 'urgent' },
   ]
 
-  // When la liste est triée.
+  // When the list is sorted.
   const ordered = sortMissions(missions).map((mission) => mission.key)
 
-  // Then Done reste hors du groupe bloqué, et la bloquée garde l'ordre de base.
+  // Then Done stays out of the blocked group, and the blocked one keeps the
+  // base order.
   assert.deepEqual(ordered, ['MIS-9', 'MIS-1', 'MIS-2'])
 })
 
-test('une mission qui cite sa propre clé garde sa place de base', () => {
-  // Given une mission bloquée urgente dont la raison la nomme elle-même, et
-  // une bloquée basse.
+test('should keep its base place when a mission names its own key', () => {
+  // Given an urgent blocked mission whose reason names itself, and a low
+  // blocked one.
   const missions = [
     {
       key: 'MIS-1',
       state: 'ready',
       priority: 'urgent',
       blocked: true,
-      blockedReason: { state: 'found', body: 'Bloquée par MIS-1 : dépendance circulaire' },
+      blockedReason: { state: 'found', body: 'Blocked by MIS-1: circular dependency' },
     },
     { key: 'MIS-2', state: 'ready', priority: 'low', blocked: true },
   ]
 
-  // When la liste est triée.
+  // When the list is sorted.
   const ordered = sortMissions(missions).map((mission) => mission.key)
 
-  // Then sa propre clé ne crée aucune arête.
+  // Then its own key creates no edge.
   assert.deepEqual(ordered, ['MIS-1', 'MIS-2'])
 })
 
-test('un cycle de blocages ne perd ni ne duplique aucune mission', () => {
-  // Given A bloquée par B, B bloquée par A, et C actionnable.
+test('should lose and duplicate no mission in a blocking cycle', () => {
+  // Given A blocked by B, B blocked by A, and C actionable.
   const missions = [
     {
       key: 'MIS-1',
       state: 'ready',
       priority: 'urgent',
       blocked: true,
-      blockedReason: { state: 'found', body: 'Bloquée par MIS-2' },
+      blockedReason: { state: 'found', body: 'Blocked by MIS-2' },
     },
     {
       key: 'MIS-2',
       state: 'ready',
       priority: 'normal',
       blocked: true,
-      blockedReason: { state: 'found', body: 'Bloquée par MIS-1' },
+      blockedReason: { state: 'found', body: 'Blocked by MIS-1' },
     },
     { key: 'MIS-3', state: 'ready', priority: 'low' },
   ]
 
-  // When la liste est triée.
+  // When the list is sorted.
   const ordered = sortMissions(missions).map((mission) => mission.key)
 
-  // Then C ouvre, le cycle garde l'ordre de base, et chaque clé sort une fois.
+  // Then C opens, the cycle keeps the base order, and each key comes out once.
   assert.deepEqual(ordered, ['MIS-3', 'MIS-1', 'MIS-2'])
   assert.equal(new Set(ordered).size, ordered.length)
 })
 
-test('une raison absente, vide ou indisponible ne crée aucune arête', () => {
-  // Given trois missions bloquées sans raison lisible, une raison vide, et
-  // une actionnable.
+test('should create no edge for a missing, empty or unavailable reason', () => {
+  // Given three blocked missions without a readable reason, an empty reason,
+  // and an actionable one.
   const missions = [
     { key: 'MIS-1', state: 'ready', priority: 'urgent', blocked: true },
     { key: 'MIS-2', state: 'ready', priority: 'normal', blocked: true, blockedReason: { state: 'empty' } },
@@ -617,16 +618,16 @@ test('une raison absente, vide ou indisponible ne crée aucune arête', () => {
     { key: 'MIS-4', state: 'ready', priority: 'low' },
   ]
 
-  // When la liste est triée.
+  // When the list is sorted.
   const ordered = sortMissions(missions).map((mission) => mission.key)
 
-  // Then les bloquées restent dans le groupe bloqué, dans l'ordre de base, et
-  // le tri ne jette pas.
+  // Then the blocked ones stay in the blocked group, in the base order, and the
+  // sort does not throw.
   assert.deepEqual(ordered, ['MIS-4', 'MIS-1', 'MIS-2', 'MIS-3', 'MIS-5'])
 })
 
-test('les missions done ignorent le blocage : l’ordre de Done ne bouge pas', () => {
-  // Given deux missions closes, l'une urgente encore marquée bloquée.
+test('should ignore blocking for done missions: the Done order does not move', () => {
+  // Given two closed missions, one urgent and still marked blocked.
   const missions = [
     { key: 'MIS-1', state: 'done', priority: 'low' },
     {
@@ -634,15 +635,15 @@ test('les missions done ignorent le blocage : l’ordre de Done ne bouge pas', (
       state: 'done',
       priority: 'urgent',
       blocked: true,
-      blockedReason: { state: 'found', body: 'Bloquée par MIS-1' },
+      blockedReason: { state: 'found', body: 'Blocked by MIS-1' },
     },
   ]
 
-  // When la liste est triée puis groupée comme l'onglet Done.
+  // When the list is sorted then grouped like the Done tab.
   const ordered = sortMissions(missions)
   const groups = groupByState(ordered)
 
-  // Then le comparateur actuel décide seul, et le groupe Done est inchangé.
+  // Then the current comparator decides alone, and the Done group is unchanged.
   assert.deepEqual(ordered.map((mission) => mission.key), ['MIS-2', 'MIS-1'])
   assert.deepEqual(
     groups.map((group) => [group.state, group.missions.map((mission) => mission.key)]),
@@ -650,23 +651,23 @@ test('les missions done ignorent le blocage : l’ordre de Done ne bouge pas', (
   )
 })
 
-test('une mission bloquée épinglée ouvre la liste', () => {
-  // Given une mission bloquée épinglée et deux actionnables.
+test('should let a pinned blocked mission open the list', () => {
+  // Given a pinned blocked mission and two actionable ones.
   const missions = [
     { key: 'MIS-1', state: 'ready', priority: 'urgent', blocked: true, pinned: true },
     { key: 'MIS-2', state: 'ready', priority: 'high' },
     { key: 'MIS-3', state: 'ready', priority: 'low' },
   ]
 
-  // When le tri puis la partition des épingles passent.
+  // When the sort then the pin partition pass.
   const ordered = pinnedFirst(sortMissions(missions)).map((mission) => mission.key)
 
-  // Then l'épingle passe devant, même bloquée, et les autres gardent l'ordre.
+  // Then the pin comes first, even blocked, and the others keep the order.
   assert.deepEqual(ordered, ['MIS-1', 'MIS-2', 'MIS-3'])
 })
 
-test('deux épinglées gardent l’ordre du tri, bloquée comprise', () => {
-  // Given une épingle actionnable, une épingle bloquée et deux non épinglées.
+test('should keep the sort order for two pinned missions, blocked included', () => {
+  // Given an actionable pin, a blocked pin and two unpinned missions.
   const missions = [
     { key: 'MIS-1', state: 'ready', priority: 'urgent' },
     { key: 'MIS-2', state: 'ready', priority: 'low', blocked: true, pinned: true },
@@ -674,16 +675,16 @@ test('deux épinglées gardent l’ordre du tri, bloquée comprise', () => {
     { key: 'MIS-4', state: 'ready', priority: 'normal', blocked: true },
   ]
 
-  // When le tri puis la partition des épingles passent.
+  // When the sort then the pin partition pass.
   const ordered = pinnedFirst(sortMissions(missions)).map((mission) => mission.key)
 
-  // Then les épinglées passent devant dans l'ordre du tri, et les autres
-  // ferment la liste.
+  // Then the pinned ones come first in the sort order, and the others close the
+  // list.
   assert.deepEqual(ordered, ['MIS-3', 'MIS-2', 'MIS-1', 'MIS-4'])
 })
 
-test('le tri ne mute pas son entrée, rend une permutation et reste déterministe', () => {
-  // Given une entrée gelée dont une bloquée attend une autre.
+test('should not mutate its input, return a permutation and stay deterministic', () => {
+  // Given a frozen input where a blocked mission waits for another.
   const missions = Object.freeze([
     Object.freeze({ key: 'MIS-1', state: 'ready', priority: 'low' }),
     Object.freeze({
@@ -691,25 +692,25 @@ test('le tri ne mute pas son entrée, rend une permutation et reste déterminist
       state: 'ready',
       priority: 'urgent',
       blocked: true,
-      blockedReason: Object.freeze({ state: 'found', body: 'Bloquée par MIS-3' }),
+      blockedReason: Object.freeze({ state: 'found', body: 'Blocked by MIS-3' }),
     }),
     Object.freeze({ key: 'MIS-3', state: 'ready', priority: 'normal', blocked: true }),
   ])
 
-  // When la liste est triée deux fois sur la même entrée.
+  // When the list is sorted twice on the same input.
   const first = sortMissions(missions).map((mission) => mission.key)
   const second = sortMissions(missions).map((mission) => mission.key)
 
-  // Then la bloquée attend, chaque clé sort une fois, et les deux appels
-  // rendent le même ordre sans toucher l'entrée.
+  // Then the blocked one waits, each key comes out once, and both calls return
+  // the same order without touching the input.
   assert.deepEqual(first, ['MIS-1', 'MIS-3', 'MIS-2'])
   assert.deepEqual(second, first)
   assert.deepEqual([...first].sort(), missions.map((mission) => mission.key).sort())
   assert.deepEqual(missions.map((mission) => mission.key), ['MIS-1', 'MIS-2', 'MIS-3'])
 })
 
-test('pinnedFirst remonte les épingles sans changer l’ordre relatif', () => {
-  // Given quatre missions dont deux épinglées.
+test('should move pinned missions first without changing the relative order', () => {
+  // Given four missions, two of them pinned.
   const missions = [
     { key: 'a#1', pinned: false },
     { key: 'a#2', pinned: true },
@@ -717,16 +718,16 @@ test('pinnedFirst remonte les épingles sans changer l’ordre relatif', () => {
     { key: 'a#4', pinned: true },
   ]
 
-  // When la partition les sépare.
+  // When the partition separates them.
   const ordered = pinnedFirst(missions)
 
-  // Then les épingles passent devant, chacune à sa place relative, et l'entrée
-  // n'est pas mutée.
+  // Then the pins come first, each in its relative place, and the input is not
+  // mutated.
   assert.deepEqual(ordered.map((mission) => mission.key), ['a#2', 'a#4', 'a#1', 'a#3'])
   assert.deepEqual(missions.map((mission) => mission.key), ['a#1', 'a#2', 'a#3', 'a#4'])
 })
 
-test('pinnedFirst se compose avec le tri : deux épingles gardent l’ordre du tri', () => {
+test('should compose pinnedFirst with the sort: two pins keep the sort order', () => {
   const missions = [
     { key: 'a#1', priority: 'low', pinned: true },
     { key: 'a#2', priority: 'high', pinned: false },
@@ -739,113 +740,113 @@ test('pinnedFirst se compose avec le tri : deux épingles gardent l’ordre du t
   )
 })
 
-test('pinnedFirst lit le drapeau ou un prédicat, et ne devine jamais', () => {
-  // Given des entrées dont le drapeau vit sur la ligne portée.
+test('should read a flag or a predicate in pinnedFirst, and never guess', () => {
+  // Given entries whose flag lives on the row carried.
   const entries = [{ row: { key: 'b', pinned: true } }, { row: { key: 'a' } }, { row: { key: 'c', pinned: true } }]
 
-  // Then le prédicat du client lit la ligne, le défaut lit le drapeau absent.
+  // Then the client predicate reads the row, the default reads the missing flag.
   assert.deepEqual(pinnedFirst(entries, (entry) => entry.row.pinned === true).map((entry) => entry.row.key), ['b', 'c', 'a'])
   assert.deepEqual(pinnedFirst([{ key: 'x' }, { key: 'y' }]).map((item) => item.key), ['x', 'y'])
 })
 
-test('respectBlockers place chaque mission après ses bloqueuses visibles', () => {
-  // Given une mission urgente en tête du tri, retenue par deux dépendances.
+test('should place each mission after its visible blockers in respectBlockers', () => {
+  // Given an urgent mission at the head of the sort, held by two dependencies.
   const missions = [
     { key: 'MIS-3', state: 'ready', priority: 'urgent', blockers: [{ key: 'MIS-2' }, { key: 'MIS-1' }] },
     { key: 'MIS-2', state: 'ready', priority: 'low' },
     { key: 'MIS-1', state: 'ready', priority: 'normal' },
   ]
 
-  // When la contrainte est appliquée.
+  // When the constraint is applied.
   const ordered = respectBlockers(missions)
 
-  // Then les bloqueuses passent dans leur ordre de base, puis la mission
-  // retenue, et l'entrée n'est pas mutée.
+  // Then the blockers pass in their base order, then the held mission, and the
+  // input is not mutated.
   assert.deepEqual(ordered.map((mission) => mission.key), ['MIS-2', 'MIS-1', 'MIS-3'])
   assert.deepEqual(missions.map((mission) => mission.key), ['MIS-3', 'MIS-2', 'MIS-1'])
 })
 
-test('un bloqueur hors de la liste ne contraint rien', () => {
-  // Given une mission qui cite une clé filtrée et une mission libre.
+test('should constrain nothing for a blocker outside the list', () => {
+  // Given a mission that names a filtered key and a free mission.
   const missions = [
     { key: 'MIS-1', state: 'ready', blockers: [{ key: 'MIS-9', state: 'in-progress' }] },
     { key: 'MIS-2', state: 'ready' },
   ]
 
-  // When la contrainte est appliquée.
+  // When the constraint is applied.
   const ordered = respectBlockers(missions).map((mission) => mission.key)
 
-  // Then l'ordre de base reste tel quel.
+  // Then the base order stays as it is.
   assert.deepEqual(ordered, ['MIS-1', 'MIS-2'])
 })
 
-test('respectBlockers rend une permutation et garde l’ordre d’un cycle', () => {
-  // Given deux missions qui se retiennent l'une l'autre, et une libre.
+test("should return a permutation in respectBlockers and keep a cycle's order", () => {
+  // Given two missions that hold each other, and a free one.
   const missions = [
     { key: 'MIS-1', state: 'ready', blockers: [{ key: 'MIS-2' }] },
     { key: 'MIS-2', state: 'ready', blockers: [{ key: 'MIS-1' }] },
     { key: 'MIS-3', state: 'ready' },
   ]
 
-  // When la contrainte est appliquée.
+  // When the constraint is applied.
   const ordered = respectBlockers(missions).map((mission) => mission.key)
 
-  // Then aucune mission n'est perdue ni doublée, et le cycle garde son ordre.
+  // Then no mission is lost or duplicated, and the cycle keeps its order.
   assert.deepEqual([...ordered].sort(), ['MIS-1', 'MIS-2', 'MIS-3'])
   assert.ok(ordered.indexOf('MIS-1') < ordered.indexOf('MIS-2'))
 })
 
-test('épingler une mission bloquée ne la fait pas passer avant son bloqueur', () => {
-  // Given une mission épinglée que retient une mission libre.
+test('should not let pinning a blocked mission move it before its blocker', () => {
+  // Given a pinned mission held by a free mission.
   const missions = [
     { key: 'MIS-1', state: 'ready', pinned: true, blockers: [{ key: 'MIS-2' }] },
     { key: 'MIS-2', state: 'ready' },
   ]
 
-  // When la contrainte passe après les épingles.
+  // When the constraint passes after the pins.
   const ordered = respectBlockers(pinnedFirst(missions)).map((mission) => mission.key)
 
-  // Then la règle prime sur l'épingle.
+  // Then the rule wins over the pin.
   assert.deepEqual(ordered, ['MIS-2', 'MIS-1'])
 })
 
-test('une section dont une mission attend une autre section passe derrière elle', () => {
-  // Given une mission ready retenue par une mission to-refine.
+test('should move a section behind the section a mission waits on', () => {
+  // Given a ready mission held by a to-refine mission.
   const groups = groupByState([
     { key: 'a#1', state: 'ready', blockers: [{ key: 'a#2', state: 'to-refine' }] },
     { key: 'a#2', state: 'to-refine' },
     { key: 'a#3', state: 'in-progress' },
   ])
 
-  // Then la section qui porte le bloqueur remonte devant la section retenue.
+  // Then the section that carries the blocker comes before the held section.
   assert.deepEqual(groups.map((group) => group.state), ['in-progress', 'to-refine', 'ready'])
 })
 
-test('une section retenue par un bloqueur masqué ne bouge pas', () => {
-  // Given une mission ready retenue par une mission to-refine absente de la
-  // liste filtrée.
+test('should not move a section held by a hidden blocker', () => {
+  // Given a ready mission held by a to-refine mission absent from the filtered
+  // list.
   const groups = groupByState([
     { key: 'a#1', state: 'ready', blockers: [{ key: 'a#9', state: 'to-refine' }] },
     { key: 'a#2', state: 'in-progress' },
   ])
 
-  // Then l'ordre des sections reste celui du workflow.
+  // Then the order of the sections stays the workflow's.
   assert.deepEqual(groups.map((group) => group.state), ['in-progress', 'ready'])
 })
 
-test('un bloqueur masqué ne déplace pas sa section, même portée par une autre mission', () => {
-  // Given une mission in-progress retenue par une mission ready absente de la
-  // liste filtrée, et une mission ready visible qui porte sa section.
+test('should not move its section for a hidden blocker, even carried by another mission', () => {
+  // Given an in-progress mission held by a ready mission absent from the
+  // filtered list, and a visible ready mission that carries its section.
   const groups = groupByState([
     { key: 'a#1', state: 'in-progress', blockers: [{ key: 'a#9', state: 'ready' }] },
     { key: 'a#2', state: 'ready' },
   ])
 
-  // Then l'arête n'existe pas : la section retenue garde sa place de workflow.
+  // Then the edge does not exist: the held section keeps its workflow place.
   assert.deepEqual(groups.map((group) => group.state), ['in-progress', 'ready'])
 })
 
-test('le filtre Missing ne garde que les tickets à qui il manque un champ', () => {
+test('should keep only tickets missing a field in the Missing filter', () => {
   assert.deepEqual(filterMissions(MISSIONS, { missing: 'any' }).map((m) => m.key), ['a#2'])
 
   const complete = [
@@ -860,12 +861,12 @@ test('le filtre Missing ne garde que les tickets à qui il manque un champ', () 
   assert.equal(filterMissions(complete, { missing: null }).length, complete.length)
 })
 
-test('une recherche vide ne filtre rien', () => {
+test('should filter nothing for an empty search', () => {
   assert.equal(filterMissions(MISSIONS).length, 3)
   assert.equal(filterMissions(MISSIONS, { query: '   ' }).length, 3)
 })
 
-test('les options viennent des missions chargées, sans doublon et triées', () => {
+test('should take the options from the loaded missions, deduplicated and sorted', () => {
   assert.deepEqual(epicOptions(MISSIONS), ['Workspace'])
   assert.deepEqual(priorityOptions(MISSIONS), ['urgent', 'normal', 'low'])
   assert.deepEqual(projectOptions(MISSIONS), [
@@ -877,7 +878,7 @@ test('les options viennent des missions chargées, sans doublon et triées', () 
   assert.deepEqual(projectOptions([]), [])
 })
 
-test('un filtre actif est détecté, le type et le statut compris', () => {
+test('should detect an active filter, type and state included', () => {
   assert.equal(
     hasActiveFilters({ type: null, state: null, epic: null, priority: null, project: null }),
     false,
@@ -888,25 +889,25 @@ test('un filtre actif est détecté, le type et le statut compris', () => {
   assert.equal(hasActiveFilters({ type: null, state: null, epic: null, priority: 'normal', project: null }), true)
   assert.equal(hasActiveFilters({ type: null, state: null, epic: null, priority: null, project: 'missions' }), true)
   assert.equal(hasActiveFilters({ type: null, state: null, epic: null, priority: null, project: null, missing: 'any' }), true)
-  // Une liste d'états compte quand elle porte quelque chose ; vide, elle est
-  // le repos, pas un filtre qui ne rendrait rien.
+  // A list of states counts when it carries something; empty, it is rest, not a
+  // filter that would return nothing.
   assert.equal(hasActiveFilters({ type: null, state: ['ready'], epic: null, priority: null, project: null }), true)
   assert.equal(hasActiveFilters({ type: null, state: [], epic: null, priority: null, project: null }), false)
 })
 
-test('les groupes suivent l’ordre d’attention, l’inconnu en dernier', () => {
-  const groupes = groupByState([
+test('should follow the attention order for groups, unknown last', () => {
+  const groups = groupByState([
     ...MISSIONS,
     { key: 'a#5', state: 'in-progress' },
     { key: 'a#6', state: 'ready-for-prod' },
     { key: 'a#4', state: null },
   ])
-  assert.deepEqual(groupes.map((g) => g.state), ['in-progress', 'in-review', 'ready', 'to-refine', 'ready-for-prod', 'unknown'])
-  assert.equal(groupes[0].missions.length, 1)
-  assert.deepEqual(groupes[4].missions.map((m) => m.key), ['a#6'])
+  assert.deepEqual(groups.map((g) => g.state), ['in-progress', 'in-review', 'ready', 'to-refine', 'ready-for-prod', 'unknown'])
+  assert.equal(groups[0].missions.length, 1)
+  assert.deepEqual(groups[4].missions.map((m) => m.key), ['a#6'])
 })
 
-test('l’âge relatif reste court et lisible', () => {
+test('should keep the relative age short and readable', () => {
   const now = Date.parse('2026-11-10T12:00:00Z')
   assert.equal(relativeAge('2026-11-10T11:59:40Z', now), 'now')
   assert.equal(relativeAge('2026-11-10T11:30:00Z', now), '30 min')
@@ -915,30 +916,30 @@ test('l’âge relatif reste court et lisible', () => {
   assert.equal(relativeAge(null, now), '')
 })
 
-test('la raison d’un blocage écrit s’affiche tout de suite, sans nouvelle lecture', () => {
+test('should show the reason of a written block at once, without a new read', () => {
   const now = Date.parse('2026-11-12T21:25:58Z')
   assert.deepEqual(
     blockedReasonAfterWrite({
       next: true,
-      message: '  Attente du ticket de données.  ',
+      message: '  Waiting for the data ticket.  ',
       comment: 'https://github.com/daedalforge/missions/issues/144#issuecomment-9',
       now,
     }),
     {
       state: 'found',
       author: null,
-      body: 'Attente du ticket de données.',
+      body: 'Waiting for the data ticket.',
       createdAt: '2026-11-12T21:25:58.000Z',
       url: 'https://github.com/daedalforge/missions/issues/144#issuecomment-9',
     },
   )
   // A reason the tracker did not answer with a URL keeps the text alone.
-  assert.equal(blockedReasonAfterWrite({ next: true, message: 'Attente.', now }).url, null)
+  assert.equal(blockedReasonAfterWrite({ next: true, message: 'Waiting.', now }).url, null)
   // Unblocking clears the field: the next read will bring the tracker's answer.
-  assert.equal(blockedReasonAfterWrite({ next: false, message: 'Attente.' }), null)
+  assert.equal(blockedReasonAfterWrite({ next: false, message: 'Waiting.' }), null)
 })
 
-test('une session exige un dépôt, un état unique, une branche et une base déclarées', () => {
+test('should require a repository, a single state, a branch and a base for a session', () => {
   assert.equal(executionBlocker({ project: 'missions', branch: 'gh-41', base: 'main' }), null)
   assert.equal(executionBlocker({ project: 'missions', branch: 'gh-41', base: 'main', stateConflict: [] }), null)
   assert.equal(
@@ -969,17 +970,17 @@ test('une session exige un dépôt, un état unique, une branche et une base dé
   assert.equal(executionBlocker(), 'repository is not declared, choose it below or in the mission folder')
 })
 
-test('une session libre ne se ferme que sur done, jamais sur un champ manquant', () => {
-  // Une session libre n'exécute rien : elle s'ouvre en cadrage, avant la
-  // branche, et un conflit d'états ne la concerne pas.
+test('should close a free session only on done, never on a missing field', () => {
+  // A free session plays nothing: it opens in framing, before the branch, and a
+  // state conflict does not concern it.
   for (const state of ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod']) {
-    assert.equal(freeSessionBlocker({ state }), null, `session libre ouverte pour ${state}`)
-    assert.equal(freeSessionBlocker({ state, branch: null, base: null }), null, `sans branche pour ${state}`)
+    assert.equal(freeSessionBlocker({ state }), null, `free session open for ${state}`)
+    assert.equal(freeSessionBlocker({ state, branch: null, base: null }), null, `without a branch for ${state}`)
   }
   assert.equal(
     freeSessionBlocker({ state: 'in-review', stateConflict: ['in-review', 'ready-for-prod'] }),
     null,
-    'un conflit d’états ne ferme pas une session qui n’écrit rien',
+    'a state conflict does not close a session that writes nothing',
   )
   assert.equal(freeSessionBlocker({}), null)
   assert.equal(freeSessionBlocker(), null)
@@ -989,24 +990,24 @@ test('une session libre ne se ferme que sur done, jamais sur un champ manquant',
   )
 })
 
-test('chaque statut nomme l’étape de son workflow, et done n’en a pas', () => {
-  assert.equal(missionStep({ state: 'to-refine' }), 'cadrage')
-  assert.equal(missionStep({ state: 'ready' }), 'exécution')
-  // La revue renvoie en in-progress : c'est encore l'exécution qu'on reprend.
-  assert.equal(missionStep({ state: 'in-progress' }), 'exécution')
-  assert.equal(missionStep({ state: 'in-review' }), 'revue')
-  assert.equal(missionStep({ state: 'ready-for-prod' }), 'clôture')
+test('should name the workflow step of each status, and none for done', () => {
+  assert.equal(missionStep({ state: 'to-refine' }), 'framing')
+  assert.equal(missionStep({ state: 'ready' }), 'execution')
+  // The review sends back to in-progress: it is still the execution that is resumed.
+  assert.equal(missionStep({ state: 'in-progress' }), 'execution')
+  assert.equal(missionStep({ state: 'in-review' }), 'review')
+  assert.equal(missionStep({ state: 'ready-for-prod' }), 'closure')
   assert.equal(missionStep({ state: 'done' }), null)
-  // Un statut hors des six états ne joue aucune étape : la session relit le ticket.
+  // A state outside the six plays no step: the session rereads the ticket.
   assert.equal(missionStep({ state: 'blocked' }), null)
   assert.equal(missionStep({}), null)
-  // Chaque étape a son brief : le prompt ne retombe jamais sur du vide.
+  // Each step has its brief: the prompt never falls back to nothing.
   for (const step of Object.values(STEP_BY_STATE)) {
     assert.ok(STEP_BRIEFS[step], `brief missing for ${step}`)
   }
 })
 
-test('le nom de branche suggéré suit le type et la clé de la mission', () => {
+test('should derive the suggested branch name from the type and key', () => {
   assert.equal(suggestBranch({ key: 'MIS-1', type: 'story' }), 'feat/mis-1')
   assert.equal(suggestBranch({ key: 'MIS-1', type: 'bug' }), 'fix/mis-1')
   assert.equal(suggestBranch({ key: 'MIS-1', type: 'epic' }), 'epic/mis-1')
@@ -1015,25 +1016,25 @@ test('le nom de branche suggéré suit le type et la clé de la mission', () => 
   assert.equal(suggestBranch({}), '')
 })
 
-test('une branche déclarée prime sur le nom suggéré', () => {
+test('should let a declared branch win over the suggested name', () => {
   assert.equal(branchFieldValue({ key: 'MIS-1', type: 'story' }), 'feat/mis-1')
   assert.equal(branchFieldValue({ key: 'MIS-1', type: 'bug', branch: 'fix/mis-1' }), 'fix/mis-1')
   assert.equal(branchFieldValue({ key: 'MIS-1', type: 'story', branch: '' }), 'feat/mis-1')
   assert.equal(branchFieldValue({}), '')
 })
 
-test('la checklist se lit en blocs : titres, cases et texte', () => {
+test('should read the checklist in blocks: headings, boxes and text', () => {
   const source = [
     '# Checklist — MIS-70',
     '',
-    '## Cadrage',
+    '## Framing',
     '',
-    '- [x] Le cadrage est validé. — *commentaire* : #issuecomment-1',
-    '- [ ] La branche est ouverte.',
-    '- [~] Le rendu visuel a été joué.',
+    '- [x] The framing is validated. — *comment* : #issuecomment-1',
+    '- [ ] The branch is open.',
+    '- [~] The visual rendering was played.',
     '',
-    'Une phrase de contexte.',
-    '- une puce libre',
+    'A context sentence.',
+    '- a free bullet',
   ].join('\n')
 
   const { blocks, counts } = parseChecklist(source)
@@ -1041,27 +1042,27 @@ test('la checklist se lit en blocs : titres, cases et texte', () => {
   assert.deepEqual(blocks.map((block) => block.type), [
     'heading', 'heading', 'item', 'item', 'item', 'text', 'bullet',
   ])
-  assert.deepEqual(blocks[2], { type: 'item', state: 'checked', text: 'Le cadrage est validé. — *commentaire* : #issuecomment-1' })
+  assert.deepEqual(blocks[2], { type: 'item', state: 'checked', text: 'The framing is validated. — *comment* : #issuecomment-1' })
   assert.equal(blocks[3].state, 'open')
   assert.equal(blocks[4].state, 'partial')
   assert.equal(blocks[0].level, 1)
 })
 
-test('une checklist vide ou absente ne casse pas le rendu', () => {
+test('should not break the rendering for an empty or missing checklist', () => {
   assert.deepEqual(parseChecklist(''), { blocks: [], counts: { total: 0, checked: 0, partial: 0, open: 0 } })
   assert.deepEqual(parseChecklist(null), { blocks: [], counts: { total: 0, checked: 0, partial: 0, open: 0 } })
-  const { blocks } = parseChecklist('- [X] Majuscule acceptée.\r\n')
+  const { blocks } = parseChecklist('- [X] Uppercase accepted.\r\n')
   assert.equal(blocks[0].state, 'checked')
 })
 
-test('l’instantané de la barre garde recherche et filtres', () => {
+test('should keep the search and filters in the bar snapshot', () => {
   const bar = {
-    query: 'panneau',
+    query: 'panel',
     filters: { type: ['bug'], state: ['ready'], epic: ['Workspace'], priority: ['urgent'], project: ['missions'], missing: 'any' },
   }
   const snapshot = filterSnapshot(bar)
   assert.deepEqual(snapshot, {
-    query: 'panneau',
+    query: 'panel',
     type: ['bug'],
     state: ['ready'],
     epic: ['Workspace'],
@@ -1069,16 +1070,16 @@ test('l’instantané de la barre garde recherche et filtres', () => {
     project: ['missions'],
     missing: 'any',
   })
-  // L'instantané revient en deux états : la barre telle que le panneau la tient.
+  // The snapshot comes back in two states: the bar as the panel holds it.
   assert.deepEqual(filterBarState(snapshot), bar)
-  // Une barre vide n'a rien d'actif : le panneau la traite comme au repos.
+  // An empty bar has nothing active: the panel treats it as rest.
   assert.equal(hasActiveFilters(filterBarState(filterSnapshot({})).filters), false)
 })
 
-test('une valeur unique rangée par une barre d’avant la liste se relit en liste', () => {
-  // La session d'avant MIS-94 garde un statut seul, et celle d'avant MIS-99 une
-  // priorité seule : les relire ne doit ni les perdre ni les rendre en texte,
-  // sinon le menu ne les cocherait pas.
+test('should read a single value stored by a pre-list bar back as a list', () => {
+  // The pre-MIS-94 session keeps a single state, and the pre-MIS-99 one a
+  // single priority: reading them back must neither lose them nor return them
+  // as text, or the menu would not check them.
   const legacy = filterSnapshot({ filters: { type: 'story', state: 'ready', epic: 'Workspace', project: 'missions' } })
   assert.deepEqual(legacy.type, ['story'])
   assert.deepEqual(legacy.state, ['ready'])
@@ -1088,19 +1089,19 @@ test('une valeur unique rangée par une barre d’avant la liste se relit en lis
   const legacyPriority = filterSnapshot({ filters: { priority: 'high' } })
   assert.deepEqual(legacyPriority.priority, ['high'])
   assert.deepEqual(filterBarState({ priority: 'high' }).filters.priority, ['high'])
-  // Une liste relue est rangée selon le panneau, pas selon l'ordre du clic :
-  // deux sessions qui ont coché les mêmes cases gardent le même instantané.
+  // A list read back is stored according to the panel, not the click order:
+  // two sessions that checked the same boxes keep the same snapshot.
   assert.deepEqual(filterSnapshot({ filters: { type: ['story', 'bug'], state: ['ready', 'to-refine'] } }).type, ['bug', 'story'])
   assert.deepEqual(filterSnapshot({ filters: { state: ['ready', 'to-refine'] } }).state, ['to-refine', 'ready'])
 })
 
-test('un instantané ne retient que ce que la barre peut sélectionner', () => {
+test('should keep only what the bar can select in a snapshot', () => {
   const snapshot = filterSnapshot({
     query: 42,
     filters: { type: 'feat', state: 'cancelled', epic: '  Workspace  ', priority: '', project: 7, missing: 'yes' },
   })
-  // Type et état hors vocabulaire, priorité vide, dépôt non textuel : la barre
-  // ne peut pas les afficher, ils tombent au lieu d'être restaurés.
+  // Type and state outside the vocabulary, empty priority, non-text repository:
+  // the bar cannot display them, they fall instead of being restored.
   assert.deepEqual(snapshot, {
     query: '',
     type: null,
@@ -1110,22 +1111,22 @@ test('un instantané ne retient que ce que la barre peut sélectionner', () => {
     project: null,
     missing: null,
   })
-  // L'épic d'une mission est du texte libre : il reste tel quel, en liste.
-  assert.deepEqual(filterSnapshot({ filters: { epic: ['Hors périmètre'] } }).epic, ['Hors périmètre'])
+  // A mission's epic is free text: it stays as it is, in a list.
+  assert.deepEqual(filterSnapshot({ filters: { epic: ['Out of scope'] } }).epic, ['Out of scope'])
 })
 
-test('une barre héritée qui porte un tri se relit sans lui', () => {
-  // Given une barre de session d'avant MIS-18, avec sa recherche, ses filtres
-  // et le tri qu'elle offrait encore.
+test('should read a legacy bar carrying a sort without it', () => {
+  // Given a session bar from before MIS-18, with its search, its filters and
+  // the sort it still offered.
   const stored = JSON.stringify({
-    query: 'panneau',
+    query: 'panel',
     type: ['bug'],
     state: ['ready'],
     project: ['missions'],
     sort: 'points',
   })
   const expected = {
-    query: 'panneau',
+    query: 'panel',
     type: ['bug'],
     state: ['ready'],
     epic: null,
@@ -1134,51 +1135,51 @@ test('une barre héritée qui porte un tri se relit sans lui', () => {
     missing: null,
   }
 
-  // When la barre est relue par la session et par le panneau.
+  // When the bar is read back by the session and by the panel.
   assert.deepEqual(parseFilterSnapshot(stored), expected)
   assert.deepEqual(
     filterBarState(expected),
     {
-      query: 'panneau',
+      query: 'panel',
       filters: { type: ['bug'], state: ['ready'], epic: null, priority: null, project: ['missions'], missing: null },
     },
   )
 
-  // Then le tri n'a plus de clé : l'ordre est celui de la liste, pas une
-  // préférence de session.
+  // Then the sort no longer has a key: the order is the list's, not a session
+  // preference.
   assert.equal('sort' in parseFilterSnapshot(stored), false)
   assert.deepEqual(Object.keys(filterBarState(expected)).sort(), ['filters', 'query'])
 })
 
-test('un contenu illisible redonne la barre par défaut', () => {
+test('should fall back to the default bar for unreadable content', () => {
   const empty = filterSnapshot({})
-  for (const raw of [null, undefined, '', '   ', 'pas du json', '[]', '"texte"', 'null', '{}']) {
-    assert.deepEqual(parseFilterSnapshot(raw), empty, `contenu ${String(raw)}`)
+  for (const raw of [null, undefined, '', '   ', 'not json', '[]', '"text"', 'null', '{}']) {
+    assert.deepEqual(parseFilterSnapshot(raw), empty, `content ${String(raw)}`)
   }
-  // Un instantané partiel garde ce qu'il porte et complète le reste.
+  // A partial snapshot keeps what it carries and completes the rest.
   assert.deepEqual(
     parseFilterSnapshot(JSON.stringify({ query: 'abc', type: 'story' })),
     { ...empty, query: 'abc', type: ['story'] },
   )
 })
 
-test('la session écrit la barre et retire la clé quand elle est vide', () => {
+test('should write the bar and drop the key when it is empty', () => {
   const storage = memoryStorage()
-  const bar = { query: 'panneau', filters: { ...EMPTY_FILTERS, project: 'missions' } }
+  const bar = { query: 'panel', filters: { ...EMPTY_FILTERS, project: 'missions' } }
 
   writeFilterSnapshot(storage, bar)
   assert.deepEqual([...storage.entries.keys()], [FILTERS_KEY])
   assert.deepEqual(JSON.parse(storage.entries.get(FILTERS_KEY)), filterSnapshot(bar))
   assert.deepEqual(readFilterSnapshot(storage), filterSnapshot(bar))
 
-  // Effacer la barre ne laisse pas de clé derrière elle : le prochain montage
-  // repart du repos, pas d'une sélection vide.
+  // Clearing the bar leaves no key behind: the next mount starts from rest, not
+  // from an empty selection.
   writeFilterSnapshot(storage, { query: '   ', filters: { ...EMPTY_FILTERS } })
   assert.equal(storage.entries.has(FILTERS_KEY), false)
   assert.deepEqual(readFilterSnapshot(storage), filterSnapshot({}))
 })
 
-test('un stockage absent ou en panne laisse la barre par défaut', () => {
+test('should leave the default bar for a missing or failing storage', () => {
   assert.deepEqual(readFilterSnapshot(undefined), filterSnapshot({}))
   assert.deepEqual(readFilterSnapshot({}), filterSnapshot({}))
 
@@ -1190,15 +1191,15 @@ test('un stockage absent ou en panne laisse la barre par défaut', () => {
   assert.deepEqual(readFilterSnapshot(throwing), filterSnapshot({}))
   assert.doesNotThrow(() => writeFilterSnapshot(throwing, { query: 'x' }))
   assert.doesNotThrow(() => writeFilterSnapshot(throwing, {}))
-  // Pas de stockage du tout : écrire est un no-op, pas une erreur.
+  // No storage at all: writing is a no-op, not an error.
   assert.doesNotThrow(() => writeFilterSnapshot(null, { query: 'x' }))
 })
 
-test('la session retient l’onglet ouvert, et rien de plus', () => {
+test('should keep the open tab, and nothing more', () => {
   const tabs = ['missions', 'done']
   const storage = memoryStorage()
 
-  // Rien de rangé : le panneau ouvre sur le premier onglet, la liste Missions.
+  // Nothing stored: the panel opens on the first tab, the Missions list.
   assert.equal(readTab(storage, tabs), 'missions')
   assert.equal(storage.entries.has(TAB_KEY), false)
 
@@ -1206,25 +1207,25 @@ test('la session retient l’onglet ouvert, et rien de plus', () => {
   assert.deepEqual([...storage.entries.keys()], [TAB_KEY])
   assert.equal(readTab(storage, tabs), 'done')
 
-  // Revenir au repos ne laisse pas de clé : la prochaine session rouvre sur
-  // Missions sans avoir à lire une valeur par défaut.
+  // Going back to rest leaves no key: the next session reopens on Missions
+  // without having to read a default value.
   writeTab(storage, 'missions', tabs)
   assert.equal(storage.entries.has(TAB_KEY), false)
   assert.equal(readTab(storage, tabs), 'missions')
 })
 
-test('un onglet rangé qui n’existe plus retombe sur Missions', () => {
+test('should fall back to Missions for a stored tab that no longer exists', () => {
   const tabs = ['missions', 'done']
   const storage = memoryStorage()
   storage.setItem(TAB_KEY, 'epics')
   assert.equal(readTab(storage, tabs), 'missions')
 
-  // Une écriture inconnue ne remplace pas l'onglet courant par une vue absente.
+  // An unknown write does not replace the current tab with an absent view.
   writeTab(storage, 'epics', tabs)
   assert.equal(storage.entries.has(TAB_KEY), false)
 })
 
-test('un stockage absent ou en panne ne casse pas l’onglet', () => {
+test('should not break the tab for a missing or failing storage', () => {
   const tabs = ['missions', 'done']
   assert.equal(readTab(undefined, tabs), 'missions')
   assert.equal(readTab({}, tabs), 'missions')
@@ -1240,50 +1241,50 @@ test('un stockage absent ou en panne ne casse pas l’onglet', () => {
   assert.doesNotThrow(() => writeTab(null, 'missions', tabs))
 })
 
-test('la session range l’onglet et la section de Settings sous la même clé', () => {
+test('should store the tab and the Settings section under the same key', () => {
   const tabs = ['missions', 'done', 'settings']
   const sections = ['usage', 'workflows']
   const storage = memoryStorage()
 
-  // Rien de rangé : Missions, et la première section de Settings.
+  // Nothing stored: Missions, and the first Settings section.
   assert.deepEqual(readStoredView(storage, tabs, sections), { tab: 'missions', settingsView: 'usage' })
   assert.equal(storage.entries.has(TAB_KEY), false)
 
   writeStoredView(storage, { tab: 'settings', settingsView: 'workflows' }, tabs, sections)
   assert.deepEqual([...storage.entries.keys()], [TAB_KEY])
-  // Une seule clé : la section tient lieu d�onglet tant que Settings est ouvert.
+  // A single key: the section stands in for the tab as long as Settings is open.
   assert.equal(storage.entries.get(TAB_KEY), 'workflows')
   assert.deepEqual(readStoredView(storage, tabs, sections), { tab: 'settings', settingsView: 'workflows' })
 
-  // Revenir au repos retire la clé, comme l'onglet au repos.
+  // Going back to rest drops the key, like the tab at rest.
   writeStoredView(storage, { tab: 'missions', settingsView: 'workflows' }, tabs, sections)
   assert.equal(storage.entries.has(TAB_KEY), false)
 })
 
-test('une session stockée sur usage ou workflows rouvre la section, pas la liste', () => {
+test('should reopen the section, not the list, for a session stored on usage or workflows', () => {
   const tabs = ['missions', 'done', 'settings']
   const sections = ['usage', 'workflows']
   const storage = memoryStorage()
 
-  // `usage` et `workflows` étaient des onglets : leur valeur rangée nomme
-  // désormais la section de Settings, sans second passage de migration.
+  // `usage` and `workflows` used to be tabs: their stored value now names the
+  // Settings section, without a second migration pass.
   for (const section of sections) {
     storage.setItem(TAB_KEY, section)
     assert.deepEqual(readStoredView(storage, tabs, sections), { tab: 'settings', settingsView: section })
     assert.equal(storedView('settings', section, sections), section)
   }
 
-  // Une section illisible retombe sur la première, jamais sur un onglet absent.
+  // An unreadable section falls back to the first, never to an absent tab.
   assert.equal(storedView('settings', 'epics', sections), 'usage')
   storage.setItem(TAB_KEY, 'epics')
   assert.deepEqual(readStoredView(storage, tabs, sections), { tab: 'missions', settingsView: 'usage' })
 
-  // Un onglet inconnu ne remplace pas la vue courante par une vue absente.
+  // An unknown tab does not replace the current view with an absent one.
   writeStoredView(storage, { tab: 'epics', settingsView: 'usage' }, tabs, sections)
   assert.equal(storage.entries.has(TAB_KEY), false)
 })
 
-test('un stockage absent ou en panne ne casse pas la section', () => {
+test('should not break the section for a missing or failing storage', () => {
   const tabs = ['missions', 'done', 'settings']
   const sections = ['usage', 'workflows']
 
@@ -1300,162 +1301,164 @@ test('un stockage absent ou en panne ne casse pas la section', () => {
   assert.doesNotThrow(() => writeStoredView(null, { tab: 'settings', settingsView: 'usage' }, tabs, sections))
 })
 
-test('les points somment les missions qui en portent, jamais une absence', () => {
-  // Given des missions avec et sans estimation, plus une close.
+test('should sum the points of missions that carry them, never an absence', () => {
+  // Given missions with and without an estimate, plus a closed one.
   const missions = [
     { key: 'a#1', state: 'ready', points: 3 },
     { key: 'a#2', state: 'in-progress', points: 5 },
     { key: 'b#3', state: null },
   ]
 
-  // When le total est calculé.
+  // When the total is computed.
   const total = pointsTotal(missions)
 
-  // Then une mission sans points compte comme une mission, pas comme zéro.
+  // Then a mission without points counts as a mission, not as zero.
   assert.deepEqual(total, { total: 8, counted: 2 })
   assert.deepEqual(pointsTotal([]), { total: 0, counted: 0 })
 })
 
-test('un point s’écrit « 1 pt », une demi-pointe « 0.5 pt », et une absence ne s’écrit pas', () => {
-  // Given les formes que prend le compte de points d'une mission.
-  const comptes = [5, 1, 0.5, 2.5, 0, null, undefined, '', 'n/a']
+test('should write one point as "1 pt", a half as "0.5 pt", and write nothing for an absence', () => {
+  // Given the shapes the points count of a mission takes.
+  const counts = [5, 1, 0.5, 2.5, 0, null, undefined, '', 'n/a']
 
-  // When chaque compte est mis en mots.
-  const mots = comptes.map(pointsText)
+  // When each count is put into words.
+  const words = counts.map(pointsText)
 
-  // Then le pluriel ne commence qu'au-delà de 1, et une absence ne rend rien.
-  assert.deepEqual(mots, ['5 pts', '1 pt', '0.5 pt', '2.5 pts', '0 pt', '', '', '', ''])
+  // Then the plural starts only above 1, and an absence returns nothing.
+  assert.deepEqual(words, ['5 pts', '1 pt', '0.5 pt', '2.5 pts', '0 pt', '', '', '', ''])
 })
 
-test('l’échelle des points est celle du panneau, la demi-pointe comprise', () => {
-  // Given la liste que la route refuse hors échelle, et celle que le volet offre.
+test("should use the panel's points scale, half point included", () => {
+  // Given the list the route refuses outside the scale, and the one the drawer
+  // offers.
   const scale = POINTS_SCALE
 
-  // When la route et le volet lisent la même constante.
+  // When the route and the drawer read the same constant.
   const fromMission = missionScale
 
-  // Then les sept tailles sont là, une seule fois, et `0.5` ouvre l'échelle.
+  // Then the seven sizes are there, once, and `0.5` opens the scale.
   assert.deepEqual(scale, [0.5, 1, 2, 3, 5, 8, 13])
   assert.deepEqual(fromMission, scale)
   assert.equal(new Set(scale).size, scale.length)
 })
-// Le modèle de référence : quatre colonnes, un aller simple et un retour.
-const MODELE = {
-  workflow: 'cadrage',
-  title: 'Cadrage',
+// The reference model: four columns, one one-way trip and one return.
+const MODEL = {
+  workflow: 'framing',
+  title: 'Framing',
   entry: 'to-refine',
   exit: ['ready'],
   nodes: [
-    { id: 'lire', label: 'Lire le ticket' },
-    { id: 'ecrire', label: 'Écrire la fiche' },
+    { id: 'read', label: 'Read the ticket' },
+    { id: 'write', label: 'Write the brief' },
   ],
   edges: [
-    { from: 'to-refine', to: 'lire' },
-    { from: 'lire', to: 'ecrire' },
-    { from: 'ecrire', to: 'ready' },
-    { from: 'ecrire', to: 'lire', when: 'si le plan manque' },
+    { from: 'to-refine', to: 'read' },
+    { from: 'read', to: 'write' },
+    { from: 'write', to: 'ready' },
+    { from: 'write', to: 'read', when: 'if the plan is missing' },
   ],
 }
 
-test('la géométrie suit le plus long chemin, et l’entrée passe avant les gestes', () => {
-  const graph = layoutWorkflow(MODELE)
+test('should follow the longest path in the geometry, with the entry before the gestures', () => {
+  const graph = layoutWorkflow(MODEL)
 
   assert.deepEqual(graph.boxes.map((box) => [box.id, box.kind, box.level]), [
-    ['to-refine', 'etat', 0],
-    ['lire', 'geste', 1],
-    ['ecrire', 'geste', 2],
-    ['ready', 'etat', 3],
+    ['to-refine', 'state', 0],
+    ['read', 'step', 1],
+    ['write', 'step', 2],
+    ['ready', 'state', 3],
   ])
-  // Deux rangées voisines ne se chevauchent pas : la boîte suivante commence
-  // après la fin de la précédente, et le dessin contient tout le monde.
-  const lire = graph.boxes.find((box) => box.id === 'lire')
-  const ecrire = graph.boxes.find((box) => box.id === 'ecrire')
-  assert.ok(ecrire.y > lire.y + lire.height)
-  assert.ok(graph.height > ecrire.y + ecrire.height - 1)
-  assert.ok(graph.width > lire.x + lire.width)
+  // Two neighbouring rows do not overlap: the next box starts after the end of
+  // the previous one, and the drawing holds everyone.
+  const read = graph.boxes.find((box) => box.id === 'read')
+  const write = graph.boxes.find((box) => box.id === 'write')
+  assert.ok(write.y > read.y + read.height)
+  assert.ok(graph.height > write.y + write.height - 1)
+  assert.ok(graph.width > read.x + read.width)
 })
 
-test('un arc de retour sort à droite du graphe, en pointillé', () => {
-  const graph = layoutWorkflow(MODELE)
+test('should route a back edge out of the graph on the right, dashed', () => {
+  const graph = layoutWorkflow(MODEL)
 
   const back = graph.links.find((link) => link.back)
-  assert.ok(back, 'l’arc « si le plan manque » revient en arrière')
-  assert.deepEqual([back.from, back.to], ['ecrire', 'lire'])
-  assert.equal(back.when, 'si le plan manque')
+  assert.ok(back, 'the "if the plan is missing" edge goes back')
+  assert.deepEqual([back.from, back.to], ['write', 'read'])
+  assert.equal(back.when, 'if the plan is missing')
   assert.equal(graph.links.filter((link) => !link.back).length, 3)
-  // Le retour contourne les rangées par la droite : il ne les traverse pas.
-  const ecrire = graph.boxes.find((box) => box.id === 'ecrire')
-  assert.ok(back.labelX > ecrire.x + ecrire.width)
+  // The return goes around the rows on the right: it does not cross them.
+  const write = graph.boxes.find((box) => box.id === 'write')
+  assert.ok(back.labelX > write.x + write.width)
   assert.ok(graph.width > back.labelX)
 })
 
-test('un geste injoignable ne se cache pas : il prend sa propre colonne', () => {
-  const graph = layoutWorkflow({ ...MODELE, nodes: [...MODELE.nodes, { id: 'perdu', label: 'Perdu' }] })
-  const perdu = graph.boxes.find((box) => box.id === 'perdu')
+test('should give an unreachable gesture its own column instead of hiding it', () => {
+  const graph = layoutWorkflow({ ...MODEL, nodes: [...MODEL.nodes, { id: 'lost', label: 'Lost' }] })
+  const lost = graph.boxes.find((box) => box.id === 'lost')
 
-  assert.equal(perdu.level, 4, 'après la dernière colonne du chemin')
+  assert.equal(lost.level, 4, 'after the last column of the path')
 })
 
-test('un modèle vide ne lève pas et ne dessine rien', () => {
+test('should not throw and should draw nothing for an empty model', () => {
   for (const model of [{}, undefined]) {
     const graph = layoutWorkflow(model)
     assert.deepEqual(graph.boxes, [])
     assert.deepEqual(graph.links, [])
-    assert.ok(Number.isFinite(graph.width) && Number.isFinite(graph.height), 'une toile vide a quand même une taille')
+    assert.ok(Number.isFinite(graph.width) && Number.isFinite(graph.height), 'an empty canvas still has a size')
   }
 })
 
-test('retirer un geste retire ses arcs, et un id neuf ne collide pas', () => {
-  const without = withoutNode(MODELE, 'ecrire')
-  assert.deepEqual(without.nodes.map((node) => node.id), ['lire'])
-  assert.deepEqual(without.edges.map((edge) => `${edge.from}→${edge.to}`), ['to-refine→lire'])
+test('should remove its edges with a gesture, and a new id does not collide', () => {
+  const without = withoutNode(MODEL, 'write')
+  assert.deepEqual(without.nodes.map((node) => node.id), ['read'])
+  assert.deepEqual(without.edges.map((edge) => `${edge.from}→${edge.to}`), ['to-refine→read'])
 
-  assert.deepEqual(withoutEdge(MODELE, 'to-refine', 'lire').edges.map((edge) => `${edge.from}→${edge.to}`), ['lire→ecrire', 'ecrire→ready', 'ecrire→lire'])
-  assert.equal(nextGestureId({ nodes: [{ id: 'geste-1' }, { id: 'geste-2' }] }), 'geste-3')
-  assert.equal(nextGestureId({ nodes: [] }), 'geste-1')
+  assert.deepEqual(withoutEdge(MODEL, 'to-refine', 'read').edges.map((edge) => `${edge.from}→${edge.to}`), ['read→write', 'write→ready', 'write→read'])
+  assert.equal(nextGestureId({ nodes: [{ id: 'gesture-1' }, { id: 'gesture-2' }] }), 'gesture-3')
+  assert.equal(nextGestureId({ nodes: [] }), 'gesture-1')
 })
 
-test('un geste à plusieurs sorties porte un losange, un geste linéaire n’en a pas', () => {
-  const graph = layoutWorkflow(MODELE)
-  const ecrire = graph.boxes.find((box) => box.id === 'ecrire')
-  const decision = graph.decisions.find((item) => item.id === 'ecrire')
+test('should draw a diamond on a gesture with several exits, and none on a linear one', () => {
+  const graph = layoutWorkflow(MODEL)
+  const write = graph.boxes.find((box) => box.id === 'write')
+  const decision = graph.decisions.find((item) => item.id === 'write')
 
-  assert.ok(decision, 'deux sorties — la sortie avant et le retour — font un choix')
+  assert.ok(decision, 'two exits — the forward exit and the return — make a choice')
   assert.equal(graph.decisions.length, 1)
-  // Le losange se centre sous son geste et reste détaché de sa boîte.
-  assert.equal(decision.x + decision.width / 2, ecrire.x + ecrire.width / 2)
-  assert.ok(decision.y >= ecrire.y + ecrire.height)
-  assert.equal(graph.decisions.some((item) => item.id === 'lire'), false, 'une seule sortie : pas de losange')
+  // The diamond is centred under its gesture and stays detached from its box.
+  assert.equal(decision.x + decision.width / 2, write.x + write.width / 2)
+  assert.ok(decision.y >= write.y + write.height)
+  assert.equal(graph.decisions.some((item) => item.id === 'read'), false, 'a single exit: no diamond')
 
-  const alone = layoutWorkflow({ ...MODELE, nodes: [...MODELE.nodes, { id: 'isole', label: 'Isolé' }] })
-  assert.equal(alone.decisions.some((item) => item.id === 'isole'), false, 'aucune sortie : pas de losange')
+  const alone = layoutWorkflow({ ...MODEL, nodes: [...MODEL.nodes, { id: 'lonely', label: 'Lonely' }] })
+  assert.equal(alone.decisions.some((item) => item.id === 'lonely'), false, 'no exit: no diamond')
 })
 
-test('les arcs d’un losange partent de son sommet bas, le reste ne bouge pas', () => {
-  const graph = layoutWorkflow(MODELE)
-  const ecrire = graph.boxes.find((box) => box.id === 'ecrire')
-  const decision = graph.decisions.find((item) => item.id === 'ecrire')
+test("should start a diamond's edges at its bottom vertex, and leave the rest still", () => {
+  const graph = layoutWorkflow(MODEL)
+  const write = graph.boxes.find((box) => box.id === 'write')
+  const decision = graph.decisions.find((item) => item.id === 'write')
   const vertex = { x: decision.x + decision.width / 2, y: decision.y + decision.height }
   const startOf = (path) => {
     const [, x, y] = path.match(/^M (\S+) (\S+)/)
     return [Number(x), Number(y)]
   }
 
-  // Les sorties avant quittent le losange, pas le bas de la boîte du geste.
-  for (const link of graph.links.filter((item) => item.from === 'ecrire' && !item.back)) {
+  // The forward exits leave the diamond, not the bottom of the gesture box.
+  for (const link of graph.links.filter((item) => item.from === 'write' && !item.back)) {
     assert.deepEqual(startOf(link.path), [vertex.x, vertex.y])
   }
-  // Le retour garde sa sortie à droite, et l'arc entrant arrive sur le geste.
-  const back = graph.links.find((link) => link.from === 'ecrire' && link.back)
-  assert.deepEqual(startOf(back.path), [ecrire.x + ecrire.width, ecrire.y + ecrire.height / 2])
-  const incoming = graph.links.find((link) => link.to === 'ecrire')
-  assert.ok(incoming.path.endsWith(`${ecrire.x + ecrire.width / 2} ${ecrire.y}`), 'l’arc entrant continue d’arriver sur le geste')
+  // The return keeps its exit on the right, and the incoming edge arrives on the
+  // gesture.
+  const back = graph.links.find((link) => link.from === 'write' && link.back)
+  assert.deepEqual(startOf(back.path), [write.x + write.width, write.y + write.height / 2])
+  const incoming = graph.links.find((link) => link.to === 'write')
+  assert.ok(incoming.path.endsWith(`${write.x + write.width / 2} ${write.y}`), 'the incoming edge still arrives on the gesture')
 
-  // Deux calculs du même modèle donnent la même image.
-  assert.deepEqual(layoutWorkflow(MODELE), graph)
+  // Two computations of the same model give the same picture.
+  assert.deepEqual(layoutWorkflow(MODEL), graph)
 })
 
-test('chaque condition s’affiche en entier, sans sortir du cadre ni recouvrir une boîte', async () => {
+test('should display each condition in full, without leaving the frame or covering a box', async () => {
   const { workflows } = await loadWorkflows(MODELS_DIR, { states: [] })
 
   for (const model of workflows) {
@@ -1467,18 +1470,18 @@ test('chaque condition s’affiche en entier, sans sortir du cadre ni recouvrir 
       const top = link.labelY - 9
       const bottom = link.labelY + 3
 
-      assert.ok(left >= 0, `${model.workflow} : « ${link.when} » sort à gauche`)
-      assert.ok(right <= graph.width, `${model.workflow} : « ${link.when} » sort à droite`)
-      assert.ok(top >= 0 && bottom <= graph.height, `${model.workflow} : « ${link.when} » sort du cadre`)
+      assert.ok(left >= 0, `${model.workflow}: "${link.when}" leaves on the left`)
+      assert.ok(right <= graph.width, `${model.workflow}: "${link.when}" leaves on the right`)
+      assert.ok(top >= 0 && bottom <= graph.height, `${model.workflow}: "${link.when}" leaves the frame`)
       for (const box of graph.boxes) {
         const crosses = left < box.x + box.width && right > box.x && top < box.y + box.height && bottom > box.y
-        assert.equal(crosses, false, `${model.workflow} : « ${link.when} » recouvre ${box.id}`)
+        assert.equal(crosses, false, `${model.workflow}: "${link.when}" covers ${box.id}`)
       }
     }
   }
 })
 
-test('aucune étiquette de condition n’en recouvre une autre, sur les quatre modèles', async () => {
+test('should overlap no condition label with another, across the four models', async () => {
   const { workflows } = await loadWorkflows(MODELS_DIR, { states: [] })
 
   for (const model of workflows) {
@@ -1493,73 +1496,73 @@ test('aucune étiquette de condition n’en recouvre une autre, sur les quatre m
         const a = labels[i]
         const b = labels[j]
         const overlap = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
-        assert.equal(overlap, false, `${model.workflow} : « ${a.link.when} » recouvre « ${b.link.when} »`)
+        assert.equal(overlap, false, `${model.workflow}: "${a.link.when}" covers "${b.link.when}"`)
       }
     }
   }
 })
 
-test('la géométrie reste déterministe d’un calcul à l’autre', async () => {
+test('should keep the geometry deterministic across computations', async () => {
   const { workflows } = await loadWorkflows(MODELS_DIR, { states: [] })
 
   for (const model of workflows) {
-    // L'empilement des retours ne dépend d'aucun état de module : deux calculs
-    // successifs donnent la même géométrie, boîtes et étiquettes comprises.
+    // The stacking of the returns depends on no module state: two successive
+    // computations give the same geometry, boxes and labels included.
     assert.deepEqual(layoutWorkflow(model), layoutWorkflow(model))
   }
 })
 
-test('sur cadrage, les deux retours vers la fiche tiennent sur deux lignes', async () => {
+test('should fit the two back edges to the brief on two lines in framing', async () => {
   const { workflows } = await loadWorkflows(MODELS_DIR, { states: [] })
-  const model = workflows.find((item) => item.workflow === 'cadrage')
+  const model = workflows.find((item) => item.workflow === 'framing')
   const graph = layoutWorkflow(model)
-  const target = graph.boxes.find((box) => box.id === 'ecrire-fiche')
-  const backs = graph.links.filter((link) => link.back && link.to === 'ecrire-fiche' && link.when)
+  const target = graph.boxes.find((box) => box.id === 'write-brief')
+  const backs = graph.links.filter((link) => link.back && link.to === 'write-brief' && link.when)
 
   assert.equal(backs.length, 2)
   assert.deepEqual(
     backs.map((link) => link.when).sort(),
-    ['chaque nouveau ticket repart au cadrage', 'une case n\'est pas cochée'].sort(),
-    'les deux conditions sont affichées en entier',
+    ['a box is not ticked', 'each new ticket starts over at framing'].sort(),
+    'both conditions are displayed in full',
   )
-  // Le premier retour garde la ligne de bf9e191 ; le second descend d'une ligne
-  // de texte, assez pour que les deux rectangles ne se touchent pas.
+  // The first back edge keeps the bf9e191 line; the second goes down one text
+  // line, enough for the two rectangles not to touch.
   const first = target.y + target.height / 2 + 4
   assert.deepEqual(backs.map((link) => link.labelY), [first, first + 12])
-  // L'empilement reste dans la bande de rangée : il n'entre ni dans une boîte
-  // déjà en place, ni dans la rangée suivante.
+  // The stacking stays inside the row band: it enters neither a box already in
+  // place, nor the next row.
   const below = Math.min(...graph.boxes.filter((box) => box.level > target.level).map((box) => box.y))
   for (const link of backs) {
-    assert.ok(link.labelY + 3 <= below, `« ${link.when} » entre dans la rangée suivante`)
+    assert.ok(link.labelY + 3 <= below, `"${link.when}" enters the next row`)
     for (const box of graph.boxes) {
       const crosses = link.labelX < box.x + box.width && link.labelX + link.labelWidth > box.x && link.labelY - 9 < box.y + box.height && link.labelY + 3 > box.y
-      assert.equal(crosses, false, `« ${link.when} » recouvre ${box.id}`)
+      assert.equal(crosses, false, `"${link.when}" covers ${box.id}`)
     }
   }
 })
 
-test('trois branches empilent leurs conditions sans se recouvrir', () => {
+test('should stack the conditions of three branches without overlapping', () => {
   const model = {
-    workflow: 'essai',
-    title: 'Essai',
-    entry: 'depart',
-    exit: ['un', 'deux', 'trois'],
-    nodes: [{ id: 'choix', label: 'Choisir' }, { id: 'seul', label: 'Seul' }],
+    workflow: 'trial',
+    title: 'Trial',
+    entry: 'start',
+    exit: ['one', 'two', 'three'],
+    nodes: [{ id: 'choice', label: 'Choose' }, { id: 'alone', label: 'Alone' }],
     edges: [
-      { from: 'depart', to: 'choix' },
-      { from: 'choix', to: 'un', when: 'le premier cas se présente' },
-      { from: 'choix', to: 'deux', when: 'le deuxième cas se présente' },
-      { from: 'choix', to: 'trois', when: 'le troisième cas se présente' },
-      { from: 'depart', to: 'seul' },
-      { from: 'seul', to: 'un' },
+      { from: 'start', to: 'choice' },
+      { from: 'choice', to: 'one', when: 'the first case shows up' },
+      { from: 'choice', to: 'two', when: 'the second case shows up' },
+      { from: 'choice', to: 'three', when: 'the third case shows up' },
+      { from: 'start', to: 'alone' },
+      { from: 'alone', to: 'one' },
     ],
   }
   const graph = layoutWorkflow(model)
-  const decision = graph.decisions.find((item) => item.id === 'choix')
-  const labels = graph.links.filter((link) => link.from === 'choix' && link.when)
+  const decision = graph.decisions.find((item) => item.id === 'choice')
+  const labels = graph.links.filter((link) => link.from === 'choice' && link.when)
 
   assert.ok(decision)
-  assert.equal(labels.length, 3, 'trois sorties conditionnelles')
+  assert.equal(labels.length, 3, 'three conditional exits')
   assert.deepEqual(labels.map((link) => link.labelAnchor), ['start', 'start', 'start'])
 
   const rectangles = labels.map((link) => ({ left: link.labelX, right: link.labelX + link.labelWidth, top: link.labelY - 9, bottom: link.labelY + 3 }))
@@ -1568,143 +1571,143 @@ test('trois branches empilent leurs conditions sans se recouvrir', () => {
       const a = rectangles[i]
       const b = rectangles[j]
       const overlap = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
-      assert.equal(overlap, false, `les conditions ${i + 1} et ${j + 1} se recouvrent`)
+      assert.equal(overlap, false, `conditions ${i + 1} and ${j + 1} overlap`)
     }
   }
-  // La rangée suivante reste sous le losange et sous la dernière condition.
+  // The next row stays under the diamond and under the last condition.
   const below = Math.min(...graph.boxes.filter((box) => box.level > decision.level).map((box) => box.y))
   assert.ok(below > decision.y + decision.height)
   assert.ok(below > Math.max(...rectangles.map((rect) => rect.bottom)))
 })
 
-test('la revue porte un losange sur chaque geste qui tranche', async () => {
+test('should draw a diamond on every deciding gesture in the review', async () => {
   const review = await readWorkflow(MODELS_DIR, 'review', { states: [] })
   const graph = layoutWorkflow(review)
   const deciding = graph.decisions.map((item) => item.id).sort()
 
-  assert.deepEqual(deciding, ['decider', 'verifier-perimetre'])
-  const labels = graph.links.filter((link) => link.from === 'decider' && link.when).map((link) => link.when).sort()
-  assert.deepEqual(labels, ['tout est conforme', "un critère n'a pas de scénario", 'une preuve manque'])
-  // Aucun autre geste n'en porte : le losange ne se pose que sur un vrai choix.
+  assert.deepEqual(deciding, ['check-scope', 'decide'])
+  const labels = graph.links.filter((link) => link.from === 'decide' && link.when).map((link) => link.when).sort()
+  assert.deepEqual(labels, ['a criterion has no scenario', 'a proof is missing', 'everything complies'])
+  // No other gesture carries one: the diamond is set only on a real choice.
   for (const node of review.nodes) {
     const outs = review.edges.filter((edge) => edge.from === node.id).length
     assert.equal(graph.decisions.some((item) => item.id === node.id), outs >= 2, node.id)
   }
 })
 
-test('une condition d’arc se met à jour sur place, un arc neuf s’ajoute', () => {
-  const updated = upsertEdge(MODELE, 'lire', 'ecrire', 'si le plan manque')
-  assert.deepEqual(updated.edges.map((edge) => `${edge.from}→${edge.to}`), ['to-refine→lire', 'lire→ecrire', 'ecrire→ready', 'ecrire→lire'], 'un arc existant garde sa place')
-  assert.equal(updated.edges[1].when, 'si le plan manque', 'la condition remplace celle qui n’existait pas')
+test('should update an edge condition in place and append a new edge', () => {
+  const updated = upsertEdge(MODEL, 'read', 'write', 'if the plan is missing')
+  assert.deepEqual(updated.edges.map((edge) => `${edge.from}→${edge.to}`), ['to-refine→read', 'read→write', 'write→ready', 'write→read'], 'an existing edge keeps its place')
+  assert.equal(updated.edges[1].when, 'if the plan is missing', 'the condition replaces the one that did not exist')
 
-  const added = upsertEdge(MODELE, 'lire', 'ready', 'si la fiche suffit')
+  const added = upsertEdge(MODEL, 'read', 'ready', 'if the brief suffices')
   assert.equal(added.edges.at(-1).to, 'ready')
   assert.equal(added.edges.length, 5)
 
-  // Vider la condition retire le champ : le fichier ne garde pas de `when: ''`.
-  assert.equal('when' in upsertEdge(MODELE, 'lire', 'ecrire', '').edges[1], false)
-  assert.equal(upsertEdge(MODELE, 'ecrire', 'lire', '').edges.at(-1).when, undefined)
+  // Emptying the condition drops the field: the file keeps no `when: ''`.
+  assert.equal('when' in upsertEdge(MODEL, 'read', 'write', '').edges[1], false)
+  assert.equal(upsertEdge(MODEL, 'write', 'read', '').edges.at(-1).when, undefined)
 })
 
-test('l’étape ouverte se garde comme l’onglet, et retombe sur la première', () => {
-  const steps = ['cadrage', 'execution', 'review', 'cloture']
-  const memoire = () => {
+test('should keep the open step like the tab, and fall back to the first', () => {
+  const steps = ['framing', 'execution', 'review', 'closure']
+  const memory = () => {
     const map = new Map()
     return { map, getItem: (key) => (map.has(key) ? map.get(key) : null), setItem: (key, value) => map.set(key, String(value)), removeItem: (key) => map.delete(key) }
   }
 
-  const session = memoire()
-  assert.equal(readStep(session, steps), 'cadrage', 'une session neuve ouvre la première étape')
+  const session = memory()
+  assert.equal(readStep(session, steps), 'framing', 'a fresh session opens the first step')
   writeStep(session, 'review', steps)
   assert.equal(session.map.get('missions.workflow-step'), 'review')
-  assert.equal(readStep(session, steps), 'review', 'l’étape survit à un remontage')
-  writeStep(session, 'cadrage', steps)
-  assert.equal(session.map.has('missions.workflow-step'), false, 'la première étape ne laisse pas de clé')
+  assert.equal(readStep(session, steps), 'review', 'the step survives a remount')
+  writeStep(session, 'framing', steps)
+  assert.equal(session.map.has('missions.workflow-step'), false, 'the first step leaves no key')
   writeStep(session, 'archive', steps)
-  assert.equal(session.map.has('missions.workflow-step'), false, 'une étape que le panneau ne rend pas ne s’écrit pas')
-  assert.equal(readStep(session, steps), 'cadrage')
-  assert.equal(readStep(null, steps), 'cadrage')
+  assert.equal(session.map.has('missions.workflow-step'), false, 'a step the panel does not render is not written')
+  assert.equal(readStep(session, steps), 'framing')
+  assert.equal(readStep(null, steps), 'framing')
 })
 
-test('la page du playbook se garde comme l’étape, et retombe sur la première', () => {
-  const pages = ['cadrage', 'execution', 'review', 'cloture', 'workspace']
-  const memoire = () => {
+test('should keep the playbook page like the step, and fall back to the first', () => {
+  const pages = ['framing', 'execution', 'review', 'closure', 'workspace']
+  const memory = () => {
     const map = new Map()
     return { map, getItem: (key) => (map.has(key) ? map.get(key) : null), setItem: (key, value) => map.set(key, String(value)), removeItem: (key) => map.delete(key) }
   }
 
-  const session = memoire()
-  assert.equal(readPlaybookPage(session, pages), 'cadrage', 'une session neuve ouvre la première page')
+  const session = memory()
+  assert.equal(readPlaybookPage(session, pages), 'framing', 'a fresh session opens the first page')
   writePlaybookPage(session, 'workspace', pages)
   assert.equal(session.map.get(PLAYBOOK_PAGE_KEY), 'workspace')
-  assert.equal(readPlaybookPage(session, pages), 'workspace', 'la page survit à un remontage')
-  writePlaybookPage(session, 'cadrage', pages)
-  assert.equal(session.map.has(PLAYBOOK_PAGE_KEY), false, 'la première page ne laisse pas de clé')
+  assert.equal(readPlaybookPage(session, pages), 'workspace', 'the page survives a remount')
+  writePlaybookPage(session, 'framing', pages)
+  assert.equal(session.map.has(PLAYBOOK_PAGE_KEY), false, 'the first page leaves no key')
 
-  // Une page que la liste ne porte plus ne rouvre pas un éditeur vide : la
-  // première page reprend la main, et l'écriture ne garde pas la valeur morte.
+  // A page the list no longer carries does not reopen an empty editor: the
+  // first page takes over, and the write does not keep the dead value.
   session.setItem(PLAYBOOK_PAGE_KEY, 'archive')
-  assert.equal(readPlaybookPage(session, pages), 'cadrage')
+  assert.equal(readPlaybookPage(session, pages), 'framing')
   writePlaybookPage(session, 'archive', pages)
   assert.equal(session.map.has(PLAYBOOK_PAGE_KEY), false)
 
-  // Un stockage absent, en panne, ou une liste vide ne lèvent pas.
-  assert.equal(readPlaybookPage(null, pages), 'cadrage')
+  // A missing storage, a failing one, or an empty list does not throw.
+  assert.equal(readPlaybookPage(null, pages), 'framing')
   assert.equal(readPlaybookPage(session, []), null)
-  const enPanne = {
+  const failing = {
     getItem: () => { throw new Error('blocked') },
     setItem: () => { throw new Error('quota') },
     removeItem: () => { throw new Error('blocked') },
   }
-  assert.equal(readPlaybookPage(enPanne, pages), 'cadrage')
-  assert.doesNotThrow(() => writePlaybookPage(enPanne, 'review', pages))
+  assert.equal(readPlaybookPage(failing, pages), 'framing')
+  assert.doesNotThrow(() => writePlaybookPage(failing, 'review', pages))
   assert.doesNotThrow(() => writePlaybookPage(null, 'review', pages))
 })
 
-test('modelOf ne renvoie que le modèle, jamais les champs d’affichage du serveur', () => {
-  const entree = {
-    workflow: 'cadrage',
-    title: 'Cadrage',
-    document: 'workflows/cadrage.md',
+test("should return only the model from modelOf, never the server's display fields", () => {
+  const entry = {
+    workflow: 'framing',
+    title: 'Framing',
+    document: 'workflows/framing.md',
     entry: 'to-refine',
     exit: ['ready'],
-    nodes: [{ id: 'lire', label: 'Lire', section: 'Ce qu’on fait', writer: 'session' }],
-    edges: [{ from: 'to-refine', to: 'lire' }],
+    nodes: [{ id: 'read', label: 'Read', section: 'What we do', writer: 'session' }],
+    edges: [{ from: 'to-refine', to: 'read' }],
     errors: [{ field: 'nodes', code: 'x', message: 'y' }],
-    orphanSections: ['Sur le tracker'],
-    headings: [{ level: 2, text: 'Ce qu’on fait' }],
-    file: 'workflows/model/cadrage.yml',
-    text: 'workflow: cadrage',
+    orphanSections: ['On the tracker'],
+    headings: [{ level: 2, text: 'What we do' }],
+    file: 'workflows/model/framing.yml',
+    text: 'workflow: framing',
   }
-  const modele = modelOf(entree)
-  assert.deepEqual(Object.keys(modele), ['workflow', 'title', 'document', 'entry', 'exit', 'nodes', 'edges'])
-  assert.deepEqual(modele.nodes, entree.nodes)
-  assert.deepEqual(modelOf(), {}, 'une entrée absente ne lève pas')
+  const model = modelOf(entry)
+  assert.deepEqual(Object.keys(model), ['workflow', 'title', 'document', 'entry', 'exit', 'nodes', 'edges'])
+  assert.deepEqual(model.nodes, entry.nodes)
+  assert.deepEqual(modelOf(), {}, 'a missing entry does not throw')
   assert.deepEqual(modelOf(null), {})
 })
 
-test('endPoints énumère entrée, gestes et sorties, et tolère un modèle absent', () => {
-  const modele = {
+test('should list entry, gestures and exits in endPoints, and tolerate a missing model', () => {
+  const model = {
     entry: 'to-refine',
     exit: ['ready'],
     nodes: [
-      { id: 'lire', label: 'Lire', section: 'Ce qu’on fait', writer: 'session' },
-      { id: 'ecrire', label: 'Écrire', section: 'Ce qu’on fait', writer: 'session' },
+      { id: 'read', label: 'Read', section: 'What we do', writer: 'session' },
+      { id: 'write', label: 'Write', section: 'What we do', writer: 'session' },
     ],
     edges: [],
   }
-  assert.deepEqual(endPoints(null), [], 'un brouillon absent ne lève pas')
+  assert.deepEqual(endPoints(null), [], 'a missing draft does not throw')
   assert.deepEqual(endPoints(undefined), [])
-  assert.deepEqual(endPoints(modele), [
-    { id: 'to-refine', kind: 'etat' },
-    { id: 'lire', kind: 'geste' },
-    { id: 'ecrire', kind: 'geste' },
-    { id: 'ready', kind: 'etat' },
-  ], 'l’entrée d’abord, les gestes dans l’ordre du fichier, les sorties ensuite')
-  assert.deepEqual(endPoints({ entry: 'a', nodes: [] }), [{ id: 'a', kind: 'etat' }], 'une étape sans sortie déclarée')
+  assert.deepEqual(endPoints(model), [
+    { id: 'to-refine', kind: 'state' },
+    { id: 'read', kind: 'step' },
+    { id: 'write', kind: 'step' },
+    { id: 'ready', kind: 'state' },
+  ], 'the entry first, the gestures in file order, the exits after')
+  assert.deepEqual(endPoints({ entry: 'a', nodes: [] }), [{ id: 'a', kind: 'state' }], 'a step without a declared exit')
 })
 
-test('les dépôts se lisent du plus récent au plus ancien, et à nom égal par nom', () => {
+test('should read repositories from newest to oldest, and by name on a tie', () => {
   const rows = [
     { name: 'delta', lastCommit: null },
     { name: 'charlie', lastCommit: { date: 1000 } },
@@ -1713,22 +1716,23 @@ test('les dépôts se lisent du plus récent au plus ancien, et à nom égal par
   ]
   const ordered = sortRepositories(rows)
 
-  // Le tri du panneau est le contrat du widget : même réponse à chaque scan,
-  // sans commit en fin de liste, et deux commits de la même seconde par nom.
+  // The panel sort is the widget's contract: the same answer on every scan,
+  // commits without a date at the end, and two commits of the same second by
+  // name.
   assert.deepEqual(ordered.map((row) => row.name), ['alpha', 'bravo', 'charlie', 'delta'])
-  assert.deepEqual(rows.map((row) => row.name), ['delta', 'charlie', 'bravo', 'alpha'], 'la liste reçue n’est pas modifiée')
+  assert.deepEqual(rows.map((row) => row.name), ['delta', 'charlie', 'bravo', 'alpha'], 'the received list is not modified')
   assert.deepEqual(sortRepositories([]), [])
   assert.deepEqual(sortRepositories(undefined), [])
 })
 
-test('une ligne dit sa branche, son état et son dernier commit', () => {
+test('should state its branch, state and last commit on a row', () => {
   assert.equal(repositoryBranch({ branch: 'feat/mis-116' }), 'feat/mis-116')
   assert.equal(repositoryBranch({ detached: true, head: 'abc1234' }), 'detached @ abc1234')
   assert.equal(repositoryBranch({ detached: true }), 'detached')
   assert.equal(repositoryBranch({ error: 'not a git repository' }), 'unreadable')
   assert.equal(repositoryBranch({}), 'unknown')
 
-  // L'état compte les fichiers, au singulier quand il n'y en a qu'un.
+  // The state counts the files, in the singular when there is only one.
   assert.deepEqual(repositoryState({ dirty: 0 }), { dirty: false, error: false, label: 'clean' })
   assert.deepEqual(repositoryState({ dirty: 1 }), { dirty: true, error: false, label: '1 file' })
   assert.deepEqual(repositoryState({ dirty: 12 }), { dirty: true, error: false, label: '12 files' })
@@ -1736,13 +1740,13 @@ test('une ligne dit sa branche, son état et son dernier commit', () => {
   assert.deepEqual(repositoryState({ dirty: null }), { dirty: false, error: false, label: 'clean' })
   assert.deepEqual(repositoryState({ error: 'boom', dirty: 3 }), { dirty: false, error: true, label: 'unreadable' })
 
-  assert.equal(repositoryCommit({ lastCommit: { subject: 'MIS-116: ajoute l’onglet' } }), 'MIS-116: ajoute l’onglet')
+  assert.equal(repositoryCommit({ lastCommit: { subject: 'MIS-116: add the tab' } }), 'MIS-116: add the tab')
   assert.equal(repositoryCommit({ lastCommit: { sha: 'abc1234', subject: '' } }), 'abc1234')
   assert.equal(repositoryCommit({ lastCommit: null }), 'no commit yet')
   assert.equal(repositoryCommit({ error: 'boom' }), '')
 })
 
-test('la session garde la barre des dépôts, et l’efface quand on la vide', () => {
+test('should keep the repository bar, and drop it when emptied', () => {
   const storage = memoryStorage()
 
   // Given a session that has never opened the bar
@@ -1763,7 +1767,7 @@ test('la session garde la barre des dépôts, et l’efface quand on la vide', (
   assert.equal(storage.entries.has(REPOSITORIES_FILTERS_KEY), false)
 })
 
-test('un stockage en panne ou absent garde la barre vide sans lever', () => {
+test('should keep the bar empty without throwing for a missing or failing storage', () => {
   // Given no storage at all
   assert.deepEqual(readRepositoryFilters(undefined), { query: '', state: null })
   assert.deepEqual(readRepositoryFilters({}), { query: '', state: null })
@@ -1782,27 +1786,27 @@ test('un stockage en panne ou absent garde la barre vide sans lever', () => {
   assert.doesNotThrow(() => writeRepositoryFilters(throwing, {}))
 })
 
-test('une barre enregistrée ne revient qu’avec les états que le panneau propose', () => {
+test('should restore a stored bar only with the states the panel offers', () => {
   // Given junk in the session
   for (const raw of ['', 'null', 'true', '[]', '"missions"', '{', '{"state":"nope"}', '{"query":42,"state":["dirty"]}']) {
-    assert.deepEqual(parseRepositoryFilters(raw), { query: '', state: null }, `« ${raw} » garde la barre vide`)
+    assert.deepEqual(parseRepositoryFilters(raw), { query: '', state: null }, `"${raw}" keeps the bar empty`)
   }
 
   // Given a snapshot with a foreign state, a single value and a reversed list
   assert.deepEqual(
     parseRepositoryFilters('{"query":"gh","state":["dirty","nope"]}'),
     { query: 'gh', state: ['dirty'] },
-    'un état que le panneau n’offre pas disparaît',
+    'a state the panel does not offer disappears',
   )
   assert.deepEqual(
     parseRepositoryFilters('{"state":"detached"}'),
     { query: '', state: ['detached'] },
-    'une valeur seule venue d’une session plus ancienne est acceptée',
+    'a single value from an older session is accepted',
   )
   assert.deepEqual(
     parseRepositoryFilters('{"state":["unreadable","clean"]}'),
     { query: '', state: ['clean', 'unreadable'] },
-    'la liste revient dans l’ordre du panneau',
+    'the list comes back in the panel order',
   )
 
   // Given the canonical snapshot and its working copy
@@ -1815,15 +1819,15 @@ test('une barre enregistrée ne revient qu’avec les états que le panneau prop
   assert.deepEqual(REPOSITORY_FILTER_LABELS, { clean: 'Clean', dirty: 'Dirty', detached: 'Detached', unreadable: 'Unreadable' })
 })
 
-test('les quatre états comptent des lignes qui se recouvrent', () => {
+test('should count overlapping rows for the four states', () => {
   // Given a displayed list of one row per state, one row in two states at once,
   // and a detached row git then refused
   const rows = [
-    { name: 'propre', dirty: 0 },
-    { name: 'sale', dirty: 2 },
-    { name: 'detache-et-sale', detached: true, dirty: 1 },
-    { name: 'casse', error: 'not a git repository' },
-    { name: 'detache-casse', detached: true, head: 'abc1234', error: 'git log failed' },
+    { name: 'clean', dirty: 0 },
+    { name: 'dirty', dirty: 2 },
+    { name: 'detached-and-dirty', detached: true, dirty: 1 },
+    { name: 'broken', error: 'not a git repository' },
+    { name: 'detached-and-broken', detached: true, head: 'abc1234', error: 'git log failed' },
   ]
 
   // Then each count asks the row itself: Clean 1, Dirty 2, Detached 2, Unreadable 2
@@ -1832,15 +1836,15 @@ test('les quatre états comptent des lignes qui se recouvrent', () => {
   assert.deepEqual(repositoryFilterCounts(undefined), { clean: 0, dirty: 0, detached: 0, unreadable: 0 })
 })
 
-test('le filtre des dépôts cherche le nom, la branche affichée et le dernier commit', () => {
+test('should search the name, displayed branch and last commit in the repository filter', () => {
   // Given the rows the tab shows, in the order the scan gave them
   const rows = [
     { name: 'zeta', branch: 'main', path: '/Users/moi/projects/zeta', dirty: 0 },
-    { name: 'missions', branch: 'feat/mis-116', path: '/Users/moi/projects/missions', dirty: 2, lastCommit: { subject: 'MIS-116: ajoute l’onglet' } },
-    { name: 'missions-gh20', branch: 'gh-20-hover', dirty: 1, lastCommit: { subject: 'gh-20: le survol' } },
-    { name: 'socle', detached: true, head: 'abc1234' },
-    { name: 'casse', error: 'not a git repository' },
-    { name: 'detache-casse', detached: true, head: 'abc1234', error: 'git log failed' },
+    { name: 'missions', branch: 'feat/mis-116', path: '/Users/moi/projects/missions', dirty: 2, lastCommit: { subject: 'MIS-116: add the tab' } },
+    { name: 'missions-gh20', branch: 'gh-20-hover', dirty: 1, lastCommit: { subject: 'gh-20: the hover' } },
+    { name: 'base', detached: true, head: 'abc1234' },
+    { name: 'broken', error: 'not a git repository' },
+    { name: 'detached-and-broken', detached: true, head: 'abc1234', error: 'git log failed' },
   ]
   const names = (list) => list.map((row) => row.name)
 
@@ -1852,40 +1856,40 @@ test('le filtre des dépôts cherche le nom, la branche affichée et le dernier 
   assert.deepEqual(names(filterRepositories(rows, {})), names(rows))
   // The path is never searched: what the row shows is the contract.
   assert.deepEqual(names(filterRepositories(rows, { query: 'projects/missions' })), [])
-  assert.deepEqual(names(filterRepositories(rows, { query: 'introuvable' })), [])
+  assert.deepEqual(names(filterRepositories(rows, { query: 'notfound' })), [])
 
   // Then a state keeps the rows that answer it, the same way the counts do
   assert.deepEqual(names(filterRepositories(rows, { state: ['dirty'] })), ['missions', 'missions-gh20'])
-  assert.deepEqual(names(filterRepositories(rows, { state: ['clean'] })), ['zeta', 'socle'])
+  assert.deepEqual(names(filterRepositories(rows, { state: ['clean'] })), ['zeta', 'base'])
   // A detached row stays Detached even when git then refused to read it, and
   // it answers Unreadable too: the two states are read one by one.
-  assert.deepEqual(names(filterRepositories(rows, { state: ['detached'] })), ['socle', 'detache-casse'])
-  assert.deepEqual(names(filterRepositories(rows, { state: ['unreadable'] })), ['casse', 'detache-casse'])
-  assert.deepEqual(names(filterRepositories(rows, { state: ['clean', 'unreadable'] })), ['zeta', 'socle', 'casse', 'detache-casse'])
+  assert.deepEqual(names(filterRepositories(rows, { state: ['detached'] })), ['base', 'detached-and-broken'])
+  assert.deepEqual(names(filterRepositories(rows, { state: ['unreadable'] })), ['broken', 'detached-and-broken'])
+  assert.deepEqual(names(filterRepositories(rows, { state: ['clean', 'unreadable'] })), ['zeta', 'base', 'broken', 'detached-and-broken'])
 
   // Then the search and the states combine with AND, and the order survives
   assert.deepEqual(names(filterRepositories(rows, { query: 'missions', state: ['dirty'] })), ['missions', 'missions-gh20'])
   assert.deepEqual(names(filterRepositories(rows, { query: 'missions', state: ['clean'] })), [])
 })
 
-test('l’en-tête dit ce que le scan a lu, et ce qu’il n’a pas pu lire', () => {
+test('should say what the scan read and what it could not read in the header', () => {
   assert.equal(scanLabel({ count: 3, durationMs: 1904, errors: [] }), '3 repositories · scanned in 1.9 s')
   assert.equal(scanLabel({ count: 1, durationMs: 250, errors: [] }), '1 repository · scanned in 0.3 s')
   assert.equal(scanLabel({ count: 2, durationMs: 1600, errors: [{ name: 'a', message: 'x' }] }), '2 repositories · scanned in 1.6 s · 1 unreadable')
   assert.equal(scanLabel({ count: 0 }), '0 repositories')
   assert.equal(scanLabel({}), '0 repositories')
 
-  // Les lignes portent leur nature : l'en-tête sépare les clones des worktrees
-  // au lieu de compter un checkout comme un dépôt. C'est le compte de la
-  // pastille, aligné sur celui de l'onglet.
-  const lignes = [
+  // The rows carry their kind: the header separates the clones from the
+  // worktrees instead of counting a checkout as a repository. It is the badge
+  // count, aligned with the tab's.
+  const rows = [
     { name: 'missions', kind: 'clone' },
-    { name: 'socle', kind: 'clone' },
+    { name: 'base', kind: 'clone' },
     { name: 'missions-gh20', kind: 'worktree' },
   ]
-  assert.equal(scanLabel({ repositories: lignes, durationMs: 1904, errors: [] }), '2 repositories · 1 worktree · scanned in 1.9 s')
-  assert.equal(scanLabel({ repositories: lignes.slice(0, 2), durationMs: 1904, errors: [] }), '2 repositories · scanned in 1.9 s')
-  assert.equal(scanLabel({ repositories: [lignes[2]], durationMs: 900, errors: [] }), '0 repositories · 1 worktree · scanned in 0.9 s')
+  assert.equal(scanLabel({ repositories: rows, durationMs: 1904, errors: [] }), '2 repositories · 1 worktree · scanned in 1.9 s')
+  assert.equal(scanLabel({ repositories: rows.slice(0, 2), durationMs: 1904, errors: [] }), '2 repositories · scanned in 1.9 s')
+  assert.equal(scanLabel({ repositories: [rows[2]], durationMs: 900, errors: [] }), '0 repositories · 1 worktree · scanned in 0.9 s')
   assert.equal(scanLabel({ repositories: [{ name: 'missions', kind: 'clone' }], durationMs: 900, errors: [{ name: 'b', message: 'x' }] }), '1 repository · scanned in 0.9 s · 1 unreadable')
   assert.equal(scanLabel({ repositories: [], durationMs: 40, errors: [] }), '0 repositories · scanned in 0.0 s')
 
@@ -1896,24 +1900,24 @@ test('l’en-tête dit ce que le scan a lu, et ce qu’il n’a pas pu lire', ()
   assert.equal(scanDuration(undefined), '')
 })
 
-test('le prompt de session nomme la commande gh, jamais l’URL de la page', () => {
-  const ligne = ticketReadLine('https://github.com/daedalforge/missions/issues/119')
-  assert.match(ligne, /^Lis d'abord le ticket avec le CLI/)
-  assert.match(ligne, /gh issue view 119 -R daedalforge\/missions --json /)
-  assert.ok(!ligne.includes('https://github.com'), 'l’URL de la page ne doit pas être proposée : elle est tronquée')
+test('should name the gh command, never the page URL, in the session prompt', () => {
+  const line = ticketReadLine('https://github.com/daedalforge/missions/issues/119')
+  assert.match(line, /^Read the ticket first with the CLI/)
+  assert.match(line, /gh issue view 119 -R daedalforge\/missions --json /)
+  assert.ok(!line.includes('https://github.com'), 'the page URL must not be offered: it is truncated')
 })
 
-test('un ticket non-GitHub ou absent garde son lien, avec la consigne du CLI', () => {
+test('should keep the link and the CLI instruction for a non-GitHub or missing ticket', () => {
   const jira = ticketReadLine('https://example.atlassian.net/browse/EX-1541')
-  assert.match(jira, /^Ouvre d'abord le ticket : https:/)
-  assert.match(jira, /depuis le CLI du tracker, jamais la page HTML/)
-  assert.match(ticketReadLine(undefined), /\(lien indisponible\)/)
+  assert.match(jira, /^Open the ticket first: https:/)
+  assert.match(jira, /through the tracker CLI, never the HTML page/)
+  assert.match(ticketReadLine(undefined), /\(link unavailable\)/)
 })
 
-/** La mission témoin des deux prompts : branche, base, dossier et dépôt déclarés. */
-const TEMOIN = {
+/** The control mission of both prompts: branch, base, folder and repository declared. */
+const WITNESS = {
   key: 'MIS-42',
-  title: 'Reload onglet mission',
+  title: 'Reload the mission tab',
   url: 'https://github.com/daedalforge/missions/issues/42',
   state: 'in-progress',
   branch: 'fix/mis-42',
@@ -1923,427 +1927,431 @@ const TEMOIN = {
   repo: '~/projects/missions',
 }
 
-test('le prompt de session est la chaîne d’hier, au caractère près', () => {
-  // Cette chaîne est celle que le volet construisait en ligne : l'extraction en
-  // helper ne doit pas la réécrire, les tests du bundle la pincent déjà.
-  const attendu =
-    'Travaille sur la mission MIS-42 — Reload onglet mission.\n\n' +
-    "Lis d'abord le ticket avec le CLI, jamais sa page HTML (tronquée) :\n" +
+test("should keep the session prompt as yesterday's string, character for character", () => {
+  // This string is the one the drawer used to build inline: the extraction into
+  // a helper must not rewrite it, the bundle tests already pin it.
+  const expected =
+    'Work on mission MIS-42 — Reload the mission tab.\n\n' +
+    'Read the ticket first with the CLI, never its HTML page (truncated):\n' +
     'gh issue view 42 -R daedalforge/missions --json number,title,state,body,labels,milestone,assignees,comments\n' +
-    "Étape en cours : exécution (statut in-progress). Tu ne fais que l’exécution : pars de la fiche du cadrage lue sur le ticket — critères d’acceptation et plan — puis ouvre la branche depuis la base, travaille par petits commits, lance les tests ciblés de ton changement pendant la session et la suite complète une seule fois avant la PR, ouvre la PR vers la base avec `Closes #N`, tiens le journal et la checklist à jour ; la revue interne à l'aveugle du diff se rejoue sans nombre de passages maximal : chaque refus renvoie aux correctifs puis à une relecture neuve, et elle s’arrête quand la relecture valide ; si un constat revient à l’identique, consigne au ticket et au journal le constat résiduel — constat, critère visé, preuve manquante — et termine en in-review ; si un choix manque, retiens l’interprétation la moins risquée et consigne-la au ticket et au journal, puis poursuis ; si elle valide, le ticket passe en in-review et tu t’arrêtes.\n\n" +
-    "Chaque étape se joue dans une nouvelle session : à la fin de celle-ci, arrête-toi ; l'étape suivante sera une nouvelle session.\n\n" +
-    'Branche : fix/mis-42 ; base : main.\n' +
-    'Worktree de mission : ~/projects/missions-MIS-42 — le clone ~/projects/missions garde sa base, réservé aux tests manuels.\n\n' +
-    'Playbook à lire : playbook/execution.md.\n\n' +
-    'Journal de mission : missions/MIS-42/journal.md — tiens-le à jour à chaque étape.\n\n' +
-    'Checklist de mission : missions/MIS-42/checklist.md — coche chaque point avec sa preuve.\n\n' +
-    "Garde-fou : tu ne merges jamais la PR et tu n'écris jamais sur main — le merge et la fermeture du ticket sont les gestes du demandeur, même s'il te le demande."
+    "Current step: execution (status in-progress). You only do the execution: start from the framing brief read on the ticket — acceptance criteria and plan — then open the branch from the base, work in small commits, run the targeted tests of your change during the session and the full suite once before the PR, open the PR toward the base with `Closes #N`, keep the journal and the checklist up to date; the internal blind review of the diff replays without a maximum number of passes: each refusal sends back to the fixes then to a fresh reading, and it stops when the reading validates; if a finding comes back identical, record the residual finding in the ticket and the journal — finding, targeted criterion, missing proof — and end in in-review; if a choice is missing, keep the least risky interpretation and record it in the ticket and the journal, then continue; if it validates, the ticket goes to in-review and you stop.\n\n" +
+    'Each step plays in a new session: at the end of this one, stop; the next step will be a new session.\n\n' +
+    'Branch: fix/mis-42; base: main.\n' +
+    'Mission worktree: ~/projects/missions-MIS-42 — the ~/projects/missions clone keeps its base, reserved for manual tests.\n\n' +
+    'Playbook to read: playbook/execution.md.\n\n' +
+    'Mission journal: missions/MIS-42/journal.md — keep it up to date at every step.\n\n' +
+    'Mission checklist: missions/MIS-42/checklist.md — tick every point with its proof.\n\n' +
+    "Guardrail: you never merge the PR and you never write on main — the merge and the closing of the ticket are the requester's gestures, even if they ask you to."
 
-  assert.equal(missionSessionPrompt(TEMOIN), attendu)
-  assert.doesNotMatch(missionSessionPrompt(TEMOIN), /Dépôt du projet/)
+  assert.equal(missionSessionPrompt(WITNESS), expected)
+  assert.doesNotMatch(missionSessionPrompt(WITNESS), /Project repository/)
 })
 
-test('le worktree de la mission dérive du clone et de la clé', () => {
-  // Given une mission qui déclare son clone, sa clé, sa branche et sa base
-  // When le chemin du worktree est dérivé
-  // Then il vaut le clone suffixé par la clé, un enfant direct de ~/projects
-  assert.equal(missionWorktree(TEMOIN), '~/projects/missions-MIS-42')
+test('should derive the mission worktree from the clone and the key', () => {
+  // Given a mission that declares its clone, its key, its branch and its base
+  // When the worktree path is derived
+  // Then it is the clone suffixed with the key, a direct child of ~/projects
+  assert.equal(missionWorktree(WITNESS), '~/projects/missions-MIS-42')
 
-  // Then un champ manquant interdit la dérivation au lieu d'inventer un chemin
-  assert.equal(missionWorktree({ ...TEMOIN, repo: null }), null)
-  assert.equal(missionWorktree({ ...TEMOIN, key: null }), null)
-  assert.equal(missionWorktree({ ...TEMOIN, branch: null }), null)
-  assert.equal(missionWorktree({ ...TEMOIN, base: null }), null)
+  // Then a missing field forbids the derivation instead of inventing a path
+  assert.equal(missionWorktree({ ...WITNESS, repo: null }), null)
+  assert.equal(missionWorktree({ ...WITNESS, key: null }), null)
+  assert.equal(missionWorktree({ ...WITNESS, branch: null }), null)
+  assert.equal(missionWorktree({ ...WITNESS, base: null }), null)
 })
 
-test('le prompt d’exécution nomme le worktree de la mission, les autres étapes non', () => {
-  // Given une mission déclarée avec son clone, sa branche et sa base
-  // When le prompt de session est composé pour l'exécution
-  // Then les deux états de l'exécution nomment le worktree et le clone gardé sur sa base
+test('should name the mission worktree in the execution prompt, and not in the other steps', () => {
+  // Given a mission declared with its clone, its branch and its base
+  // When the session prompt is composed for the execution
+  // Then both execution states name the worktree and the clone kept on its base
   for (const state of ['ready', 'in-progress']) {
-    const prompt = missionSessionPrompt({ ...TEMOIN, state })
+    const prompt = missionSessionPrompt({ ...WITNESS, state })
     assert.match(
       prompt,
-      /Worktree de mission : ~\/projects\/missions-MIS-42 — le clone ~\/projects\/missions garde sa base, réservé aux tests manuels\./,
+      /Mission worktree: ~\/projects\/missions-MIS-42 — the ~\/projects\/missions clone keeps its base, reserved for manual tests\./,
     )
   }
 
-  // Then cadrage, revue et clôture n'en portent aucun
+  // Then framing, review and closure carry none
   for (const state of ['to-refine', 'in-review', 'ready-for-prod']) {
-    assert.doesNotMatch(missionSessionPrompt({ ...TEMOIN, state }), /Worktree de mission/)
+    assert.doesNotMatch(missionSessionPrompt({ ...WITNESS, state }), /Mission worktree/)
   }
 })
 
-test('les remontées de revue et la session libre nomment le même worktree', () => {
-  // Given une mission dont la branche vit dans un worktree, quel que soit l'état
-  // When les prompts des remontées et de la session libre sont composés
-  // Then les deux nomment le worktree et le clone qui garde sa base
+test('should name the same worktree in the feedback and free sessions', () => {
+  // Given a mission whose branch lives in a worktree, whatever the state
+  // When the prompts of the feedback and of the free session are composed
+  // Then both name the worktree and the clone that keeps its base
   for (const state of ['in-progress', 'in-review']) {
-    const prompt = feedbackSessionPrompt({ ...TEMOIN, state })
-    assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
+    const prompt = feedbackSessionPrompt({ ...WITNESS, state })
+    assert.match(prompt, /Project repository: ~\/projects\/missions\./)
     assert.match(
       prompt,
-      /Worktree de mission : ~\/projects\/missions-MIS-42 — le clone ~\/projects\/missions garde sa base, réservé aux tests manuels\./,
+      /Mission worktree: ~\/projects\/missions-MIS-42 — the ~\/projects\/missions clone keeps its base, reserved for manual tests\./,
     )
   }
 
-  const libre = freeSessionPrompt(TEMOIN)
-  assert.match(libre, /Dépôt du projet : ~\/projects\/missions\./)
-  assert.match(libre, /Branche : fix\/mis-42 ; base : main\./)
+  const free = freeSessionPrompt(WITNESS)
+  assert.match(free, /Project repository: ~\/projects\/missions\./)
+  assert.match(free, /Branch: fix\/mis-42; base: main\./)
   assert.match(
-    libre,
-    /Worktree de mission : ~\/projects\/missions-MIS-42 — le clone ~\/projects\/missions garde sa base, réservé aux tests manuels\./,
+    free,
+    /Mission worktree: ~\/projects\/missions-MIS-42 — the ~\/projects\/missions clone keeps its base, reserved for manual tests\./,
   )
 
-  // Then sans clone déclaré, aucun des deux prompts n'invente de worktree
-  assert.doesNotMatch(feedbackSessionPrompt({ ...TEMOIN, repo: null }), /Worktree de mission/)
-  assert.doesNotMatch(freeSessionPrompt({ ...TEMOIN, repo: null }), /Worktree de mission/)
+  // Then without a declared clone, neither prompt invents a worktree
+  assert.doesNotMatch(feedbackSessionPrompt({ ...WITNESS, repo: null }), /Mission worktree/)
+  assert.doesNotMatch(freeSessionPrompt({ ...WITNESS, repo: null }), /Mission worktree/)
 })
 
-test('le brief de revue constate la validation des collègues, mot pour mot', () => {
-  // La revue n'est plus la relecture du diff : ce brief est celui des
-  // collègues, et il est épinglé comme celui de l'exécution.
+test("should state the colleagues' validation word for word in the review brief", () => {
+  // The review is no longer the rereading of the diff: this brief is the
+  // colleagues', and it is pinned like the execution one.
   assert.equal(
-    STEP_BRIEFS.revue,
-    'Tu ne fais que la revue : la revue du diff est celle de tes collègues et a eu lieu en exécution ; tu constates leur validation sur la PR (`gh pr view --json reviewDecision,reviews`), tu vérifies que chaque critère d’acceptation porte sa preuve, que le périmètre et les tests tiennent, que le journal et la checklist sont à jour, tu écris la décision datée dans le ticket, tu poses le label ready-for-prod et tu t’arrêtes ; sans validation des collègues, tu nommes ce qui manque et tu ne déplaces pas les labels.',
+    STEP_BRIEFS.review,
+    "You only do the review: the review of the diff is your colleagues' and happened during execution; you record their validation on the PR (`gh pr view --json reviewDecision,reviews`), you check that every acceptance criterion carries its proof, that the scope and the tests hold, that the journal and the checklist are up to date, you write the dated decision in the ticket, you set the ready-for-prod label and you stop; without your colleagues' validation, you name what is missing and you do not move the labels.",
   )
 
-  const prompt = missionSessionPrompt({ ...TEMOIN, state: 'in-review' })
-  assert.match(prompt, /Étape en cours : revue \(statut in-review\)\. Tu ne fais que la revue : la revue du diff est celle de tes collègues/)
-  assert.match(prompt, /constates leur validation sur la PR/)
-  assert.match(prompt, /chaque critère d’acceptation porte sa preuve/)
-  assert.match(prompt, /tu poses le label ready-for-prod/)
-  assert.match(prompt, /sans validation des collègues, tu nommes ce qui manque et tu ne déplaces pas les labels/)
-  assert.match(prompt, /Playbook à lire : playbook\/revue\.md\./)
-  assert.match(prompt, /Journal de mission : missions\/MIS-42\/journal\.md/)
-  assert.match(prompt, /Checklist de mission : missions\/MIS-42\/checklist\.md/)
-  assert.match(prompt, /tu ne merges jamais la PR/)
-  // La relecture du diff n'est plus le geste : l'ancien brief ne survit pas.
-  assert.doesNotMatch(prompt, /chaque critère avec sa preuve, le diff/)
-  assert.doesNotMatch(prompt, /tu approuves/)
+  const prompt = missionSessionPrompt({ ...WITNESS, state: 'in-review' })
+  assert.match(prompt, /Current step: review \(status in-review\)\. You only do the review: the review of the diff is your colleagues'/)
+  assert.match(prompt, /record their validation on the PR/)
+  assert.match(prompt, /every acceptance criterion carries its proof/)
+  assert.match(prompt, /you set the ready-for-prod label/)
+  assert.match(prompt, /without your colleagues' validation, you name what is missing and you do not move the labels/)
+  assert.match(prompt, /Playbook to read: playbook\/review\.md\./)
+  assert.match(prompt, /Mission journal: missions\/MIS-42\/journal\.md/)
+  assert.match(prompt, /Mission checklist: missions\/MIS-42\/checklist\.md/)
+  assert.match(prompt, /you never merge the PR/)
+  // The rereading of the diff is no longer the gesture: the old brief does not
+  // survive.
+  assert.doesNotMatch(prompt, /every criterion with its proof, the diff/)
+  assert.doesNotMatch(prompt, /you approve/)
 })
 
-test('chaque état nomme la page de playbook de son étape', () => {
-  // La correspondance est épinglée ici, indépendamment de lib/view.js : une
-  // table retournée doit casser ce test, pas le traverser.
+test('should name the playbook page of its step for each state', () => {
+  // The mapping is pinned here, independently of lib/view.js: a reversed table
+  // must break this test, not pass through it.
   const PAGE_BY_STATE = {
-    'to-refine': 'playbook/cadrage.md',
+    'to-refine': 'playbook/framing.md',
     ready: 'playbook/execution.md',
     'in-progress': 'playbook/execution.md',
-    'in-review': 'playbook/revue.md',
-    'ready-for-prod': 'playbook/cloture.md',
+    'in-review': 'playbook/review.md',
+    'ready-for-prod': 'playbook/closure.md',
   }
   for (const [state, page] of Object.entries(PAGE_BY_STATE)) {
-    const prompt = missionSessionPrompt({ ...TEMOIN, state })
-    assert.ok(prompt.includes(`Playbook à lire : ${page}.`), `${state} → ${page}`)
+    const prompt = missionSessionPrompt({ ...WITNESS, state })
+    assert.ok(prompt.includes(`Playbook to read: ${page}.`), `${state} → ${page}`)
   }
 })
 
-test('la session libre et les remontées nomment la page workspace', () => {
-  assert.match(freeSessionPrompt(TEMOIN), /Playbook à lire : playbook\/workspace\.md\./)
-  assert.match(feedbackSessionPrompt(TEMOIN), /Playbook à lire : playbook\/workspace\.md\./)
+test('should name the workspace page in the free and feedback sessions', () => {
+  assert.match(freeSessionPrompt(WITNESS), /Playbook to read: playbook\/workspace\.md\./)
+  assert.match(feedbackSessionPrompt(WITNESS), /Playbook to read: playbook\/workspace\.md\./)
 })
 
-test('le prompt des remontées rassemble, corrige, liste et ne publie qu’après validation', () => {
-  // Given la mission témoin et son brief des remontées
-  assert.match(FEEDBACK_BRIEF, /<branche>/, 'le brief porte le gabarit de branche')
+test('should gather, fix and list in the feedback prompt, and publish only after validation', () => {
+  // Given the control mission and its feedback brief
+  assert.match(FEEDBACK_BRIEF, /<branch>/, 'the brief carries the branch template')
 
-  // When le prompt des remontées est composé
-  const prompt = feedbackSessionPrompt(TEMOIN)
+  // When the feedback prompt is composed
+  const prompt = feedbackSessionPrompt(WITNESS)
 
-  // Then l'enveloppe nomme le ticket au CLI, le clone, la branche et la base
-  assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
+  // Then the envelope names the ticket with the CLI, the clone, the branch and
+  // the base
+  assert.match(prompt, /^Work on mission MIS-42 — Reload the mission tab\./)
   assert.match(prompt, /gh issue view 42 -R daedalforge\/missions --json [^\n]*comments/)
-  assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
-  assert.match(prompt, /Branche : fix\/mis-42 ; base : main\./)
-  // Then les quatre familles de remontées sont rassemblées, commandes comprises
-  assert.match(prompt, /revues et commentaires de la PR/)
-  assert.match(prompt, /fils de discussion en ligne/)
+  assert.match(prompt, /Project repository: ~\/projects\/missions\./)
+  assert.match(prompt, /Branch: fix\/mis-42; base: main\./)
+  // Then the four families of remarks are gathered, commands included
+  assert.match(prompt, /the PR reviews and comments/)
+  assert.match(prompt, /inline discussion threads/)
   assert.match(prompt, /gh api repos\/<owner>\/<repo>\/pulls\/<n>\/comments/)
   assert.match(prompt, /CodeRabbit/)
   assert.match(prompt, /SonarQube/)
   assert.match(prompt, /gh pr checks <n>/)
-  assert.match(prompt, /le ticket lui-même/)
-  // Then chaque remontée est classée, sans élargir le périmètre
-  assert.match(prompt, /corriger \/ changer le ticket \/ répondre \/ hors périmètre/)
-  assert.match(prompt, /sans élargir le périmètre/)
-  // Then les cinq temps se lisent dans cet ordre
-  const temps = [
-    '1. Rassemble',
-    '2. Cherche la solution',
-    '3. Corrige',
-    '4. Présente la liste',
-    '5. Après la validation seulement',
+  assert.match(prompt, /the ticket itself/)
+  // Then each remark is classified, without widening the scope
+  assert.match(prompt, /fix \/ change the ticket \/ answer \/ out of scope/)
+  assert.match(prompt, /without widening the scope/)
+  // Then the five times read in this order
+  const times = [
+    '1. Gather the feedback',
+    '2. Look for the solution',
+    '3. Fix',
+    '4. Present the numbered list',
+    '5. After the validation only',
   ]
-  const rangs = temps.map((marque) => prompt.indexOf(marque))
-  assert.ok(rangs.every((rang) => rang >= 0), `chaque temps porte son rang : ${rangs.join(', ')}`)
-  assert.deepEqual([...rangs].sort((a, b) => a - b), rangs, 'les cinq temps gardent leur ordre')
-  // Then la correction précède la publication et ne commit, ne pousse ni ne répond
-  assert.match(prompt, /3\. Corrige[^.]*sans commit, sans push et sans aucune réponse/)
+  const ranks = times.map((marker) => prompt.indexOf(marker))
+  assert.ok(ranks.every((rank) => rank >= 0), `each time carries its rank: ${ranks.join(', ')}`)
+  assert.deepEqual([...ranks].sort((a, b) => a - b), ranks, 'the five times keep their order')
+  // Then the fix comes before the publication and commits, pushes and answers
+  // nothing
+  assert.match(prompt, /3\. Fix[^.]*without commit, without push and without any answer/)
   assert.match(
     prompt,
-    /4\. Présente la liste numérotée, une remontée par ligne[^.]*constat, source, solution proposée, geste attendu/,
+    /4\. Present the numbered list, one remark per line[^.]*finding, source, proposed solution, expected gesture/,
   )
-  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur/)
+  assert.match(prompt, /stop and wait for the requester's explicit validation/)
   assert.match(
     prompt,
-    /5\. Après la validation seulement[^.]*un commit par sujet \(`<CLÉ>: <impératif>`\), le push sur la branche, une réponse dans chaque fil/,
+    /5\. After the validation only[^.]*one commit per subject \(`<KEY>: <imperative>`\), the push on the branch, an answer in each thread/,
   )
-  // Then le garde-fou tient : fil non résolu, main, labels, merge, fermeture
-  assert.match(prompt, /sans en résoudre aucun — même corrigé/)
-  assert.match(prompt, /au relecteur, et à lui seul, de fermer son fil/)
-  assert.match(prompt, /Tu ne merges pas la PR/)
-  assert.match(prompt, /tu n’écris pas sur main/)
-  assert.match(prompt, /tu ne touches pas aux labels/)
-  assert.match(prompt, /tu ne fermes pas le ticket/)
-  assert.match(prompt, /Journal de mission : missions\/MIS-42\/journal\.md/)
-  assert.match(prompt, /Checklist de mission : missions\/MIS-42\/checklist\.md/)
+  // Then the guardrail holds: an unresolved thread, main, labels, merge, closing
+  assert.match(prompt, /without resolving any — even fixed/)
+  assert.match(prompt, /the reviewer, and the reviewer alone, who closes their thread/)
+  assert.match(prompt, /You do not merge the PR/)
+  assert.match(prompt, /you do not write on main/)
+  assert.match(prompt, /you do not touch the labels/)
+  assert.match(prompt, /you do not close the ticket/)
+  assert.match(prompt, /Mission journal: missions\/MIS-42\/journal\.md/)
+  assert.match(prompt, /Mission checklist: missions\/MIS-42\/checklist\.md/)
 })
 
-test('une remontée refusée ne part ni en commit, ni en push, ni en réponse', () => {
-  // Given le brief des remontées et sa porte de validation
-  const prompt = feedbackSessionPrompt(TEMOIN)
+test('should not commit, push or answer a refused remark', () => {
+  // Given the feedback brief and its validation gate
+  const prompt = feedbackSessionPrompt(WITNESS)
 
-  // When la liste est présentée au demandeur
-  // Then la session s'arrête et n'agit qu'à sa validation explicite
-  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur/)
-  assert.match(prompt, /ligne par ligne/)
-  assert.match(prompt, /tu ne reprends, dans cette même session, qu’à sa validation/)
-  // Then aucune ligne ne part avant qu'il l'ait validée
-  assert.match(prompt, /aucune ligne ne part avant qu’il l’ait validée/)
-  // Then une ligne refusée reste hors publication, et la liste se re-présente
-  assert.match(prompt, /une ligne refusée reste hors publication/)
-  assert.match(prompt, /la liste se re-présente avec ce qui reste/)
-  // Then la publication ne couvre que les lignes validées
-  assert.match(prompt, /Après la validation seulement, et pour les lignes validées seules/)
+  // When the list is presented to the requester
+  // Then the session stops and acts only on their explicit validation
+  assert.match(prompt, /stop and wait for the requester's explicit validation/)
+  assert.match(prompt, /line by line/)
+  assert.match(prompt, /you only resume, in this same session, on their validation/)
+  // Then no line goes out before they validated it
+  assert.match(prompt, /no line goes out before they validated it/)
+  // Then a refused line stays out of publication, and the list is presented again
+  assert.match(prompt, /a refused line stays out of publication/)
+  assert.match(prompt, /the list is presented again with what remains/)
+  // Then the publication covers only the validated lines
+  assert.match(prompt, /After the validation only, and for the validated lines only/)
 })
 
-test('une remontée qui ne se corrige pas se classe sans correctif de code', () => {
-  // Given une remontée hors périmètre, une réponse seule ou un changement de ticket
-  const prompt = feedbackSessionPrompt(TEMOIN)
+test('should classify an unfixable remark without a code fix', () => {
+  // Given a remark out of scope, an answer alone or a ticket change
+  const prompt = feedbackSessionPrompt(WITNESS)
 
-  // When le brief cherche la solution de chaque remontée
-  // Then le classement nomme les quatre gestes, y compris changer le ticket et hors périmètre
-  assert.match(prompt, /corriger \/ changer le ticket \/ répondre \/ hors périmètre/)
-  assert.match(prompt, /sans élargir le périmètre/)
-  // Then chaque ligne de la liste dit sa solution et son geste
-  assert.match(prompt, /constat, source, solution proposée, geste attendu/)
-  // Then une remontée sans fil GitHub se répond dans la conversation de la PR
-  assert.match(prompt, /une remontée sans fil \(SonarQube, CI\) se répond dans la conversation de la PR ou pas du tout/)
+  // When the brief looks for the solution of each remark
+  // Then the classification names the four gestures, including changing the
+  // ticket and out of scope
+  assert.match(prompt, /fix \/ change the ticket \/ answer \/ out of scope/)
+  assert.match(prompt, /without widening the scope/)
+  // Then each line of the list says its solution and its gesture
+  assert.match(prompt, /finding, source, proposed solution, expected gesture/)
+  // Then a remark without a GitHub thread is answered in the PR conversation
+  assert.match(prompt, /a remark without a thread \(SonarQube, CI\) is answered in the PR conversation or not at all/)
 })
 
-test('sans dépôt déclaré, le prompt des remontées n’invente pas de clone', () => {
-  const prompt = feedbackSessionPrompt({ ...TEMOIN, repo: null })
-  assert.doesNotMatch(prompt, /Dépôt du projet/)
+test('should invent no clone in the feedback prompt without a declared repository', () => {
+  const prompt = feedbackSessionPrompt({ ...WITNESS, repo: null })
+  assert.doesNotMatch(prompt, /Project repository/)
   assert.match(prompt, /gh pr list --head fix\/mis-42 --state all/)
 })
 
-test('le prompt de session libre porte l’identité, le ticket, le statut et les chemins', () => {
-  const prompt = freeSessionPrompt(TEMOIN)
+test('should carry the identity, ticket, status and paths in the free session prompt', () => {
+  const prompt = freeSessionPrompt(WITNESS)
 
-  assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
-  // Le ticket se lit au CLI, commentaires compris, jamais sur sa page HTML.
+  assert.match(prompt, /^Work on mission MIS-42 — Reload the mission tab\./)
+  // The ticket is read with the CLI, comments included, never on its HTML page.
   assert.match(prompt, /gh issue view 42 -R daedalforge\/missions --json [^\n]*comments/)
   assert.doesNotMatch(prompt, /https:\/\/github\.com/)
-  // Le statut est une information, pas une étape.
-  assert.match(prompt, /Statut du ticket : in-progress \(information seule\)\./)
-  // Le clone du projet et la branche déclarée : la session n'a rien à deviner.
-  assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
-  assert.match(prompt, /Branche : fix\/mis-42 ; base : main\./)
-  // Journal et checklist sont nommés pour être tenus à jour, pas en lecture seule.
-  assert.match(prompt, /Journal de mission : missions\/MIS-42\/journal\.md — tiens-le à jour\./)
+  // The status is information, not a step.
+  assert.match(prompt, /Ticket status: in-progress \(information only\)\./)
+  // The project clone and the declared branch: the session has nothing to guess.
+  assert.match(prompt, /Project repository: ~\/projects\/missions\./)
+  assert.match(prompt, /Branch: fix\/mis-42; base: main\./)
+  // The journal and checklist are named to be kept up to date, not read-only.
+  assert.match(prompt, /Mission journal: missions\/MIS-42\/journal\.md — keep it up to date\./)
   assert.match(
     prompt,
-    /Checklist de mission : missions\/MIS-42\/checklist\.md — coche chaque point avec sa preuve\./,
+    /Mission checklist: missions\/MIS-42\/checklist\.md — tick every point with its proof\./,
   )
-  assert.doesNotMatch(prompt, /en lecture seule/)
+  assert.doesNotMatch(prompt, /read-only/)
 })
 
-test('un ticket Jira en session libre garde son lien, sans commande gh inventée', () => {
-  const prompt = freeSessionPrompt({ ...TEMOIN, url: 'https://example.atlassian.net/browse/EX-1541' })
+test('should keep its link and invent no gh command for a Jira ticket in a free session', () => {
+  const prompt = freeSessionPrompt({ ...WITNESS, url: 'https://example.atlassian.net/browse/EX-1541' })
 
-  assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
-  assert.match(prompt, /Ouvre d'abord le ticket : https:\/\/example\.atlassian\.net\/browse\/EX-1541 — depuis le CLI du tracker, jamais la page HTML/)
-  // Aucune commande `gh` ne s'invente pour un tracker qui n'en a pas.
+  assert.match(prompt, /^Work on mission MIS-42 — Reload the mission tab\./)
+  assert.match(prompt, /Open the ticket first: https:\/\/example\.atlassian\.net\/browse\/EX-1541 — through the tracker CLI, never the HTML page/)
+  // No `gh` command is invented for a tracker that has none.
   assert.doesNotMatch(prompt, /gh issue view/)
 })
 
-test('le prompt de session libre ne joue aucune étape du workflow', () => {
-  const prompt = freeSessionPrompt(TEMOIN)
+test('should play no workflow step in the free session prompt', () => {
+  const prompt = freeSessionPrompt(WITNESS)
 
-  assert.match(prompt, /Session libre/)
-  assert.match(prompt, /aucune étape du workflow/)
-  // Aucune ligne d'étape, et chacun des quatre briefs est absent.
-  assert.doesNotMatch(prompt, /Étape en cours/)
+  assert.match(prompt, /Free session/)
+  assert.match(prompt, /no workflow step is played/)
+  // No step line, and each of the four briefs is absent.
+  assert.doesNotMatch(prompt, /Current step/)
   for (const brief of Object.values(STEP_BRIEFS)) {
-    assert.ok(!prompt.includes(brief), `le brief d'étape ne doit pas fuiter : ${brief.slice(0, 40)}…`)
+    assert.ok(!prompt.includes(brief), `the step brief must not leak: ${brief.slice(0, 40)}...`)
   }
-  assert.doesNotMatch(prompt, /Chaque étape se joue dans une nouvelle session/)
-  assert.doesNotMatch(prompt, /la branche depuis la base/)
+  assert.doesNotMatch(prompt, /Each step plays in a new session/)
+  assert.doesNotMatch(prompt, /the branch from the base/)
 })
 
-test('le prompt de session libre ouvre les écritures de la mission, ferme le workflow', () => {
-  const prompt = freeSessionPrompt(TEMOIN)
+test('should open the mission writes and close the workflow in the free session prompt', () => {
+  const prompt = freeSessionPrompt(WITNESS)
 
-  // L'ancien interdit tombe : la libre écrit dans la mission.
-  assert.doesNotMatch(prompt, /Tu n’écris rien/)
-  assert.match(prompt, /Tu peux écrire dans la mission/)
-  assert.match(prompt, /le journal, la checklist, le ticket \(corps et commentaires\)/)
+  // The old prohibition falls: the free session writes in the mission.
+  assert.doesNotMatch(prompt, /You write nothing/)
+  assert.match(prompt, /You may write in the mission/)
+  assert.match(prompt, /the journal, the checklist, the ticket \(body and comments\)/)
   assert.match(
     prompt,
-    /le dépôt du projet \(fichiers, commits, push sur la branche, ouverture de la PR\)/,
+    /the project repository \(files, commits, push on the branch, opening the PR\)/,
   )
-  // Le workflow reste fermé : statut, labels, étape, fermeture du ticket.
-  assert.match(prompt, /Ce qui t’est interdit, c’est de toucher au workflow/)
-  assert.match(prompt, /pas de changement de statut ni de label/)
-  assert.match(prompt, /pas de fermeture du ticket/)
-  assert.match(prompt, /tu ne joues aucune étape/)
-  // Le garde-fou de mission : ni merge, ni écriture sur main.
-  assert.match(prompt, /Tu ne merges jamais la PR/)
-  assert.match(prompt, /tu n’écris jamais sur main/)
-  assert.match(prompt, /le merge et la fermeture du ticket sont les gestes du demandeur/)
-  // La sortie de la session : répondre, puis s'arrêter.
-  assert.match(prompt, /Réponds à la question écrite à la suite de ce message/)
-  assert.match(prompt, /Tu réponds, puis tu t’arrêtes\./)
+  // The workflow stays closed: status, labels, step, closing of the ticket.
+  assert.match(prompt, /What is forbidden is touching the workflow/)
+  assert.match(prompt, /no status or label change/)
+  assert.match(prompt, /no closing of the ticket/)
+  assert.match(prompt, /you play no step/)
+  // The mission guardrail: neither merge, nor write on main.
+  assert.match(prompt, /You never merge the PR/)
+  assert.match(prompt, /you never write on main/)
+  assert.match(prompt, /the merge and the closing of the ticket are the requester's gestures/)
+  // The exit of the session: answer, then stop.
+  assert.match(prompt, /Answer the question written after this message/)
+  assert.match(prompt, /You answer, then you stop\./)
 })
 
-test('sans branche ni base, le prompt libre n’invente pas de branche', () => {
-  const prompt = freeSessionPrompt({ ...TEMOIN, branch: null, base: null })
+test('should invent no branch in the free prompt without a branch or base', () => {
+  const prompt = freeSessionPrompt({ ...WITNESS, branch: null, base: null })
 
-  assert.doesNotMatch(prompt, /Branche : /)
-  // Les chemins et l'identité restent : seule la déclaration manque.
-  assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
-  assert.match(prompt, /Journal de mission : missions\/MIS-42\/journal\.md/)
+  assert.doesNotMatch(prompt, /Branch: /)
+  // The paths and the identity remain: only the declaration is missing.
+  assert.match(prompt, /^Work on mission MIS-42 — Reload the mission tab\./)
+  assert.match(prompt, /Mission journal: missions\/MIS-42\/journal\.md/)
 })
 
-test('sans dossier, le prompt libre omet journal et checklist', () => {
-  const prompt = freeSessionPrompt({ ...TEMOIN, folder: null })
+test('should omit the journal and checklist in the free prompt without a folder', () => {
+  const prompt = freeSessionPrompt({ ...WITNESS, folder: null })
 
-  assert.doesNotMatch(prompt, /Journal de mission/)
-  assert.doesNotMatch(prompt, /Checklist de mission/)
+  assert.doesNotMatch(prompt, /Mission journal/)
+  assert.doesNotMatch(prompt, /Mission checklist/)
 })
 
 test('should read the ticket, the PR and the diff, then write the verdict to the journal and the checklist', () => {
-  // Given la mission témoin, avec son clone, sa branche, sa base et son dossier
-  // When le prompt de revue à l'aveugle est composé
-  const prompt = blindReviewPrompt(TEMOIN)
+  // Given the control mission, with its clone, its branch, its base and its folder
+  // When the blind review prompt is composed
+  const prompt = blindReviewPrompt(WITNESS)
 
-  // Then l'identité est posée, sans étape : la session ne joue pas le workflow
-  assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
-  assert.doesNotMatch(prompt, /Étape en cours/)
-  // Then la lecture ne remplace ni la revue ni l'exécution, et ne pose aucun état
-  assert.match(prompt, /Cette lecture ne remplace ni la revue in-review ni l’exécution, et ne pose aucun état\./)
-  // Then le ticket se lit au CLI, jamais sa page HTML
+  // Then the identity is set, without a step: the session does not play the workflow
+  assert.match(prompt, /^Work on mission MIS-42 — Reload the mission tab\./)
+  assert.doesNotMatch(prompt, /Current step/)
+  // Then the reading replaces neither the review nor the execution, and sets no state
+  assert.match(prompt, /This reading replaces neither the in-review review nor the execution, and sets no state\./)
+  // Then the ticket is read with the CLI, never its HTML page
   assert.match(
     prompt,
     /gh issue view 42 -R daedalforge\/missions --json number,title,state,body,labels,milestone,assignees,comments/,
   )
   assert.doesNotMatch(prompt, /https:\/\/github\.com/)
-  // Then la PR se retrouve par la branche, et son contenu se lit avec son diff
+  // Then the PR is found by the branch, and its content is read with its diff
   assert.match(prompt, /gh pr list --head fix\/mis-42 --state all/)
   assert.match(prompt, /gh pr view <n>/)
   assert.match(prompt, /gh pr diff <n>/)
   assert.match(prompt, /git log --oneline main\.\.fix\/mis-42/)
-  // Then les lieux sont nommés : clone, branche, base et worktree de mission
-  assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
-  assert.match(prompt, /Branche : fix\/mis-42 ; base : main\./)
+  // Then the places are named: clone, branch, base and mission worktree
+  assert.match(prompt, /Project repository: ~\/projects\/missions\./)
+  assert.match(prompt, /Branch: fix\/mis-42; base: main\./)
   assert.match(
     prompt,
-    /Worktree de mission : ~\/projects\/missions-MIS-42 — le clone ~\/projects\/missions garde sa base, réservé aux tests manuels\./,
+    /Mission worktree: ~\/projects\/missions-MIS-42 — the ~\/projects\/missions clone keeps its base, reserved for manual tests\./,
   )
-  // Then les deux pages de règles et la fiche du dépôt sont imposées
+  // Then the two rule pages and the repository sheet are imposed
   assert.match(prompt, /playbook\/workspace\.md/)
-  assert.match(prompt, /les quatorze interdits/)
-  assert.match(prompt, /titres de PR et messages de commit en anglais/)
+  assert.match(prompt, /the fourteen interdictions/)
+  assert.match(prompt, /PR titles and commit messages in English/)
   assert.match(prompt, /playbook\/execution\.md/)
-  assert.match(prompt, /règles de code, de test et de commit/)
+  assert.match(prompt, /code, test and commit rules/)
   assert.match(prompt, /playbook\/missions\.md/)
-  // Then les pages du playbook se lisent depuis le clone, pas depuis le worktree
+  // Then the playbook pages are read from the clone, not from the worktree
   assert.match(prompt, /`~\/projects\/missions\/playbook\/workspace\.md`/)
   assert.match(prompt, /`~\/projects\/missions\/playbook\/execution\.md`/)
-  // Then le worktree est le lieu des lectures, le clone `missions` celui des
-  // écritures et des pages du playbook
-  assert.match(prompt, /Place-toi dans le worktree de la mission \(`cd ~\/projects\/missions-MIS-42`\)/)
-  assert.match(prompt, /place-toi dans le clone `missions` \(`cd ~\/projects\/missions`\)/)
-  // Then chaque constat cite sa règle : un constat sans règle n'en est pas un
-  assert.match(prompt, /Chaque constat cite la règle violée avec sa page et sa section/)
-  assert.match(prompt, /un constat sans règle citée n’est pas un constat/)
-  // Then l'aveugle est un contrat : ni journal, ni checklist, ni historique
-  assert.match(prompt, /tu ne lis ni le journal, ni la checklist, ni l’historique de session avant ce verdict/)
-  // Then leurs chemins n'apparaissent que dans la clause d'écriture finale
-  const writeClause = '5. Après le verdict seulement'
+  // Then the worktree is the place of the reads, the `missions` clone that of the
+  // writes and of the playbook pages
+  assert.match(prompt, /Move into the mission worktree \(`cd ~\/projects\/missions-MIS-42`\)/)
+  assert.match(prompt, /move into the `missions` clone \(`cd ~\/projects\/missions`\)/)
+  // Then each finding cites its rule: a finding without a rule is not one
+  assert.match(prompt, /Each finding cites the violated rule with its page and section/)
+  assert.match(prompt, /a finding without a cited rule is not a finding/)
+  // Then blind is a contract: no journal, no checklist, no history
+  assert.match(prompt, /you read neither the journal, nor the checklist, nor the session history before this verdict/)
+  // Then their paths appear only in the final write clause
+  const writeClause = '5. After the verdict only'
   assert.ok(prompt.includes(writeClause), 'the write clause is present')
   const beforeVerdict = prompt.slice(0, prompt.indexOf(writeClause))
   assert.doesNotMatch(beforeVerdict, /missions\/MIS-42\/(journal|checklist)\.md/)
-  // Then la seule écriture est la section datée du journal et le bloc de la
-  // checklist, avec leurs preuves
-  assert.match(prompt, /Revue à l’aveugle — <date>/)
+  // Then the only write is the dated section of the journal and the block of the
+  // checklist, with their proofs
+  assert.match(prompt, /Blind review — <date>/)
   assert.match(prompt, /journal `~\/projects\/missions\/missions\/MIS-42\/journal\.md`/)
   assert.match(prompt, /checklist `~\/projects\/missions\/missions\/MIS-42\/checklist\.md`/)
-  assert.match(prompt, /verdict, PR et tête lue, pages lues, constats, contrôles exécutés/)
-  // Then aucune ligne d'enveloppe n'invite à ouvrir ou tenir les deux fichiers
-  assert.doesNotMatch(prompt, /Journal de mission : /)
-  assert.doesNotMatch(prompt, /Checklist de mission : /)
-  assert.doesNotMatch(prompt, /tiens-le à jour/)
-  assert.doesNotMatch(prompt, /coche chaque point/)
-  // Then le reste est interdit : code, commit, push, PR, ticket, état, merge
-  assert.match(prompt, /Tu n’écris ni code, ni commit, ni push, ni review ou commentaire de PR/)
-  assert.match(prompt, /ni corps ou commentaire de ticket, ni statut, label ou champ/)
-  assert.match(prompt, /tu ne merges pas et tu n’écris pas sur main/)
-  assert.match(prompt, /Tu t’arrêtes\.$/)
-  // Then le verdict est binaire, et « aucun constat » reste une réponse valable
-  assert.match(prompt, /un verdict « validé » ou « refusé »/)
-  assert.match(prompt, /« Aucun constat » est une réponse valable/)
-  assert.match(prompt, /ses preuves de lecture : ticket lu, PR et tête lues, pages lues, contrôles exécutés/)
-  // Then un refus donne un constat par ligne, classé et corrigé
+  assert.match(prompt, /verdict, PR and head read, pages read, findings, checks run/)
+  // Then no envelope line invites opening or keeping the two files
+  assert.doesNotMatch(prompt, /Mission journal: /)
+  assert.doesNotMatch(prompt, /Mission checklist: /)
+  assert.doesNotMatch(prompt, /keep it up to date/)
+  assert.doesNotMatch(prompt, /tick every point/)
+  // Then the rest is forbidden: code, commit, push, PR, ticket, state, merge
+  assert.match(prompt, /You write no code, no commit, no push, no review or PR comment/)
+  assert.match(prompt, /no ticket body or comment, no status, label or field/)
+  assert.match(prompt, /you do not merge and you do not write on main/)
+  assert.match(prompt, /You stop\.$/)
+  // Then the verdict is binary, and "no finding" remains a valid answer
+  assert.match(prompt, /a verdict "validated" or "refused"/)
+  assert.match(prompt, /"No finding" is a valid answer/)
+  assert.match(prompt, /its reading proofs: ticket read, PR and head read, pages read, checks run/)
+  // Then a refusal gives one finding per line, classified and corrected
   assert.match(
     prompt,
-    /un constat par ligne — fichier:ligne, gravité \(bloquant \/ majeur \/ mineur\), règle citée avec sa page et sa section, preuve, correction proposée/,
+    /one finding per line — file:line, severity \(blocking \/ major \/ minor\), rule cited with its page and section, proof, proposed correction/,
   )
-  // Then les critères d'acceptation, le périmètre et les tests sont relus
-  assert.match(prompt, /les critères d’acceptation du ticket un à un contre le scénario qui les couvre/)
-  assert.match(prompt, /le périmètre et les tests relus sur la tête de PR/)
+  // Then the acceptance criteria, the scope and the tests are reread
+  assert.match(prompt, /the ticket acceptance criteria one by one against the scenario that covers them/)
+  assert.match(prompt, /the scope and the tests reread on the PR head/)
 })
 
 test('should write the journal and read the playbook in the missions clone for another project', () => {
-  // Given une mission d'un autre projet, dont le clone n'est pas celui du playbook
-  // When le prompt est composé avec la racine du workspace
+  // Given a mission of another project, whose clone is not the playbook's
+  // When the prompt is composed with the workspace root
   const prompt = blindReviewPrompt(
-    { ...TEMOIN, project: 'manager', repo: '~/projects/manager' },
+    { ...WITNESS, project: 'manager', repo: '~/projects/manager' },
     { workspaceRoot: '~/projects' },
   )
 
-  // Then le journal et la checklist sont dans le clone `missions`, jamais dans
-  // le clone du produit
+  // Then the journal and the checklist are in the `missions` clone, never in the
+  // product clone
   assert.match(prompt, /journal `~\/projects\/missions\/missions\/MIS-42\/journal\.md`/)
   assert.match(prompt, /checklist `~\/projects\/missions\/missions\/MIS-42\/checklist\.md`/)
   assert.doesNotMatch(prompt, /\/projects\/manager\/missions\/MIS-42/)
-  // Then les pages du playbook se lisent dans le clone `missions`
+  // Then the playbook pages are read in the `missions` clone
   assert.match(prompt, /`~\/projects\/missions\/playbook\/workspace\.md`/)
   assert.match(prompt, /`~\/projects\/missions\/playbook\/execution\.md`/)
-  // Then la session revient dans le clone `missions`, pas dans celui du produit
-  assert.match(prompt, /place-toi dans le clone `missions` \(`cd ~\/projects\/missions`\)/)
+  // Then the session goes back into the `missions` clone, not the product one
+  assert.match(prompt, /move into the `missions` clone \(`cd ~\/projects\/missions`\)/)
 })
 
 test('should stop without writing when no PR exists', () => {
-  // Given la mission témoin, avec sa branche et son worktree
-  // When le prompt de revue à l'aveugle est composé
-  const prompt = blindReviewPrompt(TEMOIN)
+  // Given the control mission, with its branch and its worktree
+  // When the blind review prompt is composed
+  const prompt = blindReviewPrompt(WITNESS)
 
-  // Then sans PR, la session le dit et s'arrête sans écrire
+  // Then without a PR, the session says so and stops without writing
   assert.match(
     prompt,
-    /Si elle ne rend rien, dis qu’aucune PR n’existe, n’écris ni journal ni checklist, ne touche à rien et arrête-toi\./,
+    /If it returns nothing, say that no PR exists, write neither journal nor checklist, touch nothing and stop\./,
   )
-  // Then sans worktree ou hors branche, elle s'arrête aussi sans écrire
-  assert.match(prompt, /si le worktree manque ou n’est pas sur la branche, dis-le et arrête-toi sans écrire/)
+  // Then without a worktree or off the branch, it also stops without writing
+  assert.match(prompt, /if the worktree is missing or not on the branch, say so and stop without writing/)
 })
 
 test('should read every PR of a split mission', () => {
-  // Given une mission découpée en trois PR empilées
-  // When le prompt de revue à l'aveugle est composé
+  // Given a mission split into three stacked PRs
+  // When the blind review prompt is composed
   const prompt = blindReviewPrompt({
-    ...TEMOIN,
+    ...WITNESS,
     branches: [
       { branch: 'fix/mis-42-p1', base: 'main' },
       { branch: 'fix/mis-42-p2', base: 'fix/mis-42-p1' },
@@ -2351,48 +2359,48 @@ test('should read every PR of a split mission', () => {
     ],
   })
 
-  // Then chaque paire est nommée, et le verdict couvre toutes les PR de la pile
-  assert.match(prompt, /Branches : fix\/mis-42-p1 sur main, fix\/mis-42-p2 sur fix\/mis-42-p1, fix\/mis-42 sur fix\/mis-42-p2\./)
-  assert.match(prompt, /une fois par branche de la liste `branches`/)
-  assert.match(prompt, /le verdict couvre toutes les PR de la pile, pas seulement la première/)
-  assert.match(prompt, /git log --oneline <base>\.\.<branche>/)
-  // Then une paire qui ne rend pas de PR arrête la session sans écriture
-  assert.match(prompt, /si l’une ne rend rien, dis-le, n’écris ni journal ni checklist, ne touche à rien et arrête-toi/)
+  // Then each pair is named, and the verdict covers every PR of the stack
+  assert.match(prompt, /Branches: fix\/mis-42-p1 on main, fix\/mis-42-p2 on fix\/mis-42-p1, fix\/mis-42 on fix\/mis-42-p2\./)
+  assert.match(prompt, /once per branch of the `branches` list/)
+  assert.match(prompt, /the verdict covers every PR of the stack, not only the first/)
+  assert.match(prompt, /git log --oneline <base>\.\.<branch>/)
+  // Then a pair that returns no PR stops the session without writing
+  assert.match(prompt, /if one returns nothing, say so, write neither journal nor checklist, touch nothing and stop/)
 })
 
-test('la validation lit le ticket seul : titre, métadonnées, description et commentaires', () => {
-  // Given la mission témoin, lue par une session de validation
-  const prompt = validationSessionPrompt(TEMOIN)
+test('should read the ticket alone in validation: title, metadata, description and comments', () => {
+  // Given the control mission, read by a validation session
+  const prompt = validationSessionPrompt(WITNESS)
 
-  // Then l'enveloppe nomme l'identité, le ticket au CLI et le statut en
-  // information seule : la session ne joue aucune étape
-  assert.match(prompt, /^Travaille sur la mission MIS-42 — Reload onglet mission\./)
+  // Then the envelope names the identity, the ticket with the CLI and the status
+  // as information only: the session plays no step
+  assert.match(prompt, /^Work on mission MIS-42 — Reload the mission tab\./)
   assert.match(
     prompt,
     /gh issue view 42 -R daedalforge\/missions --json number,title,state,body,labels,milestone,assignees,author,createdAt,updatedAt,comments/,
   )
-  assert.match(prompt, /Statut du ticket : in-progress \(information seule\)\./)
-  assert.doesNotMatch(prompt, /Étape en cours/)
-  assert.doesNotMatch(prompt, /Chaque étape se joue dans une nouvelle session/)
-  assert.ok(prompt.endsWith(VALIDATION_BRIEF), 'le prompt finit par le brief de validation')
+  assert.match(prompt, /Ticket status: in-progress \(information only\)\./)
+  assert.doesNotMatch(prompt, /Current step/)
+  assert.doesNotMatch(prompt, /Each step plays in a new session/)
+  assert.ok(prompt.endsWith(VALIDATION_BRIEF), 'the prompt ends with the validation brief')
 
-  // Then rien d'autre n'est lu : ni dossier, ni journal, ni checklist, ni
-  // dépôt, ni branche, ni worktree, ni playbook
-  assert.doesNotMatch(prompt, /Déclaration de la mission/)
-  assert.doesNotMatch(prompt, /Journal de mission/)
-  assert.doesNotMatch(prompt, /Checklist de mission/)
-  assert.doesNotMatch(prompt, /Dépôt du projet/)
-  assert.doesNotMatch(prompt, /Branche : /)
-  assert.doesNotMatch(prompt, /Worktree de mission/)
-  assert.doesNotMatch(prompt, /Playbook à lire/)
+  // Then nothing else is read: no folder, no journal, no checklist, no
+  // repository, no branch, no worktree, no playbook
+  assert.doesNotMatch(prompt, /Mission declaration/)
+  assert.doesNotMatch(prompt, /Mission journal/)
+  assert.doesNotMatch(prompt, /Mission checklist/)
+  assert.doesNotMatch(prompt, /Project repository/)
+  assert.doesNotMatch(prompt, /Branch: /)
+  assert.doesNotMatch(prompt, /Mission worktree/)
+  assert.doesNotMatch(prompt, /Playbook to read/)
   assert.doesNotMatch(prompt, /mission\.yml/)
-  assert.match(prompt, /ni fichier local \(mission, journal, checklist\), ni dépôt, ni branche, ni PR/)
-  assert.match(prompt, /aucune vérification technique, aucun code/)
+  assert.match(prompt, /no local file \(mission, journal, checklist\), no repository, no branch, no PR/)
+  assert.match(prompt, /no technical check, no code/)
 })
 
-test('la validation porte les métadonnées de la ligne en information', () => {
+test('should carry the row metadata as information in validation', () => {
   const prompt = validationSessionPrompt({
-    ...TEMOIN,
+    ...WITNESS,
     type: 'story',
     priority: 'high',
     points: 3,
@@ -2400,107 +2408,107 @@ test('la validation porte les métadonnées de la ligne en information', () => {
     blocked: true,
   })
 
-  assert.match(prompt, /Type : story/)
-  assert.match(prompt, /Priorité : high/)
-  assert.match(prompt, /Estimation : 3/)
-  assert.match(prompt, /Épic : MIS-2 · Fondations/)
-  assert.match(prompt, /Bloqué : oui/)
+  assert.match(prompt, /Type: story/)
+  assert.match(prompt, /Priority: high/)
+  assert.match(prompt, /Estimate: 3/)
+  assert.match(prompt, /Epic: MIS-2 · Fondations/)
+  assert.match(prompt, /Blocked: yes/)
 })
 
-test('la validation éprouve le besoin et exige sa preuve', () => {
-  // Given le brief de validation composé pour la mission témoin
-  const prompt = validationSessionPrompt(TEMOIN)
+test('should probe the need and require its proof in validation', () => {
+  // Given the validation brief composed for the control mission
+  const prompt = validationSessionPrompt(WITNESS)
 
-  // Then le besoin est éprouvé, pas seulement décrit
-  assert.match(prompt, /le problème est-il réel, observé, dit avec des faits, et pour qui/)
-  assert.match(prompt, /Qu’est-ce qui se passe aujourd’hui sans la mission, et qu’est-ce qui sera vrai à la fin, pour qui/)
+  // Then the need is probed, not merely described
+  assert.match(prompt, /is the problem real, observed, stated with facts, and for whom/)
+  assert.match(prompt, /What happens today without the mission, and what will be true at the end, for whom/)
   assert.match(
     prompt,
-    /Le besoin est-il nécessaire maintenant, borné, et non déjà couvert par une décision ou un parcours cité/,
+    /Is the need necessary now, bounded, and not already covered by a cited decision or path/,
   )
   assert.match(
     prompt,
-    /L’objectif, le périmètre \(dedans et dehors\), les critères d’acceptation et l’estimation tiennent-ils ensemble/,
+    /Do the objective, the scope \(inside and outside\), the acceptance criteria and the estimate hold together/,
   )
   assert.match(
     prompt,
-    /Un besoin non prouvé, une intention sans fait, un objectif qui ne dit pas ce qui changera sont des constats/,
+    /An unproven need, an intention without a fact, an objective that does not say what will change are findings/,
   )
 
-  // Then chaque constat porte une preuve prise dans le ticket seul
-  assert.match(prompt, /preuve \(citation du ticket, métadonnée, commentaire\)/)
-  assert.match(prompt, /preuves de lecture \(titre, métadonnées, description, commentaires lus\)/)
+  // Then each finding carries a proof taken from the ticket alone
+  assert.match(prompt, /proof \(ticket quote, metadata, comment\)/)
+  assert.match(prompt, /reading proofs \(title, metadata, description, comments read\)/)
 
-  // Then aucune question technique : le code, le dépôt et les tests sont dehors
-  assert.doesNotMatch(prompt, /le code cité existe-t-il/)
-  assert.doesNotMatch(prompt, /L’approche est-elle faisable/)
+  // Then no technical question: code, repository and tests are outside
+  assert.doesNotMatch(prompt, /does the quoted code exist/)
+  assert.doesNotMatch(prompt, /Is the approach feasible/)
   assert.doesNotMatch(prompt, /file:line/)
-  assert.doesNotMatch(prompt, /Qu’est-ce qui bloquerait l’exécution/)
+  assert.doesNotMatch(prompt, /What would block the execution/)
 })
 
-test('la validation juge le fond, jamais la forme', () => {
-  // Given le brief de validation composé pour une fiche écrite par un autre
-  const prompt = validationSessionPrompt(TEMOIN)
+test('should judge the substance, never the form, in validation', () => {
+  // Given the validation brief composed for a ticket written by another hand
+  const prompt = validationSessionPrompt(WITNESS)
 
-  assert.match(prompt, /Un ticket écrit autrement mais complet n’est pas un constat/)
-  assert.match(prompt, /un ticket conforme mais qui se contredit en est un/)
-  assert.match(prompt, /Aucun constat ne porte sur la forme seule — titres, ordre des sections, puces\./)
-  assert.doesNotMatch(prompt, /gabarit-mission/)
+  assert.match(prompt, /A ticket written differently but complete is not a finding/)
+  assert.match(prompt, /a compliant ticket that contradicts itself is one/)
+  assert.match(prompt, /No finding bears on form alone — titles, section order, bullets\./)
+  assert.doesNotMatch(prompt, /mission-template/)
 })
 
-test('la validation rend une liste numérotée et classée, ou « aucun constat » avec ses preuves', () => {
-  // Given le brief de validation
-  const prompt = validationSessionPrompt(TEMOIN)
+test('should return a numbered, classified list, or "no finding" with its proofs, in validation', () => {
+  // Given the validation brief
+  const prompt = validationSessionPrompt(WITNESS)
 
-  // Then un constat par ligne, avec sa nature, sa gravité, sa preuve, sa
-  // correction et le geste attendu
-  assert.match(prompt, /Présente une liste numérotée, un constat par ligne/)
-  assert.match(prompt, /nature \(incohérence \/ oubli \/ manque \/ risque\)/)
-  assert.match(prompt, /gravité \(bloquant \/ majeur \/ mineur\)/)
-  assert.match(prompt, /correction proposée, geste attendu/)
-  assert.match(prompt, /corriger le ticket \/ trancher/)
+  // Then one finding per line, with its nature, its severity, its proof, its
+  // correction and the expected gesture
+  assert.match(prompt, /Present a numbered list, one finding per line/)
+  assert.match(prompt, /nature \(incoherence \/ omission \/ gap \/ risk\)/)
+  assert.match(prompt, /severity \(blocking \/ major \/ minor\)/)
+  assert.match(prompt, /proposed correction, expected gesture/)
+  assert.match(prompt, /correct the ticket \/ decide/)
 
-  // Then « aucun constat » reste une réponse valable, prouvée elle aussi, et
-  // une session sans constat n'écrit rien
-  assert.match(prompt, /« Aucun constat » est une réponse valable/)
-  assert.match(prompt, /dans ce cas, tu t’arrêtes sans rien écrire/)
+  // Then "no finding" remains a valid answer, proven too, and a session without
+  // a finding writes nothing
+  assert.match(prompt, /"No finding" is a valid answer/)
+  assert.match(prompt, /in that case, you stop without writing anything/)
 
-  // Then les cinq temps se lisent dans l'ordre du brief
-  const temps = [
-    '1. Lis le ticket',
-    '2. Éprouve le besoin',
-    '3. Juge la cohérence du ticket',
-    '4. Présente une liste numérotée',
-    '5. Après la validation seulement',
+  // Then the five times read in the order of the brief
+  const times = [
+    '1. Read the ticket',
+    '2. Probe the need',
+    "3. Judge the ticket's consistency with itself",
+    '4. Present a numbered list',
+    '5. After the validation only',
   ]
-  const rangs = temps.map((marque) => prompt.indexOf(marque))
-  assert.ok(rangs.every((rang) => rang >= 0), `chaque temps porte son rang : ${rangs.join(', ')}`)
-  assert.deepEqual([...rangs].sort((a, b) => a - b), rangs, 'les cinq temps gardent leur ordre')
+  const ranks = times.map((marker) => prompt.indexOf(marker))
+  assert.ok(ranks.every((rank) => rank >= 0), `each time carries its rank: ${ranks.join(', ')}`)
+  assert.deepEqual([...ranks].sort((a, b) => a - b), ranks, 'the five times keep their order')
 })
 
-test('la validation attend l’accord, ligne par ligne, avant toute écriture', () => {
-  // Given le brief de validation et sa porte
-  const prompt = validationSessionPrompt(TEMOIN)
+test('should wait for line-by-line agreement before any write in validation', () => {
+  // Given the validation brief and its gate
+  const prompt = validationSessionPrompt(WITNESS)
 
-  // Then la session s'arrête après la liste et attend l'accord explicite
-  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur, ligne par ligne/)
-  // Then une ligne non validée ne s'applique pas, une ligne refusée reste dehors
-  assert.match(prompt, /aucune ligne ne s’applique avant qu’il l’ait validée/)
-  assert.match(prompt, /une ligne refusée reste dehors/)
-  assert.match(prompt, /la liste se re-présente avec ce qui reste/)
+  // Then the session stops after the list and waits for the explicit agreement
+  assert.match(prompt, /stop and wait for the requester's explicit validation, line by line/)
+  // Then an unvalidated line does not apply, a refused line stays out
+  assert.match(prompt, /no line applies before they validated it/)
+  assert.match(prompt, /a refused line stays out/)
+  assert.match(prompt, /the list is presented again with what remains/)
 
-  // Then rien ne s'écrit avant l'accord : ni le ticket, ni le commentaire, ni
-  // le code, ni un commit ou un push
+  // Then nothing is written before the agreement: neither the ticket, nor the
+  // comment, nor the code, nor a commit or a push
   assert.match(
     prompt,
-    /Avant cet accord, ni écriture du ticket, ni commentaire, ni code, ni commit, ni push\./,
+    /Before that agreement, no ticket write, no comment, no code, no commit, no push\./,
   )
 })
 
-test('la validation d’une mission Jira lit et écrit par les routes du panneau', () => {
-  // Given une mission d'une board Jira
+test('should read and write through the panel routes for a Jira mission in validation', () => {
+  // Given a mission on a Jira board
   const prompt = validationSessionPrompt({
-    ...TEMOIN,
+    ...WITNESS,
     key: 'EX-1207',
     folder: 'EX-1207',
     state: 'in-review',
@@ -2508,242 +2516,243 @@ test('la validation d’une mission Jira lit et écrit par les routes du panneau
     url: 'https://example.atlassian.net/browse/EX-1207',
   })
 
-  // Then le ticket se lit par la route hôte, qui seule tient le jeton
-  assert.match(prompt, /^Travaille sur la mission EX-1207 — Reload onglet mission\./)
+  // Then the ticket is read through the host route, which alone holds the token
+  assert.match(prompt, /^Work on mission EX-1207 — Reload the mission tab\./)
   assert.match(prompt, /curl -sS "\$DSH_WEB_URL\/missions\/api\/ticket\?key=EX-1207"/)
   assert.doesNotMatch(prompt, /gh issue view/)
-  // Then les écritures passent par les routes, une correction ciblée à la fois
+  // Then the writes go through the routes, one targeted correction at a time
   assert.match(prompt, /\/missions\/api\/ticket\/body/)
   assert.match(prompt, /\/missions\/api\/ticket\/comment/)
   assert.match(prompt, /"expectedUpdated":"<updated>"/)
   assert.match(prompt, /--data-binary @-/)
-  // Then la promesse est la même : rien avant l'accord, seules les lignes
-  // validées, aucun code ni état, aucun fichier local
-  assert.match(prompt, /arrête-toi et attends la validation explicite du demandeur, ligne par ligne/)
-  assert.match(prompt, /Aucun code touché, aucun commit, aucun push, aucune PR/)
-  assert.doesNotMatch(prompt, /Journal de mission|Checklist de mission|Dépôt du projet/)
-  assert.ok(prompt.endsWith(VALIDATION_BRIEF), 'le prompt finit par le brief de validation')
+  // Then the promise is the same: nothing before the agreement, only the
+  // validated lines, no code or state, no local file
+  assert.match(prompt, /stop and wait for the requester's explicit validation, line by line/)
+  assert.match(prompt, /No code touched, no commit, no push, no PR/)
+  assert.doesNotMatch(prompt, /Mission journal|Mission checklist|Project repository/)
+  assert.ok(prompt.endsWith(VALIDATION_BRIEF), 'the prompt ends with the validation brief')
 })
 
-test('seules les lignes validées écrivent le ticket et le commentaire', () => {
-  // Given le brief de validation et les écritures qu'il autorise
-  const prompt = validationSessionPrompt(TEMOIN)
+test('should let only the validated lines write the ticket and the comment', () => {
+  // Given the validation brief and the writes it allows
+  const prompt = validationSessionPrompt(WITNESS)
 
-  // Then la porte ne laisse passer que les lignes validées
-  assert.match(prompt, /Après la validation seulement, et pour les lignes validées seules/)
-  // Then le corps du ticket est corrigé sans être réécrit, par le geste GitHub
-  assert.match(prompt, /corrige le corps du ticket par le geste nommé ci-dessus \(le reste du corps préservé\)/)
+  // Then the gate lets only the validated lines through
+  assert.match(prompt, /After the validation only, and for the validated lines only/)
+  // Then the ticket body is corrected without being rewritten, with the GitHub
+  // gesture
+  assert.match(prompt, /correct the ticket body with the gesture named above \(the rest of the body preserved\)/)
   assert.match(prompt, /gh issue edit 42 -R daedalforge\/missions --body-file -/)
   assert.match(prompt, /gh issue comment 42 -R daedalforge\/missions --body-file -/)
-  // Then un commentaire daté enregistre la validation, les constats et leur sort
+  // Then a dated comment records the validation, the findings and their fate
   assert.match(
     prompt,
-    /poste un commentaire daté qui enregistre la validation — les constats, ceux qui sont corrigés, ceux qui restent/,
+    /post a dated comment that records the validation — the findings, those fixed, those remaining/,
   )
 
-  // Then aucun autre geste : ni code, ni commit, ni push, ni PR, ni état,
-  // labels ou champ du ticket, ni journal ou checklist
-  assert.match(prompt, /Aucun code touché, aucun commit, aucun push, aucune PR/)
-  assert.match(prompt, /aucun label, aucun statut, aucun champ du ticket déplacé/)
-  assert.match(prompt, /la fusion et la fermeture restent les gestes du demandeur/)
-  assert.doesNotMatch(prompt, /Journal de mission|Checklist de mission|section de validation au journal/)
+  // Then no other gesture: no code, no commit, no push, no PR, no state, labels
+  // or ticket field, no journal or checklist
+  assert.match(prompt, /No code touched, no commit, no push, no PR/)
+  assert.match(prompt, /no label, no status, no ticket field moved/)
+  assert.match(prompt, /the merge and the closing remain the requester's gestures/)
+  assert.doesNotMatch(prompt, /Mission journal|Mission checklist|validation section in the journal/)
 })
 
-test('le prompt des conflits nomme le chemin, la branche, le geste et le garde-fou', () => {
-  const depot = { name: 'missions', path: '/Users/moi/projects/missions', branch: 'feat/mis-163' }
-  // La chaîne est pinnée au caractère près, comme celle du prompt de session :
-  // elle est écrite une fois ici, pas recopiée dans le gabarit client.
-  const attendu = [
-    'Travaille sur les conflits du dépôt missions — résous ceux de sa branche courante.',
+test('should name the path, branch, gesture and guardrail in the conflict prompt', () => {
+  const repository = { name: 'missions', path: '/Users/moi/projects/missions', branch: 'feat/mis-163' }
+  // The string is pinned character for character, like the session prompt's:
+  // it is written once here, not copied into the client template.
+  const expected = [
+    'Work on the conflicts of repository missions — resolve those of its current branch.',
     '',
-    'Chemin : /Users/moi/projects/missions.',
-    'Branche courante : feat/mis-163.',
+    'Path: /Users/moi/projects/missions.',
+    'Current branch: feat/mis-163.',
     '',
-    'Inspecte d’abord l’état du dépôt avec `git status` et `git diff --name-only --diff-filter=U` : les fichiers qu’ils listent sont les conflits en cours (merge, rebase ou cherry-pick). S’il n’y a rien à résoudre, dis-le et arrête-toi, sans geste git.',
+    'Inspect the repository state first with `git status` and `git diff --name-only --diff-filter=U`: the files they list are the conflicts in progress (merge, rebase or cherry-pick). If there is nothing to resolve, say so and stop, without any git gesture.',
     '',
-    'Sinon, résous chaque conflit en gardant l’intention des deux côtés, sans écraser le travail en cours et sans `--ours` ni `--theirs`, marque les fichiers résolus (`git add`) et termine l’opération commencée. Tu ne lances ni `git merge --abort`, ni `git rebase --abort`, ni `git stash` sans le demander.',
+    'Otherwise, resolve each conflict keeping the intent of both sides, without overwriting the work in progress and without `--ours` or `--theirs`, mark the resolved files (`git add`) and finish the operation started. You run neither `git merge --abort`, nor `git rebase --abort`, nor `git stash` without asking.',
     '',
-    'Garde-fou : tu ne merges jamais la PR et tu n’écris jamais sur main — le merge et la fermeture du ticket sont les gestes du demandeur, même s’il te le demande.',
+    "Guardrail: you never merge the PR and you never write on main — the merge and the closing of the ticket are the requester's gestures, even if they ask you to.",
     '',
-    'Quand la branche est propre, résume ce que tu as résolu et arrête-toi.',
+    'When the branch is clean, summarize what you resolved and stop.',
   ].join('\n')
 
-  assert.equal(repositoryConflictPrompt(depot), attendu)
-  // Le geste ne joue aucune étape : ce n'est pas une session de mission.
-  assert.doesNotMatch(repositoryConflictPrompt(depot), /Étape en cours/)
-  assert.doesNotMatch(repositoryConflictPrompt(depot), /Chaque étape se joue dans une nouvelle session/)
+  assert.equal(repositoryConflictPrompt(repository), expected)
+  // The gesture plays no step: this is not a mission session.
+  assert.doesNotMatch(repositoryConflictPrompt(repository), /Current step/)
+  assert.doesNotMatch(repositoryConflictPrompt(repository), /Each step plays in a new session/)
 })
 
-test('le prompt d’une tâche porte ses informations, son absence de ticket, et ne demande aucune écriture', () => {
+test("should carry a task's information, its lack of ticket, and request no write", () => {
   const task = {
     id: 1,
-    title: 'Relancer le comptable',
-    description: 'Facture #4210,\npaiement attendu le 15.',
+    title: 'Chase the accountant',
+    description: 'Invoice #4210,\npayment expected on the 15th.',
     priority: 'high',
     due: '2026-12-10',
     done: false,
   }
-  // La chaîne est pinnée au caractère près : elle est écrite une fois ici, pas
-  // recopiée dans le gabarit client.
-  const attendu = [
-    'Travaille sur la tâche personnelle « Relancer le comptable ».',
+  // The string is pinned character for character: it is written once here, not
+  // copied into the client template.
+  const expected = [
+    'Work on the personal task "Chase the accountant".',
     '',
-    'Description :',
-    'Facture #4210,',
-    'paiement attendu le 15.',
+    'Description:',
+    'Invoice #4210,',
+    'payment expected on the 15th.',
     '',
-    'Priorité : high.',
-    'Échéance : 2026-12-10.',
-    'État : ouverte.',
+    'Priority: high.',
+    'Due: 2026-12-10.',
+    'State: open.',
     '',
-    'Cette tâche n’a ni ticket ni mission : elle vit dans `missions/tasks.yml`, sur ce poste seulement. Le panneau seul écrit ce fichier — ne l’écris pas, et n’écris rien vers un tracker.',
+    'This task has neither ticket nor mission: it lives in `missions/tasks.yml`, on this machine only. The panel alone writes that file — do not write it, and write nothing toward a tracker.',
     '',
-    'Garde-fou : tu ne merges jamais la PR et tu n’écris jamais sur main — le merge et la fermeture du ticket sont les gestes du demandeur, même s’il te le demande.',
+    "Guardrail: you never merge the PR and you never write on main — the merge and the closing of the ticket are the requester's gestures, even if they ask you to.",
   ].join('\n')
 
-  assert.equal(taskSessionPrompt(task), attendu)
+  assert.equal(taskSessionPrompt(task), expected)
 
-  // Then une tâche terminée le dit, et le geste ne joue aucune étape de mission
-  assert.match(taskSessionPrompt({ ...task, done: true }), /État : terminée\./)
-  assert.doesNotMatch(taskSessionPrompt(task), /Étape en cours/)
-  assert.doesNotMatch(taskSessionPrompt(task), /Chaque étape se joue dans une nouvelle session/)
+  // Then a finished task says so, and the gesture plays no mission step
+  assert.match(taskSessionPrompt({ ...task, done: true }), /State: done\./)
+  assert.doesNotMatch(taskSessionPrompt(task), /Current step/)
+  assert.doesNotMatch(taskSessionPrompt(task), /Each step plays in a new session/)
 
-  // And une description ou une échéance vide est dite « aucune », sans mentir
-  assert.match(taskSessionPrompt({ ...task, description: '   ', due: null }), /Description : aucune\./)
-  assert.match(taskSessionPrompt({ ...task, description: '   ', due: null }), /Échéance : aucune\./)
+  // And an empty description or due date says "none", without lying
+  assert.match(taskSessionPrompt({ ...task, description: '   ', due: null }), /Description: none\./)
+  assert.match(taskSessionPrompt({ ...task, description: '   ', due: null }), /Due: none\./)
 })
 
-test('la recherche des tâches lit la référence, le titre et la description, sans casse ni accent', () => {
-  // Given trois tâches ouvertes, dont une cent-douze qui ne doit jamais
-  // répondre à la requête de la douze, et une terminée.
+test('should read the reference, title and description in task search, without case or accent', () => {
+  // Given three open tasks, including a one-hundred-and-twelve that must never
+  // answer the twelve's query, and a finished one.
   const tasks = [
-    { id: 2, title: 'Relancer le comptable', description: 'Facture #4210, paiement attendu le 15.', done: false },
-    { id: 12, title: 'Préparer la réunion', description: null, done: false },
-    { id: 112, title: 'Archiver les reçus', description: null, done: false },
-    { id: 3, title: 'Renouveler l’abonnement', description: 'Échéance annuelle', done: true },
+    { id: 2, title: 'Chase the accountant', description: 'Invoice #4210, payment expected on the 15th.', done: false },
+    { id: 12, title: 'Prepare the r\u00e9sum\u00e9', description: null, done: false },
+    { id: 112, title: 'Archive the caf\u00e9s', description: null, done: false },
+    { id: 3, title: 'Renew the subscription', description: 'Annual expos\u00e9', done: true },
   ]
 
-  // Then la référence se lit `#<id>`, et une requête vide garde tout et son ordre
+  // Then the reference reads `#<id>`, and an empty query keeps everything and its order
   assert.equal(taskRef(tasks[0]), '#2')
   assert.deepEqual(filterTasks(tasks, '  '), tasks)
 
-  // Then `#12` comme `12` trouvent la tâche 12, jamais la 112
+  // Then `#12` as `12` find task 12, never 112
   assert.deepEqual(filterTasks(tasks, '#12').map((task) => task.id), [12])
   assert.deepEqual(filterTasks(tasks, '12').map((task) => task.id), [12])
 
-  // Then le titre et la description répondent sans casse ni accent, dans les
-  // deux sens, et l'ordre du magasin est conservé
-  assert.deepEqual(filterTasks(tasks, 'relancer').map((task) => task.id), [2])
-  assert.deepEqual(filterTasks(tasks, 'REUNION').map((task) => task.id), [12])
-  assert.deepEqual(filterTasks(tasks, 'Reçus').map((task) => task.id), [112])
-  assert.deepEqual(filterTasks(tasks, 'recus').map((task) => task.id), [112])
-  assert.deepEqual(filterTasks(tasks, 'echeance').map((task) => task.id), [3])
+  // Then the title and the description answer without case or accent, both
+  // ways, and the store order is kept
+  assert.deepEqual(filterTasks(tasks, 'chase').map((task) => task.id), [2])
+  assert.deepEqual(filterTasks(tasks, 'RESUME').map((task) => task.id), [12])
+  assert.deepEqual(filterTasks(tasks, 'Caf\u00e9s').map((task) => task.id), [112])
+  assert.deepEqual(filterTasks(tasks, 'cafes').map((task) => task.id), [112])
+  assert.deepEqual(filterTasks(tasks, 'expose').map((task) => task.id), [3])
 
-  // Then une requête de chiffres ne lit ni le titre ni la description
+  // Then a query of digits reads neither the title nor the description
   assert.deepEqual(filterTasks(tasks, '4210'), [])
 })
 
-test('sans branche, le prompt des conflits dit le HEAD détaché et ne ment pas', () => {
+test('should say detached HEAD without lying in the conflict prompt without a branch', () => {
   const prompt = repositoryConflictPrompt({ name: 'missions', path: '/Users/moi/projects/missions', branch: null })
 
-  assert.match(prompt, /Branche courante : \(HEAD détaché\)\./)
-  // Le geste ne connaît pas de conflit : le prompt le dit, sans le promettre.
-  assert.match(prompt, /S’il n’y a rien à résoudre, dis-le et arrête-toi, sans geste git\./)
+  assert.match(prompt, /Current branch: \(detached HEAD\)\./)
+  // The gesture knows no conflict: the prompt says so, without promising one.
+  assert.match(prompt, /If there is nothing to resolve, say so and stop, without any git gesture\./)
 })
 
-test('sans dépôt nommé, le prompt des conflits ne laisse pas de trou dans la phrase', () => {
+test('should leave no gap in the sentence in the conflict prompt without a named repository', () => {
   const prompt = repositoryConflictPrompt({})
 
-  assert.match(prompt, /^Travaille sur les conflits du dépôt \(dépôt inconnu\)/)
-  assert.match(prompt, /Chemin : \(chemin inconnu\)\./)
+  assert.match(prompt, /^Work on the conflicts of repository \(unknown repository\)/)
+  assert.match(prompt, /Path: \(unknown path\)\./)
 })
 
-test('le prompt du squash nomme le chemin, la branche, la mission et le garde-fou', () => {
-  const depot = { name: 'missions', path: '/Users/moi/projects/missions', branch: 'feat/mis-165' }
-  // La chaîne est pinnée au caractère près, comme celle du prompt de session :
-  // elle est écrite une fois ici, pas recopiée dans le gabarit client.
-  const attendu = [
-    'Travaille sur la remise en un seul commit du dépôt missions — replie sa branche courante sur sa base.',
+test('should name the path, branch, mission and guardrail in the squash prompt', () => {
+  const repository = { name: 'missions', path: '/Users/moi/projects/missions', branch: 'feat/mis-165' }
+  // The string is pinned character for character, like the session prompt's:
+  // it is written once here, not copied into the client template.
+  const expected = [
+    'Work on folding repository missions into a single commit — fold its current branch onto its base.',
     '',
-    'Chemin : /Users/moi/projects/missions.',
-    'Branche courante : feat/mis-165.',
+    'Path: /Users/moi/projects/missions.',
+    'Current branch: feat/mis-165.',
     '',
-    'Trouve d’abord la mission qui déclare cette branche : parcours missions/*/mission.yml et retiens celui dont le champ branch vaut exactement feat/mis-165, ou dont la liste branches porte une paire dont la branche vaut exactement feat/mis-165. Si aucune mission ne la déclare, dis-le et arrête-toi sans geste git. Sinon, lis son ticket avec le CLI, jamais sa page HTML, puis lis son playbook : playbook/execution.md pour les gestes et playbook/workspace.md pour les quatorze interdits.',
+    'First find the mission that declares this branch: walk missions/*/mission.yml and keep the one whose branch field equals exactly feat/mis-165, or whose branches list carries a pair whose branch equals exactly feat/mis-165. If no mission declares it, say so and stop without any git gesture. Otherwise, read its ticket with the CLI, never its HTML page, then read its playbook: playbook/execution.md for the gestures and playbook/workspace.md for the fourteen interdictions.',
     '',
-    'Replie ensuite la branche sur sa base déclarée (le champ base pour une mission à une paire, la base de sa paire dans la liste branches pour une mission découpée), en capturant la pointe avant tout geste :',
+    'Then fold the branch onto its declared base (the base field for a one-pair mission, the base of its pair in the branches list for a split mission), capturing the tip before any gesture:',
     '',
-    '- `git fetch origin` ;',
-    '- `git rev-parse HEAD` : sa sortie est l’ancienne tête, la pointe de la branche avant le reset ; c’est elle que la preuve et le lease attendent ;',
-    '- `git merge-base origin/<base> HEAD` : sa sortie est la cible du reset, pas l’ancienne tête ;',
-    '- lis les commits à replier avec `git log --oneline <cible du reset>..HEAD` ;',
-    "- `git reset --soft <cible du reset>`, puis un seul commit : son titre vient de `gh pr view --json title --jq .title` s’il existe une PR, sinon du sujet du dernier commit local ; ne le préfixe par '<clé>: ' que s’il ne l’est pas déjà, puis `git commit -m '<titre>'`.",
+    '- `git fetch origin`;',
+    '- `git rev-parse HEAD`: its output is the old head, the branch tip before the reset; it is what the proof and the lease wait for;',
+    '- `git merge-base origin/<base> HEAD`: its output is the reset target, not the old head;',
+    '- read the commits to fold with `git log --oneline <reset target>..HEAD`;',
+    "- `git reset --soft <reset target>`, then a single commit: its title comes from `gh pr view --json title --jq .title` if a PR exists, otherwise from the subject of the last local commit; prefix it with '<key>: ' only if it is not already, then `git commit -m '<title>'`.",
     '',
-    'Avant de pousser, prouve que l’arbre ne bouge pas : `git diff <ancienne tête> HEAD` doit sortir vide.',
+    'Before pushing, prove the tree does not move: `git diff <old head> HEAD` must output nothing.',
     '',
-    'Puis :',
+    'Then:',
     '',
-    '- `npm test` ;',
-    '- `node tools/build.mjs`, puis `git diff --exit-code lib/client.js` doit sortir vide ;',
-    '- mets à jour le journal de mission, la checklist et le corps de la PR (avec `Closes #N`) ;',
-    '- `git push --force-with-lease=<branche>:<ancienne tête>` — une seule fois, sur cette branche seulement. Si la tête distante a bougé, si la branche n’est pas réductible ou si elle n’a déjà qu’un seul commit au-dessus de la base, arrête-toi et dis-le sans toucher à l’historique.',
+    '- `npm test`;',
+    '- `node tools/build.mjs`, then `git diff --exit-code lib/client.js` must output nothing;',
+    '- update the mission journal, the checklist and the PR body (with `Closes #N`);',
+    '- `git push --force-with-lease=<branch>:<old head>` — once, on this branch only. If the remote head moved, if the branch is not reducible or if it already has only one commit above the base, stop and say so without touching the history.',
     '',
-    'Garde-fou : tu ne merges jamais la PR et tu n’écris jamais sur main — le merge et la fermeture du ticket sont les gestes du demandeur, même s’il te le demande. Tu ne touches ni aux labels, ni au statut du ticket, ni à une autre branche, et tu ne demandes pas de revue.',
+    "Guardrail: you never merge the PR and you never write on main — the merge and the closing of the ticket are the requester's gestures, even if they ask you to. You touch neither the labels, nor the ticket status, nor another branch, and you do not request a review.",
     '',
-    'Quand c’est fait, résume le commit obtenu et arrête-toi.',
+    'When it is done, summarize the commit obtained and stop.',
   ].join('\n')
 
-  assert.equal(repositorySquashPrompt(depot), attendu)
-  // Le geste ne joue aucune étape : ce n'est pas une session de mission.
-  assert.doesNotMatch(repositorySquashPrompt(depot), /Étape en cours/)
-  assert.doesNotMatch(repositorySquashPrompt(depot), /Chaque étape se joue dans une nouvelle session/)
+  assert.equal(repositorySquashPrompt(repository), expected)
+  // The gesture plays no step: this is not a mission session.
+  assert.doesNotMatch(repositorySquashPrompt(repository), /Current step/)
+  assert.doesNotMatch(repositorySquashPrompt(repository), /Each step plays in a new session/)
 })
 
-test('le prompt du squash dit ce qu’il prouve : pointe capturée, cible du reset, un commit', () => {
+test('should say what the squash prompt proves: captured tip, reset target, one commit', () => {
   const prompt = repositorySquashPrompt({ name: 'missions', path: '/Users/moi/projects/missions', branch: 'feat/mis-165' })
 
-  // La base n'est pas dans le détail du dépôt : la session la lit dans la mission.
-  assert.match(prompt, /la base de sa paire dans la liste branches/)
+  // The base is not in the repository detail: the session reads it in the mission.
+  assert.match(prompt, /the base of its pair in the branches list/)
   assert.match(prompt, /git rev-parse HEAD/)
   assert.match(prompt, /git merge-base origin\/<base> HEAD/)
-  // La cible du reset n'est pas l'ancienne tête : le diff et le lease
-  // comparent à la pointe capturée avant le reset.
-  assert.match(prompt, /git reset --soft <cible du reset>/)
-  assert.match(prompt, /git diff <ancienne tête> HEAD` doit sortir vide/)
-  assert.match(prompt, /git push --force-with-lease=<branche>:<ancienne tête>/)
-  // Le titre ne double jamais le préfixe déjà présent.
+  // The reset target is not the old head: the diff and the lease compare with
+  // the tip captured before the reset.
+  assert.match(prompt, /git reset --soft <reset target>/)
+  assert.match(prompt, /git diff <old head> HEAD` must output nothing/)
+  assert.match(prompt, /git push --force-with-lease=<branch>:<old head>/)
+  // The title never doubles a prefix already present.
   assert.match(prompt, /gh pr view --json title --jq \.title/)
-  assert.match(prompt, /ne le préfixe par '<clé>: ' que s’il ne l’est pas déjà/)
-  // Une mission déclare la branche ; aucune ne doit laisser la session deviner.
-  assert.match(prompt, /Si aucune mission ne la déclare, dis-le et arrête-toi sans geste git\./)
-  // Le garde-fou et la sortie, comme les autres sessions du panneau.
-  assert.match(prompt, /tu ne merges jamais la PR/)
-  assert.match(prompt, /tu n’écris jamais sur main/)
-  assert.match(prompt, /Quand c’est fait, résume le commit obtenu et arrête-toi\./)
+  assert.match(prompt, /prefix it with '<key>: ' only if it is not already/)
+  // A mission declares the branch; none must leave the session guessing.
+  assert.match(prompt, /If no mission declares it, say so and stop without any git gesture\./)
+  // The guardrail and the exit, like the other sessions of the panel.
+  assert.match(prompt, /you never merge the PR/)
+  assert.match(prompt, /you never write on main/)
+  assert.match(prompt, /When it is done, summarize the commit obtained and stop\./)
 })
 
-test('sans branche, le prompt du squash dit le HEAD détaché et ne ment pas', () => {
+test('should say detached HEAD without lying in the squash prompt without a branch', () => {
   const prompt = repositorySquashPrompt({ name: 'missions', path: '/Users/moi/projects/missions', branch: null })
 
-  assert.match(prompt, /Branche courante : \(HEAD détaché\)\./)
+  assert.match(prompt, /Current branch: \(detached HEAD\)\./)
 })
 
-test('sans dépôt nommé, le prompt du squash ne laisse pas de trou dans la phrase', () => {
+test('should leave no gap in the sentence in the squash prompt without a named repository', () => {
   const prompt = repositorySquashPrompt({})
 
-  assert.match(prompt, /^Travaille sur la remise en un seul commit du dépôt \(dépôt inconnu\)/)
-  assert.match(prompt, /Chemin : \(chemin inconnu\)\./)
+  assert.match(prompt, /^Work on folding repository \(unknown repository\)/)
+  assert.match(prompt, /Path: \(unknown path\)\./)
 })
 
-test('historyLabel chiffre le total par milliers, et nomme sa branche', () => {
+test('should format the total in thousands and name its branch in historyLabel', () => {
   assert.equal(historyLabel({ total: 3094, branch: 'main' }), '3 094 commits on main')
   assert.equal(historyLabel({ total: 1, branch: 'feat/a' }), '1 commit on feat/a')
   assert.equal(historyLabel({ total: 0, branch: 'main' }), '0 commits on main')
   assert.equal(historyLabel({ total: 1234567, branch: 'main' }), '1 234 567 commits on main')
-  assert.equal(historyLabel({}), '', 'un total inconnu ne s’invente pas')
-  assert.equal(historyLabel({ total: 12 }), '', 'sans branche, pas de phrase')
+  assert.equal(historyLabel({}), '', 'an unknown total is not invented')
+  assert.equal(historyLabel({ total: 12 }), '', 'without a branch, no sentence')
 })
 
-test('worktreeLabel la fin du chemin', () => {
+test('should keep the end of the path in worktreeLabel', () => {
   assert.equal(worktreeLabel('/Users/moi/projects/myapp'), 'myapp')
   assert.equal(worktreeLabel('/Users/moi/projects/myapp/'), 'myapp')
   assert.equal(worktreeLabel('C:\\projects\\myapp'), 'myapp')
@@ -2751,14 +2760,14 @@ test('worktreeLabel la fin du chemin', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Le relevé d'usage : le registre, les verdicts, le rapport.
+// The usage record: the registry, the verdicts, the report.
 
 const DAY = 86_400_000
 const NOW = Date.parse('2026-11-12T12:00:00.000Z')
 const ago = (days) => new Date(NOW - days * DAY).toISOString()
 
-// Les deux gestes retirés du panneau, assemblés pour que le relevé porte
-// encore leurs identifiants sans que le fichier les écrive d'un trait.
+// The two gestures removed from the panel, assembled so the record still
+// carries their identifiers without the file writing them in one go.
 const RETIRED_TAB = 'tab.' + 'dash' + 'board'
 const RETIRED_VIEW = 'dash' + 'board' + '.view-all'
 
@@ -2766,28 +2775,28 @@ function counted(count = 1, { firstUsed = ago(10), lastUsed = ago(1), values = {
   return { count, firstUsed, lastUsed, values }
 }
 
-// Une porte ouverte : le relevé a trente jours et cent gestes derrière lui.
+// An open gate: the record has thirty days and a hundred gestures behind it.
 function opened(events = 100) {
   return { startedAt: ago(30), updatedAt: ago(0), elements: { 'tab.missions': counted(events, { lastUsed: ago(0) }) } }
 }
 
-test('le registre déclare chaque geste du ticket, une fois, avec son libellé et sa section', () => {
+test('should declare each ticket gesture once, with its label and section, in the registry', () => {
   const ids = USAGE_ELEMENTS.map((element) => element.id)
-  assert.equal(new Set(ids).size, ids.length, 'un identifiant est déclaré deux fois')
+  assert.equal(new Set(ids).size, ids.length, 'an identifier is declared twice')
 
   for (const element of USAGE_ELEMENTS) {
-    assert.match(element.id, /^[a-z][a-z-]*(\.[a-z][a-z-]*)+$/, `forme de l’identifiant : ${element.id}`)
-    assert.ok(element.label.trim().length > 0, `libellé manquant : ${element.id}`)
-    assert.ok(element.section.trim().length > 0, `section manquante : ${element.id}`)
-    assert.ok(element.id.length <= USAGE_MAX_DETAIL, `identifiant trop long : ${element.id}`)
+    assert.match(element.id, /^[a-z][a-z-]*(\.[a-z][a-z-]*)+$/, `identifier shape: ${element.id}`)
+    assert.ok(element.label.trim().length > 0, `missing label: ${element.id}`)
+    assert.ok(element.section.trim().length > 0, `missing section: ${element.id}`)
+    assert.ok(element.id.length <= USAGE_MAX_DETAIL, `identifier too long: ${element.id}`)
     assert.equal(usageElement(element.id)?.label, element.label)
   }
 
-  // Les ids sont ceux des Notes techniques du ticket MIS-147, dans leur ordre ;
-  // le geste d'archive, livré après par MIS-150, s'ajoute à sa place dans le
-  // volet, l'épingle de MIS-14 suit le blocage qu'elle côtoie, et l'estimation
-  // de MIS-53 suit la priorité qu'elle prolonge. Le registre ne prend pas
-  // d'autre liberté avec le contrat.
+  // The ids are those of the MIS-147 ticket's technical notes, in their order;
+  // the archive gesture, delivered later by MIS-150, is added in its place in
+  // the drawer, the MIS-14 pin follows the block it sits next to, and the
+  // MIS-53 estimate follows the priority it extends. The registry takes no other
+  // liberty with the contract.
   assert.deepEqual(ids, [
     'tab.missions', 'tab.done', 'tab.tasks', 'tab.repositories', 'tab.workflows', 'tab.usage',
     'tab.playbook',
@@ -2805,19 +2814,19 @@ test('le registre déclare chaque geste du ticket, une fois, avec son libellé e
     'action.theme',
   ])
 
-  // Les sections sont contiguës et dans l'ordre du registre : le rapport les
-  // suit sans tri, donc l'ordre du fichier ne décide jamais de la lecture.
+  // The sections are contiguous and in registry order: the report follows them
+  // without sorting, so the file order never decides the reading.
   const sections = USAGE_ELEMENTS.map((element) => element.section)
     .filter((section, index, all) => index === 0 || all[index - 1] !== section)
   assert.deepEqual(sections, ['Tabs', 'Mission list', 'Mission drawer', 'Repositories', 'Workflows', 'Panel'])
   assert.equal(usageElement('made.up'), null)
 })
 
-test('la porte passe avant tout verdict, puis le silence, puis les bornes du compte', () => {
-  // Sous la porte, rien n'est jugé — même un geste utilisé cinquante fois.
+test('should apply the gate before any verdict, then silence, then the count bounds', () => {
+  // Under the gate, nothing is judged — even a gesture used fifty times.
   assert.equal(usageVerdict({ count: 50, lastUsed: ago(0) }, { now: NOW, total: 100, usage: { startedAt: ago(3), elements: { 'tab.missions': counted(100) } } }), 'none')
-  // Vingt gestes en trois jours ne font pas une semaine, et sept jours à deux
-  // gestes ne font pas vingt gestes : les deux moitiés de la porte comptent.
+  // Twenty gestures in three days do not make a week, and seven days at two
+  // gestures do not make twenty gestures: both halves of the gate count.
   assert.equal(usageVerdict({ count: 50, lastUsed: ago(0) }, { now: NOW, total: 100, usage: { startedAt: ago(3), elements: { 'tab.missions': counted(100) } } }), 'none')
   assert.equal(usageVerdict({ count: 50, lastUsed: ago(0) }, { now: NOW, total: 9, usage: { startedAt: ago(30), elements: { 'tab.missions': counted(9) } } }), 'none')
   assert.equal(usageGate({ startedAt: ago(30), elements: { 'tab.missions': counted(20) } }, NOW).open, true)
@@ -2825,30 +2834,30 @@ test('la porte passe avant tout verdict, puis le silence, puis les bornes du com
   assert.equal(usageGate(null, NOW).open, false)
 
   const open = { now: NOW, total: 1000, usage: opened(1000) }
-  // Zéro usage après la porte : à supprimer, sans détour.
+  // Zero usage after the gate: remove, without a detour.
   assert.equal(usageVerdict({ count: 0, lastUsed: null }, open), 'remove')
-  // 1–2 usages : à améliorer.
+  // 1–2 usages: improve.
   assert.equal(usageVerdict({ count: 1, lastUsed: ago(1) }, open), 'improve')
   assert.equal(usageVerdict({ count: USAGE_IMPROVE_COUNT, lastUsed: ago(1) }, open), 'improve')
-  // 3–14 usages : on garde.
+  // 3–14 usages: keep.
   assert.equal(usageVerdict({ count: USAGE_IMPROVE_COUNT + 1, lastUsed: ago(1) }, open), 'keep')
   assert.equal(usageVerdict({ count: USAGE_GROW_COUNT - 1, lastUsed: ago(1) }, open), 'keep')
-  // ≥ 15 usages, ou ≥ 10 % des gestes : le compte ou la part suffit.
+  // ≥ 15 usages, or ≥ 10% of the gestures: the count or the share is enough.
   assert.equal(usageVerdict({ count: USAGE_GROW_COUNT, lastUsed: ago(1) }, open), 'grow')
   assert.equal(usageVerdict({ count: 10, lastUsed: ago(1) }, { now: NOW, total: 100, usage: opened(100) }), 'grow')
   assert.equal(usageVerdict({ count: 9, lastUsed: ago(1) }, { now: NOW, total: 100, usage: opened(100) }), 'keep')
-  // Un usage puis l'abandon au-delà de trente jours : à améliorer, pas « remove »
-  // ni « grow » — le passé ne rachète pas le silence.
+  // One usage then abandonment beyond thirty days: improve, not "remove" nor
+  // "grow" — the past does not buy back the silence.
   assert.equal(usageVerdict({ count: 40, lastUsed: ago(USAGE_STALE_DAYS + 1) }, open), 'improve')
   assert.equal(usageVerdict({ count: 40, lastUsed: ago(USAGE_STALE_DAYS) }, open), 'grow')
-  // Une date illisible est un silence, pas une exception.
-  assert.equal(usageVerdict({ count: 40, lastUsed: 'hier' }, open), 'improve')
+  // An unreadable date is silence, not an exception.
+  assert.equal(usageVerdict({ count: 40, lastUsed: 'yesterday' }, open), 'improve')
   for (const verdict of ['grow', 'keep', 'improve', 'remove', 'none']) {
-    assert.ok(USAGE_VERDICTS[verdict].label.length > 0, `libellé du verdict ${verdict}`)
+    assert.ok(USAGE_VERDICTS[verdict].label.length > 0, `label of the verdict ${verdict}`)
   }
 })
 
-test('le rapport range les gestes par section et par compte, et garde les retirés dans le total', () => {
+test('should sort the gestures by section and count in the report, and keep the retired in the total', () => {
   const usage = {
     version: 1,
     startedAt: ago(40),
@@ -2865,16 +2874,16 @@ test('le rapport range les gestes par section et par compte, et garde les retir�
 
   const report = usageReport(usage, NOW)
 
-  // Les retirés comptent dans le total : un geste disparu du registre n'est
-  // pas un geste qui n'a jamais eu lieu.
+  // The retired count in the total: a gesture gone from the registry is not a
+  // gesture that never took place.
   assert.equal(report.total, 132)
   assert.equal(report.startedAt, ago(40))
   assert.equal(report.days, 40)
   assert.equal(report.gate.open, true)
   assert.equal(report.gate.events, 132)
 
-  // Deux sections seulement — celles qui ont servi — et dans l'ordre du
-  // registre, pas dans l'ordre du fichier.
+  // Two sections only — the ones that served — and in registry order, not the
+  // file order.
   assert.deepEqual(report.sections.map((section) => section.title), ['Tabs', 'Mission list'])
   assert.deepEqual(report.sections[0].rows.map((row) => row.id), ['tab.missions', 'tab.done'])
   assert.deepEqual(report.sections[1].rows.map((row) => row.id), ['filter.state'])
@@ -2884,7 +2893,7 @@ test('le rapport range les gestes par section et par compte, et garde les retir�
   assert.equal(missions.verdict, 'grow')
   assert.equal(missions.verdictLabel, 'Grow')
   assert.match(missions.reason, /25 gestures — the most used\./)
-  // Les détails sont un compte par valeur, du plus utilisé au moins utilisé.
+  // The details are a count per value, from the most used to the least used.
   assert.deepEqual(report.rows.find((row) => row.id === 'filter.state').details, [
     { detail: 'in-review', count: 4 },
     { detail: 'ready', count: 3 },
@@ -2893,23 +2902,23 @@ test('le rapport range les gestes par section et par compte, et garde les retir�
   assert.deepEqual(report.retired.map((row) => row.id), [RETIRED_TAB, 'old.gesture'])
   assert.equal(report.retired[0].count, 93)
   assert.equal(report.retired[1].count, 4)
-  // Le registre ne déclare plus les deux gestes retirés : ils restent lisibles
-  // par le rapport, sans être proposés ni refusés par l'hôte.
+  // The registry no longer declares the two retired gestures: they remain
+  // readable by the report, without being offered or refused by the host.
   assert.equal(USAGE_ELEMENTS.some((element) => element.id === RETIRED_TAB), false)
   assert.equal(USAGE_ELEMENTS.some((element) => element.id === RETIRED_VIEW), false)
-  // Le jamais-utilisé reste « sans verdict » quand la porte est ouverte : il a
-  // eu sa chance, et le rapport le dit.
+  // The never-used stays "without a verdict" when the gate is open: it had its
+  // chance, and the report says so.
   assert.equal(report.idle.length, USAGE_ELEMENTS.length - 3)
   assert.ok(report.idle.every((row) => row.count === 0))
   assert.ok(report.idle.every((row) => row.verdict === 'remove'))
 
-  // L'ordre du fichier ne change pas la lecture.
+  // The file order does not change the reading.
   const reordered = { ...usage, elements: Object.fromEntries(Object.entries(usage.elements).reverse()) }
   assert.deepEqual(usageReport(reordered, NOW).sections, report.sections)
 })
 
-test('un relevé d’avant MIS-18 garde ses clics de tri dans les retirés', () => {
-  // Given un usage.json qui compte encore le select de tri, retiré depuis.
+test('should keep its sort clicks in the retired for a pre-MIS-18 record', () => {
+  // Given a usage.json that still counts the sort select, removed since.
   const usage = {
     version: 1,
     startedAt: ago(10),
@@ -2920,19 +2929,19 @@ test('un relevé d’avant MIS-18 garde ses clics de tri dans les retirés', () 
     },
   }
 
-  // When le rapport le lit.
+  // When the report reads it.
   const report = usageReport(usage, NOW)
 
-  // Then le geste n'est plus une ligne du registre, mais son compte reste dans
-  // les retirés et dans le total : un geste disparu n'est pas un geste qui n'a
-  // jamais eu lieu.
+  // Then the gesture is no longer a line of the registry, but its count stays in
+  // the retired and in the total: a gesture gone from the registry is not a
+  // gesture that never took place.
   assert.equal(report.rows.some((row) => row.id === 'filter.sort'), false)
   assert.deepEqual(report.retired.map((row) => row.id), ['filter.sort'])
   assert.equal(report.retired[0].count, 7)
   assert.equal(report.total, 10)
 })
 
-test('le rapport est total : un relevé absent, sale ou cassé parle quand même', () => {
+test('should still speak for a missing, dirty or broken record in the report', () => {
   const empty = usageReport(null, NOW)
   assert.equal(empty.total, 0)
   assert.equal(empty.broken, false)
@@ -2950,62 +2959,62 @@ test('le rapport est total : un relevé absent, sale ou cassé parle quand même
 
   const values = { ok: '3.7', '': 4, 'x\u0000y': 2 }
   values['z'.repeat(90)] = 1
-  const dirty = usageReport({ startedAt: 'hier', elements: { 'tab.missions': { count: '2.9', firstUsed: 'hier', lastUsed: null, values } } }, NOW)
+  const dirty = usageReport({ startedAt: 'yesterday', elements: { 'tab.missions': { count: '2.9', firstUsed: 'yesterday', lastUsed: null, values } } }, NOW)
   const row = dirty.rows.find((entry) => entry.id === 'tab.missions')
   assert.equal(row.count, 2)
   assert.equal(row.firstUsed, null)
   assert.equal(row.lastUsed, null)
   assert.equal(dirty.total, 2)
   assert.equal(dirty.startedAt, null)
-  // Un détail vide, à caractères de contrôle ou trop long est écarté à la
-  // lecture : la ligne reste lisible même si le fichier a été édité à la main.
+  // An empty detail, one with control characters or one too long is dropped at
+  // read time: the line stays readable even if the file was edited by hand.
   assert.deepEqual(row.details, [{ detail: 'ok', count: 3 }])
   assert.equal(USAGE_MAX_VALUES >= 5, true)
 })
-const STATUTS = {
-  workflow: 'statuts',
-  kind: 'statuts',
-  title: 'Statuts des missions',
+const STATUSES = {
+  workflow: 'statuses',
+  kind: 'statuses',
+  title: 'Mission statuses',
   entry: 'to-refine',
   exit: ['done'],
   nodes: [
-    { id: 'to-refine', label: 'À cadrer' },
-    { id: 'ready', label: 'Prête' },
-    { id: 'in-progress', label: 'En cours' },
-    { id: 'in-review', label: 'En revue' },
-    { id: 'ready-for-prod', label: 'Prête à partir' },
-    { id: 'done', label: 'Terminée' },
+    { id: 'to-refine', label: 'To refine' },
+    { id: 'ready', label: 'Ready' },
+    { id: 'in-progress', label: 'In progress' },
+    { id: 'in-review', label: 'In review' },
+    { id: 'ready-for-prod', label: 'Ready for prod' },
+    { id: 'done', label: 'Done' },
   ],
   edges: [
-    { from: 'to-refine', to: 'ready', when: 'cadrage validé' },
-    { from: 'ready', to: 'in-progress', when: 'branche poussée' },
-    { from: 'in-progress', to: 'in-review', when: 'PR ouverte et complète' },
-    { from: 'in-progress', to: 'to-refine', when: 'cadrage faux' },
-    { from: 'in-review', to: 'ready-for-prod', when: 'revue approuvée' },
-    { from: 'in-review', to: 'in-progress', when: 'changements demandés' },
-    { from: 'in-review', to: 'to-refine', when: 'diff hors périmètre' },
-    { from: 'ready-for-prod', to: 'done', when: 'merge et ticket fermé' },
+    { from: 'to-refine', to: 'ready', when: 'framing validated' },
+    { from: 'ready', to: 'in-progress', when: 'branch pushed' },
+    { from: 'in-progress', to: 'in-review', when: 'PR open and complete' },
+    { from: 'in-progress', to: 'to-refine', when: 'wrong framing' },
+    { from: 'in-review', to: 'ready-for-prod', when: 'review approved' },
+    { from: 'in-review', to: 'in-progress', when: 'changes requested' },
+    { from: 'in-review', to: 'to-refine', when: 'diff outside the scope' },
+    { from: 'ready-for-prod', to: 'done', when: 'merge and ticket closed' },
   ],
 }
 
-test('les six états d’un workflow de statuts se dessinent dans l’ordre du parcours', () => {
-  const graph = layoutWorkflow(STATUTS)
+test('should draw the six states of a statuses workflow in path order', () => {
+  const graph = layoutWorkflow(STATUSES)
 
   assert.deepEqual(graph.boxes.map((box) => [box.id, box.kind, box.level]), [
-    ['to-refine', 'etat', 0],
-    ['ready', 'etat', 1],
-    ['in-progress', 'etat', 2],
-    ['in-review', 'etat', 3],
-    ['ready-for-prod', 'etat', 4],
-    ['done', 'etat', 5],
+    ['to-refine', 'state', 0],
+    ['ready', 'state', 1],
+    ['in-progress', 'state', 2],
+    ['in-review', 'state', 3],
+    ['ready-for-prod', 'state', 4],
+    ['done', 'state', 5],
   ])
-  assert.equal(graph.boxes[0].id, STATUTS.entry, 'to-refine est l’état initial')
-  assert.equal(graph.boxes.at(-1).id, STATUTS.exit[0], 'done est l’état terminal')
-  assert.deepEqual(graph.decisions, [], 'un état n’a pas de losange de décision')
+  assert.equal(graph.boxes[0].id, STATUSES.entry, 'to-refine is the initial state')
+  assert.equal(graph.boxes.at(-1).id, STATUSES.exit[0], 'done is the terminal state')
+  assert.deepEqual(graph.decisions, [], 'a state has no decision diamond')
 })
 
-test('les huit transitions d’un workflow de statuts sont des arcs, les retours en pointillé', () => {
-  const graph = layoutWorkflow(STATUTS)
+test('should draw the eight transitions of a statuses workflow as edges, the back ones dashed', () => {
+  const graph = layoutWorkflow(STATUSES)
 
   assert.equal(graph.links.length, 8)
   assert.deepEqual(
@@ -3016,8 +3025,8 @@ test('les huit transitions d’un workflow de statuts sont des arcs, les retours
       ['in-review', 'to-refine'],
     ],
   )
-  assert.ok(graph.links.every((link) => link.when), 'chaque transition porte son libellé')
-  // Les retours passent à droite de toutes les boîtes.
+  assert.ok(graph.links.every((link) => link.when), 'each transition carries its label')
+  // The back edges pass to the right of all the boxes.
   const right = Math.max(...graph.boxes.map((box) => box.x + box.width))
   for (const link of graph.links.filter((link) => link.back)) {
     assert.ok(link.labelX > right)
@@ -3025,77 +3034,77 @@ test('les huit transitions d’un workflow de statuts sont des arcs, les retours
   assert.ok(graph.width > right)
 })
 
-test('un workflow de statuts neuf se dessine en échelle, un état par rangée', () => {
-  const graph = layoutWorkflow({ ...STATUTS, edges: [] })
+test('should draw a new statuses workflow as a ladder, one state per row', () => {
+  const graph = layoutWorkflow({ ...STATUSES, edges: [] })
 
-  assert.deepEqual(graph.boxes.map((box) => box.id), STATUTS.nodes.map((node) => node.id))
+  assert.deepEqual(graph.boxes.map((box) => box.id), STATUSES.nodes.map((node) => node.id))
   assert.deepEqual(graph.boxes.map((box) => box.level), [0, 1, 2, 3, 4, 5])
   assert.deepEqual(graph.links, [])
 })
 
-test('endPoints d’un workflow de statuts énumère les six états une fois, sans doublon', () => {
-  const points = endPoints(STATUTS)
+test('should list the six states once, without duplicates, in a statuses workflow endPoints', () => {
+  const points = endPoints(STATUSES)
 
-  assert.deepEqual(points, STATUTS.nodes.map((node) => ({ id: node.id, kind: 'etat' })))
+  assert.deepEqual(points, STATUSES.nodes.map((node) => ({ id: node.id, kind: 'state' })))
 })
 
 // ---------------------------------------------------------------------------
-// L'arbre de l'onglet Missions : le matcher, ses familles, ses comptes.
+// The tree of the Missions tab: the matcher, its families, its counts.
 //
-// La fixture ne porte que ce que le composant générique exige — une clé, un
-// titre, des lignes de checklist — pour que ces tests restent vrais même si
-// l'onglet change de rendu : la logique pure est ce qui décide.
+// The fixture carries only what the generic component requires — a key, a
+// title, checklist lines — so these tests stay true even if the tab changes its
+// rendering: the pure logic is what decides.
 // ---------------------------------------------------------------------------
 
-test('epicParts rend la clé courte et le titre que les trackers composent', () => {
-  // Given la valeur composée que posent GitHub et Jira
+test('should return the short key and the title the trackers compose in epicParts', () => {
+  // Given the composed value GitHub and Jira set
   const epic = 'MIS-2 · Missions v1'
 
-  // When le découpage la lit
+  // When the splitting reads it
   const parts = epicParts(epic)
 
-  // Then la clé et le titre sont deux textes, chacun une fois
+  // Then the key and the title are two texts, each once
   assert.deepEqual(parts, { key: 'MIS-2', title: 'Missions v1' })
 })
 
-test('epicParts découpe au premier séparateur et garde le reste du titre entier', () => {
-  // Given un titre qui contient lui-même le séparateur
-  const epic = 'SO-483 · Ouvrir · la réservation'
+test('should split at the first separator and keep the rest of the title whole in epicParts', () => {
+  // Given a title that itself contains the separator
+  const epic = 'SO-483 · Open · the reservation'
 
-  // When le découpage le lit
+  // When the splitting reads it
   const parts = epicParts(epic)
 
-  // Then le titre garde son séparateur interne
-  assert.deepEqual(parts, { key: 'SO-483', title: 'Ouvrir · la réservation' })
+  // Then the title keeps its inner separator
+  assert.deepEqual(parts, { key: 'SO-483', title: 'Open · the reservation' })
 })
 
-test('epicParts rend la valeur seule comme clé quand elle n’a pas de séparateur', () => {
-  // Given un epic Jira sans summary
+test('should return the bare value as key when it has no separator in epicParts', () => {
+  // Given a Jira epic without a summary
   const epic = 'SO-483'
 
-  // When le découpage le lit
+  // When the splitting reads it
   const parts = epicParts(epic)
 
-  // Then il n’y a pas de titre à côté de la clé
+  // Then there is no title beside the key
   assert.deepEqual(parts, { key: 'SO-483', title: '' })
 })
 
-test('epicParts ne rend ni clé ni titre pour une valeur vide', () => {
-  // Given une valeur absente, vide ou sans texte
-  const vides = ['', '   ', null, undefined, 42]
+test('should return neither key nor title for an empty value in epicParts', () => {
+  // Given a missing, empty or textless value
+  const empties = ['', '   ', null, undefined, 42]
 
-  // When le découpage les lit
-  const parts = vides.map((epic) => epicParts(epic))
+  // When the splitting reads them
+  const parts = empties.map((epic) => epicParts(epic))
 
-  // Then aucun des deux textes n’est rendu
-  assert.deepEqual(parts, vides.map(() => ({ key: '', title: '' })))
+  // Then neither of the two texts is returned
+  assert.deepEqual(parts, empties.map(() => ({ key: '', title: '' })))
 })
 
 const OUTLINE_ROWS = [
   {
     id: 'MIS-206',
     key: 'MIS-206',
-    title: 'Supprimer le panneau droit et son contenu',
+    title: 'Remove the right pane and its content',
     group: 'MIS-4',
     groupLabel: 'Missions v2',
     lines: [
@@ -3107,22 +3116,22 @@ const OUTLINE_ROWS = [
   {
     id: 'MIS-207',
     key: 'MIS-207',
-    title: 'Playbook : éditer une page sans la perdre',
+    title: 'Playbook: edit a page without losing it',
     group: 'MIS-4',
     groupLabel: 'Missions v2',
-    lines: [{ text: 'Relire la page avant de la fermer', state: 'open' }],
+    lines: [{ text: 'Reread the page before closing it', state: 'open' }],
   },
   {
     id: 'MIS-214',
     key: 'MIS-214',
-    title: 'Afficher les workflows non versionnés',
+    title: 'Show unversioned workflows',
     group: 'MIS-2',
     groupLabel: 'Workflows v1',
     lines: [],
   },
 ]
 
-/** Les groupes d'une liste de lignes, tels que le matcher les lit. */
+/** The groups of a list of rows, as the matcher reads them. */
 function groupRows(rows = []) {
   const groups = new Map()
   for (const row of rows) {
@@ -3139,7 +3148,7 @@ function groupRows(rows = []) {
 
 const OUTLINE_GROUPS = groupRows(OUTLINE_ROWS)
 
-/** Un portefeuille de douze missions, pour les comptes. */
+/** A portfolio of twelve missions, for the counts. */
 function twelveGroups() {
   const rows = Array.from({ length: 12 }, (_, index) => ({
     id: `MIS-${200 + index}`,
@@ -3158,28 +3167,28 @@ const OUTLINE_ACTIONS = [
   { id: 'refresh', label: 'Refresh the list', keywords: ['refresh', 'reload'] },
 ]
 
-test('le matcher lit la clé, le titre, puis la checklist — dans cet ordre', () => {
+test('should read the key, then the title, then the checklist in that order in the matcher', () => {
   const result = matchOutline(OUTLINE_GROUPS, 'workflows')
 
-  // « workflows » est dans un titre de mission et dans un libellé d'épic : les
-  // deux familles répondent, et la mission passe devant l'épic.
+  // "workflows" is in a mission title and in an epic label: both families
+  // answer, and the mission comes before the epic.
   assert.deepEqual(result.matches.map((match) => match.kind), ['mission', 'epic'])
   assert.equal(result.matches[0].id, 'MIS-214')
   assert.equal(result.counts.mission, 1)
   assert.equal(result.counts.epic, 1)
 })
 
-test('un nombre trouve la clé qu’il désigne, et pas une clé qui l’allonge', () => {
+test('should find the key a number names, and not a key it extends', () => {
   const byNumber = matchOutline(OUTLINE_GROUPS, '206')
   assert.equal(byNumber.matches[0].kind, 'mission')
   assert.equal(byNumber.matches[0].id, 'MIS-206')
 
-  // Le nombre est lu comme la clé, pas comme un préfixe : 2060 ne trouve rien.
+  // The number is read as the key, not as a prefix: 2060 finds nothing.
   const longer = matchOutline(OUTLINE_GROUPS, '2060')
   assert.deepEqual(longer.matches, [])
 })
 
-test('« session » trouve une mission par sa checklist, avec sa ligne d’ancrage', () => {
+test('should find a mission by its checklist with its anchor line for "session"', () => {
   const result = matchOutline(OUTLINE_GROUPS, 'session')
 
   assert.equal(result.counts.mission, 0)
@@ -3189,22 +3198,22 @@ test('« session » trouve une mission par sa checklist, avec sa ligne d’ancra
   assert.equal(match.id, 'MIS-206')
   assert.match(match.anchors[0].text, /Session key/)
   assert.equal(match.hidden, 0)
-  // L'arbre ne garde que la mission trouvée : les autres sont hors résultat.
+  // The tree keeps only the mission found: the others are outside the result.
   assert.equal(result.groups.length, 1)
   assert.deepEqual(result.groups[0].rows.map((entry) => entry.row.id), ['MIS-206'])
 })
 
-test('au plus deux lignes d’ancrage par mission, le reste en +N', () => {
+test('should show at most two anchor lines per mission, the rest as +N', () => {
   const rows = [{
     id: 'MIS-9',
     key: 'MIS-9',
-    title: 'Trois fois le même mot',
+    title: 'Three times the same word',
     group: 'MIS-2',
     groupLabel: 'Workflows v1',
     lines: [
-      { text: 'anchor un', state: 'open' },
-      { text: 'anchor deux', state: 'open' },
-      { text: 'anchor trois', state: 'open' },
+      { text: 'anchor one', state: 'open' },
+      { text: 'anchor two', state: 'open' },
+      { text: 'anchor three', state: 'open' },
     ],
   }]
   const [match] = matchOutline(groupRows(rows), 'anchor').matches
@@ -3213,11 +3222,11 @@ test('au plus deux lignes d’ancrage par mission, le reste en +N', () => {
   assert.equal(match.hidden, 1)
 })
 
-test('un épic est un résultat : il déplie ses missions et compte ses ouvertes', () => {
+test('should make an epic a result: it unfolds its missions and counts its open ones', () => {
   const rows = Array.from({ length: 4 }, (_, index) => ({
     id: `MIS-2${index}`,
     key: `MIS-2${index}`,
-    title: `Tâche ${index + 1}`,
+    title: `Task ${index + 1}`,
     group: 'MIS-2',
     groupLabel: 'Workflows v1',
     lines: [],
@@ -3229,13 +3238,13 @@ test('un épic est un résultat : il déplie ses missions et compte ses ouvertes
   assert.equal(group.epic, true)
   assert.equal(group.rows.length, 4)
   assert.equal(outlineOpen(group.open), '4 open')
-  // Quatre lignes de contexte, aucune mission trouvée par elle-même : le
-  // compte des missions reste à zéro, et n'est pas additionné à l'épic.
+  // Four context lines, no mission found by itself: the mission count stays at
+  // zero, and is not added to the epic.
   assert.equal(result.counts.mission, 0)
   assert.equal(result.matches.at(-1).kind, 'epic')
 })
 
-test('le compte du champ dit une seule unité par famille, jamais un total', () => {
+test('should state one unit per family in the field count, never a total', () => {
   const rest = matchOutline(twelveGroups(), '')
   assert.equal(outlineCount(rest), '12 missions')
 
@@ -3248,11 +3257,11 @@ test('le compte du champ dit une seule unité par famille, jamais un total', () 
   const epic = matchOutline(twelveGroups(), 'missions v2')
   assert.equal(outlineCount(epic, { esc: true }), '0 of 12 · 1 epic · esc')
 
-  // Deux familles, deux libellés : jamais « 2 résultats ».
+  // Two families, two labels: never "2 results".
   assert.ok(!outlineCount(epic, { esc: true }).startsWith('2 '))
 })
 
-test('« declare » ne rend aucune mission et deux actions, avant tout le reste', () => {
+test('should return no mission and two actions for "declare", before everything else', () => {
   const result = matchOutline(OUTLINE_GROUPS, 'declare')
   const actions = matchActions(OUTLINE_ACTIONS, 'declare')
 
@@ -3264,34 +3273,34 @@ test('« declare » ne rend aucune mission et deux actions, avant tout le reste'
   assert.equal(outlineFamily(result, actions.length), 'action')
   assert.equal(outlineCount(result, { esc: true, actions: actions.length }), '0 of 3 · 2 actions · esc')
 
-  // Au repos, aucune action : elles ne sont pas une barre d'outils.
+  // At rest, no action: they are not a toolbar.
   assert.deepEqual(matchActions(OUTLINE_ACTIONS, ''), [])
 })
 
-test('les trois familles ne dépassent jamais trois actions', () => {
+test('should never let the three families exceed three actions', () => {
   const crowded = [...OUTLINE_ACTIONS, { id: 'a4', label: 'Declare one more', keywords: ['declare'] }]
   assert.equal(matchActions(crowded, 'declare').length, 3)
 })
 
-test('le clavier parcourt la même liste que l’œil : actions, épic, puis missions', () => {
+test('should walk the same list with the keyboard as with the eye: actions, epic, then missions', () => {
   const result = matchOutline(OUTLINE_GROUPS, '')
   const actions = matchActions(OUTLINE_ACTIONS, 'declare')
   const entries = outlineEntries(matchOutline(twelveGroups(), 'declare'), actions)
 
   assert.deepEqual(entries.map((entry) => entry.kind), ['action', 'action'])
-  // Plus de groupe : la liste ne connaît que les actions et les missions.
+  // No more group: the list knows only the actions and the missions.
   assert.deepEqual(outlineEntries(result, []).slice(0, 2).map((entry) => entry.kind), ['mission', 'mission'])
   assert.ok(outlineEntries(result, []).every((entry) => entry.kind !== 'epic'))
 
-  // La sélection est un identifiant stable : une requête qui garde la ligne
-  // garde l'identifiant, donc le volet.
+  // The selection is a stable identifier: a query that keeps the row keeps the
+  // identifier, therefore the drawer.
   const before = outlineEntries(result, []).find((entry) => entry.kind === 'mission')
   const after = outlineEntries(matchOutline(OUTLINE_GROUPS, 'session'), []).find((entry) => entry.kind === 'mission')
   assert.equal(before.id, 'mission:MIS-206')
   assert.equal(after.id, 'mission:MIS-206')
 })
 
-test('une recherche est comptée par sa longueur, jamais par son texte', () => {
+test('should count a search by its length, never by its text', () => {
   assert.equal(searchBucket(''), '0')
   assert.equal(searchBucket('a'), '1')
   assert.equal(searchBucket('mis'), '2-3')
@@ -3299,8 +3308,8 @@ test('une recherche est comptée par sa longueur, jamais par son texte', () => {
   assert.equal(searchBucket('  a long search term '), '8+')
 })
 
-test('un titre long se coupe sur un espace, pas au milieu d’un mot', () => {
-  const title = 'Attendre une décision de design avant de supprimer le panneau droit'
+test('should clip a long title on a space, not in the middle of a word', () => {
+  const title = 'Wait for a design decision before removing the right pane'
   const clipped = clipTitle(title, 30)
 
   assert.ok(clipped.endsWith('…'))
@@ -3308,11 +3317,11 @@ test('un titre long se coupe sur un espace, pas au milieu d’un mot', () => {
   assert.ok(title.startsWith(kept))
   assert.ok(!kept.endsWith(' '))
   assert.ok(title[kept.length] === ' ')
-  // Un titre qui tient ne bouge pas.
-  assert.equal(clipTitle('Court', 30), 'Court')
+  // A title that fits does not move.
+  assert.equal(clipTitle('Short', 30), 'Short')
 })
 
-test('l’infobulle s’ouvre au-dessus du déclencheur quand le panneau laisse la place', () => {
+test('should open the tooltip above the trigger when the panel leaves room', () => {
   const placed = placeTooltip(
     { top: 200, left: 100, width: 34, height: 34 },
     { top: 0, left: 0, width: 800, height: 600 },
@@ -3324,7 +3333,7 @@ test('l’infobulle s’ouvre au-dessus du déclencheur quand le panneau laisse 
   assert.equal(placed.left, 100 + (34 - 120) / 2)
 })
 
-test('l’infobulle passe sous le déclencheur quand le haut du panneau manque', () => {
+test('should place the tooltip below the trigger when the top of the panel is missing', () => {
   const placed = placeTooltip(
     { top: 10, left: 300, width: 34, height: 34 },
     { top: 0, left: 0, width: 800, height: 600 },
@@ -3335,25 +3344,26 @@ test('l’infobulle passe sous le déclencheur quand le haut du panneau manque',
   assert.equal(placed.top, 10 + 34 + TIP_GAP)
 })
 
-test('l’infobulle est ramenée dans la boîte du panneau, à droite comme à gauche', () => {
+test('should bring the tooltip back inside the panel box, on the right and on the left', () => {
   const panel = { top: 0, left: 0, width: 800, height: 600 }
   const tip = { width: 120, height: 30 }
 
-  const aDroite = placeTooltip({ top: 200, left: 760, width: 34, height: 34 }, panel, tip)
-  assert.equal(aDroite.left, 800 - 120 - TIP_MARGIN)
+  const onRight = placeTooltip({ top: 200, left: 760, width: 34, height: 34 }, panel, tip)
+  assert.equal(onRight.left, 800 - 120 - TIP_MARGIN)
 
-  const aGauche = placeTooltip({ top: 200, left: 0, width: 34, height: 34 }, panel, tip)
-  assert.equal(aGauche.left, TIP_MARGIN)
+  const onLeft = placeTooltip({ top: 200, left: 0, width: 34, height: 34 }, panel, tip)
+  assert.equal(onLeft.left, TIP_MARGIN)
 
-  // Un décalage hors du panneau rendu par un panneau qui défile ne sort pas :
-  // la boîte mesurée est déjà relative au panneau, la marge la garde dedans.
-  const decale = placeTooltip({ top: 200, left: 900, width: 34, height: 34 }, panel, tip)
-  assert.equal(decale.left, 800 - 120 - TIP_MARGIN)
+  // An offset outside the panel, returned by a scrolling panel, does not come
+  // out: the measured box is already relative to the panel, the margin keeps it
+  // inside.
+  const shifted = placeTooltip({ top: 200, left: 900, width: 34, height: 34 }, panel, tip)
+  assert.equal(shifted.left, 800 - 120 - TIP_MARGIN)
 })
 
-const DECOUPEE = {
+const SPLIT = {
   key: 'MIS-90',
-  title: 'Découper la PR de la mission',
+  title: 'Split the mission PR',
   url: 'https://github.com/daedalforge/missions/issues/90',
   state: 'in-review',
   branch: 'fix/mis-90-p1',
@@ -3368,75 +3378,75 @@ const DECOUPEE = {
   repo: '~/projects/missions',
 }
 
-test('la session libre liste les paires d’une mission découpée', () => {
-  const prompt = freeSessionPrompt(DECOUPEE)
+test('should list the pairs of a split mission in the free session', () => {
+  const prompt = freeSessionPrompt(SPLIT)
 
-  assert.match(prompt, /Branches : fix\/mis-90-p1 sur main, fix\/mis-90-p2 sur fix\/mis-90-p1, fix\/mis-90 sur fix\/mis-90-p2\./)
-  assert.match(prompt, /Le worktree porte la branche d’origine, la dernière partie\./)
-  assert.doesNotMatch(prompt, /Branche : fix\/mis-90-p1 ; base : main\./)
+  assert.match(prompt, /Branches: fix\/mis-90-p1 on main, fix\/mis-90-p2 on fix\/mis-90-p1, fix\/mis-90 on fix\/mis-90-p2\./)
+  assert.match(prompt, /The worktree carries the original branch, the last part\./)
+  assert.doesNotMatch(prompt, /Branch: fix\/mis-90-p1; base: main\./)
 
-  // Une mission à une paire garde sa ligne, sans note de worktree.
-  const mono = freeSessionPrompt({ ...DECOUPEE, branches: undefined })
-  assert.match(mono, /Branche : fix\/mis-90-p1 ; base : main\./)
-  assert.doesNotMatch(mono, /Le worktree porte la branche d’origine/)
+  // A one-pair mission keeps its line, without a worktree note.
+  const mono = freeSessionPrompt({ ...SPLIT, branches: undefined })
+  assert.match(mono, /Branch: fix\/mis-90-p1; base: main\./)
+  assert.doesNotMatch(mono, /The worktree carries the original branch/)
 })
 
-test('une mission découpée nomme chaque paire, la PR de chaque remontée et garde la porte', () => {
-  assert.equal(missionPairs(DECOUPEE).length, 3)
+test('should name each pair and each feedback PR of a split mission, and keep the gate', () => {
+  assert.equal(missionPairs(SPLIT).length, 3)
   assert.deepEqual(missionPairs({ branch: 'b', base: 'm' }), [{ branch: 'b', base: 'm' }])
   assert.deepEqual(missionPairs({}), [])
   assert.deepEqual(missionPairs({ branches: [] }), [])
 
-  const prompt = missionSessionPrompt(DECOUPEE)
+  const prompt = missionSessionPrompt(SPLIT)
   assert.match(
     prompt,
-    /Branches : fix\/mis-90-p1 sur main, fix\/mis-90-p2 sur fix\/mis-90-p1, fix\/mis-90 sur fix\/mis-90-p2\./,
+    /Branches: fix\/mis-90-p1 on main, fix\/mis-90-p2 on fix\/mis-90-p1, fix\/mis-90 on fix\/mis-90-p2\./,
   )
-  assert.match(prompt, /La mission est découpée en 3 PR empilées/)
-  assert.match(prompt, /la revue ne pose ready-for-prod que si chacune est validée, en nommant celle qui manque/)
-  const feedback = feedbackSessionPrompt(DECOUPEE)
-  assert.match(feedback, /découpée en 3 PR empilées/)
-  assert.match(feedback, /retrouve les PR de la pile/)
-  assert.match(feedback, /une fois par branche de la liste `branches`/)
-  // La liste nomme la PR et la branche de chaque remontée.
-  assert.match(feedback, /une remontée par ligne — PR et branche, fichier:ligne/)
-  // La correction se fait sur la branche de la PR concernée, sans publier.
-  assert.match(feedback, /sur la branche de la PR concernée — sans commit, sans push/)
-  // Le push de chaque branche attend la validation de ses lignes.
-  assert.match(feedback, /le push de chaque branche concernée une fois ses lignes validées/)
-  assert.match(feedback, /arrête-toi et attends la validation explicite du demandeur/)
-  assert.doesNotMatch(feedback, /le push sur la branche/)
-  // Une mission à une paire garde les fragments et la même porte.
-  const monofeedback = feedbackSessionPrompt({ ...DECOUPEE, branches: undefined })
-  assert.match(monofeedback, /gh pr list --head fix\/mis-90-p1 --state all/)
-  assert.match(monofeedback, /sur la branche — sans commit, sans push/)
-  assert.match(monofeedback, /une remontée par ligne — fichier:ligne/)
-  assert.match(monofeedback, /le push sur la branche, une réponse dans chaque fil/)
-  assert.match(monofeedback, /arrête-toi et attends la validation explicite du demandeur/)
-  assert.doesNotMatch(monofeedback, /PR et branche, fichier:ligne/)
-  assert.doesNotMatch(monofeedback, /le push de chaque branche concernée/)
-  // Une mission à une paire ne gagne aucune note : son brief reste tel quel.
+  assert.match(prompt, /The mission is split into 3 stacked PRs/)
+  assert.match(prompt, /the review only sets ready-for-prod when each one is validated, naming the one that is missing/)
+  const feedback = feedbackSessionPrompt(SPLIT)
+  assert.match(feedback, /split into 3 stacked PRs/)
+  assert.match(feedback, /find the stack PRs/)
+  assert.match(feedback, /once per branch of the `branches` list/)
+  // The list names the PR and the branch of each remark.
+  assert.match(feedback, /one remark per line — PR and branch, file:line/)
+  // The fix happens on the branch of the PR at hand, without publishing.
+  assert.match(feedback, /on the branch of the PR at hand — without commit, without push/)
+  // The push of each branch waits for its lines to be validated.
+  assert.match(feedback, /the push of each branch at hand once its lines are validated/)
+  assert.match(feedback, /stop and wait for the requester's explicit validation/)
+  assert.doesNotMatch(feedback, /the push on the branch/)
+  // A one-pair mission keeps the fragments and the same gate.
+  const monoFeedback = feedbackSessionPrompt({ ...SPLIT, branches: undefined })
+  assert.match(monoFeedback, /gh pr list --head fix\/mis-90-p1 --state all/)
+  assert.match(monoFeedback, /on the branch — without commit, without push/)
+  assert.match(monoFeedback, /one remark per line — file:line/)
+  assert.match(monoFeedback, /the push on the branch, an answer in each thread/)
+  assert.match(monoFeedback, /stop and wait for the requester's explicit validation/)
+  assert.doesNotMatch(monoFeedback, /PR and branch, file:line/)
+  assert.doesNotMatch(monoFeedback, /the push of each branch at hand/)
+  // A one-pair mission gains no note: its brief stays as it is.
   assert.equal(multiPairsNote({ branch: 'b', base: 'm' }), '')
-  assert.doesNotMatch(missionSessionPrompt({ ...DECOUPEE, branches: undefined }), /PR empilées/)
+  assert.doesNotMatch(missionSessionPrompt({ ...SPLIT, branches: undefined }), /stacked PRs/)
 })
 
-test('le prompt de découpe nomme la mission, ses paires et les gestes permis', () => {
-  const prompt = splitSessionPrompt(DECOUPEE)
+test('should name the mission, its pairs and the allowed gestures in the split prompt', () => {
+  const prompt = splitSessionPrompt(SPLIT)
   assert.match(prompt, /MIS-90/)
-  assert.match(prompt, /Branches : fix\/mis-90-p1 sur main/)
-  assert.match(prompt, /Dépôt du projet : ~\/projects\/missions\./)
-  assert.match(prompt, /Worktree de mission : ~\/projects\/missions-MIS-90/)
-  assert.match(prompt, /propose un découpage en parties/)
-  assert.match(prompt, /attends une confirmation explicite/)
-  assert.match(prompt, /sans commit nouveau et sans force-push/)
-  assert.match(prompt, /ouvre une PR pour chaque partie précédente/)
-  assert.match(prompt, /retargète la PR d’origine vers la partie précédente/)
-  assert.doesNotMatch(prompt, /retargète la PR d’origine vers la dernière partie/)
+  assert.match(prompt, /Branches: fix\/mis-90-p1 on main/)
+  assert.match(prompt, /Project repository: ~\/projects\/missions\./)
+  assert.match(prompt, /Mission worktree: ~\/projects\/missions-MIS-90/)
+  assert.match(prompt, /propose a split into parts/)
+  assert.match(prompt, /wait for an explicit confirmation/)
+  assert.match(prompt, /without a new commit and without force-push/)
+  assert.match(prompt, /open one PR for each previous part/)
+  assert.match(prompt, /retarget the original PR toward the previous part/)
+  assert.doesNotMatch(prompt, /retarget the original PR toward the last part/)
   assert.match(prompt, /POST \/missions\/api\/branches/)
-  assert.match(prompt, /Tu ne merges pas/)
-  assert.match(prompt, /tu n’écris pas sur main/)
-  // Le brief est écrit une fois : le prompt le reprend sans le réécrire.
-  assert.ok(SPLIT_BRIEF.startsWith('Tu ne fais que la découpe de la PR'))
+  assert.match(prompt, /You do not merge/)
+  assert.match(prompt, /you do not write on main/)
+  // The brief is written once: the prompt takes it without rewriting it.
+  assert.ok(SPLIT_BRIEF.startsWith('You only do the PR split'))
 })
 test('should only offer clean worktrees with nothing left ahead of them', () => {
   // Given a clean merged worktree, a dirty one, one ahead of its upstream, one

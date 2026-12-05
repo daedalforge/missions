@@ -1,108 +1,108 @@
-# Revue — de la validation au label
+# Review — from validation to the label
 
-L'exécution a construit la branche et la PR ; les collègues ont relu le diff ;
-la revue constate leur validation, l'enregistre dans le ticket et pose le
-label. Le diff n'est pas relu ici : il l'a été à l'aveugle en exécution.
+Execution has built the branch and the PR; colleagues have reviewed the diff;
+review records their validation, logs it in the ticket and sets the label. The
+diff is not reviewed here: it was blind-reviewed during execution.
 
-Le bouton **Blind review** du volet peut rejouer une lecture à l'aveugle du
-diff, à la demande, en revue ; ce geste ne remplace pas la revue et ne pose
-aucun état.
+The pane's **Blind review** button can replay a blind reading of the diff, on
+demand, during review; that step does not replace review and sets no state.
 
-`Entrée : in-review → Sortie : ready-for-prod`.
+`Entry: in-review → Exit: ready-for-prod`.
 
-Document de l'étape : [`playbook/revue.md`](../playbook/revue.md) — à lire
-avant d'agir.
+Step document: [`playbook/review.md`](../playbook/review.md) — to read before
+acting.
 
-## Ce qu'on constate
+## What we record
 
-- **La validation des collègues**, sur la PR :
-  `gh pr view <n> --json reviewDecision,reviews,comments`. Un `reviewDecision`
-  vide n'est pas une absence de validation : une approbation explicite en
-  commentaire compte, citée avec son verdict et sa date.
-- **Chaque PR d'une mission découpée** : la liste `branches:` du `mission.yml`
-  donne les paires ; `gh pr list --head <branche> --state all` retrouve la PR
-  de chacune. La revue lit les PR une à une ; `ready-for-prod` n'est posé que
-  si **chacune** est validée, et le refus nomme la PR qui manque. Une mission
-  encore à une paire se lit exactement comme avant.
-- **Chaque critère d'acceptation** contre le scénario qui le couvre : le test
-  du scénario, le commentaire daté, la capture. Un critère sans scénario est un
-  refus, et il renvoie au cadrage sans réclamer de test supplémentaire.
-- **Le périmètre** : la PR ne contient que ce que le cadrage a décidé.
-- **Les tests** : la suite s'exécute sur la tête de branche, scénario par
-  scénario ; la revue ne compte pas les tests ajoutés.
-- **Le journal et la checklist** : chaque étape et chaque case cochée annonce
-  une preuve que l'on peut retrouver.
+- **Colleagues' validation**, on the PR:
+  `gh pr view <n> --json reviewDecision,reviews,comments`. An empty
+  `reviewDecision` is not an absence of validation: an explicit approval in a
+  comment counts, cited with its verdict and date.
+- **Each PR of a split mission**: the `branches:` list in `mission.yml` gives the
+  pairs; `gh pr list --head <branch> --state all` finds each one's PR. Review
+  reads the PRs one by one; `ready-for-prod` is only set if **each one** is
+  validated, and the refusal names the missing PR. A mission still at one pair
+  reads exactly as before.
+- **Each acceptance criterion** against the scenario that covers it: the
+  scenario's test, the dated comment, the screenshot. A criterion without a
+  scenario is a refusal, and it sends back to framing without demanding an extra
+  test.
+- **Scope**: the PR contains only what framing decided.
+- **Tests**: the suite runs on the branch head, scenario by scenario; review
+  does not count added tests.
+- **The journal and the checklist**: each step and each ticked box announces a
+  proof that can be found again.
 
-Un constat ne se transforme pas en relecture : refaire la revue du diff est le
-geste de l'exécution, pas celui-ci.
+A finding does not turn into a review: redoing the diff review is execution's
+step, not this one.
 
-## Quand la PR est trop grosse
+## When the PR is too big
 
-Une PR trop grosse pour une revue sérieuse peut être découpée **à la revue**,
-par le bouton « Split into several PRs » du volet : il n'est rendu qu'à
-`in-review`, pour une mission à une paire, et il est désactivé quand la session
-est bloquée. La session de découpe retrouve la PR, propose les bornes et les
-fait confirmer ; elle crée les branches aux commits existants (aucun commit
-nouveau, aucun force-push), ouvre une PR pour chaque partie précédente,
-retargete la PR d'origine sur la partie précédente et écrit la liste
-`branches:` par la route. La revue reprend ensuite sur chaque PR de la pile.
+A PR too big for a serious review can be split **at review**, with the pane's
+"Split into several PRs" button: it is only rendered at `in-review`, for a
+mission at one pair, and it is disabled when the session is blocked. The
+splitting session finds the PR, proposes the boundaries and has them confirmed;
+it creates the branches at the existing commits (no new commit, no force-push),
+opens a PR for each preceding part, retargets the original PR onto the preceding
+part and writes the `branches:` list through the route. Review then resumes on
+each PR of the stack.
 
-Découper n'est pas un geste de la revue : le demandeur confirme le découpage,
-la revue constate seulement que la pile est ouverte.
+Split is not a review step: the requester confirms the splitting, review only
+records that the stack is open.
 
-## Décisions possibles
+## Possible decisions
 
-| Constat | Décision | Statut natif ou label |
+| Finding | Decision | Native status or label |
 | --- | --- | --- |
-| Validation citée sur chaque PR, critères et scénarios complets, périmètre et tests vérifiés, journal et checklist à jour | La revue est faite : on enregistre et on passe le ticket | label `ready-for-prod` |
-| Les collègues ont remonté des changements sur la PR | La revue renvoie en exécution : le demandeur pose le statut natif `In progress`, la session de remontées rassemble les remarques, présente sa liste et attend la validation ligne par ligne ; une fois validée, elle corrige sur la branche, commite, pousse et répond | statut natif `In progress` |
-| La PR sort du périmètre du cadrage, ou un critère n'a pas de scénario | Le cadrage reprend la main : le demandeur pose le statut natif `Backlog`, la branche et la PR restent ouvertes | statut natif `Backlog` |
+| Validation cited on each PR, complete criteria and scenarios, scope and tests verified, journal and checklist up to date | Review is done: record it and move the ticket | `ready-for-prod` label |
+| Colleagues raised changes on the PR | Review sends back to execution: the requester sets the native status `In progress`, the feedback session gathers the remarks, presents its list and waits for line-by-line validation; once validated, it fixes on the branch, commits, pushes and replies | native status `In progress` |
+| The PR leaves the framing scope, or a criterion has no scenario | Framing takes over again: the requester sets the native status `Backlog`, the branch and the PR stay open | native status `Backlog` |
 
-La décision retenue est écrite en commentaire daté dans le ticket, jamais
-seulement dans la session. Le merge et la fermeture sont les gestes du
-demandeur : la revue ne les fait pas.
+The decision taken is written as a dated comment in the ticket, never only in
+the session. Merge and closure are the requester's steps: review does not do
+them.
 
-## Condition de sortie
+## Exit condition
 
-- [ ] La validation des collègues est citée (verdict et date) sur chaque PR,
-      et une mission découpée nomme celle qui manque s'il en manque une.
-- [ ] Chaque critère d'acceptation porte sa preuve contre le scénario qui le
-      couvre, vérifié un à un.
-- [ ] Le périmètre et les tests sont vérifiés sur la tête de branche.
-- [ ] Le journal et la checklist sont à jour, chaque case avec sa preuve.
-- [ ] La décision datée est écrite dans le ticket, le label `ready-for-prod`
-      est posé et le statut natif reste `In review`.
+- [ ] Colleagues' validation is cited (verdict and date) on each PR, and a split
+      mission names the missing one if one is missing.
+- [ ] Each acceptance criterion carries its proof against the scenario that
+      covers it, verified one by one.
+- [ ] Scope and tests are verified on the branch head.
+- [ ] The journal and the checklist are up to date, each box with its proof.
+- [ ] The dated decision is written in the ticket, the `ready-for-prod` label is
+      set and the native status remains `In review`.
 
-## Ce qui n'est pas un motif de refus
+## What is not a ground for refusal
 
-- **Le style** : une préférence de forme ne bloque pas une PR conforme.
-- **Le goût** : un choix défendable, documenté au cadrage, ne se rejuge pas ici.
-- **Une amélioration hors fiche** : elle se propose pour un autre ticket, elle
-  ne retarde pas celui-ci.
-- **Une demande de meilleure formulation** : elle se note en suggestion, sans
-  refuser la validation.
+- **Style**: a preference of form does not block a compliant PR.
+- **Taste**: a defensible choice, documented at framing, is not re-judged here.
+- **An improvement outside the brief**: it is proposed for another ticket, it
+  does not delay this one.
+- **A request for better wording**: it is noted as a suggestion, without
+  refusing the validation.
 
-## Sur le tracker
+## On the tracker
 
 ```bash
-# 1. Lire la validation des collègues, et les commentaires qui l'accompagnent.
+# 1. Read the colleagues' validation, and the comments that accompany it.
 gh pr view <n> -R <owner>/<repo> --json reviewDecision,reviews,comments
 
-# 2. Écrire la décision datée dans le ticket, avec la preuve de chaque critère.
-gh issue comment <n> -R <owner>/<repo> --body "Décision du <date> : ..."
+# 2. Write the dated decision in the ticket, with the proof of each criterion.
+gh issue comment <n> -R <owner>/<repo> --body "Decision of <date>: ..."
 
-# 3. Poser `ready-for-prod` : un label, pas un statut. L'état reste le statut
-#    natif de l'issue (`In review`) ; la revue ne le déplace pas.
+# 3. Set `ready-for-prod`: a label, not a status. The state remains the issue's
+#    native status (`In review`); review does not move it.
 node tools/field.mjs state <KEY> ready-for-prod
 ```
 
-`<KEY>` est la clé de la mission (`CFG-7`), l'outil est celui du dépôt
-`missions` : il résout le tracker, vérifie le vocabulaire et crée le label au
-premier usage. `gh issue edit --add-label` fonctionne aussi mais ne contrôle
-rien et écrit à côté du vocabulaire déclaré.
+`<KEY>` is the mission key (`CFG-7`), the tool is the one in the `missions`
+repository: it resolves the tracker, checks the vocabulary and creates the label
+on first use. `gh issue edit --add-label` works too but checks nothing and
+writes outside the declared vocabulary.
 
-La décision d'un retour est écrite de la même façon, puis le demandeur pose
-le statut natif `In progress` (remontées) ou `Backlog` (hors périmètre). La
-revue ne publie jamais d'avis GitHub (`gh pr review --approve`) et ne merge
-pas : `in-review → ready-for-prod` est la colonne qu'un désaccord peut vider,
-une décision repose sur les constats, pas sur la confiance.
+The decision of a return is written the same way, then the requester sets the
+native status `In progress` (feedback) or `Backlog` (out of scope). Review never
+publishes a GitHub review (`gh pr review --approve`) and does not merge:
+`in-review → ready-for-prod` is the column that a disagreement can empty, a
+decision rests on findings, not on trust.

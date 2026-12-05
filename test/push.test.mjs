@@ -9,39 +9,40 @@ import test from 'node:test'
 import { execGit, listRepositories, pushWorktree } from '../lib/repositories.js'
 
 /**
- * L'envoi contre un vrai git : un dépôt nu, son clone et le worktree d'une
- * branche. Les tests de `repositories.test.mjs` fixent l'argument et l'ordre
- * par une table ; ici, seule la ref du dépôt nu peut dire si le commit est
- * arrivé, si l'amont a été posé et si un refus laisse tout en place.
+ * Push against a real git: a bare repository, its clone and a branch's
+ * worktree. The tests in `repositories.test.mjs` fix the argument and the
+ * order through a table; here, only the bare repository's ref can tell whether
+ * the commit arrived, whether the upstream was set and whether a refusal
+ * leaves everything in place.
  */
 const exec = promisify(execFile)
 const git = async (cwd, ...args) =>
   (await exec('git', ['-C', cwd, ...args], { env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout
 
-let disponible = true
+let available = true
 try {
   await exec('git', ['--version'])
 } catch {
-  disponible = false
+  available = false
 }
 
-/** Un test réel : annoncé ignoré quand git n'est pas là. */
+/** A real test: announced as skipped when git is not there. */
 const gitTest = (name, fn) => test(name, async (t) => {
-  if (!disponible) return t.skip('git absent de la machine')
+  if (!available) return t.skip('git missing from this machine')
   await fn(t)
 })
 
 /**
- * Le terrain : un dépôt nu hors de la racine, son clone dans la racine, et un
- * worktree lié sur sa propre branche. Le scan ne voit que les deux derniers.
+ * The ground: a bare repository outside the root, its clone inside the root,
+ * and a linked worktree on its own branch. The scan sees only the last two.
  */
 async function trio(t) {
   const root = await mkdtemp(join(tmpdir(), 'missions-push-'))
-  const ailleurs = await mkdtemp(join(tmpdir(), 'missions-push-remote-'))
+  const elsewhere = await mkdtemp(join(tmpdir(), 'missions-push-remote-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  t.after(() => rm(ailleurs, { recursive: true, force: true }))
-  const remote = join(ailleurs, 'origin.git')
-  await git(ailleurs, 'init', '-q', '--bare', remote)
+  t.after(() => rm(elsewhere, { recursive: true, force: true }))
+  const remote = join(elsewhere, 'origin.git')
+  await git(elsewhere, 'init', '-q', '--bare', remote)
   const clone = join(root, 'repo')
   await git(root, 'clone', '-q', remote, clone)
   await git(clone, 'config', 'user.email', 'test@example.com')
@@ -56,27 +57,27 @@ async function trio(t) {
   return { root, remote, clone, worktree }
 }
 
-/** Un commit de plus dans un arbre, nommé par son fichier. */
-async function commitDans(dir, nom) {
-  await writeFile(join(dir, `${nom}.txt`), `${nom}\n`)
+/** One more commit in a tree, named after its file. */
+async function commitIn(dir, name) {
+  await writeFile(join(dir, `${name}.txt`), `${name}\n`)
   await git(dir, 'add', '.')
-  await git(dir, 'commit', '-q', '-m', nom)
+  await git(dir, 'commit', '-q', '-m', name)
 }
 
-const tete = async (cwd, ref = 'HEAD') => (await git(cwd, 'rev-parse', ref)).trim()
+const head = async (cwd, ref = 'HEAD') => (await git(cwd, 'rev-parse', ref)).trim()
 
-/** Un lanceur qui note les arguments reçus, puis laisse vraiment parler git. */
-function tracant(appels) {
+/** A runner that records the arguments received, then really lets git speak. */
+function tracing(calls) {
   return async (file, args, options) => {
-    appels.push(args.slice(args.indexOf('-C') + 2))
+    calls.push(args.slice(args.indexOf('-C') + 2))
     return execGit(file, args, options)
   }
 }
 
-gitTest('un worktree jamais poussé part sur origin et pose son amont', async (t) => {
+gitTest('a never-pushed worktree goes to origin and sets its upstream', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  await commitDans(worktree, 'hover')
-  const local = await tete(worktree)
+  await commitIn(worktree, 'hover')
+  const local = await head(worktree)
 
   const result = await pushWorktree(root, 'repo-feat')
 
@@ -84,190 +85,190 @@ gitTest('un worktree jamais poussé part sur origin et pose son amont', async (t
   assert.equal(result.pushed, true)
   assert.equal(result.name, 'repo-feat')
   assert.equal(result.branch, 'gh-20-hover')
-  assert.equal(result.upstream, 'origin/gh-20-hover', 'le premier envoi pose l’amont')
-  assert.equal(await tete(remote, 'gh-20-hover'), local, 'la ref distante reçoit le commit')
+  assert.equal(result.upstream, 'origin/gh-20-hover', 'the first push sets the upstream')
+  assert.equal(await head(remote, 'gh-20-hover'), local, 'the remote ref receives the commit')
   assert.equal((await git(worktree, 'rev-parse', '--abbrev-ref', '@{upstream}')).trim(), 'origin/gh-20-hover')
 
-  // Le scan relu ne dit plus « never pushed » et ne compte plus d'avance.
-  const apres = await listRepositories(root)
-  const ligne = apres.repositories.find((row) => row.name === 'repo-feat')
-  assert.equal(ligne.upstream, 'origin/gh-20-hover')
-  assert.equal(ligne.ahead, 0)
+  // The re-read scan no longer says "never pushed" and no longer counts any lead.
+  const after = await listRepositories(root)
+  const row = after.repositories.find((entry) => entry.name === 'repo-feat')
+  assert.equal(row.upstream, 'origin/gh-20-hover')
+  assert.equal(row.ahead, 0)
 })
 
-gitTest('une branche en avance sur son amont part sous bail et garde son amont', async (t) => {
+gitTest('a branch ahead of its upstream goes under lease and keeps its upstream', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  await commitDans(worktree, 'un')
+  await commitIn(worktree, 'one')
   await pushWorktree(root, 'repo-feat')
-  await commitDans(worktree, 'deux')
-  await commitDans(worktree, 'trois')
+  await commitIn(worktree, 'two')
+  await commitIn(worktree, 'three')
 
-  const appels = []
-  const result = await pushWorktree(root, 'repo-feat', { run: tracant(appels) })
+  const calls = []
+  const result = await pushWorktree(root, 'repo-feat', { run: tracing(calls) })
 
   assert.equal(result.pushed, true)
-  assert.equal(result.forced, true, 'une branche qui a un amont part sous bail')
-  assert.equal(result.ahead, 0, 'l’état relu ne compte plus d’avance')
-  assert.equal(result.upstream, 'origin/gh-20-hover', 'l’amont ne change pas')
-  assert.deepEqual(appels.filter((args) => args[0] === 'push'), [
+  assert.equal(result.forced, true, 'a branch with an upstream goes under lease')
+  assert.equal(result.ahead, 0, 'the re-read state no longer counts any lead')
+  assert.equal(result.upstream, 'origin/gh-20-hover', 'the upstream does not change')
+  assert.deepEqual(calls.filter((args) => args[0] === 'push'), [
     ['push', '--force-with-lease', 'origin', 'gh-20-hover:refs/heads/gh-20-hover'],
-  ], 'l’amont nomme le remote et la ref distante, et l’envoi tient un bail')
-  assert.equal(await tete(remote, 'gh-20-hover'), await tete(worktree), 'les deux commits sont arrivés')
+  ], 'the upstream names the remote and the remote ref, and the push holds a lease')
+  assert.equal(await head(remote, 'gh-20-hover'), await head(worktree), 'both commits arrived')
 })
 
-gitTest('rien à pousser ne lance pas de push', async (t) => {
+gitTest('nothing to push starts no push', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  await commitDans(worktree, 'un')
+  await commitIn(worktree, 'one')
   await pushWorktree(root, 'repo-feat')
-  const distante = await tete(remote, 'gh-20-hover')
+  const remoteTip = await head(remote, 'gh-20-hover')
 
-  const appels = []
-  const result = await pushWorktree(root, 'repo-feat', { run: tracant(appels) })
+  const calls = []
+  const result = await pushWorktree(root, 'repo-feat', { run: tracing(calls) })
 
   assert.equal(result.pushed, false)
-  assert.equal(result.upToDate, true, 'la route répond sans git')
+  assert.equal(result.upToDate, true, 'the route answers without git')
   assert.equal(result.upstream, 'origin/gh-20-hover')
-  assert.equal(appels.some((args) => args[0] === 'push'), false, 'aucun processus d’envoi')
-  assert.equal(await tete(remote, 'gh-20-hover'), distante, 'la ref distante ne bouge pas')
+  assert.equal(calls.some((args) => args[0] === 'push'), false, 'no push process')
+  assert.equal(await head(remote, 'gh-20-hover'), remoteTip, 'the remote ref does not move')
 })
 
-gitTest('une divergence au premier envoi est refusée, rien n’a bougé', async (t) => {
+gitTest('a divergence on the first push is refused, nothing moved', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  await commitDans(worktree, 'hover')
-  const local = await tete(worktree)
-  // Une autre histoire occupe déjà la branche sur origin : la même branche,
-  // deux histoires. C'est le non-fast-forward qu'un terminal refuserait ; il
-  // n'y a pas d'amont, donc pas de bail : c'est le premier envoi qui est refusé.
-  const ailleurs = await mkdtemp(join(tmpdir(), 'missions-push-ailleurs-'))
-  t.after(() => rm(ailleurs, { recursive: true, force: true }))
-  const autre = join(ailleurs, 'autre')
-  await git(ailleurs, 'clone', '-q', remote, 'autre')
-  await git(autre, 'config', 'user.email', 'test@example.com')
-  await git(autre, 'config', 'user.name', 'test')
-  await writeFile(join(autre, 'autre.txt'), 'autre\n')
-  await git(autre, 'add', '.')
-  await git(autre, 'commit', '-q', '-m', 'autre')
-  await git(autre, 'push', '-q', 'origin', 'HEAD:refs/heads/gh-20-hover')
-  const distante = await tete(remote, 'gh-20-hover')
+  await commitIn(worktree, 'hover')
+  const local = await head(worktree)
+  // Another history already occupies the branch on origin: the same branch,
+  // two histories. This is the non-fast-forward a terminal would refuse; there
+  // is no upstream, hence no lease: it is the first push that is refused.
+  const elsewhere = await mkdtemp(join(tmpdir(), 'missions-push-elsewhere-'))
+  t.after(() => rm(elsewhere, { recursive: true, force: true }))
+  const other = join(elsewhere, 'other')
+  await git(elsewhere, 'clone', '-q', remote, 'other')
+  await git(other, 'config', 'user.email', 'test@example.com')
+  await git(other, 'config', 'user.name', 'test')
+  await writeFile(join(other, 'other.txt'), 'other\n')
+  await git(other, 'add', '.')
+  await git(other, 'commit', '-q', '-m', 'other')
+  await git(other, 'push', '-q', 'origin', 'HEAD:refs/heads/gh-20-hover')
+  const remoteTip = await head(remote, 'gh-20-hover')
 
   const error = await pushWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
 
   assert.equal(error.status, 502)
-  // Le message est la dernière ligne de git, sans préfixe ajouté : sur une
-  // divergence, git termine par son rappel `hint:` — c'est sa parole, pas la
-  // nôtre, et le module ne la réécrit pas.
+  // The message is git's last line, with no prefix added: on a divergence,
+  // git ends with its `hint:` reminder — that is its word, not ours, and the
+  // module does not rewrite it.
   assert.match(error.message, /fast-forward|failed to push some refs|hint:/i)
-  assert.equal(await tete(remote, 'gh-20-hover'), distante, 'la ref distante n’a pas bougé')
-  assert.equal(await tete(worktree), local, 'la branche locale n’a pas bougé')
-  const amont = await git(worktree, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}')
+  assert.equal(await head(remote, 'gh-20-hover'), remoteTip, 'the remote ref did not move')
+  assert.equal(await head(worktree), local, 'the local branch did not move')
+  const upstream = await git(worktree, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}')
     .then((value) => value.trim(), () => null)
-  assert.equal(amont, null, 'l’amont refusé n’a pas été posé')
+  assert.equal(upstream, null, 'the refused upstream was not set')
 })
 
-gitTest('un bail périmé est refusé : l’autre a poussé, rien n’a bougé', async (t) => {
+gitTest('a stale lease is refused: the other side pushed, nothing moved', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  await commitDans(worktree, 'un')
+  await commitIn(worktree, 'one')
   await pushWorktree(root, 'repo-feat')
 
-  // Un autre clone pousse sur la même branche, et le poste ne fetche pas : la
-  // ref de suivi locale ne le sait pas — c'est exactement ce que le bail voit.
-  const ailleurs = await mkdtemp(join(tmpdir(), 'missions-push-etranger-'))
-  t.after(() => rm(ailleurs, { recursive: true, force: true }))
-  const autre = join(ailleurs, 'autre')
-  await git(ailleurs, 'clone', '-q', remote, 'autre')
-  await git(autre, 'config', 'user.email', 'test@example.com')
-  await git(autre, 'config', 'user.name', 'test')
-  await git(autre, 'switch', '-q', '-c', 'gh-20-hover', 'origin/gh-20-hover')
-  await commitDans(autre, 'etranger')
-  await git(autre, 'push', '-q', 'origin', 'gh-20-hover')
-  const distante = await tete(remote, 'gh-20-hover')
+  // Another clone pushes on the same branch, and the workstation does not
+  // fetch: the local tracking ref does not know it — exactly what the lease sees.
+  const elsewhere = await mkdtemp(join(tmpdir(), 'missions-push-foreign-'))
+  t.after(() => rm(elsewhere, { recursive: true, force: true }))
+  const other = join(elsewhere, 'other')
+  await git(elsewhere, 'clone', '-q', remote, 'other')
+  await git(other, 'config', 'user.email', 'test@example.com')
+  await git(other, 'config', 'user.name', 'test')
+  await git(other, 'switch', '-q', '-c', 'gh-20-hover', 'origin/gh-20-hover')
+  await commitIn(other, 'foreign')
+  await git(other, 'push', '-q', 'origin', 'gh-20-hover')
+  const remoteTip = await head(remote, 'gh-20-hover')
 
-  await commitDans(worktree, 'local')
-  const locale = await tete(worktree)
+  await commitIn(worktree, 'local')
+  const localTip = await head(worktree)
   const error = await pushWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
 
   assert.equal(error.status, 502)
   assert.match(error.message, /failed to push some refs/i)
-  assert.equal(await tete(remote, 'gh-20-hover'), distante, 'le commit de l’autre est intact')
-  assert.equal(await tete(worktree), locale, 'la branche locale n’a pas bougé')
+  assert.equal(await head(remote, 'gh-20-hover'), remoteTip, 'the other side\'s commit is intact')
+  assert.equal(await head(worktree), localTip, 'the local branch did not move')
 })
 
-gitTest('un amont sans ref de suivi ne devine pas le bail', async (t) => {
+gitTest('an upstream without a tracking ref does not guess the lease', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  await commitDans(worktree, 'un')
+  await commitIn(worktree, 'one')
   await pushWorktree(root, 'repo-feat')
-  // La ref de suivi disparaît, la ref distante reste : git ne peut pas bailler.
+  // The tracking ref disappears, the remote ref stays: git cannot lease.
   await git(worktree, 'update-ref', '-d', 'refs/remotes/origin/gh-20-hover')
-  await commitDans(worktree, 'deux')
-  const distante = await tete(remote, 'gh-20-hover')
+  await commitIn(worktree, 'two')
+  const remoteTip = await head(remote, 'gh-20-hover')
 
   const error = await pushWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
 
   assert.equal(error.status, 502)
   assert.match(error.message, /failed to push some refs/i)
-  assert.equal(await tete(remote, 'gh-20-hover'), distante, 'sans bail vérifiable, rien n’est écrasé')
+  assert.equal(await head(remote, 'gh-20-hover'), remoteTip, 'without a verifiable lease, nothing is overwritten')
 })
 
-gitTest('sous push.default = matching, seul l’amont de la branche est envoyé', async (t) => {
+gitTest('under push.default = matching, only the branch upstream is sent', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  await commitDans(worktree, 'un')
+  await commitIn(worktree, 'one')
   await pushWorktree(root, 'repo-feat')
-  // Un réglage qui, sur un `git push` nu, mettrait toutes les branches de la
-  // copie dans l'envoi — main comprise.
+  // A setting that, on a bare `git push`, would put every branch of the copy
+  // into the push — main included.
   await git(worktree, 'config', 'push.default', 'matching')
-  await commitDans(worktree, 'deux')
-  const distanteMain = await tete(remote, 'main')
+  await commitIn(worktree, 'two')
+  const remoteMain = await head(remote, 'main')
 
   const result = await pushWorktree(root, 'repo-feat')
 
   assert.equal(result.pushed, true)
-  assert.equal(await tete(remote, 'main'), distanteMain, 'main ne part pas avec la branche')
-  assert.equal(await tete(remote, 'gh-20-hover'), await tete(worktree), 'le refspec explicite a envoyé la branche seule')
+  assert.equal(await head(remote, 'main'), remoteMain, 'main does not leave with the branch')
+  assert.equal(await head(remote, 'gh-20-hover'), await head(worktree), 'the explicit refspec sent the branch alone')
 })
 
-gitTest('une branche repliée réécrit son amont sous bail', async (t) => {
+gitTest('a folded branch rewrites its upstream under lease', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  await commitDans(worktree, 'un')
-  await commitDans(worktree, 'deux')
+  await commitIn(worktree, 'one')
+  await commitIn(worktree, 'two')
   await pushWorktree(root, 'repo-feat')
-  // Le repli : la branche repart de main en un seul commit, comme le prompt
-  // de remise en un commit. Sa ref distante ne la contient plus.
+  // The fold: the branch restarts from main in a single commit, like the
+  // squash prompt. Its remote ref no longer contains it.
   await git(worktree, 'reset', '-q', '--soft', 'main')
-  await git(worktree, 'commit', '-q', '-m', 'gh-20: un seul commit')
-  const local = await tete(worktree)
+  await git(worktree, 'commit', '-q', '-m', 'gh-20: a single commit')
+  const local = await head(worktree)
 
   const result = await pushWorktree(root, 'repo-feat')
 
   assert.equal(result.pushed, true)
   assert.equal(result.forced, true)
-  assert.equal(await tete(remote, 'gh-20-hover'), local, 'le bail a réécrit la ref distante')
+  assert.equal(await head(remote, 'gh-20-hover'), local, 'the lease rewrote the remote ref')
   assert.equal(result.ahead, 0)
 })
 
-gitTest('un worktree sur main n’est jamais poussé', async (t) => {
+gitTest('a worktree on main is never pushed', async (t) => {
   const { root, remote, clone } = await trio(t)
-  // Le clone lâche main pour qu'un worktree puisse la prendre.
+  // The clone lets go of main so a worktree can take it.
   await git(clone, 'switch', '-q', '--detach')
   await git(clone, 'worktree', 'add', '-q', join(root, 'repo-main'), 'main')
-  const distante = await tete(remote, 'main')
+  const remoteTip = await head(remote, 'main')
 
   const error = await pushWorktree(root, 'repo-main').then(() => null, (refusal) => refusal)
 
   assert.equal(error.status, 409)
   assert.equal(error.message, 'the worktree repo-main is on main: the panel never pushes main')
-  assert.equal(await tete(remote, 'main'), distante, 'main n’a pas bougé')
+  assert.equal(await head(remote, 'main'), remoteTip, 'main did not move')
 })
 
-gitTest('une branche à jour qui suit main n’est jamais poussée', async (t) => {
+gitTest('an up-to-date branch tracking main is never pushed', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  // La branche est à la tête de main : `+0 -0`, rien à envoyer. La garde doit
-  // tomber avant la réponse « à jour », sinon le bandeau dirait « up to date
-  // with origin/main » au lieu du refus.
+  // The branch is at the tip of main: `+0 -0`, nothing to send. The guard must
+  // fall before the "up to date" answer, otherwise the banner would say "up to
+  // date with origin/main" instead of the refusal.
   await git(worktree, 'branch', '--set-upstream-to=origin/main', 'gh-20-hover')
-  const statut = await git(worktree, 'status', '--porcelain=v2', '--branch')
-  assert.match(statut, /# branch\.ab \+0 -0/, 'le cas testé est bien celui du retour anticipé')
-  const distante = await tete(remote, 'main')
-  const avant = await tete(worktree)
+  const status = await git(worktree, 'status', '--porcelain=v2', '--branch')
+  assert.match(status, /# branch\.ab \+0 -0/, 'the case under test is indeed the early return')
+  const remoteTip = await head(remote, 'main')
+  const before = await head(worktree)
 
   const error = await pushWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
 
@@ -276,54 +277,54 @@ gitTest('une branche à jour qui suit main n’est jamais poussée', async (t) =
     error.message,
     'the branch of repo-feat (gh-20-hover) tracks origin/main, which is main: the panel never pushes main',
   )
-  assert.equal(await tete(remote, 'main'), distante, 'main n’a pas bougé')
-  assert.equal(await tete(worktree), avant, 'la branche locale n’a pas bougé')
+  assert.equal(await head(remote, 'main'), remoteTip, 'main did not move')
+  assert.equal(await head(worktree), before, 'the local branch did not move')
   assert.equal(
-    await git(remote, 'rev-parse', '--verify', '--quiet', 'gh-20-hover').then(() => 'là', () => 'absente'),
-    'absente',
-    'aucune ref distante n’a été créée',
+    await git(remote, 'rev-parse', '--verify', '--quiet', 'gh-20-hover').then(() => 'there', () => 'absent'),
+    'absent',
+    'no remote ref was created',
   )
 })
 
-gitTest('un amont local n’est jamais poussé', async (t) => {
+gitTest('a local upstream is never pushed', async (t) => {
   const { root, worktree, clone } = await trio(t)
-  // `branch.<b>.remote = .` : l'envoi écrirait une branche du même dépôt.
+  // `branch.<b>.remote = .`: the push would write a branch of the same repository.
   await git(worktree, 'branch', '--set-upstream-to=main', 'gh-20-hover')
-  const avant = await tete(worktree)
-  const distanteMain = await tete(clone, 'main')
+  const before = await head(worktree)
+  const cloneMain = await head(clone, 'main')
 
   const error = await pushWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
 
   assert.equal(error.status, 409)
   assert.equal(error.message, 'the upstream of repo-feat (main) is local: a push needs a remote')
-  assert.equal(await tete(worktree), avant, 'la branche locale n’a pas bougé')
-  assert.equal(await tete(clone, 'main'), distanteMain, 'aucune branche locale n’a été réécrite')
+  assert.equal(await head(worktree), before, 'the local branch did not move')
+  assert.equal(await head(clone, 'main'), cloneMain, 'no local branch was rewritten')
 })
 
-gitTest('un amont élagué n’est pas « à jour » : l’envoi recrée la ref', async (t) => {
+gitTest('a pruned upstream is not "up to date": the push recreates the ref', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  await commitDans(worktree, 'un')
+  await commitIn(worktree, 'one')
   await pushWorktree(root, 'repo-feat')
-  // La ref distante disparaît, et son élagage local ne laisse aucune divergence.
+  // The remote ref disappears, and its local pruning leaves no divergence.
   await git(remote, 'update-ref', '-d', 'refs/heads/gh-20-hover')
   await git(worktree, 'remote', 'prune', 'origin')
-  const local = await tete(worktree)
+  const local = await head(worktree)
 
   const result = await pushWorktree(root, 'repo-feat')
 
-  assert.equal(result.pushed, true, 'sans divergence lisible, le retour anticipé ne ment pas')
+  assert.equal(result.pushed, true, 'without a readable divergence, the early return does not lie')
   assert.equal(result.forced, true)
-  assert.equal(await tete(remote, 'gh-20-hover'), local, 'la ref distante est recréée')
+  assert.equal(await head(remote, 'gh-20-hover'), local, 'the remote ref is recreated')
 })
 
-gitTest('un worktree détaché ne pousse rien', async (t) => {
+gitTest('a detached worktree pushes nothing', async (t) => {
   const { root, remote, worktree } = await trio(t)
-  await commitDans(worktree, 'hover')
+  await commitIn(worktree, 'hover')
   await git(worktree, 'checkout', '-q', '--detach')
 
   const error = await pushWorktree(root, 'repo-feat').then(() => null, (refusal) => refusal)
 
   assert.equal(error.status, 409)
   assert.equal(error.message, 'the worktree repo-feat is detached: there is no branch to push')
-  assert.equal(await git(remote, 'branch', '--list', 'gh-20-hover').then((value) => value.trim(), () => ''), '', 'rien n’a été créé à distance')
+  assert.equal(await git(remote, 'branch', '--list', 'gh-20-hover').then((value) => value.trim(), () => ''), '', 'nothing was created remotely')
 })

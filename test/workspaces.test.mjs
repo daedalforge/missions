@@ -13,24 +13,24 @@ const STORE = {
   },
 }
 
-test('trouve l’identifiant par chemin', () => {
+test('finds the identifier by path', () => {
   assert.equal(findWorkspaceId(STORE, '/Users/ada/projects', HOME), '7e4df5b8')
   assert.equal(findWorkspaceId(STORE, '/Users/ada/projects/', HOME), '7e4df5b8')
   assert.equal(findWorkspaceId(STORE, '~/projects', HOME), '7e4df5b8')
 })
 
-test('rend null quand rien ne correspond', () => {
-  assert.equal(findWorkspaceId(STORE, '/Users/ada/ailleurs', HOME), null)
+test('returns null when nothing matches', () => {
+  assert.equal(findWorkspaceId(STORE, '/Users/ada/elsewhere', HOME), null)
   assert.equal(findWorkspaceId({}, '/Users/ada/projects', HOME), null)
   assert.equal(findWorkspaceId(STORE, '', HOME), null)
 })
 
-test('accepte un tableau de dossiers', () => {
-  const liste = { tables: { workspaces: [{ id: 'x', path: '/Users/ada/projects' }] } }
-  assert.equal(findWorkspaceId(liste, '/Users/ada/projects', HOME), 'x')
+test('accepts an array of folders', () => {
+  const list = { tables: { workspaces: [{ id: 'x', path: '/Users/ada/projects' }] } }
+  assert.equal(findWorkspaceId(list, '/Users/ada/projects', HOME), 'x')
 })
 
-test('normalise les chemins', () => {
+test('normalises paths', () => {
   assert.equal(normalizePath('~/projects/', HOME), '/Users/ada/projects')
   assert.equal(normalizePath('~', HOME), '/Users/ada')
   assert.equal(normalizePath(null, HOME), null)

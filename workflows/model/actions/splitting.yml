@@ -1,0 +1,30 @@
+kind: action-flow
+flow: splitting
+title: Split a PR that is too big
+description: Turn a PR that is too big into several stacked PRs, without rewriting the work it carries.
+workflow: review
+action: split
+section: When the PR is too big
+writer: session
+entry:
+  - the PR is too big for a serious review
+  - the mission holds in one pair — the button is only rendered at `in-review`, for a one-pair mission
+steps:
+  - "Find the PR of the branch with `gh pr list --head <branch> --state all`; if it returns nothing, say so and stop."
+  - "Read the commits since the mission base with `git log --oneline <base>..<branch>`."
+  - "Propose the bounds — each part with the cut commit that ends it — then wait for the requester's explicit confirmation."
+  - "Create each part branch at the existing cut commit (`git branch <part> <commit>`), without a new commit and without force-push: the first part starts from the mission base, each part k from part k-1, the original branch staying the last part."
+  - "Push the branches and open one PR per previous part: the first toward the mission base, each following toward the previous part."
+  - "Retarget the original PR toward the previous part: it stays the PR of the last part."
+  - "Write the `branches:` list through the route `POST /missions/api/branches` (body `{ key, folder, project, branches }`), never by hand in `mission.yml`."
+  - "Record the split in the Review section of the journal."
+gate: the requester confirmed the split explicitly before any gesture
+forbidden:
+  - merging a PR
+  - closing a PR or the ticket
+  - setting a label
+  - approving a PR
+  - writing on `main`
+  - force-push
+  - creating a new commit
+proof: the `branches:` list written by the route, one PR open per part, the original PR retargeted and the Review section of the journal

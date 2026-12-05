@@ -9,11 +9,11 @@ import { parse } from 'yaml'
 import { loadTasks, orderTasks, saveTask, TASKS_FILE } from '../lib/tasks.js'
 
 /**
- * Le magasin des tâches personnelles : un seul `tasks.yml`, une liste `tasks:`
- * et le compteur `nextId` qui empêche de rendre un identifiant supprimé.
+ * The personal task store: one `tasks.yml`, a `tasks:` list
+ * and the `nextId` counter that keeps a deleted identifier from coming back.
  *
- * Ces tests écrivent de vrais fichiers dans un dossier temporaire : le format,
- * l'en-tête, les refus et l'atomicité font partie du contrat.
+ * These tests write real files in a temporary folder: the format,
+ * the header, the refusals and the atomicity are part of the contract.
  */
 async function fixtures(t, files = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'missions-tasks-'))
@@ -28,10 +28,10 @@ async function fixtures(t, files = {}) {
 
 const ONE_TASK = `tasks:
   - id: 1
-    title: Relancer le comptable
+    title: Remind the accountant
     description: |-
-      Facture #4210,
-      paiement attendu le 15.
+      Invoice #4210,
+      payment expected on the 15th.
     priority: high
     category: Admin
     due: '2026-12-10'
@@ -41,23 +41,23 @@ const ONE_TASK = `tasks:
 nextId: 2
 `
 
-test('créer une tâche l’écrit dans tasks.yml avec sa description et ses trois autres champs', async (t) => {
+test('creating a task writes it to tasks.yml with its description and its three other fields', async (t) => {
   const dir = await fixtures(t)
-  const description = 'Facture #4210,\npaiement attendu le 15.'
+  const description = 'Invoice #4210,\npayment expected on the 15th.'
 
-  // When la tâche est créée avec un titre, une description, une priorité et une échéance
+  // When the task is created with a title, a description, a priority and a due date
   const result = await saveTask(dir, {
     action: 'create',
-    title: 'Relancer le comptable',
+    title: 'Remind the accountant',
     description,
     priority: 'high',
     due: '2026-12-10',
   })
 
-  // Then l'écriture rend la tâche et le fichier porte le contrat
+  // Then the write returns the task and the file carries the contract
   assert.equal(result.action, 'create')
   assert.equal(result.task.id, 1)
-  assert.equal(result.task.title, 'Relancer le comptable')
+  assert.equal(result.task.title, 'Remind the accountant')
   assert.equal(result.task.description, description)
   assert.equal(result.task.priority, 'high')
   assert.equal(result.task.due, '2026-12-10')
@@ -65,29 +65,29 @@ test('créer une tâche l’écrit dans tasks.yml avec sa description et ses tro
   assert.match(result.task.createdAt, /^\d{4}-\d{2}-\d{2}T/)
   assert.equal(result.task.createdAt, result.task.updatedAt)
 
-  // And la description multiligne s'écrit en bloc, sans clé category
+  // And the multiline description writes as a block, without a category key
   const text = await readFile(join(dir, TASKS_FILE), 'utf8')
-  assert.match(text, /^# Tâches du poste — jamais versionné\.\n/)
-  assert.match(text, /\n    description: \|-\n      Facture #4210,\n      paiement attendu le 15\.\n/)
+  assert.match(text, /^# Machine tasks — never versioned\.\n/)
+  assert.match(text, /\n    description: \|-\n      Invoice #4210,\n      payment expected on the 15th\.\n/)
   assert.match(text, /\n    due: '2026-12-10'\n/)
   assert.match(text, /\n    createdAt: '\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z'\n/)
   assert.equal(/category/.test(text), false)
 
-  // And la lecture rend la description sur ses deux lignes, sans clé category
+  // And the read returns the description on its two lines, without a category key
   const loaded = await loadTasks(dir)
   assert.deepEqual(loaded.errors, [])
   assert.deepEqual(loaded.tasks, [result.task])
   assert.equal('category' in loaded.tasks[0], false)
 })
 
-test('une tâche sans priorité prend normal, et ses champs optionnels restent vides', async (t) => {
+test('a task without priority takes normal, and its optional fields stay empty', async (t) => {
   const dir = await fixtures(t)
 
-  // When seule une titre est fourni
-  const { task } = await saveTask(dir, { action: 'create', title: '  Préparer le document  ' })
+  // When only a title is given
+  const { task } = await saveTask(dir, { action: 'create', title: '  Prepare the document  ' })
 
-  // Then la priorité par défaut s'applique et les optionnels sont nuls
-  assert.equal(task.title, 'Préparer le document')
+  // Then the default priority applies and the optionals are null
+  assert.equal(task.title, 'Prepare the document')
   assert.equal(task.description, null)
   assert.equal(task.priority, 'normal')
   assert.equal(task.due, null)
@@ -97,31 +97,31 @@ test('une tâche sans priorité prend normal, et ses champs optionnels restent v
   assert.deepEqual(loaded.tasks, [task])
 })
 
-test('modifier le titre, la description, la priorité et l’échéance met à jour la tâche', async (t) => {
+test('changing the title, the description, the priority and the due date updates the task', async (t) => {
   const dir = await fixtures(t, { [TASKS_FILE]: ONE_TASK })
   const [before] = (await loadTasks(dir)).tasks
 
-  // When le titre, la description, la priorité et l'échéance changent
+  // When the title, the description, the priority and the due date change
   const result = await saveTask(dir, {
     action: 'update',
     id: 1,
-    title: 'Relancer le comptable et l’expert-comptable',
-    description: 'Facture #4210 payée,\nreçu à classer.',
+    title: 'Remind the accountant and the chartered accountant',
+    description: 'Invoice #4210 paid,\nreceipt to file.',
     priority: 'urgent',
     due: '2026-12-20',
   })
 
-  // Then la tâche garde son identifiant, gagne les nouvelles valeurs et sa date de mise à jour
+  // Then the task keeps its identifier, gains the new values and its update date
   assert.equal(result.action, 'update')
   assert.equal(result.task.id, 1)
-  assert.equal(result.task.title, 'Relancer le comptable et l’expert-comptable')
-  assert.equal(result.task.description, 'Facture #4210 payée,\nreçu à classer.')
+  assert.equal(result.task.title, 'Remind the accountant and the chartered accountant')
+  assert.equal(result.task.description, 'Invoice #4210 paid,\nreceipt to file.')
   assert.equal(result.task.priority, 'urgent')
   assert.equal(result.task.due, '2026-12-20')
   assert.equal(result.task.createdAt, before.createdAt)
   assert.ok(result.task.updatedAt >= before.updatedAt)
 
-  // And la première écriture retire la clé category héritée du fichier
+  // And the first write removes the category key inherited from the file
   const text = await readFile(join(dir, TASKS_FILE), 'utf8')
   assert.equal(/category/.test(text), false)
 
@@ -129,132 +129,132 @@ test('modifier le titre, la description, la priorité et l’échéance met à j
   assert.deepEqual(loaded.tasks, [result.task])
 })
 
-test('cocher une tâche la passe après les ouvertes, sans déplacer le fichier', async (t) => {
+test('ticking a task moves it after the open ones, without moving the file', async (t) => {
   const dir = await fixtures(t)
-  const first = (await saveTask(dir, { action: 'create', title: 'Première' })).task
-  const second = (await saveTask(dir, { action: 'create', title: 'Seconde' })).task
+  const first = (await saveTask(dir, { action: 'create', title: 'First' })).task
+  const second = (await saveTask(dir, { action: 'create', title: 'Second' })).task
 
-  // When la première est cochée
+  // When the first is ticked
   const checked = await saveTask(dir, { action: 'toggle', id: first.id, done: true })
 
-  // Then la liste d'affichage range l'ouverte devant la terminée, et le fichier garde l'ordre de création
+  // Then the display list puts the open one before the done one, and the file keeps creation order
   assert.equal(checked.task.done, true)
   const loaded = await loadTasks(dir)
-  assert.deepEqual(orderTasks(loaded.tasks).map((task) => task.title), ['Seconde', 'Première'])
-  assert.deepEqual(loaded.tasks.map((task) => task.title), ['Première', 'Seconde'])
+  assert.deepEqual(orderTasks(loaded.tasks).map((task) => task.title), ['Second', 'First'])
+  assert.deepEqual(loaded.tasks.map((task) => task.title), ['First', 'Second'])
 
-  // When elle est décochée
+  // When it is unticked
   const unchecked = await saveTask(dir, { action: 'toggle', id: first.id, done: false })
 
-  // Then elle revient parmi les ouvertes
+  // Then it comes back among the open ones
   assert.equal(unchecked.task.done, false)
-  assert.deepEqual(orderTasks((await loadTasks(dir)).tasks).map((task) => task.title), ['Première', 'Seconde'])
+  assert.deepEqual(orderTasks((await loadTasks(dir)).tasks).map((task) => task.title), ['First', 'Second'])
   assert.equal(second.id, 2)
 })
 
-test('supprimer une tâche la retire et son identifiant n’est jamais réutilisé', async (t) => {
+test('deleting a task removes it and its identifier is never reused', async (t) => {
   const dir = await fixtures(t)
-  const first = (await saveTask(dir, { action: 'create', title: 'Première' })).task
-  const second = (await saveTask(dir, { action: 'create', title: 'Seconde' })).task
+  const first = (await saveTask(dir, { action: 'create', title: 'First' })).task
+  const second = (await saveTask(dir, { action: 'create', title: 'Second' })).task
 
-  // When la dernière tâche est supprimée puis qu'une autre est créée
+  // When the last task is deleted and another is then created
   await saveTask(dir, { action: 'delete', id: second.id })
-  const created = await saveTask(dir, { action: 'create', title: 'Après suppression' })
+  const created = await saveTask(dir, { action: 'create', title: 'After deletion' })
 
-  // Then la tâche supprimée a disparu et son identifiant n'est pas rendu
+  // Then the deleted task is gone and its identifier is not returned
   assert.equal(created.task.id, second.id + 1)
   const loaded = await loadTasks(dir)
   assert.deepEqual(loaded.tasks.map((task) => [task.id, task.title]), [
-    [first.id, 'Première'],
-    [created.task.id, 'Après suppression'],
+    [first.id, 'First'],
+    [created.task.id, 'After deletion'],
   ])
 })
 
-test('un identifiant inconnu est refusé avec 404 pour chaque écriture', async (t) => {
+test('an unknown identifier is refused with 404 for every write', async (t) => {
   const dir = await fixtures(t, { [TASKS_FILE]: ONE_TASK })
   const before = await readFile(join(dir, TASKS_FILE), 'utf8')
 
-  // When une écriture vise une tâche absente
+  // When a write targets an absent task
   for (const request of [
-    { action: 'update', id: 42, title: 'Fantôme' },
+    { action: 'update', id: 42, title: 'Ghost' },
     { action: 'toggle', id: 42, done: true },
     { action: 'delete', id: 42 },
   ]) {
     await assert.rejects(saveTask(dir, request), (error) => error.status === 404 && /unknown task: 42/.test(error.message))
   }
 
-  // Then le fichier n'a pas bougé
+  // Then the file did not move
   assert.equal(await readFile(join(dir, TASKS_FILE), 'utf8'), before)
 })
 
-test('une saisie invalide est refusée avec 400 sans écrire', async (t) => {
+test('invalid input is refused with 400 without writing', async (t) => {
   const dir = await fixtures(t)
 
-  // When la création porte un titre vide, une priorité inconnue ou une échéance irréelle
+  // When the creation carries an empty title, an unknown priority or an unreal due date
   const invalids = [
     { action: 'create', title: '   ' },
-    { action: 'create', title: 'Tâche', priority: 'foo' },
-    { action: 'create', title: 'Tâche', due: '2026-02-30' },
-    { action: 'create', title: 'Tâche', due: '10/12/2026' },
-    { action: 'create', title: 'Tâche', due: '2026-13-01' },
-    { action: 'create', title: 'Tâche', due: '2026-02-29' },
-    { action: 'create', title: 'Tâche', description: 42 },
-    { action: 'create', title: 'Tâche', done: 'yes' },
-    { action: 'update', id: 'x', title: 'Tâche' },
+    { action: 'create', title: 'Task', priority: 'foo' },
+    { action: 'create', title: 'Task', due: '2026-02-30' },
+    { action: 'create', title: 'Task', due: '10/12/2026' },
+    { action: 'create', title: 'Task', due: '2026-13-01' },
+    { action: 'create', title: 'Task', due: '2026-02-29' },
+    { action: 'create', title: 'Task', description: 42 },
+    { action: 'create', title: 'Task', done: 'yes' },
+    { action: 'update', id: 'x', title: 'Task' },
     { action: 'rename', id: 1 },
   ]
 
-  // Then chaque refus répond 400 et le fichier n'existe pas
+  // Then each refusal answers 400 and the file does not exist
   for (const request of invalids) {
     await assert.rejects(saveTask(dir, request), (error) => error.status === 400, JSON.stringify(request))
   }
   await assert.rejects(readFile(join(dir, TASKS_FILE), 'utf8'), { code: 'ENOENT' })
 
-  // Une échéance réelle passe, y compris le 29 février d'une année bissextile
+  // A real due date passes, including 29 February of a leap year
   const leap = await saveTask(dir, { action: 'create', title: 'Bissextile', due: '2024-02-29' })
   assert.equal(leap.task.due, '2024-02-29')
 
-  // Un drapeau terminé non booléen est refusé sur une tâche qui existe
+  // A non-boolean done flag is refused on an existing task
   await assert.rejects(
     saveTask(dir, { action: 'toggle', id: leap.task.id, done: 'yes' }),
     (error) => error.status === 400,
   )
 })
 
-test('un dossier sans fichier n’est pas une erreur, juste une liste vide', async (t) => {
+test('a folder without a file is not an error, just an empty list', async (t) => {
   const dir = await fixtures(t)
 
-  // When le magasin n'existe pas encore
+  // When the store does not exist yet
   const missing = await loadTasks(join(dir, 'absent'))
 
-  // Then la lecture rend une liste vide sans erreur, et accepte une URL
+  // Then the read returns an empty list without error, and accepts a URL
   assert.deepEqual(missing, { tasks: [], errors: [] })
   const url = await loadTasks(pathToFileURL(`${dir}/`))
   assert.deepEqual(url, { tasks: [], errors: [] })
 })
 
-test('un fichier cassé est signalé et aucune écriture ne le réécrit', async (t) => {
+test('a broken file is reported and no write rewrites it', async (t) => {
   const dir = await fixtures(t, { [TASKS_FILE]: 'tasks: [id: 1\n' })
   const before = await readFile(join(dir, TASKS_FILE), 'utf8')
 
-  // When le fichier est illisible
+  // When the file is unreadable
   const loaded = await loadTasks(dir)
 
-  // Then la lecture le signale sans rien deviner
+  // Then the read reports it without guessing
   assert.equal(loaded.tasks.length, 0)
   assert.equal(loaded.errors.length, 1)
   assert.equal(loaded.errors[0].project, 'tasks')
   assert.match(loaded.errors[0].message, /tasks\.yml:/)
 
-  // And toute écriture est refusée en 409, fichier intact
+  // And every write is refused with 409, file intact
   await assert.rejects(
-    saveTask(dir, { action: 'create', title: 'Tâche' }),
+    saveTask(dir, { action: 'create', title: 'Task' }),
     (error) => error.status === 409 && /tasks\.yml:/.test(error.message),
   )
   assert.equal(await readFile(join(dir, TASKS_FILE), 'utf8'), before)
 })
 
-test('une entrée invalide est signalée, les valides restent lisibles, et l’écriture est refusée', async (t) => {
+test('an invalid entry is reported, the valid ones stay readable, and the write is refused', async (t) => {
   const dir = await fixtures(t, {
     [TASKS_FILE]: `tasks:
   - id: 1
@@ -274,15 +274,15 @@ nextId: 3
   })
   const before = await readFile(join(dir, TASKS_FILE), 'utf8')
 
-  // When le fichier est lisible mais porte une entrée invalide
+  // When the file is readable but carries an invalid entry
   const loaded = await loadTasks(dir)
 
-  // Then l'entrée est signalée, la valide reste visible, et rien n'est réécrit
+  // Then the entry is reported, the valid one stays visible, and nothing is rewritten
   assert.deepEqual(loaded.tasks.map((task) => task.id), [1])
   assert.equal(loaded.errors.length, 1)
   assert.match(loaded.errors[0].message, /task 2: priority must be one of/)
   await assert.rejects(
-    saveTask(dir, { action: 'create', title: 'Tâche' }),
+    saveTask(dir, { action: 'create', title: 'Task' }),
     (error) => error.status === 409,
   )
   await assert.rejects(
@@ -291,14 +291,14 @@ nextId: 3
   )
   assert.equal(await readFile(join(dir, TASKS_FILE), 'utf8'), before)
 
-  // Le fichier corrigé à la main rend ses tâches à la lecture suivante
+  // The hand-fixed file returns its tasks on the next read
   await writeFile(join(dir, TASKS_FILE), ONE_TASK)
   const fixed = await loadTasks(dir)
   assert.deepEqual(fixed.errors, [])
   assert.deepEqual(fixed.tasks.map((task) => task.id), [1])
 })
 
-test('un identifiant dupliqué est signalé et refuse l’écriture', async (t) => {
+test('a duplicated identifier is reported and refuses the write', async (t) => {
   const entry = `  - id: 1
     title: Doublon
     priority: normal
@@ -309,69 +309,69 @@ test('un identifiant dupliqué est signalé et refuse l’écriture', async (t) 
   const dir = await fixtures(t, { [TASKS_FILE]: `tasks:\n${entry}${entry}nextId: 2\n` })
   const before = await readFile(join(dir, TASKS_FILE), 'utf8')
 
-  // When le fichier porte deux fois le même identifiant
+  // When the file carries the same identifier twice
   const loaded = await loadTasks(dir)
 
-  // Then la seconde entrée est signalée, la première reste, et rien n'est écrit
+  // Then the second entry is reported, the first stays, and nothing is written
   assert.deepEqual(loaded.tasks.map((task) => task.id), [1])
   assert.equal(loaded.errors.length, 1)
   assert.match(loaded.errors[0].message, /task 1: duplicate id/)
   await assert.rejects(
-    saveTask(dir, { action: 'create', title: 'Tâche' }),
+    saveTask(dir, { action: 'create', title: 'Task' }),
     (error) => error.status === 409,
   )
   assert.equal(await readFile(join(dir, TASKS_FILE), 'utf8'), before)
 })
 
-test('deux écritures simultanées ne se perdent pas', async (t) => {
+test('two simultaneous writes are not lost', async (t) => {
   const dir = await fixtures(t)
 
-  // When quatre écritures partent en même temps
+  // When four writes start at the same time
   await Promise.all([
-    saveTask(dir, { action: 'create', title: 'Une' }),
-    saveTask(dir, { action: 'create', title: 'Deux' }),
-    saveTask(dir, { action: 'create', title: 'Trois' }),
-    saveTask(dir, { action: 'create', title: 'Quatre' }),
+    saveTask(dir, { action: 'create', title: 'One' }),
+    saveTask(dir, { action: 'create', title: 'Two' }),
+    saveTask(dir, { action: 'create', title: 'Three' }),
+    saveTask(dir, { action: 'create', title: 'Four' }),
   ])
 
-  // Then les quatre tâches sont là, avec quatre identifiants distincts
+  // Then the four tasks are there, with four distinct identifiers
   const { tasks, errors } = await loadTasks(dir)
   assert.deepEqual(errors, [])
-  assert.deepEqual(tasks.map((task) => task.title), ['Une', 'Deux', 'Trois', 'Quatre'])
+  assert.deepEqual(tasks.map((task) => task.title), ['One', 'Two', 'Three', 'Four'])
   assert.equal(new Set(tasks.map((task) => task.id)).size, 4)
 })
 
-test('un fichier existant garde ses commentaires et ses autres clés', async (t) => {
+test('an existing file keeps its comments and its other keys', async (t) => {
   const dir = await fixtures(t, {
-    [TASKS_FILE]: `# Tâches du poste — jamais versionné.
-# ma note
+    [TASKS_FILE]: `# Machine tasks — never versioned.
+# my note
 tasks: []
-note: à garder
+note: to keep
 nextId: 1
 `,
   })
 
-  // When une tâche est ajoutée
-  await saveTask(dir, { action: 'create', title: 'Tâche' })
+  // When a task is added
+  await saveTask(dir, { action: 'create', title: 'Task' })
 
-  // Then le commentaire et la clé étrangère sont toujours là
+  // Then the comment and the foreign key are still there
   const text = await readFile(join(dir, TASKS_FILE), 'utf8')
-  assert.match(text, /# ma note/)
-  assert.equal(parse(text).note, 'à garder')
+  assert.match(text, /# my note/)
+  assert.equal(parse(text).note, 'to keep')
 })
 
-test('orderTasks ne mute pas la liste reçue', async () => {
-  // Given trois tâches, la terminée au milieu du fichier
+test('orderTasks does not mutate the received list', async () => {
+  // Given three tasks, the done one in the middle of the file
   const tasks = [
     { id: 1, title: 'A', done: false },
     { id: 2, title: 'B', done: true },
     { id: 3, title: 'C', done: false },
   ]
 
-  // When la liste d'affichage est calculée
+  // When the display list is computed
   const ordered = orderTasks(tasks)
 
-  // Then l'originale garde son ordre, et la copie range les ouvertes devant
+  // Then the original keeps its order, and the copy puts the open ones before
   assert.deepEqual(tasks.map((task) => task.id), [1, 2, 3])
   assert.deepEqual(ordered.map((task) => task.id), [1, 3, 2])
 })
