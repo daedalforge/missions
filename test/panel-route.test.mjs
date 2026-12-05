@@ -2674,8 +2674,8 @@ test('POST local-close closes the checkout after the tracker proof', async (t) =
   assert.equal(await readFile(join(repo, '.git', 'machete'), 'utf8'), 'main\n  fix/one\n')
   const journal = await readFile(join(dir, 'missions', 'MIS-136', 'journal.md'), 'utf8')
   assert.match(journal, /^# Journal — MIS-136/)
-  assert.match(journal, /## \d{4}-\d{2}-\d{2} — Closure/)
-  assert.match(journal, /PR: #7/)
+  assert.match(journal, /## \d{4}-\d{2}-\d{2} — Cl\u00f4ture/)
+  assert.match(journal, /PR : #7/)
 
   assert.equal(tracker.calls.length, 2, 'two GETs, no tracker write')
   assert.deepEqual(tracker.calls.map((c) => c.method), ['GET', 'GET'])
@@ -2780,9 +2780,9 @@ test('POST local-close proves each pair of a split mission and journals each PR'
   assert.equal(await readFile(join(repo, '.git', 'machete'), 'utf8'), 'main\n  fix/one\n')
 
   const journal = await readFile(join(dir, 'missions', 'MIS-136', 'journal.md'), 'utf8')
-  assert.equal((journal.match(/^- PR: /gm) ?? []).length, 2, 'one - PR: line per pair')
-  assert.match(journal, /- PR: #7 .*base `main`\./)
-  assert.match(journal, /- PR: #8 .*base `feat\/mis-136-p1`\./)
+  assert.equal((journal.match(/^- PR : /gm) ?? []).length, 2, 'one - PR : line per pair')
+  assert.match(journal, /- PR : #7 .*base `main`\./)
+  assert.match(journal, /- PR : #8 .*base `feat\/mis-136-p1`\./)
 })
 
 test('POST local-close refuses by naming the pair whose PR is not merged', async (t) => {

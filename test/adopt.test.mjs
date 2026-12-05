@@ -22,16 +22,16 @@ const exec = promisify(execFile)
 const git = async (cwd, ...args) =>
   (await exec('git', ['-C', cwd, ...args], { env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout
 
-let disponible = true
+let available = true
 try {
   await exec('git', ['--version'])
 } catch {
-  disponible = false
+  available = false
 }
 
 /** A real test: announced skipped when git is not there. */
 const gitTest = (name, fn) => test(name, async (t) => {
-  if (!disponible) return t.skip('git absent from the machine')
+  if (!available) return t.skip('git absent from the machine')
   await fn(t)
 })
 

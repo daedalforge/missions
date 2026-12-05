@@ -449,9 +449,9 @@ test('closeLocal runs the writes in order, then rewrites machete and journal', a
 
   const journal = await readFile(journalPath, 'utf8')
   assert.match(journal, /^# Journal — MIS-42/)
-  assert.match(journal, /## 2026-11-12 — Closure/)
-  assert.match(journal, /PR: #7/)
-  assert.match(journal, /`feat\/mis-42` deleted/)
+  assert.match(journal, /## 2026-11-12 — Cl\u00f4ture/)
+  assert.match(journal, /PR : #7/)
+  assert.match(journal, /`feat\/mis-42` supprim\u00e9e/)
   assert.match(journal, /`main` \(`bbbbbbb`\)/)
 
   assert.equal(result.branchRemoved, true)
@@ -491,7 +491,7 @@ test('closeLocal appends to an existing journal without rewriting it', async () 
   )
   const after = await readFile(journalPath, 'utf8')
   assert.ok(after.startsWith(before))
-  assert.equal(after.match(/^## .* — Closure$/gm).length, 1)
+  assert.equal(after.match(/^## .* — Cl\u00f4ture$/gm).length, 1)
 })
 
 test('closeLocal refetches and refuses when the merge proof left the base', async () => {
@@ -552,11 +552,11 @@ test('journalSection names the proof and the gestures', () => {
     machetePresent: true,
     date: '2026-11-12',
   })
-  assert.match(section, /^## 2026-11-12 — Closure/)
+  assert.match(section, /^## 2026-11-12 — Cl\u00f4ture/)
   assert.match(section, /merge commit `ccccccc`/)
-  assert.match(section, /Worktrees removed: `\/wt\/mis-42`/)
-  assert.match(section, /no `git machete` process run/)
-  assert.match(section, /Tracker: read-only/)
+  assert.match(section, /Worktrees retir\u00e9s : `\/wt\/mis-42`/)
+  assert.match(section, /aucun processus `git machete` lanc\u00e9/)
+  assert.match(section, /Tracker : lecture seule/)
 })
 
 test('planClose proves each pair of a split mission against the mission base', async () => {
@@ -695,8 +695,8 @@ test('closeLocal removes every branch of a split mission and journals one PR per
   )
   assert.equal(await readFile(machetePath, 'utf8'), 'main\n  feat/other\n')
   const journal = await readFile(journalPath, 'utf8')
-  assert.match(journal, /- PR: #7 .* base `main`\./)
-  assert.match(journal, /- PR: #8 .* base `feat\/mis-42-p1`\./)
-  assert.match(journal, /`feat\/mis-42-p1` deleted/)
-  assert.match(journal, /`feat\/mis-42` deleted/)
+  assert.match(journal, /- PR : #7 .* base `main`\./)
+  assert.match(journal, /- PR : #8 .* base `feat\/mis-42-p1`\./)
+  assert.match(journal, /`feat\/mis-42-p1` supprim\u00e9e/)
+  assert.match(journal, /`feat\/mis-42` supprim\u00e9e/)
 })

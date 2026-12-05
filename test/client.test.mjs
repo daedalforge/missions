@@ -1185,19 +1185,19 @@ test('should leave the folder when the second yes on ignored entries is refused'
 })
 test('should keep the close confirm disabled until the worktrees are read', async () => {
   const realValue = globalThis.fetch
-  let liberer = null
+  let releaseHandler = null
   globalThis.fetch = () => new Promise((resolve) => {
-    liberer = () => resolve({ ok: true, status: 200, json: async () => ({ repositories: [] }) })
+    releaseHandler = () => resolve({ ok: true, status: 200, json: async () => ({ repositories: [] }) })
   })
   try {
     const renderedView = mountDrawer({ ...MISSION, state: 'ready-for-prod', repo: '~/projects/missions', updatedAt: MISSION.updated })
     itemDeMore(openMore(renderedView), 'Close the local checkout').props.onClick()
-    const pendant = renderedView.rerender()
-    const dialog = findAll(pendant, 'div').find((node) => node.props.className === 'missions-confirm')
+    const whileValue = renderedView.rerender()
+    const dialog = findAll(whileValue, 'div').find((node) => node.props.className === 'missions-confirm')
     const confirm = findAll(dialog, 'button').find((node) => textOf(node) === 'Close the checkout')
     assert.equal(confirm.props.disabled, true, 'we do not confirm before knowing the checkouts')
 
-    liberer()
+    releaseHandler()
     await nextTurn()
     const afterCall = renderedView.rerender()
     const openNode = findAll(afterCall, 'div').find((node) => node.props.className === 'missions-confirm')
@@ -1298,7 +1298,7 @@ test('should offer the free session for every state but done, in More', () => {
     textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label'))
   ))
   for (const state of ['to-refine', 'ready', 'in-progress', 'in-review', 'ready-for-prod']) {
-    assert.equal(labelsOf({ ...MISSION, state, updatedAt: MISSION.updated }).includes('Start a free session'), true, `session libre en ${state}`)
+    assert.equal(labelsOf({ ...MISSION, state, updatedAt: MISSION.updated }).includes('Start a free session'), true, `free session in ${state}`)
   }
   assert.equal(labelsOf({ ...MISSION, state: 'done', updatedAt: MISSION.updated }).includes('Start a free session'), false)
 })
@@ -1639,8 +1639,8 @@ test('the Done tab keeps the keyboard and the tree drawer', () => {
   assert.equal(setters.length, beforeCall, 'Escape does not empty the query while the drawer is open')
 
   // Then without a drawer, the same Escape empties the query
-  const libre = renderTree(findAll(viewNode.fn({ ...viewNode.props, selected: null }), 'Workbench')[0])
-  libre.props.onKeyDown({ key: 'Escape', preventDefault() {} })
+  const freeValue = renderTree(findAll(viewNode.fn({ ...viewNode.props, selected: null }), 'Workbench')[0])
+  freeValue.props.onKeyDown({ key: 'Escape', preventDefault() {} })
   assert.ok(setters.slice(beforeCall).includes(''), 'without a drawer, Escape empties the query')
 })
 
@@ -1892,10 +1892,10 @@ test('the selection of a pick card is also painted in paper skin', () => {
   // The paper frame sets its border and its shadow on every card, and it is
   // written after the generic pressed-state rule (at equal specificity):
   // without its own paper rule, the pick selection disappears (AC4).
-  const cadre = SOURCE.indexOf('.missions-panel[data-skin="paper"] .missions-card {')
-  const pressee = SOURCE.indexOf('.missions-panel[data-skin="paper"] .missions-card[data-interactive="true"][aria-pressed="true"] {')
-  assert.ok(cadre >= 0, 'the paper skin paints its cards')
-  assert.ok(pressee > cadre, 'the pressed rule comes after the paper frame')
+  const frameValue = SOURCE.indexOf('.missions-panel[data-skin="paper"] .missions-card {')
+  const pressedValue = SOURCE.indexOf('.missions-panel[data-skin="paper"] .missions-card[data-interactive="true"][aria-pressed="true"] {')
+  assert.ok(frameValue >= 0, 'the paper skin paints its cards')
+  assert.ok(pressedValue > frameValue, 'the pressed rule comes after the paper frame')
   const pressedRule = rule('.missions-panel[data-skin="paper"] .missions-card[data-interactive="true"][aria-pressed="true"]')
   assert.match(pressedRule, /border-color: var\(--skin-accent-strong\)/)
   assert.match(pressedRule, /background: color-mix\(in srgb, var\(--skin-accent\) 22%, var\(--skin-page-2\)\)/)
@@ -1903,8 +1903,8 @@ test('the selection of a pick card is also painted in paper skin', () => {
   // The generic rule (0,3,0) loses against the paper frame (0,3,0) that follows it:
   // the paper rule must therefore carry a stronger specificity — a class
   // and three attributes (0,5,0) — and not copy the shell as is.
-  const generique = SOURCE.indexOf('.missions-card[data-interactive="true"][aria-pressed="true"] {')
-  assert.ok(generique >= 0 && generique < pressee, 'the generic rule stays upstream')
+  const genericValue = SOURCE.indexOf('.missions-card[data-interactive="true"][aria-pressed="true"] {')
+  assert.ok(genericValue >= 0 && genericValue < pressedValue, 'the generic rule stays upstream')
 })
 
 test('the mount reads the open list and the three counts; Done pays its read, the button and the tick force', () => {
@@ -1985,7 +1985,7 @@ test('the initial mount opens on Missions, loading, and polling stays silent', (
   assert.match(flat, /"type":"MissionsView"/)
   assert.match(flat, /"loading":true/)
   assert.doesNotMatch(flat, /"type":"PanelLoader"/)
-  // Only a non-silent load raises the loading state: the timer de
+  // Only a non-silent load raises the loading state: the 60 s timer
   // 60 s reloads without emptying the list or showing the loader.
   assert.match(SOURCE, /if \(!silent\) setView/)
   assert.match(SOURCE, /load\(\{ silent: true, refresh: true \}\)/)
@@ -2838,9 +2838,9 @@ test('Settings mounts its three sections without a drawer', () => {
   }
 
   // Then a chosen sheet does not open under Settings.
-  const { tree: choisi } = mountUsage(USAGE_LOADED, MISSION)
-  assert.equal(findAll(choisi, 'MissionDrawer').length, 0)
-  assert.equal(findAll(choisi, 'aside').length, 0)
+  const { tree: chosenItem } = mountUsage(USAGE_LOADED, MISSION)
+  assert.equal(findAll(chosenItem, 'MissionDrawer').length, 0)
+  assert.equal(findAll(chosenItem, 'aside').length, 0)
 })
 
 test('Settings folds the Playbook path under 820 px of panel', () => {
@@ -3456,7 +3456,7 @@ test('a reason without an author shows “Ticket comment”', () => {
     updatedAt: MISSION.updated,
     blocked: true,
     blockedByLabel: true,
-    blockedReason: { state: 'found', author: null, body: 'Attente.', createdAt: null, url: null },
+    blockedReason: { state: 'found', author: null, body: 'Waiting.', createdAt: null, url: null },
   })
 
   const meta = findAll(tree, 'div').find((node) => node.props.className === 'missions-blocked-reason-meta')
@@ -3540,8 +3540,8 @@ test('the label and the dependency of the drawer are read together', () => {
     updatedAt: MISSION.updated,
     blocked: true,
     blockedByLabel: true,
-    blockedReason: { state: 'found', author: null, body: 'Attente.', createdAt: null, url: null },
-    blockers: [{ key: 'MIS-44', title: 'Contrat', state: 'ready', url: null }],
+    blockedReason: { state: 'found', author: null, body: 'Waiting.', createdAt: null, url: null },
+    blockers: [{ key: 'MIS-44', title: 'Contract', state: 'ready', url: null }],
   })
 
   // Then both causes show, and the switch follows the label.
@@ -3741,7 +3741,7 @@ test('the sheet reads the board and chooses the repository, two distinct fields'
       ['', 'clienthub', 'backend', 'connect'],
     )
 
-    // When on enregistre connect.
+    // When we save connect.
     await select.props.onChange({ target: { value: 'connect' } })
 
     // Then a single POST carries the repository, and nothing of the branch declaration.
@@ -4157,7 +4157,7 @@ test('the pin leans at rest and plants itself once pinned', () => {
 test('the pin frame doubles in ink in the Default theme', () => {
   // Given the rules of the pinned button, its hover, the resting button and
   // the inner rule.
-  const cadre = rule('.missions-action--pinned')
+  const frameValue = rule('.missions-action--pinned')
   const hoverState = rule('.missions-action--pinned:hover')
   const repos = rule('.missions-action')
   const filet = rule('.missions-action--pinned::before')
@@ -4166,11 +4166,11 @@ test('the pin frame doubles in ink in the Default theme', () => {
   // no flat fill, it is the drawing that carries the state. V1 draws a frame of
   // 1.5 px (the resting pin reserves the same width, transparent; the other
   // buttons stay at 1 px), set explicitly and not by recoloring.
-  assert.match(cadre, /border: 1\.5px solid var\(--dsw-alias-label-primary, #1f1f1f\)/)
-  assert.doesNotMatch(cadre, /border-color:/)
-  assert.match(cadre, /background: transparent/)
-  assert.match(cadre, /color: var\(--dsw-alias-label-primary, #1f1f1f\)/)
-  assert.match(cadre, /box-shadow: none/)
+  assert.match(frameValue, /border: 1\.5px solid var\(--dsw-alias-label-primary, #1f1f1f\)/)
+  assert.doesNotMatch(frameValue, /border-color:/)
+  assert.match(frameValue, /background: transparent/)
+  assert.match(frameValue, /color: var\(--dsw-alias-label-primary, #1f1f1f\)/)
+  assert.match(frameValue, /box-shadow: none/)
 
   // Then an inner rule at 4 px doubles the frame in the same ink.
   assert.match(filet, /inset: 4px/)
@@ -4221,17 +4221,17 @@ test('the pinned pin keeps its contrast in both skins', () => {
   // Given the ink of the pinned button in the Default theme: the frame is
   // transparent, the icon takes the theme ink on the panel background. The
   // dark theme is provided by the host: the semantic pair follows its tokens.
-  const cadre = rule('.missions-action--pinned')
-  const encre = /color: var\([^,]+, (#[0-9a-f]{6})\)/.exec(cadre)[1]
+  const frameValue = rule('.missions-action--pinned')
+  const inkValue = /color: var\([^,]+, (#[0-9a-f]{6})\)/.exec(frameValue)[1]
 
   // Then the rule relies on the host ink, not on a fixed color nor
   // on the solid background color it replaces.
-  assert.match(cadre, /color: var\(--dsw-alias-label-primary,/)
-  assert.match(cadre, /background: transparent/)
-  assert.doesNotMatch(cadre, /label-primary-foreground/)
+  assert.match(frameValue, /color: var\(--dsw-alias-label-primary,/)
+  assert.match(frameValue, /background: transparent/)
+  assert.doesNotMatch(frameValue, /label-primary-foreground/)
 
   // Then the light fallback of the Default theme stays readable on the light panel.
-  const defaultSkin = contraste(encre, '#ffffff')
+  const defaultSkin = contraste(inkValue, '#ffffff')
   assert.ok(defaultSkin >= 4.5, `Default : ${defaultSkin.toFixed(2)}:1`)
 
   // Then the host's dark mode holds the same threshold: the rule follows the token
@@ -4933,7 +4933,7 @@ test('a save in flight does not let the page change', () => {
 
 test('Save sends the text and the read version, then updates the gate', async () => {
   const recordedCalls = []
-  const enregistre = {
+  const savedValue = {
     ...PLAYBOOK_DOC,
     lines: 201,
     title: 'Execution — the gestures',
@@ -4943,7 +4943,7 @@ test('Save sends the text and the read version, then updates the gate', async ()
   const realFetch = globalThis.fetch
   globalThis.fetch = async (url, options = {}) => {
     recordedCalls.push({ url: String(url), options })
-    return { ok: true, json: async () => enregistre }
+    return { ok: true, json: async () => savedValue }
   }
   try {
     // Given execution in Write, one line added.
@@ -4970,19 +4970,19 @@ test('Save sends the text and the read version, then updates the gate', async ()
     assert.equal(doc.lines, 201)
     assert.equal(doc.mtimeMs, 9999)
     assert.equal(doc.text, editedDraft)
-    assert.equal(doc.html, enregistre.html)
+    assert.equal(doc.html, savedValue.html)
 
     // Then the badge falls, the message names the file and the time, and Cancel
     // redevient inactiveValue.
     assert.equal(setters.includes(editedDraft), true, 'the new saved version becomes the reference')
-    const statut = setters.filter((value) => value && typeof value === 'object' && value.kind === 'ok').at(-1)
-    assert.match(statut.message, /Saved — playbook\/execution\.md at \d{2}:\d{2}$/)
+    const statusValue = setters.filter((value) => value && typeof value === 'object' && value.kind === 'ok').at(-1)
+    assert.match(statusValue.message, /Saved — playbook\/execution\.md at \d{2}:\d{2}$/)
     const { tree: renderedView } = mountPlaybook(playbookStates({
       mode: 'write',
       draft: editedDraft,
       baseline: editedDraft,
-      status: statut,
-      doc: { ...PLAYBOOK_DOC, lines: 201, html: enregistre.html, mtimeMs: 9999 },
+      status: statusValue,
+      doc: { ...PLAYBOOK_DOC, lines: 201, html: savedValue.html, mtimeMs: 9999 },
     }))
     assert.doesNotMatch(textOf(renderedView), /Unsaved draft/)
     assert.match(textOf(renderedView), /201 lines/)
@@ -5057,8 +5057,8 @@ test('an unsaved draft blocks the page change and the return to reading', () => 
   assert.ok(findAll(dialogue, 'button').some((node) => textOf(node) === 'Discard'))
 
   // When “Keep editing” is chosen.
-  const { tree: garde, setters: gardeSetters } = mountPlaybook(playbookStates({ mode: 'write', draft: draftText, pending: { page: 'workspace' } }))
-  findAll(garde, 'button').find((node) => textOf(node) === 'Keep editing').props.onClick()
+  const { tree: guardValue, setters: gardeSetters } = mountPlaybook(playbookStates({ mode: 'write', draft: draftText, pending: { page: 'workspace' } }))
+  findAll(guardValue, 'button').find((node) => textOf(node) === 'Keep editing').props.onClick()
 
   // Then the question fades and the open page does not move.
   assert.deepEqual(gardeSetters, [null])
@@ -5280,8 +5280,8 @@ test('Cancel and Save stay closed without an edit, and open on the first charact
   const gestureList = (tree) => findAll(tree, 'button').filter((node) => ['Cancel', 'Save', 'Saving…'].includes(textOf(node)))
 
   // Without an edit, saving would have nothing to write and cancel nothing to restore.
-  const propre = mountPlaybook(playbookStates({ mode: 'write' }))
-  assert.deepEqual(gestureList(propre.tree).map((node) => node.props.disabled), [true, true])
+  const cleanValue = mountPlaybook(playbookStates({ mode: 'write' }))
+  assert.deepEqual(gestureList(cleanValue.tree).map((node) => node.props.disabled), [true, true])
 
   // One more character wakes both gestures.
   const editedDraft = mountPlaybook(playbookStates({ mode: 'write', draft: '## Before acting\n\nedit\n' }))
@@ -5572,13 +5572,13 @@ test('a first list failure leaves the Missions badge pending, without a zero', a
     await effects.find((effect) => String(effect.fn).includes('loadDoneCount()') && String(effect.fn).includes('loadRepositoryCount()')).fn()
     await new Promise((done) => setTimeout(done, 0))
     // Then the failure is published without proving a count, and the badge still waits
-    const echec = publishedViews(setters, viewWithoutAnswer()).find((next) => next.errors.length > 0)
-    assert.ok(echec, 'the list failure is published')
-    assert.equal(echec.count, null)
-    assert.deepEqual(echec.missions, [])
-    const enEchec = mountPanel([EMPTY_BAR, echec, 'missions'], memorySession())
-    assert.equal(textOf(tabOf(enEchec, 'missions')), 'Missions', 'no digit, not even 0')
-    assert.equal(pendingBadge(tabOf(enEchec, 'missions')).props.className, 'missions-tab-count missions-tab-count-loader')
+    const failureValue = publishedViews(setters, viewWithoutAnswer()).find((next) => next.errors.length > 0)
+    assert.ok(failureValue, 'the list failure is published')
+    assert.equal(failureValue.count, null)
+    assert.deepEqual(failureValue.missions, [])
+    const failingValue = mountPanel([EMPTY_BAR, failureValue, 'missions'], memorySession())
+    assert.equal(textOf(tabOf(failingValue, 'missions')), 'Missions', 'no digit, not even 0')
+    assert.equal(pendingBadge(tabOf(failingValue, 'missions')).props.className, 'missions-tab-count missions-tab-count-loader')
   } finally {
     globalThis.fetch = realFetch
   }
@@ -5619,11 +5619,11 @@ test('the 60 s tick retries the list after a first failure and publishes the cou
     tick()
     await new Promise((done) => setTimeout(done, 0))
     // Then the whole answer proves the open missions count
-    const prouve = publishedViews(setters, viewWithoutAnswer()).find((next) => next.workspaceId === 'w')
-    assert.ok(prouve, 'the tick publishes the proven count')
+    const provenValue = publishedViews(setters, viewWithoutAnswer()).find((next) => next.workspaceId === 'w')
+    assert.ok(provenValue, 'the tick publishes the proven count')
     const openedItems = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
-    assert.equal(prouve.count, openedItems)
-    const renderedView = mountPanel([EMPTY_BAR, prouve], memorySession())
+    assert.equal(provenValue.count, openedItems)
+    const renderedView = mountPanel([EMPTY_BAR, provenValue], memorySession())
     assert.equal(textOf(badgeOf(tabOf(renderedView, 'missions'))), String(openedItems))
   } finally {
     globalThis.fetch = realFetch
@@ -5634,11 +5634,11 @@ test('the 60 s tick retries the list after a first failure and publishes the cou
 test('the explicit Refresh keeps the Missions digit during the reread', async () => {
   const realFetch = globalThis.fetch
   const openedItems = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
-  const prouve = { loading: false, count: openedItems, missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }
+  const provenValue = { loading: false, count: openedItems, missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }
   // Given an already proven list, its digit displayed, and the view Refresh
-  const beforeCall = mountPanel([EMPTY_BAR, prouve, 'missions'], memorySession())
+  const beforeCall = mountPanel([EMPTY_BAR, provenValue, 'missions'], memorySession())
   assert.equal(textOf(badgeOf(tabOf(beforeCall, 'missions'))), String(openedItems))
-  const { api, ctx, registered, setters } = load(undefined, [EMPTY_BAR, prouve, 'missions'], memorySession())
+  const { api, ctx, registered, setters } = load(undefined, [EMPTY_BAR, provenValue, 'missions'], memorySession())
   api.apply(ctx)
   const tree = registered.main({})
   try {
@@ -5647,13 +5647,13 @@ test('the explicit Refresh keeps the Missions digit during the reread', async ()
     // When the explicit Refresh rereads the list
     await findAll(tree, 'MissionsView')[0].props.onRefresh()
     // Then the loading state stays proven, and the badge does not go through the loader again
-    const pendant = setters.filter((next) => typeof next === 'function').map((update) => update(prouve)).find((next) => next.loading === true)
-    assert.ok(pendant, 'the reread goes through the loading state')
-    assert.equal(pendant.count, openedItems)
-    const inProgressValue = mountPanel([EMPTY_BAR, pendant, 'missions'], memorySession())
+    const whileValue = setters.filter((next) => typeof next === 'function').map((update) => update(provenValue)).find((next) => next.loading === true)
+    assert.ok(whileValue, 'the reread goes through the loading state')
+    assert.equal(whileValue.count, openedItems)
+    const inProgressValue = mountPanel([EMPTY_BAR, whileValue, 'missions'], memorySession())
     assert.equal(textOf(badgeOf(tabOf(inProgressValue, 'missions'))), String(openedItems))
     assert.equal(pendingBadge(tabOf(inProgressValue, 'missions')), undefined)
-    assert.ok(publishedViews(setters, prouve).some((next) => next.count === openedItems && next.missions.length === DASH_MISSIONS.length))
+    assert.ok(publishedViews(setters, provenValue).some((next) => next.count === openedItems && next.missions.length === DASH_MISSIONS.length))
   } finally {
     globalThis.fetch = realFetch
   }
@@ -5665,8 +5665,8 @@ test('the silent tick rereads the list without un-proving the Missions count', a
   let tick = null
   globalThis.setInterval = (fn) => { tick = fn; return 1 }
   const openedItems = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
-  const prouve = { loading: false, count: openedItems, missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }
-  const { api, ctx, registered, effects, setters } = load(undefined, [EMPTY_BAR, prouve, 'missions'], memorySession())
+  const provenValue = { loading: false, count: openedItems, missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }
+  const { api, ctx, registered, effects, setters } = load(undefined, [EMPTY_BAR, provenValue, 'missions'], memorySession())
   api.apply(ctx)
   registered.main({})
   // Given an already proven list and the armed tick
@@ -5679,7 +5679,7 @@ test('the silent tick rereads the list without un-proving the Missions count', a
     // Then no loading state is published, and the answer extends the proven count
     assert.equal(setters.length, 0)
     await new Promise((done) => setTimeout(done, 0))
-    const afterCall = publishedViews(setters, prouve).find((next) => next.count === openedItems && next.missions.length === DASH_MISSIONS.length)
+    const afterCall = publishedViews(setters, provenValue).find((next) => next.count === openedItems && next.missions.length === DASH_MISSIONS.length)
     assert.ok(afterCall, 'the whole answer extends the proven count')
     const renderedView = mountPanel([EMPTY_BAR, afterCall], memorySession())
     assert.equal(textOf(badgeOf(tabOf(renderedView, 'missions'))), String(openedItems))
@@ -5696,8 +5696,8 @@ test('a partial reread leaves the already proven Missions digit', async () => {
   let tick = null
   globalThis.setInterval = (fn) => { tick = fn; return 1 }
   const openedItems = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
-  const prouve = { loading: false, count: openedItems, missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }
-  const { api, ctx, registered, effects, setters } = load(undefined, [EMPTY_BAR, prouve, 'missions'], memorySession())
+  const provenValue = { loading: false, count: openedItems, missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }
+  const { api, ctx, registered, effects, setters } = load(undefined, [EMPTY_BAR, provenValue, 'missions'], memorySession())
   api.apply(ctx)
   registered.main({})
   // Given an already proven list and a reread that comes back partial
@@ -5712,7 +5712,7 @@ test('a partial reread leaves the already proven Missions digit', async () => {
     tick()
     await new Promise((done) => setTimeout(done, 0))
     // Then the partial answer leaves the published count and the digit badge
-    const partielle = publishedViews(setters, prouve).find((next) => next.errors.length > 0)
+    const partielle = publishedViews(setters, provenValue).find((next) => next.errors.length > 0)
     assert.ok(partielle, 'the partial answer is published with its errors')
     assert.equal(partielle.count, openedItems)
     const renderedView = mountPanel([EMPTY_BAR, partielle], memorySession())
@@ -5727,8 +5727,8 @@ test('a partial reread leaves the already proven Missions digit', async () => {
 test('an explicit Refresh in failure leaves the already proven Missions digit', async () => {
   const realFetch = globalThis.fetch
   const openedItems = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
-  const prouve = { loading: false, count: openedItems, missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }
-  const { api, ctx, registered, setters } = load(undefined, [EMPTY_BAR, prouve, 'missions'], memorySession())
+  const provenValue = { loading: false, count: openedItems, missions: DASH_MISSIONS, errors: [], workspaceId: 'w', workspaceRoot: '/w' }
+  const { api, ctx, registered, setters } = load(undefined, [EMPTY_BAR, provenValue, 'missions'], memorySession())
   api.apply(ctx)
   const tree = registered.main({})
   try {
@@ -5738,12 +5738,12 @@ test('an explicit Refresh in failure leaves the already proven Missions digit', 
     // When the Refresh rereads the list
     await findAll(tree, 'MissionsView')[0].props.onRefresh()
     // Then the failure is published, the proven count stays and the badge stays a digit
-    const echec = publishedViews(setters, prouve).find((next) => next.errors.length > 0)
-    assert.ok(echec, 'the Refresh failure is published')
-    assert.equal(echec.count, openedItems)
-    const enEchec = mountPanel([EMPTY_BAR, echec, 'missions'], memorySession())
-    assert.equal(textOf(badgeOf(tabOf(enEchec, 'missions'))), String(openedItems))
-    assert.equal(pendingBadge(tabOf(enEchec, 'missions')), undefined)
+    const failureValue = publishedViews(setters, provenValue).find((next) => next.errors.length > 0)
+    assert.ok(failureValue, 'the Refresh failure is published')
+    assert.equal(failureValue.count, openedItems)
+    const failingValue = mountPanel([EMPTY_BAR, failureValue, 'missions'], memorySession())
+    assert.equal(textOf(badgeOf(tabOf(failingValue, 'missions'))), String(openedItems))
+    assert.equal(pendingBadge(tabOf(failingValue, 'missions')), undefined)
   } finally {
     globalThis.fetch = realFetch
   }
@@ -6675,10 +6675,10 @@ test('should name every pair and every linked checkout when closing a split miss
 test('should send one pin only when P is pressed twice while the write runs', async () => {
   const recordedCalls = []
   const realValue = globalThis.fetch
-  let liberer = null
+  let releaseHandler = null
   globalThis.fetch = (url, init = {}) => new Promise((resolve) => {
     recordedCalls.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null })
-    liberer = () => resolve({ ok: true, status: 200, json: async () => ({}) })
+    releaseHandler = () => resolve({ ok: true, status: 200, json: async () => ({}) })
   })
   const keydown = []
   const vraiDoc = globalThis.document.addEventListener
@@ -6690,7 +6690,7 @@ test('should send one pin only when P is pressed twice while the write runs', as
     keydown[0]({ key: 'p', target: { tagName: 'BODY' }, preventDefault() {} })
     keydown[0]({ key: 'p', target: { tagName: 'BODY' }, preventDefault() {} })
     await nextTurn()
-    liberer()
+    releaseHandler()
     await nextTurn()
 
     // Then one pin POST, and one action counted.
@@ -6851,9 +6851,9 @@ test('Show more adds the next page instead of replacing it', async () => {
 
   // During the read, the displayed page stays under the selector: it does not
   // disappear under the cursor that just asked for the rest.
-  const pendant = setters[0](history)
-  assert.equal(pendant.more, true)
-  assert.equal(pendant.data, history.data)
+  const whileValue = setters[0](history)
+  assert.equal(whileValue.more, true)
+  assert.equal(whileValue.data, history.data)
 
   // On arrival, the received page is added to the one we had.
   const afterCall = setters[1]({ ...history, loading: true, more: true })
@@ -6950,24 +6950,24 @@ test('a row click opens the drawer, the cross and Escape close it', () => {
 
   // Escape is a real key: the drawer arms it on mount, removes it on
   // leaving, and only `Escape` triggers the close.
-  const ecoutes = new Map()
+  const listenerList = new Map()
   const fakeDocument = {
-    addEventListener: (type, callback) => { ecoutes.set(type, callback) },
-    removeEventListener: (type) => { ecoutes.delete(type) },
+    addEventListener: (type, callback) => { listenerList.set(type, callback) },
+    removeEventListener: (type) => { listenerList.delete(type) },
   }
   const vraiDocument = globalThis.document
   globalThis.document = fakeDocument
   try {
-    const touche = effects.find((effect) => /addEventListener\('keydown'/.test(String(effect.fn)) && /onClose\(\)/.test(String(effect.fn)))
-    assert.ok(touche, 'the drawer arms Escape on mount')
+    const keyValue = effects.find((effect) => /addEventListener\('keydown'/.test(String(effect.fn)) && /onClose\(\)/.test(String(effect.fn)))
+    assert.ok(keyValue, 'the drawer arms Escape on mount')
     const beforeCall = setters.length
-    const retirer = touche.fn()
+    const retirer = keyValue.fn()
     assert.equal(typeof retirer, 'function', 'the drawer returns its unsubscribe')
-    ecoutes.get('keydown')({ key: 'Escape' })
+    listenerList.get('keydown')({ key: 'Escape' })
     assert.equal(setters.length, beforeCall + 1, 'Escape goes through the selector')
     assert.deepEqual(setters.slice(-1), [null], 'Escape closes the drawer')
     retirer()
-    assert.equal(ecoutes.has('keydown'), false, 'the key does not survive the drawer')
+    assert.equal(listenerList.has('keydown'), false, 'the key does not survive the drawer')
   } finally {
     if (vraiDocument === undefined) delete globalThis.document
     else globalThis.document = vraiDocument
@@ -7186,9 +7186,9 @@ test('should put Squash in More, named and blocked by its reading', () => {
   assert.equal(readingState.props.disabled, true)
   assert.match(textOf(readingState), /Reading the repository…/)
 
-  const echec = squashButton(squashDrawer(repository, { detail: { loading: false, data: null, error: 'fatal: not a git repository' } }).inner)
-  assert.equal(echec.props.disabled, true)
-  assert.match(textOf(echec), /The repository could not be read/)
+  const failureValue = squashButton(squashDrawer(repository, { detail: { loading: false, data: null, error: 'fatal: not a git repository' } }).inner)
+  assert.equal(failureValue.props.disabled, true)
+  assert.match(textOf(failureValue), /The repository could not be read/)
 
   const detachedValue = squashButton(squashDrawer(repository, { detail: scanReady({ ...repository, detached: true, branch: null, remote: 'x' }) }).inner)
   assert.equal(detachedValue.props.disabled, true)
@@ -7817,13 +7817,13 @@ function usageSpy() {
   }
   return {
     recordedCalls,
-    postes: () => recordedCalls.filter((recordedCall) => recordedCall.url === 'missions/api/usage' && recordedCall.method === 'POST'),
+    postList: () => recordedCalls.filter((recordedCall) => recordedCall.url === 'missions/api/usage' && recordedCall.method === 'POST'),
     /** A click, a POST — with the exact body the registry expects. */
     gestureEntry(element, detail) {
-      const postes = this.postes()
-      assert.equal(postes.length, 1, `a single POST for ${element}, not ${postes.length}`)
+      const postList = this.postList()
+      assert.equal(postList.length, 1, `a single POST for ${element}, not ${postList.length}`)
       assert.deepEqual(
-        postes[0].body,
+        postList[0].body,
         detail === undefined ? { element } : { element, detail },
         `the body of ${element} names the gesture and its detail`,
       )
@@ -7831,16 +7831,16 @@ function usageSpy() {
     },
     /** A click that counts several measures: the exact list, in order. */
     gestureList(pairList) {
-      const postes = this.postes()
-      assert.deepEqual(postes.map((poste) => poste.body.element), pairList.map(([element]) => element))
+      const postList = this.postList()
+      assert.deepEqual(postList.map((poste) => poste.body.element), pairList.map(([element]) => element))
       pairList.forEach(([element, detail], index) => {
-        assert.equal(postes[index].body.detail, detail, `the detail of ${element}`)
+        assert.equal(postList[index].body.detail, detail, `the detail of ${element}`)
       })
       recordedCalls.length = 0
     },
     /** A click the record does not count. */
     noGesture(reasonText) {
-      assert.deepEqual(this.postes(), [], reasonText)
+      assert.deepEqual(this.postList(), [], reasonText)
       recordedCalls.length = 0
     },
     restore() {
@@ -8017,14 +8017,14 @@ test('theme, search, refresh, retry and mission opening count their gesture', as
 
 test('a failed list offers a retry that counts the gesture, in both tabs', async () => {
   const spy = usageSpy()
-  const echec = (missions = []) => ({ loading: false, missions, errors: [{ project: 'missions', message: 'boom' }], workspaceId: 'w', workspaceRoot: '/w' })
+  const failureValue = (missions = []) => ({ loading: false, missions, errors: [{ project: 'missions', message: 'boom' }], workspaceId: 'w', workspaceRoot: '/w' })
   try {
     for (const tabNode of ['missions', 'done']) {
       const stateList = tabNode === 'missions'
-        ? [EMPTY_BAR, echec(DASH_MISSIONS), 'missions']
+        ? [EMPTY_BAR, failureValue(DASH_MISSIONS), 'missions']
         : [
             EMPTY_BAR, openView(DASH_MISSIONS), 'done', '', { ...EMPTY_BAR.filters }, null, 'default', null,
-            EMPTY_BAR, echec([]), '',
+            EMPTY_BAR, failureValue([]), '',
           ]
       const { api, ctx, registered } = load(undefined, stateList, memorySession())
       api.apply(ctx)
@@ -8283,21 +8283,21 @@ test('each workflow graph gesture counts a single POST', async () => {
     renderedButton(graph, 'Add a step').props.onClick()
     spy.gestureEntry('workflow.gesture.add')
 
-    const choisi = mountGraph('decide')
-    renderedButton(choisi, 'Delete the step').props.onClick()
+    const chosenItem = mountGraph('decide')
+    renderedButton(chosenItem, 'Delete the step').props.onClick()
     spy.gestureEntry('workflow.gesture.remove')
 
     // A free pair: the arc is added. The same pair: it is updated.
-    const pris = new Set((review.edges ?? []).map((edge) => `${edge.from}→${edge.to}`))
-    let libre = null
-    for (const depart of review.nodes) {
-      for (const arrivee of review.nodes) {
-        if (depart.id !== arrivee.id && !pris.has(`${depart.id}→${arrivee.id}`)) { libre = { from: depart.id, to: arrivee.id }; break }
+    const takenValue = new Set((review.edges ?? []).map((edge) => `${edge.from}→${edge.to}`))
+    let freeValue = null
+    for (const startEdge of review.nodes) {
+      for (const arrivalEdge of review.nodes) {
+        if (startEdge.id !== arrivalEdge.id && !takenValue.has(`${startEdge.id}→${arrivalEdge.id}`)) { freeValue = { from: startEdge.id, to: arrivalEdge.id }; break }
       }
-      if (libre) break
+      if (freeValue) break
     }
-    assert.ok(libre, 'the review model has a free pair for a new arc')
-    renderedButton(mountGraph(null, { ...libre, when: '' }), 'Add the arc').props.onClick()
+    assert.ok(freeValue, 'the review model has a free pair for a new arc')
+    renderedButton(mountGraph(null, { ...freeValue, when: '' }), 'Add the arc').props.onClick()
     spy.gestureEntry('workflow.arc.add')
 
     const existingEdge = review.edges[0]
@@ -8983,11 +8983,11 @@ test('the Naruto palette keeps texts readable, light as dark', () => {
 
   // Then the texts stay above the thresholds, in both variants
   for (const [nameValue, tokens] of [['clair', claire], ['sombre', sombre]]) {
-    for (const [index, paire] of pairList.entries()) {
-      const [encre, backgroundValue] = paire.split('|')
-      assert.ok(tokens.get(encre) && tokens.get(backgroundValue), `${nameValue}: token missing for ${encre} on ${backgroundValue}`)
-      const ratio = contraste(tokens.get(encre), tokens.get(backgroundValue))
-      assert.ok(ratio >= SEUILS_CONTRASTE[index], `${nameValue}: ${encre} on ${backgroundValue} under the threshold (${ratio.toFixed(2)})`)
+    for (const [index, pairValue] of pairList.entries()) {
+      const [inkValue, backgroundValue] = pairValue.split('|')
+      assert.ok(tokens.get(inkValue) && tokens.get(backgroundValue), `${nameValue}: token missing for ${inkValue} on ${backgroundValue}`)
+      const ratio = contraste(tokens.get(inkValue), tokens.get(backgroundValue))
+      assert.ok(ratio >= SEUILS_CONTRASTE[index], `${nameValue}: ${inkValue} on ${backgroundValue} under the threshold (${ratio.toFixed(2)})`)
     }
   }
 
@@ -9046,7 +9046,7 @@ test('the frame surrounds the banner and carries the photo', () => {
 
   // When its children and the frame rules are read
   const enfants = hero.children.map((node) => node.props.className)
-  const cadre = rule(CADRE_HERO)
+  const frameValue = rule(CADRE_HERO)
   const photo = skinRule(PHOTO_HERO)
 
   // Then the photo lives in a single frame, the banner's first child
@@ -9058,15 +9058,15 @@ test('the frame surrounds the banner and carries the photo', () => {
   assert.match(image[0].props.src, /^data:image\/webp;base64,/)
 
   // Then the frame surrounds the banner with the same border on both sides
-  assert.match(cadre, /position: absolute/)
-  assert.match(cadre, /inset: 9px 9px 0/)
-  assert.match(cadre, /box-sizing: border-box/)
-  assert.match(cadre, /width: calc\(100% - 18px\)/)
-  assert.match(cadre, /height: calc\(100% - 7\.5px\)/)
-  assert.match(cadre, /overflow: hidden/)
-  assert.match(cadre, /border: 1\.5px solid var\(--skin-ink\)/)
-  assert.match(cadre, /border-radius: 6px/)
-  assert.match(cadre, /filter: saturate\(\.62\) contrast\(1\) brightness\(1\.08\)/)
+  assert.match(frameValue, /position: absolute/)
+  assert.match(frameValue, /inset: 9px 9px 0/)
+  assert.match(frameValue, /box-sizing: border-box/)
+  assert.match(frameValue, /width: calc\(100% - 18px\)/)
+  assert.match(frameValue, /height: calc\(100% - 7\.5px\)/)
+  assert.match(frameValue, /overflow: hidden/)
+  assert.match(frameValue, /border: 1\.5px solid var\(--skin-ink\)/)
+  assert.match(frameValue, /border-radius: 6px/)
+  assert.match(frameValue, /filter: saturate\(\.62\) contrast\(1\) brightness\(1\.08\)/)
 
   // Then the photo fills the frame, with no border, filter or overflow of its own
   assert.match(photo, /position: absolute/)
@@ -9180,7 +9180,7 @@ test('the mist slides one whole tile per cycle', () => {
   // Given the frame mist layer and its keyframes
   // When the pseudo-element rule and the translation are read
   const brume = rule(`${CADRE_HERO}::before`)
-  const glisse = lineOf('@keyframes missions-hero-mist')
+  const slideValue = lineOf('@keyframes missions-hero-mist')
 
   // Then two layers tiled horizontally, one period per cycle
   assert.match(brume, /width: 200%/)
@@ -9191,8 +9191,8 @@ test('the mist slides one whole tile per cycle', () => {
   assert.match(brume, /animation: missions-hero-mist 60s linear infinite/)
 
   // Then the translation is one tile of each layer: the cycle closes
-  assert.match(glisse, /from \{ transform: translate3d\(0, 0, 0\); \}/)
-  assert.match(glisse, /to \{ transform: translate3d\(-50%, 0, 0\); \}/)
+  assert.match(slideValue, /from \{ transform: translate3d\(0, 0, 0\); \}/)
+  assert.match(slideValue, /to \{ transform: translate3d\(-50%, 0, 0\); \}/)
 })
 
 test('the light sweeps the frame then goes out off-screen', () => {
@@ -9589,9 +9589,9 @@ test('two clicks: the first arms without a request, the second sends once', asyn
 
     // The next render carries the armed state: the label and the tooltip name the
     // confirmation, and the button keeps both keys.
-    const confirme = batchButton(renderedTree())
-    assert.equal(confirme.props['aria-label'], 'Confirm — archive 2 missions')
-    assert.match(confirme.props.className, /missions-batch-btn--armed/)
+    const confirmedValue = batchButton(renderedTree())
+    assert.equal(confirmedValue.props['aria-label'], 'Confirm — archive 2 missions')
+    assert.match(confirmedValue.props.className, /missions-batch-btn--armed/)
 
     // The same node, not a new render: a remounted component starts from a fresh
     // guard, as a React remount does — it is the same gesture that must
@@ -9683,8 +9683,8 @@ test('a route failure removes no row and leaves the button re-armable', async ()
     const note = batchNote(setters)
     assert.equal(note.error, true)
     assert.match(note.text, /Archive failed: done missions: token missing/)
-    const retire = setters.filter((value) => typeof value === 'function' && value({ missions: [{ key: 'MIS-1' }] }).missions.length === 0)
-    assert.equal(retire.length, 0, 'no row is removed')
+    const removedValue = setters.filter((value) => typeof value === 'function' && value({ missions: [{ key: 'MIS-1' }] }).missions.length === 0)
+    assert.equal(removedValue.length, 0, 'no row is removed')
 
     // A failure re-arms: the next click asks for confirmation again without sending.
     await batchButton(renderedTree()).props.onClick()
@@ -10058,10 +10058,10 @@ test('⌘K focuses the field, the key alone takes nothing', () => {
   // Given: the tree mounted, its shortcut effect collected.
   const { renderedTree, effects } = mountTree()
   renderedTree()
-  const ecoutes = new Map()
+  const listenerList = new Map()
   const fakeDocument = {
-    addEventListener: (type, callback) => { ecoutes.set(type, callback) },
-    removeEventListener: (type) => { ecoutes.delete(type) },
+    addEventListener: (type, callback) => { listenerList.set(type, callback) },
+    removeEventListener: (type) => { listenerList.delete(type) },
   }
   const vraiDocument = globalThis.document
   globalThis.document = fakeDocument
@@ -10072,22 +10072,22 @@ test('⌘K focuses the field, the key alone takes nothing', () => {
     // When: the effect arms, as on mounting the component.
     const retirer = raccourcis[0].fn()
     assert.equal(typeof retirer, 'function', 'the shortcut returns its unsubscribe')
-    const touche = ecoutes.get('keydown')
-    assert.ok(touche, 'the shortcut listens on the document')
+    const keyValue = listenerList.get('keydown')
+    assert.ok(keyValue, 'the shortcut listens on the document')
 
     // Then: with a modifier, the key is taken from the page...
-    let empeche = 0
-    touche({ key: 'k', metaKey: true, preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 1, '⌘K takes the key')
-    touche({ key: 'K', ctrlKey: true, preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 2, 'Ctrl+K takes the key, whatever the case')
+    let preventValue = 0
+    keyValue({ key: 'k', metaKey: true, preventDefault: () => { preventValue += 1 } })
+    assert.equal(preventValue, 1, '⌘K takes the key')
+    keyValue({ key: 'K', ctrlKey: true, preventDefault: () => { preventValue += 1 } })
+    assert.equal(preventValue, 2, 'Ctrl+K takes the key, whatever the case')
     // ...without a modifier or on another key, it stays with the page.
-    touche({ key: 'k', preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 2, 'the key alone takes nothing')
-    touche({ key: 'j', metaKey: true, preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 2, 'another modified key takes nothing')
+    keyValue({ key: 'k', preventDefault: () => { preventValue += 1 } })
+    assert.equal(preventValue, 2, 'the key alone takes nothing')
+    keyValue({ key: 'j', metaKey: true, preventDefault: () => { preventValue += 1 } })
+    assert.equal(preventValue, 2, 'another modified key takes nothing')
     retirer()
-    assert.equal(ecoutes.has('keydown'), false, 'the shortcut does not survive the component')
+    assert.equal(listenerList.has('keydown'), false, 'the shortcut does not survive the component')
   } finally {
     if (vraiDocument === undefined) delete globalThis.document
     else globalThis.document = vraiDocument
@@ -10255,7 +10255,7 @@ test('the row reads its points between the priority and the key', () => {
   assert.deepEqual(withPoints.slice(0, 3), ['missions-tree-prio', 'missions-tree-points', 'missions-tree-key'])
 
   // Then without points, the key follows the priority: no empty cell
-  // s'intercale.
+  // interleaves.
   const withoutPoints = rankList('MIS-432')
   assert.deepEqual(withoutPoints.slice(0, 2), ['missions-tree-prio', 'missions-tree-key'])
   assert.equal(withoutPoints.includes('missions-tree-points'), false, 'no points node without points')
@@ -10571,14 +10571,14 @@ test('the tree fits the width and its titles are ellipsized', () => {
 
 test('at rest, the workbench grid has only one column', () => {
   // Given the workbench grid and the Missions tab mounted at rest.
-  const grille = rule('.missions-workbench')
+  const gridValue = rule('.missions-workbench')
   const { renderedTree } = mountTree()
   const renderedView = renderedTree()
 
   // Then a single track, full width: the workbench carries no right
   // half, its drawer lives beside it, in the panel (MIS-11).
-  assert.match(grille, /grid-template-columns: minmax\(0, 1fr\)/)
-  assert.doesNotMatch(grille, /minmax\(340px, 1fr\)/, 'the list no longer shares the width')
+  assert.match(gridValue, /grid-template-columns: minmax\(0, 1fr\)/)
+  assert.doesNotMatch(gridValue, /minmax\(340px, 1fr\)/, 'the list no longer shares the width')
   assert.doesNotMatch(SOURCE, /data-preview/, 'no more two-column grid depending on the preview')
   assert.doesNotMatch(SOURCE, /data-drawer/, 'the workbench no longer folds on opening a sheet')
 
@@ -10923,14 +10923,14 @@ test('the “Create a mission” button lives in the Missions bar only', () => {
   const viewNode = findAll(registered.main({}), 'MissionsView')[0]
   assert.ok(viewNode, 'the Missions view is mounted')
 
-  const clique = []
-  const withValue = renderTree({ ...viewNode, props: { ...viewNode.props, onNew: () => clique.push('new') } })
+  const clickValue = []
+  const withValue = renderTree({ ...viewNode, props: { ...viewNode.props, onNew: () => clickValue.push('new') } })
   const renderedButton = findAll(withValue, 'button').find((node) => node.props['aria-label'] === 'Create a mission')
   assert.ok(renderedButton, 'the button carries its accessible name')
   assert.equal(renderedButton.props['data-tip'], 'Create a mission')
   assert.equal(renderedButton.props.disabled, undefined)
   renderedButton.props.onClick()
-  assert.deepEqual(clique, ['new'])
+  assert.deepEqual(clickValue, ['new'])
 
   // Done does not pass the prop: no view creates a mission by accident.
   const withoutValue = renderTree({ ...viewNode, props: { ...viewNode.props, onNew: null } })
@@ -11105,8 +11105,8 @@ test('a creation warning reads, then the row opens on closing', async () => {
 
 test('a stale list answer does not remove the created row', async () => {
   const realFetch = globalThis.fetch
-  let liberer = null
-  const retenue = new Promise((resolve) => { liberer = resolve })
+  let releaseHandler = null
+  const retenue = new Promise((resolve) => { releaseHandler = resolve })
   let lectures = 0
   globalThis.fetch = async (url, init = {}) => {
     const targetNode = String(url)
@@ -11140,7 +11140,7 @@ test('a stale list answer does not remove the created row', async () => {
 
     // Then the stale answer arrives without removing the row, and the drawer stays
     // open: the fresh read keeps control of the view.
-    liberer()
+    releaseHandler()
     await new Promise((done) => setTimeout(done, 10))
     const viewNode = publishedViews(setters, viewWithoutAnswer()).at(-1)
     assert.deepEqual(viewNode.missions.map((mission) => mission.key), ['MIS-42'])
@@ -11380,22 +11380,22 @@ test('the panel root arms focus and Escape', () => {
 
   // When Escape falls on the document, bubble open from the keyboard
   assert.match(SOURCE, /const TIP_DELAY = 120/)
-  const ecoutes = new Map()
+  const listenerList = new Map()
   const vraiDocument = globalThis.document
   globalThis.document = {
-    addEventListener: (type, callback) => { ecoutes.set(type, callback) },
-    removeEventListener: (type) => { ecoutes.delete(type) },
+    addEventListener: (type, callback) => { listenerList.set(type, callback) },
+    removeEventListener: (type) => { listenerList.delete(type) },
   }
   try {
-    const touche = effects.find((effect) => /addEventListener\('keydown'/.test(String(effect.fn)) && /dropTip/.test(String(effect.fn)))
-    assert.ok(touche, 'Escape is armed for the layer')
+    const keyValue = effects.find((effect) => /addEventListener\('keydown'/.test(String(effect.fn)) && /dropTip/.test(String(effect.fn)))
+    assert.ok(keyValue, 'Escape is armed for the layer')
     panelView.props.onFocusIn({ target: targetNode })
-    const retirer = touche.fn()
-    ecoutes.get('keydown')({ key: 'Escape' })
+    const retirer = keyValue.fn()
+    listenerList.get('keydown')({ key: 'Escape' })
     // Then the key closes without moving the focus
     assert.equal(setters.at(-1), null, 'Escape closes')
     retirer()
-    assert.equal(ecoutes.has('keydown'), false, 'the key does not survive the panel')
+    assert.equal(listenerList.has('keydown'), false, 'the key does not survive the panel')
   } finally {
     globalThis.document = vraiDocument
   }
@@ -11908,14 +11908,14 @@ test('⌘K focuses the field, the arrows move the highlight and Enter opens the 
   assert.deepEqual(avance(null, 'ArrowUp'), [3])
 
   // Then the keystroke sets the query and highlights its first result
-  const frappe = mountTasks({ loading: false, tasks, errors: [] })
-  searchField(frappe.inner).props.onChange({ target: { value: '#2' } })
-  assert.ok(frappe.setters.includes('#2'), 'the query is set')
-  const curseur = frappe.setters[frappe.setters.length - 1]
-  assert.equal(curseur, 2, 'the first result is highlighted')
+  const typingValue = mountTasks({ loading: false, tasks, errors: [] })
+  searchField(typingValue.inner).props.onChange({ target: { value: '#2' } })
+  assert.ok(typingValue.setters.includes('#2'), 'the query is set')
+  const cursorValue = typingValue.setters[typingValue.setters.length - 1]
+  assert.equal(cursorValue, 2, 'the first result is highlighted')
 
   // Then Enter, without touching the arrows, opens the task from the keystroke
-  const highlighted = mountTasks({ loading: false, tasks, errors: [] }, { query: '#2', cursor: curseur })
+  const highlighted = mountTasks({ loading: false, tasks, errors: [] }, { query: '#2', cursor: cursorValue })
   assert.equal(searchField(highlighted.inner).props['aria-activedescendant'], 'missions-task-row-2')
   listColumn(highlighted.inner).props.onKeyDown({ key: 'Enter', preventDefault() {} })
   assert.ok(highlighted.setters.includes(2), 'the highlighted task is selected')
@@ -11926,27 +11926,27 @@ test('⌘K focuses the field, the arrows move the highlight and Enter opens the 
   assert.equal(efface.setters[efface.setters.length - 1], null, 'the highlight falls with the query')
 
   // Then ⌘K takes the key, and the listener does not survive the view
-  const ecoutes = new Map()
+  const listenerList = new Map()
   const vraiDocument = globalThis.document
   globalThis.document = {
-    addEventListener: (type, callback) => { ecoutes.set(type, callback) },
-    removeEventListener: (type) => { ecoutes.delete(type) },
+    addEventListener: (type, callback) => { listenerList.set(type, callback) },
+    removeEventListener: (type) => { listenerList.delete(type) },
   }
   try {
     const raccourcis = highlighted.effects.filter((effect) => /toLowerCase\(\) !== 'k'/.test(String(effect.fn)))
     assert.equal(raccourcis.length, 1, 'a single field takes ⌘K')
     const retirer = raccourcis[0].fn()
-    const touche = ecoutes.get('keydown')
-    assert.ok(touche, 'the shortcut listens on the document')
-    let empeche = 0
-    touche({ key: 'k', metaKey: true, preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 1, '⌘K takes the key')
-    touche({ key: 'K', ctrlKey: true, preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 2, 'Ctrl+K takes the key, whatever the case')
-    touche({ key: 'k', preventDefault: () => { empeche += 1 } })
-    assert.equal(empeche, 2, 'the key alone takes nothing')
+    const keyValue = listenerList.get('keydown')
+    assert.ok(keyValue, 'the shortcut listens on the document')
+    let preventValue = 0
+    keyValue({ key: 'k', metaKey: true, preventDefault: () => { preventValue += 1 } })
+    assert.equal(preventValue, 1, '⌘K takes the key')
+    keyValue({ key: 'K', ctrlKey: true, preventDefault: () => { preventValue += 1 } })
+    assert.equal(preventValue, 2, 'Ctrl+K takes the key, whatever the case')
+    keyValue({ key: 'k', preventDefault: () => { preventValue += 1 } })
+    assert.equal(preventValue, 2, 'the key alone takes nothing')
     retirer()
-    assert.equal(ecoutes.has('keydown'), false, 'the shortcut does not survive the view')
+    assert.equal(listenerList.has('keydown'), false, 'the shortcut does not survive the view')
   } finally {
     globalThis.document = vraiDocument
   }
@@ -12057,24 +12057,24 @@ test('Edit loads the four fields, Save stores them, Cancel returns the detail', 
   // Given the filled edition form, Save stores
   const form = { id: 1, title: 'Restart the accountant and the expert', description: 'Receipt sent.', priority: 'urgent', due: '2026-12-12' }
   const modifiedValue = { ...TASK, ...form }
-  const enregistre = mountTasks({ loading: false, tasks: [TASK], errors: [] }, {
+  const savedValue = mountTasks({ loading: false, tasks: [TASK], errors: [] }, {
     selectedId: 1,
     editing: true,
     form,
     fetch: async () => ({ ok: true, json: async () => ({ action: 'update', task: modifiedValue, tasks: [modifiedValue], errors: [] }) }),
   })
-  assert.ok(buttonOf(drawerOf(enregistre.inner), 'Save'), 'the gesture is Save, not Add')
-  await findAll(drawerOf(enregistre.inner), 'form')[0].props.onSubmit({ preventDefault() {} })
+  assert.ok(buttonOf(drawerOf(savedValue.inner), 'Save'), 'the gesture is Save, not Add')
+  await findAll(drawerOf(savedValue.inner), 'form')[0].props.onSubmit({ preventDefault() {} })
   await nextTurn()
 
   // Then the route receives the action and the four fields
-  assert.deepEqual(enregistre.recordedCalls, [{
+  assert.deepEqual(savedValue.recordedCalls, [{
     url: 'missions/api/tasks',
     method: 'POST',
     body: { action: 'update', id: 1, title: 'Restart the accountant and the expert', description: 'Receipt sent.', priority: 'urgent', due: '2026-12-12' },
   }])
-  assert.ok(enregistre.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks[0].title === 'Restart the accountant and the expert'), 'the answer replaces the list')
-  assert.ok(enregistre.setters.includes(false), 'the drawer returns the detail')
+  assert.ok(savedValue.setters.some((next) => next && Array.isArray(next.tasks) && next.tasks[0].title === 'Restart the accountant and the expert'), 'the answer replaces the list')
+  assert.ok(savedValue.setters.includes(false), 'the drawer returns the detail')
 
   // Then Cancel returns the detail without writing
   const annule = mountTasks({ loading: false, tasks: [TASK], errors: [] }, { selectedId: 1, editing: true, form })

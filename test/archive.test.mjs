@@ -90,7 +90,7 @@ test('refuses an absent source folder', async (t) => {
 
 test('refuses a destination already taken by different content, without overwriting it', async (t) => {
   const dir = await fixtures(t, {
-    'MIS-42/journal.md': 'nouveau\n',
+    'MIS-42/journal.md': 'new\n',
     'MIS-42/fiche.md': '# Fiche — MIS-42\n',
     [join(ARCHIVES_FOLDER, 'MIS-42', 'journal.md')]: 'old\n',
   })
@@ -104,7 +104,7 @@ test('refuses a destination already taken by different content, without overwrit
     },
   )
   assert.deepEqual((await readdir(join(dir, 'MIS-42'))).sort(), ['fiche.md', 'journal.md'])
-  assert.equal(await readFile(join(dir, 'MIS-42', 'journal.md'), 'utf8'), 'nouveau\n')
+  assert.equal(await readFile(join(dir, 'MIS-42', 'journal.md'), 'utf8'), 'new\n')
   assert.equal(await readFile(join(dir, ARCHIVES_FOLDER, 'MIS-42', 'journal.md'), 'utf8'), 'old\n')
   assert.deepEqual(await readdir(join(dir, ARCHIVES_FOLDER, 'MIS-42')), ['journal.md'])
 })
