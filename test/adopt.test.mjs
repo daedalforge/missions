@@ -60,7 +60,7 @@ async function duo(t, { sale = null } = {}) {
 }
 
 const branchName = async (cwd) => (await git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD')).trim()
-const tete = async (cwd) => (await git(cwd, 'rev-parse', 'HEAD')).trim()
+const head = async (cwd) => (await git(cwd, 'rev-parse', 'HEAD')).trim()
 const worktrees = async (cwd) => (await git(cwd, 'worktree', 'list', '--porcelain')).trim().split('\n\n').length
 
 gitTest('the worktree branch moves into the main one, and the folder disappears', async (t) => {
@@ -68,12 +68,12 @@ gitTest('the worktree branch moves into the main one, and the folder disappears'
   await writeFile(join(worktree, 'x.txt'), 'x\n')
   await git(worktree, 'add', '.')
   await git(worktree, 'commit', '-q', '-m', 'x')
-  const commit = await tete(worktree)
+  const commit = await head(worktree)
 
   const result = await adoptWorktree(root, 'repo-feat')
 
   assert.equal(await branchName(mainCheckout), 'feat/x', 'the main one holds the branch')
-  assert.equal(await tete(mainCheckout), commit, 'and the worktree commit')
+  assert.equal(await head(mainCheckout), commit, 'and the worktree commit')
   assert.equal(existsSync(worktree), false, 'the worktree folder is gone')
   assert.equal(await worktrees(mainCheckout), 1, 'git lists only one worktree left')
   assert.deepEqual(result, {

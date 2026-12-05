@@ -22,8 +22,8 @@ const SOURCE = await readFile(new URL('../lib/client.js', import.meta.url), 'utf
 function rule(selector) {
   // The skin rule is looked up at the start of the line: a dark variant
   // repeats it at the end of the list, and it is the skin's body we judge.
-  const tete = SOURCE.indexOf(`\n${selector} {`)
-  const at = tete >= 0 ? tete + 1 : SOURCE.indexOf(`${selector} {`)
+  const headLine = SOURCE.indexOf(`\n${selector} {`)
+  const at = headLine >= 0 ? headLine + 1 : SOURCE.indexOf(`${selector} {`)
   assert.ok(at >= 0, `rule missing: ${selector}`)
   return SOURCE.slice(at + selector.length, SOURCE.indexOf('}', at))
 }
@@ -718,13 +718,13 @@ test('each drawer gesture names its session', async () => {
     ['the PR splitting', { state: 'in-review' }, (renderedView) => itemDeMore(openMore(renderedView), 'Split into several PRs'), 'MIS-42 · splitting'],
   ]
 
-  for (const [gestureEntry, patch, trouver, titleText] of cas) {
+  for (const [gestureEntry, patch, findMatch, titleText] of cas) {
     const { services, recordedCalls } = namingServices()
     const renderedView = mountDrawer(
       { ...MISSION, ...patch, updatedAt: MISSION.updated },
       { services, workspaceId: 'w' },
     )
-    const renderedButton = trouver(renderedView)
+    const renderedButton = findMatch(renderedView)
     assert.ok(renderedButton, `${gestureEntry}: the button must be rendered`)
     await renderedButton.props.onClick()
     assert.deepEqual(recordedCalls.renamed, [titleText], `${gestureEntry}: the session carries its name`)
@@ -1542,19 +1542,19 @@ test('the Done tab renders the Missions tree, its empty state and its footer', (
 
   // The open one stays absent even under a query that names it: the view
   // filters its scope before the matcher, not after.
-  const nommee = renderTree({ ...view, props: { ...view.props, query: 'open mission' } })
-  assert.doesNotMatch(textOf(nommee), /open mission/)
-  assert.doesNotMatch(textOf(nommee), /MIS-7/)
+  const namedItem = renderTree({ ...view, props: { ...view.props, query: 'open mission' } })
+  assert.doesNotMatch(textOf(namedItem), /open mission/)
+  assert.doesNotMatch(textOf(namedItem), /MIS-7/)
   assert.deepEqual(
-    findAll(nommee, 'div').filter((node) => node.props.className === 'missions-tree-row'),
+    findAll(namedItem, 'div').filter((node) => node.props.className === 'missions-tree-row'),
     [],
     'no row answers the query',
   )
   // The footer counts the tab's scope, not the rows the query keeps.
-  assert.match(textOf(nommee), /1 done/)
+  assert.match(textOf(namedItem), /1 done/)
   // The field's count, for its part, says the rows rendered out of the scope's.
   assert.match(
-    textOf(findAll(nommee, 'span').find((node) => node.props.className === 'missions-wb-count')),
+    textOf(findAll(namedItem, 'span').find((node) => node.props.className === 'missions-wb-count')),
     /0 of 1/,
   )
 
@@ -2047,9 +2047,9 @@ test('the refresh icon follows the theme, like the loader', () => {
 
 /** The vertices of an SVG path, in document order. */
 function vertices(d) {
-  const nombres = String(d).match(/-?\d+(?:\.\d+)?/g).map(Number)
+  const numbers = String(d).match(/-?\d+(?:\.\d+)?/g).map(Number)
   const points = []
-  for (let i = 0; i < nombres.length; i += 2) points.push({ x: nombres[i], y: nombres[i + 1] })
+  for (let i = 0; i < numbers.length; i += 2) points.push({ x: numbers[i], y: numbers[i + 1] })
   return points
 }
 
@@ -2150,9 +2150,9 @@ test('the seal stamps on both sides, except in reduced motion', () => {
   // No step: the two stamps chain without downtime (return of the
   // requester on 2026-11-14), and the loop closes without a jump.
   const images = [...frames.matchAll(/([\d.]+)%(?:\s*,\s*([\d.]+)%)?\s*\{([^}]*)\}/g)]
-    .map((match) => ({ pourcentages: [match[1], match[2]].filter(Boolean), transform: match[3].trim() }))
+    .map((match) => ({ percentages: [match[1], match[2]].filter(Boolean), transform: match[3].trim() }))
   assert.ok(images.length >= 7, 'the loop is described by its keyframes')
-  assert.ok(images.every((image) => image.pourcentages.length === 1), 'no step: one keyframe per instant')
+  assert.ok(images.every((image) => image.percentages.length === 1), 'no step: one keyframe per instant')
   for (let i = 1; i < images.length; i += 1) {
     assert.notEqual(images[i].transform, images[i - 1].transform, 'the seal does not stop between two keyframes')
   }
@@ -2279,7 +2279,7 @@ const DASH_MISSIONS = [
   // missions: the four cards leave them out, the scope counts them
   // yet.
   { key: 'MIS-7', title: 'ready to ship', state: 'ready-for-prod', type: 'bug', priority: 'high', project: 'missions', projectName: 'Missions', updatedAt: '2026-10-01T12:00:00Z' },
-  { key: 'MIS-8', title: 'livraison urgente', state: 'ready-for-prod', type: 'story', priority: 'urgent', project: 'core', projectName: 'Core', updatedAt: '2026-09-01T12:00:00Z' },
+  { key: 'MIS-8', title: 'urgent delivery', state: 'ready-for-prod', type: 'story', priority: 'urgent', project: 'core', projectName: 'Core', updatedAt: '2026-09-01T12:00:00Z' },
   // Two blocked missions, the oldest candidates of their card:
   // the four lenses leave them out — a bug by its label, a story
   // by its dependency — whereas nothing closed them.
@@ -2540,11 +2540,11 @@ test('a long epic label keeps its full text in a tooltip in the menu', () => {
   )
   api.apply(ctx)
   const tree = registered.main({})
-  const vueNode = findAll(tree, 'MissionsView')[0]
+  const panelViewNode = findAll(tree, 'MissionsView')[0]
 
   // When the Epic menu is open
-  const vueOut = vueNode.fn({ ...vueNode.props, children: vueNode.children })
-  const brut = findAll(vueOut, 'Workbench')[0].props.filters
+  const panelViewOut = panelViewNode.fn({ ...panelViewNode.props, children: panelViewNode.children })
+  const brut = findAll(panelViewOut, 'Workbench')[0].props.filters
   const { openNode } = clickFilterBox(brut, queue, 'Epic', 0)
 
   // Then the name truncated on screen keeps its full text in a tooltip
@@ -2570,9 +2570,9 @@ test('the Type menu checks both values, unchecking one leaves the other', () => 
     )
     api.apply(ctx)
     const tree = registered.main({})
-    const vueNode = findAll(tree, 'MissionsView')[0]
-    const vueOut = vueNode.fn({ ...vueNode.props, children: vueNode.children })
-    const brut = findAll(vueOut, 'Workbench')[0].props.filters
+    const panelViewNode = findAll(tree, 'MissionsView')[0]
+    const panelViewOut = panelViewNode.fn({ ...panelViewNode.props, children: panelViewNode.children })
+    const brut = findAll(panelViewOut, 'Workbench')[0].props.filters
 
     // The open menu checks exactly the bar values: two boxes.
     const { openNode, caisse } = clickFilterBox(brut, queue, 'Type', 0)
@@ -2603,9 +2603,9 @@ test('checking a value before another sorts the list in the panel order', () => 
     )
     api.apply(ctx)
     const tree = registered.main({})
-    const vueNode = findAll(tree, 'MissionsView')[0]
-    const vueOut = vueNode.fn({ ...vueNode.props, children: vueNode.children })
-    const brut = findAll(vueOut, 'Workbench')[0].props.filters
+    const panelViewNode = findAll(tree, 'MissionsView')[0]
+    const panelViewOut = panelViewNode.fn({ ...panelViewNode.props, children: panelViewNode.children })
+    const brut = findAll(panelViewOut, 'Workbench')[0].props.filters
 
     // “story” was checked; checking “bug” publishes the list in the order of
     // panel, not that of the click.
@@ -2633,9 +2633,9 @@ test('unchecking the last box empties the dimension, with no published detail', 
     )
     api.apply(ctx)
     const tree = registered.main({})
-    const vueNode = findAll(tree, 'MissionsView')[0]
-    const vueOut = vueNode.fn({ ...vueNode.props, children: vueNode.children })
-    const brut = findAll(vueOut, 'Workbench')[0].props.filters
+    const panelViewNode = findAll(tree, 'MissionsView')[0]
+    const panelViewOut = panelViewNode.fn({ ...panelViewNode.props, children: panelViewNode.children })
+    const brut = findAll(panelViewOut, 'Workbench')[0].props.filters
 
     const { caisse } = clickFilterBox(brut, queue, 'Type', 0)
     // The bar receives null; the record names the gesture with no detail, as for
@@ -2701,10 +2701,10 @@ test('the drawer is mounted in the three other tabs, and not under Settings', ()
     // Then the body comes first and the drawer takes the second place.
     const contentText = findAll(tree, 'div').find((node) => node.props.className === 'missions-content')
     assert.ok(contentText, `${tabNode}: missions-content is mounted`)
-    const enfants = contentText.children.filter((enfant) => enfant !== null && enfant !== undefined)
-    assert.equal(enfants.length, 2, `${tabNode}: the body and its drawer`)
-    assert.equal(enfants[0].props.className, 'missions-body')
-    assert.equal(enfants[1].props['aria-label'], asides[0].props['aria-label'])
+    const childNodes = contentText.children.filter((childNode) => childNode !== null && childNode !== undefined)
+    assert.equal(childNodes.length, 2, `${tabNode}: the body and its drawer`)
+    assert.equal(childNodes[0].props.className, 'missions-body')
+    assert.equal(childNodes[1].props['aria-label'], asides[0].props['aria-label'])
   }
 
   // Then under Settings, no drawer: the body stays alone and gains the 380 px.
@@ -2712,9 +2712,9 @@ test('the drawer is mounted in the three other tabs, and not under Settings', ()
   assert.equal(findAll(settings, 'aside').length, 0, 'Settings mounts no drawer')
   assert.doesNotMatch(textOf(settings), /Select a mission to see its details/)
   const contentText = findAll(settings, 'div').find((node) => node.props.className === 'missions-content')
-  const enfants = contentText.children.filter((enfant) => enfant !== null && enfant !== undefined)
-  assert.equal(enfants.length, 1, 'the body alone')
-  assert.equal(enfants[0].props.className, 'missions-body')
+  const childNodes = contentText.children.filter((childNode) => childNode !== null && childNode !== undefined)
+  assert.equal(childNodes.length, 1, 'the body alone')
+  assert.equal(childNodes[0].props.className, 'missions-body')
 })
 
 test('the empty drawer keeps the class and the Done invitation', () => {
@@ -2743,10 +2743,10 @@ test('under Missions, missions-content carries the body then its empty drawer', 
   // the body keeps the remaining width.
   const contentText = findAll(tree, 'div').find((node) => node.props.className === 'missions-content')
   assert.ok(contentText, 'missions-content is mounted')
-  const enfants = contentText.children.filter((enfant) => enfant !== null && enfant !== undefined)
-  assert.equal(enfants.length, 2)
-  assert.equal(enfants[0].props.className, 'missions-body')
-  assert.equal(enfants[1].props['aria-label'], 'Mission details')
+  const childNodes = contentText.children.filter((childNode) => childNode !== null && childNode !== undefined)
+  assert.equal(childNodes.length, 2)
+  assert.equal(childNodes[0].props.className, 'missions-body')
+  assert.equal(childNodes[1].props['aria-label'], 'Mission details')
   assert.match(rule('.missions-body'), /flex: 1/)
   assert.match(rule('.missions-body'), /min-width: 0/)
 
@@ -2770,15 +2770,15 @@ test('the chosen sheet is mounted once in the Missions drawer', () => {
   assert.equal(sheetValue[0].props.mission.key, MISSION.key)
   assert.equal(sheetValue[0].props.onOpenFullMission, undefined)
   const contentText = findAll(onMissions, 'div').find((node) => node.props.className === 'missions-content')
-  const enfants = contentText.children.filter((enfant) => enfant !== null && enfant !== undefined)
-  assert.equal(enfants.length, 2, 'the body and its drawer')
-  assert.equal(enfants[1].type, 'MissionDrawer')
-  assert.equal(enfants[1].props.mission.key, MISSION.key)
+  const childNodes = contentText.children.filter((childNode) => childNode !== null && childNode !== undefined)
+  assert.equal(childNodes.length, 2, 'the body and its drawer')
+  assert.equal(childNodes[1].type, 'MissionDrawer')
+  assert.equal(childNodes[1].props.mission.key, MISSION.key)
 
   // Then at rest, the empty drawer stays: the width does not return to the body.
   const repos = findAll(mountPanel([EMPTY_BAR, openView(DASH_MISSIONS), 'missions']), 'div')
     .find((node) => node.props.className === 'missions-content')
-  const own = repos.children.filter((enfant) => enfant !== null && enfant !== undefined)
+  const own = repos.children.filter((childNode) => childNode !== null && childNode !== undefined)
   assert.equal(own.length, 2)
   assert.equal(own[0].props.className, 'missions-body')
   assert.equal(own[1].props.className, 'missions-drawer missions-drawer--empty')
@@ -2807,9 +2807,9 @@ test('closing the sheet leaves the drawer empty and the width to the drawer', ()
   assert.equal(asides.length, 1, 'the drawer stays mounted after closing')
   assert.equal(asides[0].props.className, 'missions-drawer missions-drawer--empty')
   const contentText = findAll(closedNode, 'div').find((node) => node.props.className === 'missions-content')
-  const enfants = contentText.children.filter((enfant) => enfant !== null && enfant !== undefined)
-  assert.equal(enfants.length, 2, 'the body and its empty drawer')
-  assert.equal(enfants[1].props['aria-label'], 'Mission details')
+  const childNodes = contentText.children.filter((childNode) => childNode !== null && childNode !== undefined)
+  assert.equal(childNodes.length, 2, 'the body and its empty drawer')
+  assert.equal(childNodes[1].props['aria-label'], 'Mission details')
 })
 
 test('Settings mounts its three sections without a drawer', () => {
@@ -3068,8 +3068,8 @@ test('the card says the description, or the summary by default', () => {
   assert.match(textOf(cardNode), /The incidents that remain to be handled\./)
   assert.doesNotMatch(textOf(cardNode), /Understand the ticket/, 'the description takes the summary’s place')
 
-  const sansDescription = showWorkflows([workflowEntry()]).rendered
-  const repliee = findAll(sansDescription, 'button').find((node) => /missions-card--pick/.test(node.props.className ?? ''))
+  const withoutDescription = showWorkflows([workflowEntry()]).rendered
+  const repliee = findAll(withoutDescription, 'button').find((node) => /missions-card--pick/.test(node.props.className ?? ''))
   assert.match(textOf(repliee), /Understand the ticket/, 'without a description, the card keeps its summary')
 })
 
@@ -3665,7 +3665,7 @@ function mountDrawer(mission = { ...MISSION, updatedAt: MISSION.updated }, overr
   const { api, ctx, registered, setters, effects, queue, resetHooks } = load(undefined, [...panelView])
   api.apply(ctx)
 
-  const enfants = (node) => (node.children.length === 1 ? node.children[0] : node.children)
+  const childNodes = (node) => (node.children.length === 1 ? node.children[0] : node.children)
 
   const mountPanel = () => {
     const renderedView = registered.main({})
@@ -3673,10 +3673,10 @@ function mountDrawer(mission = { ...MISSION, updatedAt: MISSION.updated }, overr
     assert.ok(drawer, 'the panel mounts the drawer when a mission is chosen')
     const viewNode = findAll(renderedView, 'MissionsView')[0]
     assert.ok(viewNode, 'the panel mounts the Missions view when a mission is chosen')
-    const vueOut = viewNode.fn({ ...viewNode.props, children: enfants(viewNode) })
-    const workbench = findAll(vueOut, 'Workbench')[0]
+    const panelViewOut = viewNode.fn({ ...viewNode.props, children: childNodes(viewNode) })
+    const workbench = findAll(panelViewOut, 'Workbench')[0]
     assert.ok(workbench, 'the Missions view mounts its workbench')
-    const wbOut = workbench.fn({ ...workbench.props, children: enfants(workbench) })
+    const wbOut = workbench.fn({ ...workbench.props, children: childNodes(workbench) })
     return { wbOut, drawer }
   }
 
@@ -4146,8 +4146,8 @@ test('the pin leans at rest and plants itself once pinned', () => {
 
   // Then pinned, the pin stands up, head filled, tip planted.
   assert.deepEqual(findAll(pinnedRow, 'g'), [], 'the pinned drawing is not rotated')
-  const tete = findAll(pinnedRow, 'path').find((path) => path.props.d === 'M4.9 5.6h6.2l-1 3.2H5.9L4.9 5.6Z')
-  assert.equal(tete.props.fill, 'currentColor', 'the head takes the button’s ink')
+  const headLine = findAll(pinnedRow, 'path').find((path) => path.props.d === 'M4.9 5.6h6.2l-1 3.2H5.9L4.9 5.6Z')
+  assert.equal(headLine.props.fill, 'currentColor', 'the head takes the button’s ink')
   assert.ok(findAll(pinnedRow, 'path').some((path) => path.props.d === 'M5.2 13.6h5.6'), 'the ground stroke says the tip is planted')
   assert.equal(pinnedRow.props.width, 15)
   assert.equal(pinnedRow.props.height, 15)
@@ -4313,7 +4313,7 @@ test('the pin stamp plays once and the sway stays in the drawing', () => {
 test('the pin drawing replays its stamp on every toggle, never on opening', async () => {
   const wrapper = (tree) => findAll(tree, 'span').find((node) => String(node.props.className ?? '').includes('missions-pin-icon'))
   const renderedButton = (tree, nameValue) => findAll(tree, 'button').find((node) => node.props['aria-label'] === nameValue)
-  const fetchAvant = globalThis.fetch
+  const fetchBefore = globalThis.fetch
   const replyAction = (pinned) => {
     globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ key: 'MIS-42', pinned }) })
   }
@@ -4362,10 +4362,10 @@ test('the pin drawing replays its stamp on every toggle, never on opening', asyn
   // Then a refusal does not remount the drawing: the pin did not move.
   globalThis.fetch = async () => ({ ok: false, status: 502, json: async () => ({ error: 'pins.yml is broken' }) })
   const refusalState = firstPanel.rerender()
-  const avantRefus = wrapper(refusalState)
+  const beforeRefusal = wrapper(refusalState)
   await renderedButton(refusalState, 'Pin').props.onClick()
-  assert.equal(wrapper(firstPanel.rerender()).props.key, avantRefus.props.key)
-  globalThis.fetch = fetchAvant
+  assert.equal(wrapper(firstPanel.rerender()).props.key, beforeRefusal.props.key)
+  globalThis.fetch = fetchBefore
 })
 
 /* Repositories: the tab, its rows, its drawer. */
@@ -4382,25 +4382,25 @@ const REPO_NOW = Date.now()
 
 /** A scan as the route returns it: three repositories, one worktree, one empty. */
 const REPO_SCAN = {
-  root: '/Users/moi/projects',
+  root: '/Users/me/projects',
   count: 3,
   durationMs: 1904,
   errors: [],
   repositories: [
     {
-      name: 'zeta', path: '/Users/moi/projects/zeta', kind: 'clone', branch: 'main',
+      name: 'zeta', path: '/Users/me/projects/zeta', kind: 'clone', branch: 'main',
       upstream: 'origin/main', ahead: 0, behind: 0, dirty: 0, lastCommit: null, error: null, main: null,
     },
     {
-      name: 'missions', path: '/Users/moi/projects/missions', kind: 'clone', branch: 'feat/mis-116',
+      name: 'missions', path: '/Users/me/projects/missions', kind: 'clone', branch: 'feat/mis-116',
       upstream: 'origin/feat/mis-116', ahead: 0, behind: 0, dirty: 2,
       lastCommit: { sha: 'a1b2c3d', date: REPO_NOW - 20 * 1000, subject: 'MIS-116: add the tab' }, error: null, main: null,
     },
     {
-      name: 'missions-gh20', path: '/Users/moi/projects/missions-gh20', kind: 'worktree', branch: 'gh-20-hover',
+      name: 'missions-gh20', path: '/Users/me/projects/missions-gh20', kind: 'worktree', branch: 'gh-20-hover',
       upstream: null, ahead: 0, behind: 0, dirty: 1,
       lastCommit: { sha: 'd4e5f6a', date: REPO_NOW - 3 * HOUR, subject: 'gh-20: the hover' }, error: null,
-      main: { name: 'missions', path: '/Users/moi/projects/missions' },
+      main: { name: 'missions', path: '/Users/me/projects/missions' },
     },
   ],
 }
@@ -4742,7 +4742,7 @@ function mountPlaybook(states, session = memorySession({ 'missions.tab': 'playbo
   const beforeCall = effects.length
   queue.push(...states)
   const tree = renderTree(node)
-  return { panelView, node, tree, setters, effects, session, propres: effects.slice(beforeCall) }
+  return { panelView, node, tree, setters, effects, session, ownValues: effects.slice(beforeCall) }
 }
 
 /** The gate pills, in document order. */
@@ -4877,8 +4877,8 @@ test('reading loads the document, then Write opens the read source', async () =>
   }
   try {
     // Given the section mounted before the page read.
-    const { propres, setters } = mountPlaybook(playbookStates({ doc: null, draft: null, baseline: null }))
-    const readingState = propres.find(({ fn }) => String(fn).includes('PLAYBOOK_PAGE_URL'))
+    const { ownValues, setters } = mountPlaybook(playbookStates({ doc: null, draft: null, baseline: null }))
+    const readingState = ownValues.find(({ fn }) => String(fn).includes('PLAYBOOK_PAGE_URL'))
     assert.ok(readingState, 'the page read is an effect of the view')
 
     // When the page route answers.
@@ -4996,7 +4996,7 @@ test('Save sends the text and the read version, then updates the gate', async ()
 test('⌘S in Write mode saves like the button', async () => {
   const recordedCalls = []
   const realFetch = globalThis.fetch
-  const vraiAjout = globalThis.document.addEventListener
+  const realAdd = globalThis.document.addEventListener
   let raccourci = null
   globalThis.document.addEventListener = (type, fn) => {
     if (type === 'keydown') raccourci = fn
@@ -5007,8 +5007,8 @@ test('⌘S in Write mode saves like the button', async () => {
   }
   try {
     // Given the page in Write mode, one line added.
-    const { propres } = mountPlaybook(playbookStates({ mode: 'write', draft: '## Before acting\n\nedit\n' }))
-    const effet = propres.find(({ fn }) => String(fn).includes("'keydown'"))
+    const { ownValues } = mountPlaybook(playbookStates({ mode: 'write', draft: '## Before acting\n\nedit\n' }))
+    const effet = ownValues.find(({ fn }) => String(fn).includes("'keydown'"))
     assert.ok(effet, 'Write mode arms a keyboard shortcut')
     effet.fn()
     assert.ok(raccourci, 'the listener is set on the document')
@@ -5026,7 +5026,7 @@ test('⌘S in Write mode saves like the button', async () => {
     assert.equal(JSON.parse(recordedCalls[0].options.body).text, '## Before acting\n\nedit\n')
   } finally {
     globalThis.fetch = realFetch
-    globalThis.document.addEventListener = vraiAjout
+    globalThis.document.addEventListener = realAdd
   }
 })
 
@@ -5057,11 +5057,11 @@ test('an unsaved draft blocks the page change and the return to reading', () => 
   assert.ok(findAll(dialogue, 'button').some((node) => textOf(node) === 'Discard'))
 
   // When “Keep editing” is chosen.
-  const { tree: guardValue, setters: gardeSetters } = mountPlaybook(playbookStates({ mode: 'write', draft: draftText, pending: { page: 'workspace' } }))
+  const { tree: guardValue, setters: keptSetters } = mountPlaybook(playbookStates({ mode: 'write', draft: draftText, pending: { page: 'workspace' } }))
   findAll(guardValue, 'button').find((node) => textOf(node) === 'Keep editing').props.onClick()
 
   // Then the question fades and the open page does not move.
-  assert.deepEqual(gardeSetters, [null])
+  assert.deepEqual(keptSetters, [null])
 
   // When "Discard" is chosen.
   const { tree: abandon, setters: abandonSetters } = mountPlaybook(playbookStates({ mode: 'write', draft: draftText, pending: { page: 'workspace' } }))
@@ -5139,10 +5139,10 @@ test('a page absent from disk reads “file absent” in the rail', () => {
 
 test('the open page is stored in the session under missions.playbook-page', () => {
   // Given the section open on execution.
-  const { propres, session } = mountPlaybook(playbookStates())
+  const { ownValues, session } = mountPlaybook(playbookStates())
 
   // When the session effect runs.
-  const writeCall = propres.find(({ fn }) => String(fn).includes('writePlaybookPage('))
+  const writeCall = ownValues.find(({ fn }) => String(fn).includes('writePlaybookPage('))
   assert.ok(writeCall, 'the open page is written to the session, not merely read')
   writeCall.fn()
 
@@ -5162,10 +5162,10 @@ test('the editor asks for the five pages, then the chosen page, from the server'
   }
   try {
     // Given the section mounted with no page read yet.
-    const { propres } = mountPlaybook(playbookStates({ chosen: null, doc: null, draft: null, baseline: null }))
+    const { ownValues } = mountPlaybook(playbookStates({ chosen: null, doc: null, draft: null, baseline: null }))
 
     // When the mount effects run.
-    for (const effect of propres) effect.fn()
+    for (const effect of ownValues) effect.fn()
     await tick()
     await tick()
 
@@ -5194,8 +5194,8 @@ test('an unreadable page shows the server refusal and offers a readable page', a
   }
   try {
     // When the page read fails.
-    const { propres, setters } = mountPlaybook(playbookStates({ doc: null, draft: null, baseline: null }))
-    const readingState = propres.find(({ fn }) => String(fn).includes('PLAYBOOK_PAGE_URL'))
+    const { ownValues, setters } = mountPlaybook(playbookStates({ doc: null, draft: null, baseline: null }))
+    const readingState = ownValues.find(({ fn }) => String(fn).includes('PLAYBOOK_PAGE_URL'))
     readingState.fn()
     await tick()
     await tick()
@@ -5315,7 +5315,7 @@ test('the Playbook page has its rules, the tab its glyph in both themes', () => 
 test('under Settings, the tick does not reread the open missions list', async () => {
   const recordedCalls = []
   const realFetch = globalThis.fetch
-  const vraiSetInterval = globalThis.setInterval
+  const realSetInterval = globalThis.setInterval
   let tick = null
   globalThis.setInterval = (fn) => { tick = fn; return 0 }
   globalThis.fetch = async (url, init = {}) => {
@@ -5348,7 +5348,7 @@ test('under Settings, the tick does not reread the open missions list', async ()
     assert.deepEqual(recordedCalls.map((recordedCall) => recordedCall.url), ['missions/api/repositories/count'], 'Settings only rereads the badge')
   } finally {
     globalThis.fetch = realFetch
-    globalThis.setInterval = vraiSetInterval
+    globalThis.setInterval = realSetInterval
   }
 })
 
@@ -5364,9 +5364,9 @@ test('opening Done reads the closed rows once, without touching the open list', 
     const openNode = load(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'missions' }))
     openNode.api.apply(openNode.ctx)
     openNode.registered.main({})
-    const montageOuvert = openNode.effects.find((effect) => String(effect.fn).includes('loadRepositoryCount()') && String(effect.fn).includes('loadDoneCount()'))
+    const mountOpen = openNode.effects.find((effect) => String(effect.fn).includes('loadRepositoryCount()') && String(effect.fn).includes('loadDoneCount()'))
     const doneOpened = openNode.effects.find((effect) => String(effect.fn).includes("if (tab !== 'done')"))
-    montageOuvert.fn()
+    mountOpen.fn()
     doneOpened.fn()
     await new Promise((resolve) => setTimeout(resolve, 0))
     assert.deepEqual(recordedCalls, ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count'])
@@ -5377,9 +5377,9 @@ test('opening Done reads the closed rows once, without touching the open list', 
     const done = load(undefined, [EMPTY_BAR, openView(DASH_MISSIONS)], memorySession({ 'missions.tab': 'done' }))
     done.api.apply(done.ctx)
     done.registered.main({})
-    const montageDone = done.effects.find((effect) => String(effect.fn).includes('loadRepositoryCount()') && String(effect.fn).includes('loadDoneCount()'))
+    const mountDoneView = done.effects.find((effect) => String(effect.fn).includes('loadRepositoryCount()') && String(effect.fn).includes('loadDoneCount()'))
     const doneEffect = done.effects.find((effect) => String(effect.fn).includes("if (tab !== 'done')"))
-    montageDone.fn()
+    mountDoneView.fn()
     doneEffect.fn()
     await new Promise((resolve) => setTimeout(resolve, 0))
     assert.deepEqual(recordedCalls, ['missions/api/list', 'missions/api/done/count', 'missions/api/repositories/count', 'missions/api/tasks/count', 'missions/api/list?done=1'])
@@ -5596,7 +5596,7 @@ test('the error banner of a failed list stays the view’s', () => {
 
 test('the 60 s tick retries the list after a first failure and publishes the count', async () => {
   const realFetch = globalThis.fetch
-  const vraiSetInterval = globalThis.setInterval
+  const realSetInterval = globalThis.setInterval
   let tick = null
   globalThis.setInterval = (fn) => { tick = fn; return 1 }
   const { api, ctx, registered, effects, setters } = load(undefined, [EMPTY_BAR, viewWithoutAnswer(), 'missions'], memorySession())
@@ -5627,7 +5627,7 @@ test('the 60 s tick retries the list after a first failure and publishes the cou
     assert.equal(textOf(badgeOf(tabOf(renderedView, 'missions'))), String(openedItems))
   } finally {
     globalThis.fetch = realFetch
-    globalThis.setInterval = vraiSetInterval
+    globalThis.setInterval = realSetInterval
   }
 })
 
@@ -5661,7 +5661,7 @@ test('the explicit Refresh keeps the Missions digit during the reread', async ()
 
 test('the silent tick rereads the list without un-proving the Missions count', async () => {
   const realFetch = globalThis.fetch
-  const vraiSetInterval = globalThis.setInterval
+  const realSetInterval = globalThis.setInterval
   let tick = null
   globalThis.setInterval = (fn) => { tick = fn; return 1 }
   const openedItems = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
@@ -5686,13 +5686,13 @@ test('the silent tick rereads the list without un-proving the Missions count', a
     assert.equal(pendingBadge(tabOf(renderedView, 'missions')), undefined)
   } finally {
     globalThis.fetch = realFetch
-    globalThis.setInterval = vraiSetInterval
+    globalThis.setInterval = realSetInterval
   }
 })
 
 test('a partial reread leaves the already proven Missions digit', async () => {
   const realFetch = globalThis.fetch
-  const vraiSetInterval = globalThis.setInterval
+  const realSetInterval = globalThis.setInterval
   let tick = null
   globalThis.setInterval = (fn) => { tick = fn; return 1 }
   const openedItems = DASH_MISSIONS.filter((mission) => mission.state !== 'done').length
@@ -5720,7 +5720,7 @@ test('a partial reread leaves the already proven Missions digit', async () => {
     assert.equal(pendingBadge(tabOf(renderedView, 'missions')), undefined)
   } finally {
     globalThis.fetch = realFetch
-    globalThis.setInterval = vraiSetInterval
+    globalThis.setInterval = realSetInterval
   }
 })
 
@@ -5978,8 +5978,8 @@ test('the count is read on mount, on each tab, and never the scan', async () => 
 test('a count failure keeps the badge, with no banner, and the tick retries', async () => {
   const recordedCalls = []
   const realFetch = globalThis.fetch
-  const vraiInterval = globalThis.setInterval
-  const vraiClear = globalThis.clearInterval
+  const realInterval = globalThis.setInterval
+  const realClear = globalThis.clearInterval
   const repositoriesTab = (tree) => findAll(tree, 'button').find((button) => button.props.id === 'missions-tab-repositories')
   const badgeNode = (tree) => {
     const span = findAll(repositoriesTab(tree), 'span').find((node) => node.props.className === 'missions-tab-count')
@@ -6013,8 +6013,8 @@ test('a count failure keeps the badge, with no banner, and the tick retries', as
     globalThis.clearInterval = () => {}
     const tick = effects.find((effect) => String(effect.fn).includes('setInterval'))
     assert.ok(tick, 'the panel arms its 60 s tick')
-    const arreter = tick.fn()
-    assert.equal(typeof arreter, 'function', 'the tick unmounts with the panel')
+    const stopTimer = tick.fn()
+    assert.equal(typeof stopTimer, 'function', 'the tick unmounts with the panel')
 
     // The reread succeeds: the count is republished, still without a banner.
     globalThis.fetch = async (url) => {
@@ -6028,8 +6028,8 @@ test('a count failure keeps the badge, with no banner, and the tick retries', as
     assert.equal(bannerList(tree).length, 0, 'no banner after a failure then a success')
   } finally {
     globalThis.fetch = realFetch
-    globalThis.setInterval = vraiInterval
-    globalThis.clearInterval = vraiClear
+    globalThis.setInterval = realInterval
+    globalThis.clearInterval = realClear
   }
 
   // The republished value is the one the badge shows.
@@ -6681,7 +6681,7 @@ test('should send one pin only when P is pressed twice while the write runs', as
     releaseHandler = () => resolve({ ok: true, status: 200, json: async () => ({}) })
   })
   const keydown = []
-  const vraiDoc = globalThis.document.addEventListener
+  const realDoc = globalThis.document.addEventListener
   globalThis.document.addEventListener = (type, fn) => { if (type === 'keydown') keydown.push(fn) }
   try {
     const renderedView = mountDrawer(MISSION)
@@ -6698,7 +6698,7 @@ test('should send one pin only when P is pressed twice while the write runs', as
     assert.equal(recordedCalls.filter((recordedCall) => recordedCall.url === 'missions/api/usage' && recordedCall.body?.element === 'mission.action' && recordedCall.body?.detail === 'pin').length, 1)
     assert.equal(recordedCalls.filter((recordedCall) => recordedCall.url === 'missions/api/usage' && recordedCall.body?.element === 'mission.pin').length, 1)
   } finally {
-    globalThis.document.addEventListener = vraiDoc
+    globalThis.document.addEventListener = realDoc
     globalThis.fetch = realValue
   }
 })
@@ -6922,7 +6922,7 @@ test('should keep the repository drawer sections Details, Worktrees and History'
   assert.ok(panel)
   assert.match(textOf(panel), /missions-gh20/)
   assert.match(textOf(panel), /gh-20-hover/)
-  assert.match(textOf(panel), /\/Users\/moi\/projects\/missions-gh20/)
+  assert.match(textOf(panel), /\/Users\/me\/projects\/missions-gh20/)
 
   // The read is the existing workspace scan, not a new route.
   assert.match(SOURCE, /readRoute\(REPOSITORIES_URL\)/)
@@ -6955,22 +6955,22 @@ test('a row click opens the drawer, the cross and Escape close it', () => {
     addEventListener: (type, callback) => { listenerList.set(type, callback) },
     removeEventListener: (type) => { listenerList.delete(type) },
   }
-  const vraiDocument = globalThis.document
+  const realDocument = globalThis.document
   globalThis.document = fakeDocument
   try {
     const keyValue = effects.find((effect) => /addEventListener\('keydown'/.test(String(effect.fn)) && /onClose\(\)/.test(String(effect.fn)))
     assert.ok(keyValue, 'the drawer arms Escape on mount')
     const beforeCall = setters.length
-    const retirer = keyValue.fn()
-    assert.equal(typeof retirer, 'function', 'the drawer returns its unsubscribe')
+    const removeValue = keyValue.fn()
+    assert.equal(typeof removeValue, 'function', 'the drawer returns its unsubscribe')
     listenerList.get('keydown')({ key: 'Escape' })
     assert.equal(setters.length, beforeCall + 1, 'Escape goes through the selector')
     assert.deepEqual(setters.slice(-1), [null], 'Escape closes the drawer')
-    retirer()
+    removeValue()
     assert.equal(listenerList.has('keydown'), false, 'the key does not survive the drawer')
   } finally {
-    if (vraiDocument === undefined) delete globalThis.document
-    else globalThis.document = vraiDocument
+    if (realDocument === undefined) delete globalThis.document
+    else globalThis.document = realDocument
   }
 })
 
@@ -7108,7 +7108,7 @@ test('a click on “Resolve conflicts” opens the session in the repository wor
         return {
           list: {
             getSnapshot: () => [
-              { workspaceId: 'w-zeta', path: '/Users/moi/projects/zeta' },
+              { workspaceId: 'w-zeta', path: '/Users/me/projects/zeta' },
               { workspaceId: 'w-missions', path: repository.path },
             ],
           },
@@ -7123,7 +7123,7 @@ test('a click on “Resolve conflicts” opens the session in the repository wor
 
   assert.equal(openedRows.length, 1, 'one click, one session')
   assert.equal(openedRows[0].id, 'w-missions', 'the id is that of the workspace whose path is the repository')
-  assert.match(openedRows[0].prompt, /Path: \/Users\/moi\/projects\/missions\./)
+  assert.match(openedRows[0].prompt, /Path: \/Users\/me\/projects\/missions\./)
   assert.match(openedRows[0].prompt, /Current branch: feat\/mis-116\./)
   assert.match(openedRows[0].prompt, /you never merge the PR/)
   assert.match(openedRows[0].prompt, /you never write on main/)
@@ -7213,7 +7213,7 @@ test('should open the squash session from More, without sending it', async () =>
         return {
           list: {
             getSnapshot: () => [
-              { workspaceId: 'w-zeta', path: '/Users/moi/projects/zeta' },
+              { workspaceId: 'w-zeta', path: '/Users/me/projects/zeta' },
               { workspaceId: 'w-missions', path: repository.path },
             ],
           },
@@ -7230,7 +7230,7 @@ test('should open the squash session from More, without sending it', async () =>
   assert.equal(openedRows.length, 1, 'one click, one session')
   assert.equal(openedRows[0].id, 'w-missions', 'the id is that of the workspace whose path is the repository')
   assert.equal(envoye, false, 'the prompt is set in the composer, never sent')
-  assert.match(openedRows[0].prompt, /Path: \/Users\/moi\/projects\/missions\./)
+  assert.match(openedRows[0].prompt, /Path: \/Users\/me\/projects\/missions\./)
   assert.match(openedRows[0].prompt, /Current branch: feat\/mis-116\./)
   assert.match(openedRows[0].prompt, /git reset --soft/)
 })
@@ -7373,8 +7373,8 @@ test('should import the diff from More and render the report', async () => {
       json: async () => ({
         file: 'missions/MIS-42/import-tolgee.xliff',
         keys: [
-          { key: 'greet', value: 'Bonjour', missing: ['en'], occurrences: ['src/a.js:1'] },
-          { key: 'bye', value: 'Au revoir', missing: ['en', 'de'], occurrences: ['src/b.js:2'] },
+          { key: 'greet', value: 'Hello', missing: ['en'], occurrences: ['src/a.js:1'] },
+          { key: 'bye', value: 'Goodbye', missing: ['en', 'de'], occurrences: ['src/b.js:2'] },
         ],
         untranslated: [],
         warnings: [],
@@ -7679,8 +7679,8 @@ test('an absent, empty or corrupt record are not confused', () => {
   assert.match(textOf(zero.inner), /No verdict yet: the tally needs 7 days and 20 gestures/)
 
   // An unreadable file says corrupted, it does not pass for empty.
-  const casse = mountUsage({ version: 1, startedAt: null, updatedAt: null, broken: true, elements: {} })
-  assert.match(textOf(casse.inner), /could not be read/)
+  const brokenValue = mountUsage({ version: 1, startedAt: null, updatedAt: null, broken: true, elements: {} })
+  assert.match(textOf(brokenValue.inner), /could not be read/)
 })
 
 test('each gesture counts once, and a failed record breaks no click', async () => {
@@ -7753,7 +7753,7 @@ test('the search counts when it is left, not on every keystroke', () => {
 test('the mount and the refresh tick count nothing', async () => {
   const calls = []
   const realFetch = globalThis.fetch
-  const vraiSetInterval = globalThis.setInterval
+  const realSetInterval = globalThis.setInterval
   let tick = null
   globalThis.setInterval = (fn) => { tick = fn; return 0 }
   globalThis.fetch = async (url, init = {}) => {
@@ -7780,7 +7780,7 @@ test('the mount and the refresh tick count nothing', async () => {
     assert.deepEqual(calls.map((call) => call.method), ['GET', 'GET'], 'the tick refreshes, without counting')
   } finally {
     globalThis.fetch = realFetch
-    globalThis.setInterval = vraiSetInterval
+    globalThis.setInterval = realSetInterval
   }
 })
 
@@ -7921,12 +7921,12 @@ test('each filter of the bar counts a single POST, with its detail', () => {
     )
     api.apply(ctx)
     const tree = registered.main({})
-    const vueNode = findAll(tree, 'MissionsView')[0]
-    const view = renderTree(vueNode)
+    const panelViewNode = findAll(tree, 'MissionsView')[0]
+    const view = renderTree(panelViewNode)
     // The same render, unresolved: the checkbox filters are still components,
     // set in the column by the workbench.
-    const vueOut = vueNode.fn({ ...vueNode.props, children: vueNode.children })
-    const brut = findAll(vueOut, 'Workbench')[0].props.filters
+    const panelViewOut = panelViewNode.fn({ ...panelViewNode.props, children: panelViewNode.children })
+    const brut = findAll(panelViewOut, 'Workbench')[0].props.filters
 
     // Checking a second value leaves the first checked: the POST carries the
     // whole list, not the last box clicked.
@@ -7992,12 +7992,12 @@ test('theme, search, refresh, retry and mission opening count their gesture', as
     theme.props.onChange({ target: { value: 'manga' } })
     spy.gestureEntry('action.theme', 'manga')
 
-    const recherche = findAll(view, 'input').find((node) => node.props.type === 'search')
-    recherche.props.onChange({ target: { value: 'mi' } })
+    const searchValue = findAll(view, 'input').find((node) => node.props.type === 'search')
+    searchValue.props.onChange({ target: { value: 'mi' } })
     spy.noGesture('no POST per keystroke')
     // The query is measured in three questions: the gesture, its length, the
     // family found.
-    recherche.props.onBlur({ target: { value: 'mis' } })
+    searchValue.props.onBlur({ target: { value: 'mis' } })
     spy.gestureList([['filter.search', 'mis'], ['search.q', '2-3'], ['search.family', 'mission']])
 
     const rafraichir = findAll(view, 'button').find((node) => node.props['aria-label'] === 'Refresh')
@@ -8082,8 +8082,8 @@ function mountDrawerWith(mission, drawerStates = []) {
   const renderedView = registered.main({})
   const viewNode = findAll(renderedView, 'MissionsView')[0]
   assert.ok(viewNode, 'the Missions view is mounted')
-  const vueOut = viewNode.fn({ ...viewNode.props, children: viewNode.children.length === 1 ? viewNode.children[0] : viewNode.children })
-  assert.ok(findAll(vueOut, 'Workbench')[0], 'the Missions view mounts its workbench')
+  const panelViewOut = viewNode.fn({ ...viewNode.props, children: viewNode.children.length === 1 ? viewNode.children[0] : viewNode.children })
+  assert.ok(findAll(panelViewOut, 'Workbench')[0], 'the Missions view mounts its workbench')
   // The drawer is mounted by the panel, beside the view: it consumes its
   // states after it, not in its tree.
   const nodeItem = findAll(renderedView, 'MissionDrawer')[0]
@@ -8389,8 +8389,8 @@ test('should report a refused archive and reopen its modal on the next click', a
     // And the next click reopens the modal instead of writing again.
     const afterCall = renderedView.rerender()
     findAll(afterCall, 'button').find((node) => textOf(node) === 'Archive').props.onClick()
-    const reouvert = renderedView.rerender()
-    assert.ok(findAll(reouvert, 'div').find((node) => node.props.className === 'missions-confirm'))
+    const reopenedValue = renderedView.rerender()
+    assert.ok(findAll(reopenedValue, 'div').find((node) => node.props.className === 'missions-confirm'))
     assert.equal(calls.filter((url) => url === 'missions/api/archive').length, 1)
   } finally {
     globalThis.fetch = realFetch
@@ -8619,8 +8619,8 @@ test('a status state is edited by its label and its description, the rest is rea
   assert.match(textOf(rendered), /Role/)
   assert.match(textOf(rendered), /Tracker/)
   assert.match(textOf(rendered), /read-only/)
-  const carteEtat = findAll(rendered, 'div').find((node) => node.props.className === 'wf-card' && textOf(node).includes('Identifier'))
-  assert.equal(findAll(carteEtat, 'select').length, 0, 'id, role and tracker are not selects')
+  const stateCard = findAll(rendered, 'div').find((node) => node.props.className === 'wf-card' && textOf(node).includes('Identifier'))
+  assert.equal(findAll(stateCard, 'select').length, 0, 'id, role and tracker are not selects')
 })
 
 test('an event shows start and end read-only and is edited by its four fields', () => {
@@ -8825,11 +8825,11 @@ test('Save posts an action flow to its route and updates the list', async () => 
     assert.equal(body.model.gate, 'confirmed bounds')
     assert.equal('local' in body.model, false, 'the storage does not leave in the YAML')
 
-    const vues = setters
+    const panelViews = setters
       .filter((value) => typeof value === 'function')
       .map((update) => update({ workflows: [workflowEntry()], actionFlows: [actionFlowEntry()], writers: [], states: [] }))
       .filter((value) => value && Array.isArray(value.actionFlows))
-    assert.ok(vues.some((viewNode) => viewNode.actionFlows[0].title === 'Split differently'), 'the list rereads the saved entry')
+    assert.ok(panelViews.some((viewNode) => viewNode.actionFlows[0].title === 'Split differently'), 'the list rereads the saved entry')
   } finally {
     globalThis.fetch = realFetch
   }
@@ -8874,10 +8874,10 @@ test('the creation in the panel only asks for the title, the description and the
 
     const formNode = findAll(rendered, 'form')[0]
     formNode.props.onSubmit({ preventDefault() {} })
-    const erreurs = setters.at(-1)
-    assert.equal(erreurs.title, 'The title is required.')
-    assert.equal(erreurs.key, undefined, 'no key field: it cannot be missing')
-    assert.equal(erreurs.document, undefined, 'no document field: it cannot be missing')
+    const errorList = setters.at(-1)
+    assert.equal(errorList.title, 'The title is required.')
+    assert.equal(errorList.key, undefined, 'no key field: it cannot be missing')
+    assert.equal(errorList.document, undefined, 'no document field: it cannot be missing')
     assert.equal(recordedCalls.length, 0, 'an empty form writes nothing')
   } finally {
     globalThis.fetch = realFetch
@@ -9025,10 +9025,10 @@ test('the Naruto theme keeps its photo, its kicker and its glyph', () => {
   assert.match(flat, /忍/)
 })
 
-const CADRE_HERO = '.missions-panel[data-skin="paper"] .missions-hero-frame'
+const FRAME_HERO = '.missions-panel[data-skin="paper"] .missions-hero-frame'
 const PHOTO_HERO = '.missions-panel[data-skin="paper"] .missions-hero-photo'
 const PORTRAIT_HERO = '.missions-panel[data-skin="paper"] .missions-hero-avatar'
-const BULLE_HERO = '.missions-panel[data-skin="paper"] .missions-hero-bubble'
+const BUBBLE_HERO = '.missions-panel[data-skin="paper"] .missions-hero-bubble'
 const AIR_HERO = '.missions-panel[data-skin="paper"] .missions-hero-air'
 
 /** The body of the skin rule, at the start of the line: the dark block precedes it. */
@@ -9045,12 +9045,12 @@ test('the frame surrounds the banner and carries the photo', () => {
   assert.ok(hero, 'the banner is mounted')
 
   // When its children and the frame rules are read
-  const enfants = hero.children.map((node) => node.props.className)
-  const frameValue = rule(CADRE_HERO)
+  const childNodes = hero.children.map((node) => node.props.className)
+  const frameValue = rule(FRAME_HERO)
   const photo = skinRule(PHOTO_HERO)
 
   // Then the photo lives in a single frame, the banner's first child
-  assert.deepEqual(enfants, ['missions-hero-frame', 'missions-hero-air', 'missions-hero-bubble', 'missions-hero-avatar'])
+  assert.deepEqual(childNodes, ['missions-hero-frame', 'missions-hero-air', 'missions-hero-bubble', 'missions-hero-avatar'])
   const image = hero.children[0].children
   assert.equal(image.length, 1, 'the frame carries only the photo')
   assert.equal(image[0].type, 'img')
@@ -9127,33 +9127,33 @@ test('the portrait, the badge and the bubble align on the ring', () => {
 
   // When the portrait and bubble rules are extracted
   const portrait = rule(PORTRAIT_HERO)
-  const bulle = rule(BULLE_HERO)
+  const bubbleValue = rule(BUBBLE_HERO)
 
   // Then neither carries an animation: the decor moves, not them
   assert.doesNotMatch(portrait, /animation/)
-  assert.doesNotMatch(bulle, /animation/)
+  assert.doesNotMatch(bubbleValue, /animation/)
 
   // Then their geometry shares the ring axis and the circle center
   assert.match(portrait, /right: 21px; bottom: 10\.5px; width: 112px; height: 112px/)
   assert.match(portrait, /box-shadow: 0 0 0 1\.5px var\(--skin-ink\), 4px 4px 0 var\(--skin-shadow\)/)
-  assert.match(bulle, /right: 149px; bottom: 69\.5px/)
-  assert.match(bulle, /transform: translateY\(50%\)/)
-  assert.match(bulle, /box-shadow: 2px 2px 0 var\(--skin-shadow\)/)
-  assert.match(rule(`${BULLE_HERO}::after`), /right: -7px; bottom: calc\(50% - 6\.25px\)/)
+  assert.match(bubbleValue, /right: 149px; bottom: 69\.5px/)
+  assert.match(bubbleValue, /transform: translateY\(50%\)/)
+  assert.match(bubbleValue, /box-shadow: 2px 2px 0 var\(--skin-shadow\)/)
+  assert.match(rule(`${BUBBLE_HERO}::after`), /right: -7px; bottom: calc\(50% - 6\.25px\)/)
 
   // Then the badge aligns on the ring's right edge
   const actions = rule('.missions-panel[data-skin="paper"] .missions-head--hero .missions-actions')
   assert.match(actions, /right: 19px/)
 
   // Then the bubble keeps its text: a title and a subtitle, intact
-  const bulleNode = hero.children.find((node) => node.props.className === 'missions-hero-bubble')
-  assert.deepEqual(bulleNode.children.map((node) => node.type), ['b', 'span'])
-  assert.match(textOf(bulleNode.children[0]), /^\d+ missions?!$/)
-  assert.match(textOf(bulleNode.children[1]), /^\d+ projects?$/)
-  assert.match(rule(`${BULLE_HERO} b`), /font-size: 11px/)
-  assert.match(rule(`${BULLE_HERO} span`), /font-size: 8\.5px/)
-  assert.doesNotMatch(rule(`${BULLE_HERO} b`), /animation/)
-  assert.doesNotMatch(rule(`${BULLE_HERO} span`), /animation/)
+  const bubbleNode = hero.children.find((node) => node.props.className === 'missions-hero-bubble')
+  assert.deepEqual(bubbleNode.children.map((node) => node.type), ['b', 'span'])
+  assert.match(textOf(bubbleNode.children[0]), /^\d+ missions?!$/)
+  assert.match(textOf(bubbleNode.children[1]), /^\d+ projects?$/)
+  assert.match(rule(`${BUBBLE_HERO} b`), /font-size: 11px/)
+  assert.match(rule(`${BUBBLE_HERO} span`), /font-size: 8\.5px/)
+  assert.doesNotMatch(rule(`${BUBBLE_HERO} b`), /animation/)
+  assert.doesNotMatch(rule(`${BUBBLE_HERO} span`), /animation/)
 })
 
 test('the narrow banner keeps the ring nine pixels from the edge', () => {
@@ -9179,7 +9179,7 @@ test('the narrow banner keeps the ring nine pixels from the edge', () => {
 test('the mist slides one whole tile per cycle', () => {
   // Given the frame mist layer and its keyframes
   // When the pseudo-element rule and the translation are read
-  const brume = rule(`${CADRE_HERO}::before`)
+  const brume = rule(`${FRAME_HERO}::before`)
   const slideValue = lineOf('@keyframes missions-hero-mist')
 
   // Then two layers tiled horizontally, one period per cycle
@@ -9198,7 +9198,7 @@ test('the mist slides one whole tile per cycle', () => {
 test('the light sweeps the frame then goes out off-screen', () => {
   // Given the frame light layer and its keyframes
   // When the pseudo-element rule and the crossing are read
-  const lumiere = rule(`${CADRE_HERO}::after`)
+  const lumiere = rule(`${FRAME_HERO}::after`)
   const balayage = lineOf('@keyframes missions-hero-sweep')
 
   // Then the band is decorative and crossed in less than half the cycle
@@ -9277,7 +9277,7 @@ test('reduced motion cuts the four banner animations', () => {
   assert.match(blockValue, /{ animation: none; transform: none; }/)
 
   // Then the mist, the light and the dust stop too
-  for (const selectorNode of [`${CADRE_HERO}::before`, `${CADRE_HERO}::after`, `${AIR_HERO} i`]) {
+  for (const selectorNode of [`${FRAME_HERO}::before`, `${FRAME_HERO}::after`, `${AIR_HERO} i`]) {
     assert.ok(blockValue.includes(selectorNode), `animation not cut: ${selectorNode}`)
   }
 })
@@ -9762,12 +9762,12 @@ test('the batch counts on the confirmed click only, with its key count', async (
 })
 
 test('the button says its state, its note is a status region, and the send disables it', async () => {
-  let resoudre
-  const reponseLot = new Promise((resolve) => { resoudre = resolve })
+  let resolveBatch
+  const batchResponse = new Promise((resolve) => { resolveBatch = resolve })
   const realValue = globalThis.fetch
   globalThis.fetch = async (url) => {
     if (String(url) === 'missions/api/archive-batch') {
-      return reponseLot.then(() => ({ ok: true, status: 200, json: async () => ({ archived: [], refused: [] }) }))
+      return batchResponse.then(() => ({ ok: true, status: 200, json: async () => ({ archived: [], refused: [] }) }))
     }
     return { ok: true, status: 200, json: async () => ({ missions: [], errors: [], workspaceId: 'w', workspaceRoot: '/w' }) }
   }
@@ -9789,7 +9789,7 @@ test('the button says its state, its note is a status region, and the send disab
     assert.equal(inProgressValue.props['aria-label'], 'Archiving…')
     assert.equal(inProgressValue.props['aria-busy'], 'true')
 
-    resoudre()
+    resolveBatch()
     await sendingState
     assert.match(batchNote(setters).text, /Archived 0 mission folders/)
   } finally {
@@ -9818,11 +9818,11 @@ test('a batch of a single archived one does not close another mission drawer', a
     await renderedButton.props.onClick()
 
     // Then: the selection survives the list gesture.
-    const fermetures = setters
+    const closureList = setters
       .filter((value) => typeof value === 'function')
       .map((update) => update({ missions: [], count: 4, key: 'MIS-3' }))
       .filter((next) => next === null)
-    assert.equal(fermetures.length, 0, 'the drawer keeps a mission outside the batch')
+    assert.equal(closureList.length, 0, 'the drawer keeps a mission outside the batch')
   } finally {
     fetchLot.renderAgain()
   }
@@ -9834,13 +9834,13 @@ test('the card and the detail head carry the Local badge, and only for a local o
   const badgeList = findAll(cardNode, 'span').filter((node) => node.props.className === 'wf-pick-local')
   assert.equal(badgeList.length, 1, 'the card carries the badge')
   assert.equal(textOf(badgeList[0]), 'Local')
-  const tete = findAll(local.rendered, 'div').find((node) => node.props.className === 'wf-detail-head')
-  assert.ok(tete, 'the detail head is rendered')
-  assert.match(textOf(tete), /Local/, 'the detail head carries the badge')
+  const headLine = findAll(local.rendered, 'div').find((node) => node.props.className === 'wf-detail-head')
+  assert.ok(headLine, 'the detail head is rendered')
+  assert.match(textOf(headLine), /Local/, 'the detail head carries the badge')
 
   const versionne = showWorkflows([workflowEntry({ local: false })]).rendered
-  const carteVersionnee = findAll(versionne, 'button').find((node) => /missions-card--pick/.test(node.props.className ?? ''))
-  assert.equal(findAll(carteVersionnee, 'span').filter((node) => node.props.className === 'wf-pick-local').length, 0)
+  const versionedCard = findAll(versionne, 'button').find((node) => /missions-card--pick/.test(node.props.className ?? ''))
+  assert.equal(findAll(versionedCard, 'span').filter((node) => node.props.className === 'wf-pick-local').length, 0)
   assert.match(rule('.wf-pick-local'), /color: #8250df/, 'the local badge has its hue, distinct from the type')
   assert.match(rule('.wf-pick-summary'), /white-space: pre-line/)
   assert.match(rule('.wf-pick-summary'), /-webkit-line-clamp: 2/)
@@ -9943,15 +9943,15 @@ function mountTree({ query = '', filters = {}, checklists = ARBRE_CHECKLISTS, mi
   const viewNode = findAll(tree, 'MissionsView')[0]
   assert.ok(viewNode, 'the Missions view is mounted')
 
-  const nodeItem = (patch = {}, vuePatch = {}) => {
-    const brut = viewNode.fn({ ...viewNode.props, ...vuePatch })
+  const nodeItem = (patch = {}, panelViewPatch = {}) => {
+    const brut = viewNode.fn({ ...viewNode.props, ...panelViewPatch })
     const wb = findAll(brut, 'Workbench')[0]
     assert.ok(wb, "the tree is mounted")
     // The cursor and the sheet are states: without a patch, the render starts from
     // rest, which keeps a test independent from the previous render.
     return { ...wb, props: { ...wb.props, cursor: null, drawerOpen: false, ...patch } }
   }
-  const renderedTree = (patch = {}, vuePatch = {}) => renderTree(nodeItem(patch, vuePatch))
+  const renderedTree = (patch = {}, panelViewPatch = {}) => renderTree(nodeItem(patch, panelViewPatch))
   return { ...harness, tree, viewNode, nodeItem, renderedTree }
 }
 
@@ -10046,11 +10046,11 @@ test('the field is the tree bar and its count names a family, never a total', ()
   assert.equal(textOf(countNumber), '1 of 12 · esc')
 
   // Escape empties the query without leaving the tree or opening anything.
-  const efface = []
+  const clearValue = []
   const openedRows = []
-  const emptyValue = renderedTree({ query: 'abc', onQuery: (value) => efface.push(value) }, { onSelect: (...args) => openedRows.push(args) })
+  const emptyValue = renderedTree({ query: 'abc', onQuery: (value) => clearValue.push(value) }, { onSelect: (...args) => openedRows.push(args) })
   emptyValue.props.onKeyDown({ key: 'Escape', preventDefault() {} })
-  assert.deepEqual(efface, [''])
+  assert.deepEqual(clearValue, [''])
   assert.deepEqual(openedRows, [])
 })
 
@@ -10063,15 +10063,15 @@ test('⌘K focuses the field, the key alone takes nothing', () => {
     addEventListener: (type, callback) => { listenerList.set(type, callback) },
     removeEventListener: (type) => { listenerList.delete(type) },
   }
-  const vraiDocument = globalThis.document
+  const realDocument = globalThis.document
   globalThis.document = fakeDocument
   try {
     const raccourcis = effects.filter((effect) => /addEventListener\('keydown'/.test(String(effect.fn)) && /toLowerCase\(\) !== 'k'/.test(String(effect.fn)))
     assert.equal(raccourcis.length, 1, 'a single effect arms ⌘K')
 
     // When: the effect arms, as on mounting the component.
-    const retirer = raccourcis[0].fn()
-    assert.equal(typeof retirer, 'function', 'the shortcut returns its unsubscribe')
+    const removeValue = raccourcis[0].fn()
+    assert.equal(typeof removeValue, 'function', 'the shortcut returns its unsubscribe')
     const keyValue = listenerList.get('keydown')
     assert.ok(keyValue, 'the shortcut listens on the document')
 
@@ -10086,11 +10086,11 @@ test('⌘K focuses the field, the key alone takes nothing', () => {
     assert.equal(preventValue, 2, 'the key alone takes nothing')
     keyValue({ key: 'j', metaKey: true, preventDefault: () => { preventValue += 1 } })
     assert.equal(preventValue, 2, 'another modified key takes nothing')
-    retirer()
+    removeValue()
     assert.equal(listenerList.has('keydown'), false, 'the shortcut does not survive the component')
   } finally {
-    if (vraiDocument === undefined) delete globalThis.document
-    else globalThis.document = vraiDocument
+    if (realDocument === undefined) delete globalThis.document
+    else globalThis.document = realDocument
   }
 })
 
@@ -10351,24 +10351,24 @@ test('the footer counts the open missions, without a group note', () => {
 
 test('the arrows move the highlight without opening, Enter opens', () => {
   const { nodeItem, renderedTree } = mountTree()
-  const deplacements = []
-  const noter = (entry) => deplacements.push(entry.id)
+  const moveList = []
+  const noter = (entry) => moveList.push(entry.id)
   const openedRows = []
   const noteOpen = (...args) => openedRows.push(args)
 
   const repos = renderTree(nodeItem({ onCursor: noter, onActivate: noteOpen }))
   repos.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} })
-  assert.deepEqual(deplacements, ['mission:MIS-2'], 'the flat list starts with the first mission')
+  assert.deepEqual(moveList, ['mission:MIS-2'], 'the flat list starts with the first mission')
 
   const nextItem = renderTree(nodeItem({ cursor: 'mission:MIS-2', onCursor: noter, onActivate: noteOpen }))
   nextItem.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} })
-  assert.equal(deplacements[1], 'mission:MIS-201')
+  assert.equal(moveList[1], 'mission:MIS-201')
 
   const returnValue = renderTree(nodeItem({ cursor: 'mission:MIS-201', onCursor: noter, onActivate: noteOpen }))
   returnValue.props.onKeyDown({ key: 'ArrowUp', preventDefault() {} })
-  assert.equal(deplacements[2], 'mission:MIS-2')
+  assert.equal(moveList[2], 'mission:MIS-2')
   // No arrow sets the old batch cursor: it no longer exists.
-  assert.ok(deplacements.every((id) => id.startsWith('mission:') || id.startsWith('action:')))
+  assert.ok(moveList.every((id) => id.startsWith('mission:') || id.startsWith('action:')))
 
   // The arrows do not raise the sheet: they move the highlight alone.
   assert.deepEqual(openedRows, [], 'highlighting does not open')
@@ -10748,15 +10748,15 @@ test('at rest, the Missions tab mounts its list and its empty drawer', () => {
   assert.equal(asides.length, 1)
   assert.equal(asides[0].props.className, 'missions-drawer missions-drawer--empty')
   assert.equal(textOf(asides[0]), 'Select a mission to see its details and act on it.')
-  const restes = findAll(tree, 'div').filter((node) => /missions-wb-preview/.test(String(node.props.className ?? '')))
-  assert.deepEqual(restes, [])
+  const remainderList = findAll(tree, 'div').filter((node) => /missions-wb-preview/.test(String(node.props.className ?? '')))
+  assert.deepEqual(remainderList, [])
 
   // Then the body comes before the drawer, and keeps the remaining width.
   const contentText = findAll(tree, 'div').find((node) => node.props.className === 'missions-content')
-  const enfants = contentText.children.filter((enfant) => enfant !== null && enfant !== undefined)
-  assert.equal(enfants.length, 2)
-  assert.equal(enfants[0].props.className, 'missions-body')
-  assert.equal(enfants[1].props.className, 'missions-drawer missions-drawer--empty')
+  const childNodes = contentText.children.filter((childNode) => childNode !== null && childNode !== undefined)
+  assert.equal(childNodes.length, 2)
+  assert.equal(childNodes[0].props.className, 'missions-body')
+  assert.equal(childNodes[1].props.className, 'missions-drawer missions-drawer--empty')
 
   // Then the tree renders its rows in a single-track grid.
   const renderedView = renderTree(findAll(tree, 'MissionsView')[0])
@@ -10791,8 +10791,8 @@ test('the sheet keeps the Done drawer width, 380 px and 404 px on paper', () => 
 
 test('the sheet closes via its cross, and Escape does not empty the query while it is open', () => {
   // Given the drawer mounted by the panel, with the cross spied.
-  const fermetures = []
-  const { tree } = mountDrawer(TREE_CHECK, { onClose: () => fermetures.push('close') })
+  const closureList = []
+  const { tree } = mountDrawer(TREE_CHECK, { onClose: () => closureList.push('close') })
   const croix = findAll(tree, 'button').find((node) => node.props.className === 'missions-drawer-close')
   assert.ok(croix, 'the drawer cross is mounted')
 
@@ -10800,20 +10800,20 @@ test('the sheet closes via its cross, and Escape does not empty the query while 
   croix.props.onClick()
 
   // Then the drawer asks for its close, the sheet does not close itself.
-  assert.deepEqual(fermetures, ['close'])
+  assert.deepEqual(closureList, ['close'])
 
   // Then Escape first hands the close to the drawer: the query stays set.
   const { renderedTree } = mountTree()
-  const efface = []
-  const openedNode = renderedTree({ query: '20', onQuery: (value) => efface.push(value), drawerOpen: true })
+  const clearValue = []
+  const openedNode = renderedTree({ query: '20', onQuery: (value) => clearValue.push(value), drawerOpen: true })
   openedNode.props.onKeyDown({ key: 'Escape', preventDefault() {} })
-  assert.deepEqual(efface, [], 'Escape is for the drawer, not the field')
+  assert.deepEqual(clearValue, [], 'Escape is for the drawer, not the field')
 
   // Then the drawer closed, the same Escape empties the query and the list resumes the
   // width: no more aside.
-  const closedValue = renderedTree({ query: '20', onQuery: (value) => efface.push(value), drawerOpen: false })
+  const closedValue = renderedTree({ query: '20', onQuery: (value) => clearValue.push(value), drawerOpen: false })
   closedValue.props.onKeyDown({ key: 'Escape', preventDefault() {} })
-  assert.deepEqual(efface, [''])
+  assert.deepEqual(clearValue, [''])
   assert.equal(findAll(closedValue, 'aside').length, 0)
 })
 
@@ -10968,7 +10968,7 @@ test('the drawer shows the seven fields and the two server rows', () => {
   assert.deepEqual(close, ['close'])
 
   // Escape closes: the drawer effect listens for the key.
-  const vraiDocument = globalThis.document
+  const realDocument = globalThis.document
   const listeners = {}
   globalThis.document = { addEventListener: (name, fn) => { listeners[name] = fn }, removeEventListener: () => {} }
   try {
@@ -10978,7 +10978,7 @@ test('the drawer shows the seven fields and the two server rows', () => {
     listeners.keydown({ key: 'Escape' })
     assert.deepEqual(close, ['close', 'close'])
   } finally {
-    globalThis.document = vraiDocument
+    globalThis.document = realDocument
   }
 })
 
@@ -11238,13 +11238,13 @@ test('the workflow editor names its two single-icon buttons', () => {
   const graphNode = showWorkflows([workflowEntry()], { tab: 'graph' }).rendered
 
   // When the gesture that removes an arc is read
-  const retirer = findAll(graphNode, 'button').find((node) => node.props.className === 'wf-arc-del')
+  const removeValue = findAll(graphNode, 'button').find((node) => node.props.className === 'wf-arc-del')
 
   // Then it carries its accessible name and its tooltip, without a title
-  assert.ok(retirer, 'the graph renders the arc removal')
-  assert.equal(gestureName(retirer), 'Delete the arc')
-  assert.equal(tooltipOf(graphNode, retirer), 'Delete the arc')
-  assert.equal(retirer.props.title, undefined, 'no more native title')
+  assert.ok(removeValue, 'the graph renders the arc removal')
+  assert.equal(gestureName(removeValue), 'Delete the arc')
+  assert.equal(tooltipOf(graphNode, removeValue), 'Delete the arc')
+  assert.equal(removeValue.props.title, undefined, 'no more native title')
 
   // Given the creation open on its form
   const creation = showWorkflows([workflowEntry()], { tab: 'infos', creating: true }).rendered
@@ -11261,8 +11261,8 @@ test('the workflow editor names its two single-icon buttons', () => {
 
 test('should say why a mission gesture is disarmed, on its title and its note', () => {
   // Given a mission without a branch: the session is disabled.
-  const sansBranche = mountDrawer({ ...MISSION, branch: null, base: null, updatedAt: MISSION.updated }).tree
-  const session = sessionButton(sansBranche)
+  const withoutBranch = mountDrawer({ ...MISSION, branch: null, base: null, updatedAt: MISSION.updated }).tree
+  const session = sessionButton(withoutBranch)
 
   // Then the reason is written on the button, and the note stays the lock's.
   assert.ok(session)
@@ -11272,8 +11272,8 @@ test('should say why a mission gesture is disarmed, on its title and its note', 
   assert.equal(gestureName(session), 'Start a session — execution', 'the accessible name does not move')
 
   // A mission without a tracker link simply has no tracker item in More.
-  const sansTracker = mountDrawer({ ...MISSION, url: null, updatedAt: MISSION.updated })
-  const labels = moreItemsOf(sansTracker).map((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')))
+  const withoutTracker = mountDrawer({ ...MISSION, url: null, updatedAt: MISSION.updated })
+  const labels = moreItemsOf(withoutTracker).map((node) => textOf(findAll(node, 'span').find((span) => span.props.className === 'missions-menu-label')))
   assert.equal(labels.includes('Open on the tracker'), false)
 })
 
@@ -11381,7 +11381,7 @@ test('the panel root arms focus and Escape', () => {
   // When Escape falls on the document, bubble open from the keyboard
   assert.match(SOURCE, /const TIP_DELAY = 120/)
   const listenerList = new Map()
-  const vraiDocument = globalThis.document
+  const realDocument = globalThis.document
   globalThis.document = {
     addEventListener: (type, callback) => { listenerList.set(type, callback) },
     removeEventListener: (type) => { listenerList.delete(type) },
@@ -11390,14 +11390,14 @@ test('the panel root arms focus and Escape', () => {
     const keyValue = effects.find((effect) => /addEventListener\('keydown'/.test(String(effect.fn)) && /dropTip/.test(String(effect.fn)))
     assert.ok(keyValue, 'Escape is armed for the layer')
     panelView.props.onFocusIn({ target: targetNode })
-    const retirer = keyValue.fn()
+    const removeValue = keyValue.fn()
     listenerList.get('keydown')({ key: 'Escape' })
     // Then the key closes without moving the focus
     assert.equal(setters.at(-1), null, 'Escape closes')
-    retirer()
+    removeValue()
     assert.equal(listenerList.has('keydown'), false, 'the key does not survive the panel')
   } finally {
-    globalThis.document = vraiDocument
+    globalThis.document = realDocument
   }
 })
 
@@ -11883,7 +11883,7 @@ test('⌘K focuses the field, the arrows move the highlight and Enter opens the 
   // the hooks on mount, so each keystroke starts from the state it reaches.
   const tasks = [
     { ...TASK, id: 1, title: 'First' },
-    { ...TASK, id: 2, title: 'Seconde' },
+    { ...TASK, id: 2, title: 'Second' },
     { ...TASK, id: 3, title: 'Third' },
   ]
   const avance = (cursor, key) => {
@@ -11921,13 +11921,13 @@ test('⌘K focuses the field, the arrows move the highlight and Enter opens the 
   assert.ok(highlighted.setters.includes(2), 'the highlighted task is selected')
 
   // Then an emptied query highlights nothing more
-  const efface = mountTasks({ loading: false, tasks, errors: [] })
-  searchField(efface.inner).props.onChange({ target: { value: '   ' } })
-  assert.equal(efface.setters[efface.setters.length - 1], null, 'the highlight falls with the query')
+  const clearValue = mountTasks({ loading: false, tasks, errors: [] })
+  searchField(clearValue.inner).props.onChange({ target: { value: '   ' } })
+  assert.equal(clearValue.setters[clearValue.setters.length - 1], null, 'the highlight falls with the query')
 
   // Then ⌘K takes the key, and the listener does not survive the view
   const listenerList = new Map()
-  const vraiDocument = globalThis.document
+  const realDocument = globalThis.document
   globalThis.document = {
     addEventListener: (type, callback) => { listenerList.set(type, callback) },
     removeEventListener: (type) => { listenerList.delete(type) },
@@ -11935,7 +11935,7 @@ test('⌘K focuses the field, the arrows move the highlight and Enter opens the 
   try {
     const raccourcis = highlighted.effects.filter((effect) => /toLowerCase\(\) !== 'k'/.test(String(effect.fn)))
     assert.equal(raccourcis.length, 1, 'a single field takes ⌘K')
-    const retirer = raccourcis[0].fn()
+    const removeValue = raccourcis[0].fn()
     const keyValue = listenerList.get('keydown')
     assert.ok(keyValue, 'the shortcut listens on the document')
     let preventValue = 0
@@ -11945,10 +11945,10 @@ test('⌘K focuses the field, the arrows move the highlight and Enter opens the 
     assert.equal(preventValue, 2, 'Ctrl+K takes the key, whatever the case')
     keyValue({ key: 'k', preventDefault: () => { preventValue += 1 } })
     assert.equal(preventValue, 2, 'the key alone takes nothing')
-    retirer()
+    removeValue()
     assert.equal(listenerList.has('keydown'), false, 'the shortcut does not survive the view')
   } finally {
-    globalThis.document = vraiDocument
+    globalThis.document = realDocument
   }
 })
 
@@ -11980,9 +11980,9 @@ test('the drawer shows the chosen task and Escape closes it before emptying the 
 
   // Then the drawer closed, the same Escape empties the query
   const closedValue = mountTasks({ loading: false, tasks: [TASK], errors: [] }, { query: '20' })
-  const avantFermee = closedValue.setters.length
+  const beforeClosed = closedValue.setters.length
   listColumn(closedValue.inner).props.onKeyDown({ key: 'Escape', preventDefault() {} })
-  assert.deepEqual(closedValue.setters.slice(avantFermee), [''])
+  assert.deepEqual(closedValue.setters.slice(beforeClosed), [''])
 
   // Then Escape received in the drawer closes it too
   drawerOf(openedNode.inner).props.onKeyDown({ key: 'Escape', preventDefault() {} })
@@ -12000,11 +12000,11 @@ test('New task opens the drawer on an empty form, Add creates the task', async (
 
   // Given the creation drawer and its four fields, the task created on the answer
   const formNode = { id: null, title: 'Restart the accountant', description: 'Invoice #4210.', priority: 'high', due: '2026-12-10' }
-  const creee = { ...TASK, description: 'Invoice #4210.' }
+  const createdItem = { ...TASK, description: 'Invoice #4210.' }
   const writeCall = mountTasks(EMPTY_TASK_VIEW, {
     creating: true,
     form: formNode,
-    fetch: async () => ({ ok: true, json: async () => ({ action: 'create', task: creee, tasks: [creee], errors: [] }) }),
+    fetch: async () => ({ ok: true, json: async () => ({ action: 'create', task: createdItem, tasks: [createdItem], errors: [] }) }),
   })
   const drawerView = drawerOf(writeCall.inner)
   assert.equal(drawerView.props.className, 'missions-drawer')
@@ -12033,7 +12033,7 @@ test('New task opens the drawer on an empty form, Add creates the task', async (
   assert.ok(writeCall.setters.some((next) => next && next.kind === 'status' && /Added/.test(next.text)), 'the creation says so')
 
   // Then the drawer rendered with that state shows the created task and its reference
-  const montre = mountTasks({ loading: false, tasks: [creee], errors: [] }, { selectedId: 1 })
+  const montre = mountTasks({ loading: false, tasks: [createdItem], errors: [] }, { selectedId: 1 })
   assert.match(textOf(drawerOf(montre.inner)), /#1Restart the accountant/)
 
   // Then Cancel returns to the empty drawer without writing
@@ -12087,7 +12087,7 @@ test('Done moves the done task after the open ones, Delete removes it and emptie
   // Given two tasks, one open and one done, the first selected
   const tasks = [
     TASK,
-    { ...TASK, id: 2, title: 'Seconde', description: null, priority: 'normal', due: null, done: true },
+    { ...TASK, id: 2, title: 'Second', description: null, priority: 'normal', due: null, done: true },
   ]
 
   // When Done is clicked on the open one
@@ -12198,20 +12198,20 @@ test('a host refusal shows in the drawer without losing the list', async () => {
   assert.equal(taskRows(refusalState.inner).length, 1, 'the list stays')
 
   // Given a broken store and a 409 refusal at the key
-  const casse = refuseAction(409, 'tasks.yml: unexpected end of the stream')
+  const brokenValue = refuseAction(409, 'tasks.yml: unexpected end of the stream')
 
   // When Add is clicked in turn
-  await envoyer(casse)
+  await envoyer(brokenValue)
 
   // Then the 409 becomes the error, no list is published, a single request
-  const erreurCasse = casse.setters.find((next) => next && next.kind === 'error')
-  assert.deepEqual(erreurCasse, { kind: 'error', text: 'tasks.yml: unexpected end of the stream' })
-  assert.equal(casse.setters.some((next) => next && Array.isArray(next.tasks)), false, 'no list is published')
-  assert.deepEqual(casse.recordedCalls, [{ url: 'missions/api/tasks', method: 'POST', body: { action: 'create', id: null, title: 'Task', description: '', priority: 'normal', due: '2026-02-30' } }], 'a single request, refused')
+  const brokenError = brokenValue.setters.find((next) => next && next.kind === 'error')
+  assert.deepEqual(brokenError, { kind: 'error', text: 'tasks.yml: unexpected end of the stream' })
+  assert.equal(brokenValue.setters.some((next) => next && Array.isArray(next.tasks)), false, 'no list is published')
+  assert.deepEqual(brokenValue.recordedCalls, [{ url: 'missions/api/tasks', method: 'POST', body: { action: 'create', id: null, title: 'Task', description: '', priority: 'normal', due: '2026-02-30' } }], 'a single request, refused')
 
   // Then the drawer rendered from that error says so
-  const voletCasse = mountTasks({ loading: false, tasks: [TASK], errors: [] }, { creating: true, form, message: erreurCasse })
-  assert.match(textOf(drawerOf(voletCasse.inner)), /tasks\.yml: unexpected end of the stream/)
+  const brokenDrawer = mountTasks({ loading: false, tasks: [TASK], errors: [] }, { creating: true, form, message: brokenError })
+  assert.match(textOf(drawerOf(brokenDrawer.inner)), /tasks\.yml: unexpected end of the stream/)
 })
 
 test('the Tasks tab reads its store on mount, never a tracker, and its badge waits for a proven count', async () => {
@@ -12268,17 +12268,17 @@ test('the tasks badge publishes the open count on mount, never an unproven zero'
 
     // Given an unreadable store, the same read carries its errors
     globalThis.fetch = fetchWith({ count: 0, errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }] })
-    const casse = load(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'], memorySession())
-    casse.api.apply(casse.ctx)
-    casse.registered.main({})
-    const readingState = casse.effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
+    const brokenValue = load(undefined, [EMPTY_BAR, openView(DASH_MISSIONS), 'missions'], memorySession())
+    brokenValue.api.apply(brokenValue.ctx)
+    brokenValue.registered.main({})
+    const readingState = brokenValue.effects.find((effect) => String(effect.fn).includes('loadTaskCount()'))
 
     // When the counter reads a broken store
     await readingState.fn()
     await nextTurn()
 
     // Then no number is published: the badge keeps its wait
-    assert.equal(casse.setters.filter((value) => typeof value === 'number').length, 0)
+    assert.equal(brokenValue.setters.filter((value) => typeof value === 'number').length, 0)
   } finally {
     globalThis.fetch = realFetch
   }
@@ -12293,15 +12293,15 @@ test('an absent store says its emptiness, a broken or invalid store says its err
   assert.match(textOf(emptyValue.inner), /Create one with New task/)
 
   // Given an unreadable store
-  const casse = mountTasks({
+  const brokenValue = mountTasks({
     loading: false,
     tasks: [],
     errors: [{ project: 'tasks', message: 'tasks.yml: unexpected end of the stream' }],
   })
 
   // Then the tab says so without losing its form
-  assert.match(textOf(casse.inner), /No readable task\./)
-  assert.match(textOf(casse.inner), /tasks\.yml: unexpected end of the stream/)
+  assert.match(textOf(brokenValue.inner), /No readable task\./)
+  assert.match(textOf(brokenValue.inner), /tasks\.yml: unexpected end of the stream/)
 
   // Given an invalid entry beside a valid task
   const partialValue = mountTasks({
