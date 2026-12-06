@@ -2903,6 +2903,9 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       // The review's third reading: the same remarks, played without knowing
       // what they say.
       const blindLabel = 'Blind review'
+      // The reading of the tests the mission wrote: it runs the bounded suite,
+      // checks the playbook's test rules and stops for the line-by-line accord.
+      const testsLabel = 'Check the tests'
       // The review's own gesture: the colleagues validated the PR and the
       // session records it. It replaces the step session in `in-review`.
       const validateLabel = 'PR validated'
@@ -2948,6 +2951,7 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const prompt = missionSessionPrompt(mission)
       const feedbackPrompt = feedbackSessionPrompt(mission)
       const blindPrompt = blindReviewPrompt(mission, { workspaceRoot })
+      const testsPrompt = testsSessionPrompt(mission, { workspaceRoot })
       const freePrompt = freeSessionPrompt(mission)
       const splitPrompt = splitSessionPrompt(mission)
       const validationPrompt = validationSessionPrompt(mission)
@@ -2998,6 +3002,12 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
       const startBlindReviewSession = () => {
         track('mission.blind-review')
         return openSession(blindPrompt, sessionName('blind review'))
+      }
+      // The test check reads the branch's tests against the playbook and runs
+      // the bounded suite: it corrects nothing before the requester's accord.
+      const startTestsSession = () => {
+        track('mission.test-session')
+        return openSession(testsPrompt, sessionName('test check'))
       }
       // Same gesture again, with the prompt that plays no step and writes
       // nothing: a question, not work on the ticket.
@@ -3751,6 +3761,21 @@ body[data-ds-dark-theme] .missions-tip { box-shadow: 0 8px 20px color-mix(in srg
                     'aria-label': blindLabel,
                     'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
                   }, blindLabel)
+                : null,
+              // The test check is offered where tests are written and where
+              // they are reviewed: it reads the branch, runs the bounded suite
+              // and stops for the line-by-line accord. The session's lock keeps
+              // it closed with the same message.
+              stateInRange(mission.state, 'in-progress', 'in-review')
+                ? h('button', {
+                    type: 'button',
+                    className: 'missions-action',
+                    onClick: startTestsSession,
+                    disabled: blocker !== null,
+                    title: blocker ?? testsLabel,
+                    'aria-label': testsLabel,
+                    'aria-describedby': blocker ? 'missions-session-blocked' : undefined,
+                  }, testsLabel)
                 : null,
               // A pin is this checkout's reading order, not the tracker's: the
               // button is offered in every state, named, and says where it

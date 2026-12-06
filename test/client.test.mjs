@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-import { USAGE_ELEMENTS, actionFlowModelOf, blindReviewPrompt, modelOf, repositoryConflictPrompt } from '../lib/view.js'
+import { USAGE_ELEMENTS, actionFlowModelOf, blindReviewPrompt, modelOf, repositoryConflictPrompt, testsSessionPrompt } from '../lib/view.js'
 import { MODELS_DIR, readWorkflow } from '../lib/workflows.js'
 import { blockedReasonAfterWrite } from '../lib/view.js'
 import { forgetToken, setBlocked } from '../lib/trackers/jira.js'
@@ -283,6 +283,11 @@ function blindReviewButton(tree) {
   return gestureButton(tree, 'Blind review')
 }
 
+/** The drawer's test-check button, or null when the mission renders none. */
+function testsButton(tree) {
+  return gestureButton(tree, 'Check the tests')
+}
+
 /** The colleagues' validation button, or null when the mission renders none. */
 function validationButton(tree) {
   return gestureButton(tree, 'PR validated')
@@ -352,6 +357,13 @@ test('should render the feedback, the blind review and the validation in review'
   const blindIndex = buttonList.findIndex((node) => gestureName(node) === 'Blind review')
   const iValidation = buttonList.findIndex((node) => gestureName(node) === 'PR validated')
   assert.equal(blindIndex, iFeedback + 1, 'the blind review follows the feedback')
+  const testsIndex = buttonList.findIndex((node) => gestureName(node) === 'Check the tests')
+  assert.equal(testsIndex, blindIndex + 1, 'the test check follows the blind review')
+  assert.equal(
+    buttonList.findIndex((node) => gestureName(node) === 'Pin'),
+    testsIndex + 1,
+    'the test check stays before the pin',
+  )
   assert.equal(iValidation, buttonList.length - 1, 'the validation is the last gesture')
   // Splitting is a rare gesture: it moved to the More menu, not the row.
   assert.equal(buttonList.some((node) => gestureName(node) === 'Split into several PRs'), false)
@@ -476,6 +488,98 @@ test('should open the named session with the blind prompt on click, without send
     assert.doesNotMatch(recordedCalls.prompted[0], /Current step/)
     // Then the click is counted once
     spy.gestureEntry('mission.blind-review')
+  } finally {
+    spy.restore()
+  }
+})
+
+test('should render the test check in progress and in review only', () => {
+  // Given the two states of the gesture's window
+  // When the drawer renders its action row
+  for (const state of ['in-progress', 'in-review']) {
+    const { tree } = mountDrawer({ ...MISSION, state, updatedAt: MISSION.updated })
+    const button = testsButton(tree)
+    // Then the button is a text button named by its title and its accessible name
+    assert.ok(button, `the test check must be rendered in ${state}`)
+    assert.equal(button.props.className, 'missions-action')
+    assert.equal(button.props.title, 'Check the tests')
+    assert.equal(button.props['aria-label'], 'Check the tests')
+    assert.equal(textOf(button), 'Check the tests')
+    assert.equal(findAll(button, 'svg').length, 0, 'the gesture is a text button')
+    // Then its place in the row follows the state: first secondary in progress,
+    // after the blind review in review
+    const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
+    const gestures = rowGestures(actions).map(gestureName)
+    assert.equal(
+      gestures.indexOf('Check the tests'),
+      state === 'in-progress' ? 0 : gestures.indexOf('Blind review') + 1,
+      `the test check sits at its place in ${state}`,
+    )
+  }
+  // Then it is absent from every other state, an unknown one included
+  for (const state of ['to-refine', 'ready', 'ready-for-prod', 'done', null, 'unknown']) {
+    const { tree } = mountDrawer({ ...MISSION, state, updatedAt: MISSION.updated })
+    assert.equal(testsButton(tree), null, `no test check in ${state}`)
+  }
+})
+
+test('should disarm the test check with the session lock', () => {
+  // Given a mission in progress or in review whose declared field is missing,
+  // or whose states contradict each other
+  const cases = [
+    [{ project: null }, 'repository is not declared, choose it below or in the mission folder'],
+    [{ branch: null }, 'branch is not declared, set it below or in the mission folder'],
+    [{ base: null }, 'base branch is not declared, set it below or in the mission folder'],
+    [
+      { stateConflict: ['in-progress', 'in-review'] },
+      'state labels conflict (in-progress, in-review), keep one',
+    ],
+  ]
+
+  // When the drawer opens on each of these cases
+  for (const state of ['in-progress', 'in-review']) {
+    for (const [patch, message] of cases) {
+      const { tree } = mountDrawer({ ...MISSION, state, updatedAt: MISSION.updated, ...patch })
+      const button = testsButton(tree)
+      // Then the button stays rendered, disarmed, its tooltip says the lock
+      assert.ok(button, `the button stays rendered and disabled: ${message}`)
+      assert.equal(button.props.disabled, true)
+      assert.equal(tooltipOf(tree, button), message)
+      assert.equal(button.props['aria-label'], 'Check the tests')
+      assert.equal(button.props['aria-describedby'], 'missions-session-blocked')
+      assert.match(textOf(tree), new RegExp(`Session blocked: ${message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+    }
+  }
+})
+
+test('should open the named test-check session with the prompt on click, without sending', async () => {
+  // Given a mission in review that declares its repository, branch and base
+  const mission = {
+    ...MISSION,
+    state: 'in-review',
+    repo: '~/projects/missions',
+    url: 'https://github.com/daedalforge/missions/issues/42',
+    updatedAt: MISSION.updated,
+  }
+  const { services, recordedCalls } = namingServices()
+  const spy = usageSpy()
+  try {
+    const { tree } = mountDrawer(mission, { services, workspaceId: 'w' })
+
+    // When the requester clicks the test check
+    await testsButton(tree).props.onClick()
+
+    // Then the session is born in the workspace, is named, then opens
+    assert.deepEqual(recordedCalls.created, [{ workspaceId: 'w' }])
+    assert.deepEqual(recordedCalls.renamed, ['MIS-42 · test check'])
+    assert.deepEqual(recordedCalls.opened, ['s-new'])
+    assert.deepEqual(recordedCalls.orderList, ['rename', 'open'], 'the name lands before the session opens')
+    assert.deepEqual(recordedCalls.startSession, [], 'the named path is the only gesture')
+    // Then the prompt goes as a draft only, nothing is sent
+    assert.deepEqual(recordedCalls.prompted, [testsSessionPrompt(mission)])
+    assert.doesNotMatch(recordedCalls.prompted[0], /Current step/)
+    // Then the click is counted once
+    spy.gestureEntry('mission.test-session')
   } finally {
     spy.restore()
   }
@@ -716,6 +820,7 @@ test('each drawer gesture names its session', async () => {
     ['the feedback', { state: 'in-review' }, (renderedView) => feedbackButton(renderedView.tree), 'MIS-42 · feedback'],
     ['the mission validation', { state: 'ready' }, (renderedView) => itemDeMore(openMore(renderedView), 'Validate the mission'), 'MIS-42 · validation'],
     ['the blind review', { state: 'in-review' }, (renderedView) => blindReviewButton(renderedView.tree), 'MIS-42 · blind review'],
+    ['the test check', { state: 'in-review' }, (renderedView) => testsButton(renderedView.tree), 'MIS-42 · test check'],
     ['the free session', { state: 'ready' }, (renderedView) => itemDeMore(openMore(renderedView), 'Start a free session'), 'MIS-42 · question'],
     ['the PR splitting', { state: 'in-review' }, (renderedView) => itemDeMore(openMore(renderedView), 'Split into several PRs'), 'MIS-42 · splitting'],
   ]
@@ -781,6 +886,15 @@ test('the prompt is no longer built inline in the drawer template', async () => 
   assert.match(SOURCE, /function blindReviewPrompt\(mission = \{\}, \{ workspaceRoot = null \} = \{\}\)/)
   assert.match(SOURCE, /const BLIND_REVIEW_BRIEF =/)
   assert.match(SOURCE, /const blindLabel = 'Blind review'/)
+  // The test check follows the same path: its prompt in lib/view.js, its label
+  // and its button in the template, its session name and its usage entry.
+  assert.match(template, /const testsPrompt = testsSessionPrompt\(mission, \{ workspaceRoot \}\)/)
+  assert.match(SOURCE, /function testsSessionPrompt\(mission = \{\}, \{ workspaceRoot = null \} = \{\}\)/)
+  assert.match(SOURCE, /const TESTS_BRIEF =/)
+  assert.match(SOURCE, /const testsLabel = 'Check the tests'/)
+  assert.match(template, /const startTestsSession = \(\) => \{/)
+  assert.match(template, /track\('mission\.test-session'\)/)
+  assert.match(template, /sessionName\('test check'\)/)
 })
 
 /** The drawer's free session button, or null when the mission renders none. */
@@ -807,7 +921,10 @@ test('should name the mission bar by state, with a text primary and a More menu'
   const buttons = findAll(actions, 'button')
 
   // Then the secondaries, the pin and More are named, the primary is a text button.
-  assert.deepEqual(buttons.slice(0, 4).map(gestureName), ['Check feedback', 'Blind review', 'Pin', 'More'])
+  assert.deepEqual(
+    buttons.slice(0, 5).map(gestureName),
+    ['Check feedback', 'Blind review', 'Check the tests', 'Pin', 'More'],
+  )
   const primary = buttons.at(-1)
   assert.equal(gestureName(primary), 'PR validated')
   assert.equal(textOf(primary), 'PR validated')
@@ -4015,10 +4132,13 @@ test('the drawer pin writes pins.yml and patches only this flag', async () => {
   assert.match(renderedButton.props.className, /\bmissions-action--pin\b/)
   assert.doesNotMatch(renderedButton.props.className, /missions-action--pinned/, 'at rest, the button does not carry the state class')
 
-  // The pin is the first gesture of the row: it does not take the session's
-  // place, which stays the primary and the last.
+  // The test check opens the row in progress; the pin follows it and keeps its
+  // place before More and the primary, which stays the last.
   const actions = findAll(tree, 'div').find((node) => node.props.className === 'missions-drawer-actions')
-  assert.equal(rowGestures(actions)[0], renderedButton)
+  assert.deepEqual(
+    rowGestures(actions).map(gestureName).slice(0, 2),
+    ['Check the tests', 'Pin'],
+  )
 
   await renderedButton.props.onClick()
 
@@ -7661,7 +7781,7 @@ test('the record reads like a report: sorted gestures, verdicts, never used', ()
   // The retained detail shows, the never used ones count, and the removed
   // gesture keeps its count in a separate section.
   assert.match(textValue, /in-review \u00d74/)
-  assert.match(textValue, /Never used \(61\)/)
+  assert.match(textValue, /Never used \(62\)/)
   assert.match(textValue, /Retired/)
   assert.match(textValue, /old.gesture/)
   assert.match(textValue, /Missions tab/)
@@ -7677,7 +7797,7 @@ test('an absent, empty or corrupt record are not confused', () => {
   // door is not crossed — so a recommendation would be a lie.
   const zero = mountUsage({ version: 1, startedAt: USAGE_AGO(2), elements: {} })
   assert.match(textOf(zero.inner), /0 gestures counted/)
-  assert.match(textOf(zero.inner), /Never used \(64\)/)
+  assert.match(textOf(zero.inner), /Never used \(65\)/)
   assert.match(textOf(zero.inner), /No verdict yet: the tally needs 7 days and 20 gestures/)
 
   // An unreadable file says corrupted, it does not pass for empty.

@@ -2989,7 +2989,7 @@ test('should declare each ticket gesture once, with its label and section, in th
     'mission.archive.batch',
     'mission.tab.details', 'mission.tab.journal', 'mission.tab.checklist', 'mission.priority',
     'mission.points', 'mission.block', 'mission.pin', 'mission.action', 'mission.action.more', 'mission.declare', 'mission.open-tracker', 'mission.close-checkout', 'mission.archive', 'mission.tolgee',
-    'mission.session', 'mission.blind-review', 'mission.feedback-session', 'mission.split-session', 'mission.validation-session',
+    'mission.session', 'mission.blind-review', 'mission.test-session', 'mission.feedback-session', 'mission.split-session', 'mission.validation-session',
     'repository.open', 'repository.push', 'repository.adopt', 'repository.remove', 'repository.kind', 'repository.action', 'repository.cleanup', 'repository.tab.details', 'repository.tab.worktrees', 'repository.tab.history',
     'repository.branch', 'repository.more', 'repository.resolve', 'repository.squash',
     'workflow.step', 'workflow.save', 'workflow.reload', 'workflow.gesture.add', 'workflow.gesture.remove',
