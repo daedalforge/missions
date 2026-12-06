@@ -2284,8 +2284,6 @@ test('should read the ticket, the PR and the diff, then write the verdict to the
   assert.ok(prompt.includes(writeClause), 'the write clause is present')
   const beforeVerdict = prompt.slice(0, prompt.indexOf(writeClause))
   assert.doesNotMatch(beforeVerdict, /missions\/MIS-42\/(journal|checklist)\.md/)
-  // Then the clone sentence names the playbook only, not the two writes
-  assert.doesNotMatch(beforeVerdict, /the playbook, the journal and the checklist/)
   // Then the only write is the dated section of the journal and the block of the
   // checklist, with their proofs
   assert.match(prompt, /Blind review — <date>/)
@@ -2316,7 +2314,7 @@ test('should read the ticket, the PR and the diff, then write the verdict to the
   assert.match(prompt, /the scope and the tests reread on the PR head/)
 })
 
-test('should write the journal and read the playbook in the missions clone for another project', () => {
+test('should write the test-check journal and read the playbook in the missions clone for another project', () => {
   // Given a mission of another project, whose clone is not the playbook's
   // When the prompt is composed with the workspace root
   const prompt = blindReviewPrompt(
@@ -2411,6 +2409,22 @@ test('should read the ticket, the branch tests and the test rules, then present 
   assert.match(prompt, /move into the `missions` clone \(`cd ~\/projects\/missions`\)/)
   // Then each finding cites its rule: a finding without a rule is not one
   assert.match(prompt, /a finding without a cited rule is not a finding/)
+  // Then the tests are checked against the playbook's rules: one `it` per main
+  // scenario, none per acceptance criterion
+  assert.match(prompt, /each main scenario of the ticket has exactly one `it` covering it/)
+  assert.match(prompt, /a scenario without its `it` is a finding/)
+  assert.match(prompt, /no test exists per acceptance criterion/)
+  assert.match(prompt, /every name is English and starts `should`/)
+  assert.match(prompt, /every body follows Given \/ When \/ Then in three blocks/)
+  assert.match(prompt, /no test covers a shape variant or an edge case with no observable effect/)
+  assert.match(prompt, /an observed defect keeps its regression test/)
+  assert.match(prompt, /cite `file:line`, the rule with its page and section, the evidence and the proposed correction/)
+  assert.match(prompt, /severity \(blocking \/ major \/ minor\)/)
+  // Then the bounded suite is run as the sheet bounds it, from the worktree
+  assert.match(prompt, /Run the suite as the sheet bounds it/)
+  assert.match(prompt, /the repository sheet names the command \(`npm test` for `missions`\), so run it from the mission worktree/)
+  assert.match(prompt, /cite its result as evidence — pass and fail counts, failing test names/)
+  assert.match(prompt, /A red suite is a finding\./)
   // Then the check is formed without the journal, the checklist or the history
   assert.match(prompt, /you read neither the journal, nor the checklist, nor the session history before the verdict/)
   // Then their paths appear only in the final write clause
@@ -2418,6 +2432,10 @@ test('should read the ticket, the branch tests and the test rules, then present 
   assert.ok(prompt.includes(writeClause), 'the write clause is present')
   const beforeVerdict = prompt.slice(0, prompt.indexOf(writeClause))
   assert.doesNotMatch(beforeVerdict, /missions\/MIS-42\/(journal|checklist)\.md/)
+  // Then the clone sentence keeps to the playbook: the two writes are named in
+  // the final clause alone
+  assert.match(beforeVerdict, /the playbook is there/)
+  assert.doesNotMatch(beforeVerdict, /the journal, the checklist and the playbook/)
   // Then no envelope line invites opening or keeping the two files
   assert.doesNotMatch(prompt, /Mission journal: /)
   assert.doesNotMatch(prompt, /Mission checklist: /)
@@ -2455,50 +2473,7 @@ test('should write the verdict of a conforming mission without committing or pus
   assert.match(prompt, /You stop\.$/)
 })
 
-test('should check every test rule of the playbook and cite each finding with its rule, line and severity', () => {
-  // Given the control mission
-  // When the test-check prompt is composed
-  const prompt = testsSessionPrompt(WITNESS)
-
-  // Then each main scenario has its single `it`, and the missing one is a finding
-  assert.match(prompt, /each main scenario of the ticket has exactly one `it` covering it/)
-  assert.match(prompt, /a scenario without its `it` is a finding/)
-  // Then no test per acceptance criterion
-  assert.match(prompt, /no test exists per acceptance criterion/)
-  // Then the names are English and start with `should`
-  assert.match(prompt, /every name is English and starts `should`/)
-  // Then the bodies follow Given / When / Then in three blocks
-  assert.match(prompt, /every body follows Given \/ When \/ Then in three blocks/)
-  // Then no test covers a shape variant or an edge case with no observable effect
-  assert.match(prompt, /no test covers a shape variant or an edge case with no observable effect/)
-  // Then an observed defect keeps its regression test
-  assert.match(prompt, /an observed defect keeps its regression test/)
-  // Then each finding cites its file:line, its rule with page and section, its
-  // evidence, its correction and its severity
-  assert.match(prompt, /cite `file:line`, the rule with its page and section, the evidence and the proposed correction/)
-  assert.match(prompt, /severity \(blocking \/ major \/ minor\)/)
-})
-
-test('should run the bounded suite of the repository sheet, and read the CI checks where it keeps the suite', () => {
-  // Given the control mission
-  // When the test-check prompt is composed
-  const prompt = testsSessionPrompt(WITNESS)
-
-  // Then the suite is run as the sheet bounds it, from the mission worktree
-  assert.match(prompt, /Run the suite as the sheet bounds it/)
-  assert.match(prompt, /the repository sheet names the command \(`npm test` for `missions`\), so run it from the mission worktree/)
-  assert.match(prompt, /cite its result as evidence — pass and fail counts, failing test names/)
-  assert.match(prompt, /say a suite that cannot be run with its reason/)
-  // Then a red suite is a finding
-  assert.match(prompt, /A red suite is a finding\./)
-  // Then a sheet that keeps the suite in CI is read through the PR checks
-  assert.match(prompt, /Where the sheet keeps the suite in CI \(`manager`: `yarn test` stays in CI\), do not run it/)
-  assert.match(prompt, /read `gh pr checks` and say that the suite was not run in the session/)
-  // Then without a PR, no PR check is read and the reason is said
-  assert.match(prompt, /without a PR, read no `gh pr checks` and say that the suite was neither run nor read, with its reason/)
-})
-
-test('should stop without writing when the worktree is missing or the branch wrote no test', () => {
+test('should stop without writing when the worktree is missing, the branch wrote no test, or the suite cannot run', () => {
   // Given the control mission
   // When the test-check prompt is composed
   const prompt = testsSessionPrompt(WITNESS)
@@ -2507,6 +2482,13 @@ test('should stop without writing when the worktree is missing or the branch wro
   assert.match(prompt, /if it is missing or not on the branch, say so and stop without writing/)
   // Then a diff that adds or modifies no test ends it too
   assert.match(prompt, /if the diff adds or modifies no test, say so and stop without writing/)
+  // Then a suite that cannot be run is said with its reason
+  assert.match(prompt, /say a suite that cannot be run with its reason/)
+  // Then a sheet that keeps the suite in CI is read through the PR checks
+  assert.match(prompt, /Where the sheet keeps the suite in CI \(`manager`: `yarn test` stays in CI\), do not run it/)
+  assert.match(prompt, /read `gh pr checks` and say that the suite was not run in the session/)
+  // Then without a PR, no PR check is read and the reason is said
+  assert.match(prompt, /without a PR, read no `gh pr checks` and say that the suite was neither run nor read, with its reason/)
 })
 
 test('should check each branch of a split mission against its own base', () => {
