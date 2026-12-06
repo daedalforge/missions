@@ -2571,6 +2571,20 @@ test('should write the journal and read the playbook in the missions clone for a
   assert.match(prompt, /move into the `missions` clone \(`cd ~\/projects\/missions`\)/)
 })
 
+test('should name the missions clone when the workspace root is unknown', () => {
+  // Given a mission of another project whose workspace root is not passed
+  // When the prompt is composed without that option
+  const prompt = testsSessionPrompt({ ...WITNESS, project: 'manager', repo: '~/projects/manager' })
+
+  // Then the `missions` clone is still named, and no placeholder leaks
+  assert.match(prompt, /move into the `missions` clone: the playbook is there/)
+  assert.doesNotMatch(prompt, /\$\{/)
+  // Then the pages and the journal stay relative to that clone
+  assert.match(prompt, /`playbook\/workspace\.md`/)
+  assert.match(prompt, /`playbook\/execution\.md`/)
+  assert.match(prompt, /journal `missions\/MIS-42\/journal\.md`/)
+})
+
 test('should read the ticket alone in validation: title, metadata, description and comments', () => {
   // Given the control mission, read by a validation session
   const prompt = validationSessionPrompt(WITNESS)
