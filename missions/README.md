@@ -332,7 +332,9 @@ la correction proposée ; un constat sans règle citée n'est pas un constat, un
 scénario sans `it` en est un, et « aucun constat » est une réponse valable avec
 ses preuves de lecture. Elle s'arrête ensuite et attend la **validation
 explicite du demandeur, ligne par ligne** : avant cet accord, aucun fichier de
-test, aucun commit et aucun push ; une ligne refusée reste dehors.
+test, aucun commit et aucun push ; une ligne refusée reste dehors. Une branche
+conforme répond « aucun constat » avec ses preuves : le verdict rejoint le
+journal et la checklist, et rien n'est commité ni poussé.
 
 Après cet accord seulement, et pour les seules lignes validées, elle corrige ces
 tests dans le worktree de la mission — un commit par sujet

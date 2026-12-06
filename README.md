@@ -307,7 +307,9 @@ correction; a finding without a cited rule is not a finding, a scenario without
 its `it` is one, and "no finding" is a valid answer with its reading evidence.
 It then stops and waits for the requester's **explicit validation, line by
 line**: no test file, no commit and no push before that accord, a refused line
-stays out. Only after it, and for the validated lines alone, does it correct
+stays out. A branch that conforms answers "no finding" with its evidence: the
+verdict reaches the journal and the checklist, and nothing is committed or
+pushed. Only after it, and for the validated lines alone, does it correct
 those tests in the mission worktree — one commit per subject (`<KEY>: <imperative
 in English>`), test files only, no production code —, re-run the bounded suite,
 push the **mission branch only** (a push in `in-review` moves the PR head under

@@ -2284,6 +2284,8 @@ test('should read the ticket, the PR and the diff, then write the verdict to the
   assert.ok(prompt.includes(writeClause), 'the write clause is present')
   const beforeVerdict = prompt.slice(0, prompt.indexOf(writeClause))
   assert.doesNotMatch(beforeVerdict, /missions\/MIS-42\/(journal|checklist)\.md/)
+  // Then the clone sentence names the playbook only, not the two writes
+  assert.doesNotMatch(beforeVerdict, /the playbook, the journal and the checklist/)
   // Then the only write is the dated section of the journal and the block of the
   // checklist, with their proofs
   assert.match(prompt, /Blind review — <date>/)
@@ -2412,7 +2414,7 @@ test('should read the ticket, the branch tests and the test rules, then present 
   // Then the check is formed without the journal, the checklist or the history
   assert.match(prompt, /you read neither the journal, nor the checklist, nor the session history before the verdict/)
   // Then their paths appear only in the final write clause
-  const writeClause = '5. After the validation only'
+  const writeClause = '5. After the requester\'s validation'
   assert.ok(prompt.includes(writeClause), 'the write clause is present')
   const beforeVerdict = prompt.slice(0, prompt.indexOf(writeClause))
   assert.doesNotMatch(beforeVerdict, /missions\/MIS-42\/(journal|checklist)\.md/)
@@ -2432,7 +2434,25 @@ test('should read the ticket, the branch tests and the test rules, then present 
   assert.match(prompt, /ticket read, branch head read, test files read, suite result/)
   // Then the brief ends on the guardrail and the stop
   assert.match(prompt, /you do not merge, you do not write on main — the merge and the closing of the ticket are the requester's gestures\./)
-  assert.match(prompt, /You stop after the push\.$/)
+  assert.match(prompt, /You stop\.$/)
+})
+
+test('should write the verdict of a conforming mission without committing or pushing', () => {
+  // Given a mission whose tests follow the rules and whose suite is green
+  // When the test-check prompt is composed
+  const prompt = testsSessionPrompt(WITNESS)
+
+  // Then "no finding" is a valid answer, with its reading evidence
+  assert.match(prompt, /"No finding" is a valid answer/)
+  assert.match(prompt, /ticket read, branch head read, test files read, suite result/)
+  // Then the verdict reaches the journal and the checklist in both cases
+  assert.match(prompt, /for a validated list and for a "no finding" alike/)
+  assert.match(prompt, /add the section `Test check — <date>` to the journal/)
+  // Then a mission without findings commits nothing and pushes nothing, and
+  // touches neither the ticket, the labels nor the state
+  assert.match(prompt, /with no finding or no validated line, you commit nothing and push nothing/)
+  assert.match(prompt, /no ticket body or comment, no label, no status, no field/)
+  assert.match(prompt, /You stop\.$/)
 })
 
 test('should check every test rule of the playbook and cite each finding with its rule, line and severity', () => {
@@ -2513,8 +2533,8 @@ test('should correct only the validated lines on the mission branch, then stop a
   // When the test-check prompt is composed
   const prompt = testsSessionPrompt(WITNESS)
 
-  // Then only the validated lines are corrected, one commit per subject
-  assert.match(prompt, /After the validation only, and for the validated lines only/)
+  // Then only the validated lines are corrected, once the requester validated them
+  assert.match(prompt, /After the requester's validation, and for the validated lines only/)
   assert.match(prompt, /correct those tests in the mission worktree, one commit per subject \(`MIS-42: <imperative in English>`\)/)
   // Then the bounded suite is re-run and the branch alone is pushed
   assert.match(prompt, /re-run the bounded suite/)
