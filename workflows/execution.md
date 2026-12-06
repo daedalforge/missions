@@ -17,7 +17,11 @@ at framing (see [`../missions/README.md`](../missions/README.md#branch-and-base)
    key: `EX-1541: close the panel access`.
 4. **Verify as you go**: the targeted tests of the change pass during the
    session, and the change does what the framing announces; the full suite runs
-   once, before the PR, not after each review fix.
+   once, before the PR, not after each review fix. The pane's **Check the tests**
+   gesture replays that reading on demand — the branch's tests against the
+   playbook's rules, the bounded suite, then the corrections the requester
+   validates line by line; it plays no step, moves no ticket and replaces no
+   review.
 5. **Open the PR** against the declared `base`: title prefixed with the key,
    description that says what it changes and how to verify it.
 6. **Have the diff blind-reviewed**: once the PR is filled in, a subagent in a
