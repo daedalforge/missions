@@ -277,6 +277,51 @@ without writing. This action replays a reading: it replaces neither the
 `in-review` review (which records the colleagues' validation and sets
 `ready-for-prod`) nor execution, and sets no state.
 
+The pane footer also carries **Check the tests** when the mission is
+**in progress** or **in review** (`in-progress`, `in-review`), the two states
+where a branch's tests are written and reread: the click opens a dedicated
+session on `testsSessionPrompt(mission)`, which plays no step and does not move
+the ticket. The button is absent from `to-refine`, `ready`, `ready-for-prod`,
+`done` and an unknown state; it remains rendered but disarmed when the session
+lock refuses (repository, branch or base missing, state conflict), with the
+same message in the tooltip, `aria-describedby="missions-session-blocked"` and
+the note `Session blocked:` under the pane. The session reads **the ticket
+through the CLI** for its main scenarios, the mission worktree and its branch
+and base, the tests the mission added or modified since the base
+(`git diff --name-status <base>...HEAD`, filtered on the repository's test
+paths), and the pages that carry the test rules: `playbook/workspace.md` (the
+fourteen prohibitions and the global standard), `playbook/execution.md` (code,
+test and commit rules, repository brief) and `playbook/<project>.md` when it
+exists — read in the `missions` clone. It runs the repository's **bounded
+suite** as the sheet bounds it (`npm test` for `missions`) and cites its result
+— pass and fail counts, failing test names —; where the sheet keeps the suite in
+CI (`manager`: `yarn test` stays in CI), it reads `gh pr checks` and says that
+the suite was not run in the session; a red suite is a finding. It checks the
+playbook's test rules: one `it` per main scenario of the ticket, none per
+acceptance criterion, English names starting `should`, bodies in Given / When /
+Then, no test for a shape variant or an edge case with no observable effect, and
+the regression test an observed defect keeps. It presents a **numbered list**,
+each finding with its `file:line`, the cited rule with its page and section, its
+severity (`blocking` / `major` / `minor`), its evidence and the proposed
+correction; a finding without a cited rule is not a finding, a scenario without
+its `it` is one, and "no finding" is a valid answer with its reading evidence.
+It then stops and waits for the requester's **explicit validation, line by
+line**: no test file, no commit and no push before that accord, a refused line
+stays out. A branch that conforms answers "no finding" with its evidence: the
+verdict reaches the journal and the checklist, and nothing is committed or
+pushed. Only after it, and for the validated lines alone, does it correct
+those tests in the mission worktree — one commit per subject (`<KEY>: <imperative
+in English>`), test files only, no production code —, re-run the bounded suite,
+push the **mission branch only** (a push in `in-review` moves the PR head under
+the colleagues' review, and the session says so) and record the verdict, the
+validated lines, the suite result and the corrections in the journal and the
+checklist. It writes no ticket body or comment, no label, no status, no field
+and no PR review or comment; it does not merge and does not write on `main`.
+Without a worktree or off the branch, or when the diff adds or modifies no test,
+it says so and stops without writing; without a PR it reads no `gh pr checks`.
+This action replays a reading: it replaces neither the `in-review` review nor
+execution, and sets no state.
+
 A mission row is 38 px and a rule separates two neighboring missions, never
 before the first nor after the last. Below 900 px, the pane keeps Done's width
 (`max-width: 46 %`) and the list takes the rest: nothing overflows

@@ -299,6 +299,57 @@ without writing. The button replays a reading: it replaces neither the
 `in-review` review, which records the colleagues' validation and sets
 `ready-for-prod`, nor execution, and sets no state.
 
+### Check the tests (in progress, in review)
+
+Le volet porte un bouton **Check the tests** sur une **mission en cours**
+(`in-progress`) ou **en revue** (`in-review`), les deux états où les tests d'une
+branche s'écrivent et se relisent : le clic ouvre une session dédiée sur
+`testsSessionPrompt(mission)`, qui ne joue aucune étape et ne déplace pas le
+ticket. Le bouton est absent de `to-refine`, `ready`, `ready-for-prod`, `done`
+et d'un état inconnu ; il reste rendu mais désarmé quand le verrou de session
+refuse (dépôt, branche ou base manquante, conflit d'états), avec le même message
+dans l'infobulle, `aria-describedby="missions-session-blocked"` et la note
+`Session blocked:` sous le volet.
+
+La session lit **le ticket par le CLI** pour ses scénarios principaux, le
+worktree de la mission, sa branche et sa base, les tests ajoutés ou modifiés
+depuis la base (`git diff --name-status <base>...HEAD`, filtré sur les chemins
+de test) et les pages qui portent les règles de test : `playbook/workspace.md`
+(les quatorze interdictions et le standard global), `playbook/execution.md`
+(règles de code, de test et de commit, fiche du dépôt) et `playbook/<project>.md`
+quand elle existe — lues dans le clone `missions`. Elle lance la **suite
+bornée** de la fiche (`npm test` pour `missions`) et cite son résultat — verts,
+rouges, noms des tests en échec ; là où la fiche garde la suite en CI (`manager` :
+`yarn test` reste en CI), elle lit `gh pr checks` et dit que la suite n'a pas été
+lancée dans la session ; une suite rouge est un constat. Elle contrôle les règles
+de test du playbook : un `it` par scénario principal du ticket, aucun par critère
+d'acceptation, des noms anglais commençant par `should`, des corps en Given /
+When / Then, aucun test pour une variante de forme ou un cas limite sans effet
+observable, et le test de régression qu'un défaut observé conserve. Elle présente
+une **liste numérotée**, chaque constat avec son `file:line`, la règle citée avec
+sa page et sa section, sa gravité (`blocking` / `major` / `minor`), sa preuve et
+la correction proposée ; un constat sans règle citée n'est pas un constat, un
+scénario sans `it` en est un, et « aucun constat » est une réponse valable avec
+ses preuves de lecture. Elle s'arrête ensuite et attend la **validation
+explicite du demandeur, ligne par ligne** : avant cet accord, aucun fichier de
+test, aucun commit et aucun push ; une ligne refusée reste dehors. Une branche
+conforme répond « aucun constat » avec ses preuves : le verdict rejoint le
+journal et la checklist, et rien n'est commité ni poussé.
+
+Après cet accord seulement, et pour les seules lignes validées, elle corrige ces
+tests dans le worktree de la mission — un commit par sujet
+(`<KEY>: <impératif en anglais>`), fichiers de test seulement, aucun code de
+production —, relance la suite bornée, pousse la **branche de la mission seule**
+(un push en `in-review` déplace la tête de PR sous la revue des collègues, et la
+session le dit) et consigne le verdict, les lignes validées, le résultat de la
+suite et les corrections au journal et à la checklist. Elle n'écrit ni corps ni
+commentaire de ticket, ni label, ni statut, ni champ, ni revue ni commentaire de
+PR ; elle ne fusionne pas et n'écrit pas sur `main`. Sans worktree ou hors de la
+branche, ou quand le diff n'ajoute ni ne modifie aucun test, elle le dit et
+s'arrête sans écrire ; sans PR, elle ne lit pas `gh pr checks`. Ce geste rejoue
+une lecture : il ne remplace ni la revue `in-review` ni l'exécution, et ne pose
+aucun état.
+
 **From the panel**: the detail pane reads in three tabs — **Details**
 (properties and fields below), **Journal** and **Checklist** — and the actions
 remain in the pane footer, under the tabs. They fit in a single row of icons —

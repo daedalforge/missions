@@ -54,6 +54,7 @@ import {
   FEEDBACK_BRIEF,
   FREE_BRIEF,
   blindReviewPrompt,
+  testsSessionPrompt,
   VALIDATION_BRIEF,
   ticketReadLine,
   STEP_BRIEFS,
@@ -2313,7 +2314,7 @@ test('should read the ticket, the PR and the diff, then write the verdict to the
   assert.match(prompt, /the scope and the tests reread on the PR head/)
 })
 
-test('should write the journal and read the playbook in the missions clone for another project', () => {
+test('should write the test-check journal and read the playbook in the missions clone for another project', () => {
   // Given a mission of another project, whose clone is not the playbook's
   // When the prompt is composed with the workspace root
   const prompt = blindReviewPrompt(
@@ -2366,6 +2367,204 @@ test('should read every PR of a split mission', () => {
   assert.match(prompt, /git log --oneline <base>\.\.<branch>/)
   // Then a pair that returns no PR stops the session without writing
   assert.match(prompt, /if one returns nothing, say so, write neither journal nor checklist, touch nothing and stop/)
+})
+
+test('should read the ticket, the branch tests and the test rules, then present numbered findings and wait for the line-by-line validation', () => {
+  // Given the control mission, with its clone, its branch, its base and its folder
+  // When the test-check prompt is composed
+  const prompt = testsSessionPrompt(WITNESS)
+
+  // Then the identity is set, without a step: the session does not play the workflow
+  assert.match(prompt, /^Work on mission MIS-42 — Reload the mission tab\./)
+  assert.doesNotMatch(prompt, /Current step/)
+  // Then the check replaces neither the review nor the execution, and sets no state
+  assert.match(prompt, /This check replaces neither the in-review review nor the execution, sets no state and publishes nothing\./)
+  // Then the ticket is read with the CLI, for its scenarios, never its HTML page
+  assert.match(
+    prompt,
+    /gh issue view 42 -R daedalforge\/missions --json number,title,state,body,labels,milestone,assignees,comments/,
+  )
+  assert.doesNotMatch(prompt, /https:\/\/github\.com/)
+  assert.match(prompt, /its main scenarios are the coverage you check, its acceptance criteria are not one test each/)
+  // Then the places are named: clone, branch, base and mission worktree
+  assert.match(prompt, /Project repository: ~\/projects\/missions\./)
+  assert.match(prompt, /Branch: fix\/mis-42; base: main\./)
+  assert.match(
+    prompt,
+    /Mission worktree: ~\/projects\/missions-MIS-42 — the ~\/projects\/missions clone keeps its base, reserved for manual tests\./,
+  )
+  assert.match(prompt, /Move into the mission worktree \(`cd ~\/projects\/missions-MIS-42`\)/)
+  // Then the tests the mission wrote are read from the diff against the base
+  assert.match(prompt, /git diff --name-status main\.\.\.HEAD/)
+  assert.match(prompt, /filtered on the repository's test paths/)
+  // Then the branch head is named as evidence
+  assert.match(prompt, /git rev-parse HEAD/)
+  // Then the two rule pages and the repository sheet are imposed
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/workspace\.md`/)
+  assert.match(prompt, /the fourteen interdictions/)
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/execution\.md`/)
+  assert.match(prompt, /code, test and commit rules/)
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/missions\.md`/)
+  // Then the playbook and the writes live in the `missions` clone
+  assert.match(prompt, /move into the `missions` clone \(`cd ~\/projects\/missions`\)/)
+  // Then each finding cites its rule: a finding without a rule is not one
+  assert.match(prompt, /a finding without a cited rule is not a finding/)
+  // Then the tests are checked against the playbook's rules: one `it` per main
+  // scenario, none per acceptance criterion
+  assert.match(prompt, /each main scenario of the ticket has exactly one `it` covering it/)
+  assert.match(prompt, /a scenario without its `it` is a finding/)
+  assert.match(prompt, /no test exists per acceptance criterion/)
+  assert.match(prompt, /every name is English and starts `should`/)
+  assert.match(prompt, /every body follows Given \/ When \/ Then in three blocks/)
+  assert.match(prompt, /no test covers a shape variant or an edge case with no observable effect/)
+  assert.match(prompt, /an observed defect keeps its regression test/)
+  assert.match(prompt, /cite `file:line`, the rule with its page and section, the evidence and the proposed correction/)
+  assert.match(prompt, /severity \(blocking \/ major \/ minor\)/)
+  // Then the bounded suite is run as the sheet bounds it, from the worktree
+  assert.match(prompt, /Run the suite as the sheet bounds it/)
+  assert.match(prompt, /the repository sheet names the command \(`npm test` for `missions`\), so run it from the mission worktree/)
+  assert.match(prompt, /cite its result as evidence — pass and fail counts, failing test names/)
+  assert.match(prompt, /A red suite is a finding\./)
+  // Then the check is formed without the journal, the checklist or the history
+  assert.match(prompt, /you read neither the journal, nor the checklist, nor the session history before the verdict/)
+  // Then their paths appear only in the final write clause
+  const writeClause = '5. After the requester\'s validation'
+  assert.ok(prompt.includes(writeClause), 'the write clause is present')
+  const beforeVerdict = prompt.slice(0, prompt.indexOf(writeClause))
+  assert.doesNotMatch(beforeVerdict, /missions\/MIS-42\/(journal|checklist)\.md/)
+  // Then the clone sentence keeps to the playbook: the two writes are named in
+  // the final clause alone
+  assert.match(beforeVerdict, /the playbook is there/)
+  assert.doesNotMatch(beforeVerdict, /the journal, the checklist and the playbook/)
+  // Then no envelope line invites opening or keeping the two files
+  assert.doesNotMatch(prompt, /Mission journal: /)
+  assert.doesNotMatch(prompt, /Mission checklist: /)
+  assert.doesNotMatch(prompt, /keep it up to date/)
+  assert.doesNotMatch(prompt, /tick every point/)
+  // Then the list is numbered, one finding per line, and the gate is line by line
+  assert.match(prompt, /Present a numbered list, one finding per line/)
+  assert.match(prompt, /stop and wait for the requester's explicit validation, line by line/)
+  assert.match(prompt, /no test file, no commit and no push before their accord/)
+  assert.match(prompt, /a refused line stays out/)
+  assert.match(prompt, /the list is presented again with what remains/)
+  // Then "no finding" is a valid answer with its evidence
+  assert.match(prompt, /"No finding" is a valid answer/)
+  assert.match(prompt, /ticket read, branch head read, test files read, suite result/)
+  // Then the brief ends on the guardrail and the stop
+  assert.match(prompt, /you do not merge, you do not write on main — the merge and the closing of the ticket are the requester's gestures\./)
+  assert.match(prompt, /You stop\.$/)
+})
+
+test('should write the verdict of a conforming mission without committing or pushing', () => {
+  // Given a mission whose tests follow the rules and whose suite is green
+  // When the test-check prompt is composed
+  const prompt = testsSessionPrompt(WITNESS)
+
+  // Then "no finding" is a valid answer, with its reading evidence
+  assert.match(prompt, /"No finding" is a valid answer/)
+  assert.match(prompt, /ticket read, branch head read, test files read, suite result/)
+  // Then the verdict reaches the journal and the checklist in both cases
+  assert.match(prompt, /for a validated list and for a "no finding" alike/)
+  assert.match(prompt, /add the section `Test check — <date>` to the journal/)
+  // Then a mission without findings commits nothing and pushes nothing, and
+  // touches neither the ticket, the labels nor the state
+  assert.match(prompt, /with no finding or no validated line, you commit nothing and push nothing/)
+  assert.match(prompt, /no ticket body or comment, no label, no status, no field/)
+  assert.match(prompt, /You stop\.$/)
+})
+
+test('should stop without writing when the worktree is missing, the branch wrote no test, or the suite cannot run', () => {
+  // Given the control mission
+  // When the test-check prompt is composed
+  const prompt = testsSessionPrompt(WITNESS)
+
+  // Then a missing worktree or a checkout off the branch ends the session
+  assert.match(prompt, /if it is missing or not on the branch, say so and stop without writing/)
+  // Then a diff that adds or modifies no test ends it too
+  assert.match(prompt, /if the diff adds or modifies no test, say so and stop without writing/)
+  // Then a suite that cannot be run is said with its reason
+  assert.match(prompt, /say a suite that cannot be run with its reason/)
+  // Then a sheet that keeps the suite in CI is read through the PR checks
+  assert.match(prompt, /Where the sheet keeps the suite in CI \(`manager`: `yarn test` stays in CI\), do not run it/)
+  assert.match(prompt, /read `gh pr checks` and say that the suite was not run in the session/)
+  // Then without a PR, no PR check is read and the reason is said
+  assert.match(prompt, /without a PR, read no `gh pr checks` and say that the suite was neither run nor read, with its reason/)
+})
+
+test('should check each branch of a split mission against its own base', () => {
+  // Given a mission split into two stacked branches
+  // When the test-check prompt is composed
+  const prompt = testsSessionPrompt({
+    ...WITNESS,
+    branches: [
+      { branch: 'fix/mis-42', base: 'main' },
+      { branch: 'fix/mis-42-2', base: 'fix/mis-42' },
+    ],
+  })
+
+  // Then every pair is named, and each is checked from the checkout that carries it
+  assert.match(prompt, /Branches: fix\/mis-42 on main, fix\/mis-42-2 on fix\/mis-42\./)
+  assert.match(prompt, /The mission is split, and this worktree carries its last part/)
+  assert.match(prompt, /git diff --name-status <base>\.\.\.HEAD/)
+  assert.match(prompt, /each other pair from the checkout that carries it/)
+  assert.match(prompt, /a pair whose checkout is missing is said, without writing/)
+})
+
+test('should correct only the validated lines on the mission branch, then stop after the push', () => {
+  // Given the control mission
+  // When the test-check prompt is composed
+  const prompt = testsSessionPrompt(WITNESS)
+
+  // Then only the validated lines are corrected, once the requester validated them
+  assert.match(prompt, /After the requester's validation, and for the validated lines only/)
+  assert.match(prompt, /correct those tests in the mission worktree, one commit per subject \(`MIS-42: <imperative in English>`\)/)
+  // Then the bounded suite is re-run and the branch alone is pushed
+  assert.match(prompt, /re-run the bounded suite/)
+  assert.match(prompt, /push the mission branch only/)
+  assert.match(prompt, /a push in `in-review` moves the PR head under the colleagues' review, say so when you push/)
+  // Then the verdict, the validated lines and the suite result reach the journal
+  // and the checklist, read in the `missions` clone
+  assert.match(prompt, /add the section `Test check — <date>` to the journal `~\/projects\/missions\/missions\/MIS-42\/journal\.md`/)
+  assert.match(prompt, /its proof block to the checklist `~\/projects\/missions\/missions\/MIS-42\/checklist\.md`/)
+  assert.match(prompt, /verdict, validated lines, suite result, corrections/)
+  // Then nothing but test files is written
+  assert.match(prompt, /You correct test files alone: no production code/)
+  assert.match(prompt, /no ticket body or comment, no label, no status, no field, no PR review or comment/)
+})
+
+test('should write the journal and read the playbook in the missions clone for another project', () => {
+  // Given a mission of another project, whose clone is not the playbook's
+  // When the prompt is composed with the workspace root
+  const prompt = testsSessionPrompt(
+    { ...WITNESS, project: 'manager', repo: '~/projects/manager' },
+    { workspaceRoot: '~/projects' },
+  )
+
+  // Then the journal and the checklist are in the `missions` clone, never in the
+  // product clone
+  assert.match(prompt, /journal `~\/projects\/missions\/missions\/MIS-42\/journal\.md`/)
+  assert.match(prompt, /checklist `~\/projects\/missions\/missions\/MIS-42\/checklist\.md`/)
+  assert.doesNotMatch(prompt, /\/projects\/manager\/missions\/MIS-42/)
+  // Then the playbook pages and the repository sheet are read in the clone
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/workspace\.md`/)
+  assert.match(prompt, /`~\/projects\/missions\/playbook\/execution\.md`/)
+  assert.match(prompt, /the repository sheet `~\/projects\/missions\/playbook\/manager\.md`/)
+  // Then the session goes back into the `missions` clone, not the product one
+  assert.match(prompt, /move into the `missions` clone \(`cd ~\/projects\/missions`\)/)
+})
+
+test('should name the missions clone when the workspace root is unknown', () => {
+  // Given a mission of another project whose workspace root is not passed
+  // When the prompt is composed without that option
+  const prompt = testsSessionPrompt({ ...WITNESS, project: 'manager', repo: '~/projects/manager' })
+
+  // Then the `missions` clone is still named, and no placeholder leaks
+  assert.match(prompt, /move into the `missions` clone: the playbook is there/)
+  assert.doesNotMatch(prompt, /\$\{/)
+  // Then the pages and the journal stay relative to that clone
+  assert.match(prompt, /`playbook\/workspace\.md`/)
+  assert.match(prompt, /`playbook\/execution\.md`/)
+  assert.match(prompt, /journal `missions\/MIS-42\/journal\.md`/)
 })
 
 test('should read the ticket alone in validation: title, metadata, description and comments', () => {
@@ -2806,7 +3005,7 @@ test('should declare each ticket gesture once, with its label and section, in th
     'mission.archive.batch',
     'mission.tab.details', 'mission.tab.journal', 'mission.tab.checklist', 'mission.priority',
     'mission.points', 'mission.block', 'mission.pin', 'mission.action', 'mission.action.more', 'mission.declare', 'mission.open-tracker', 'mission.close-checkout', 'mission.archive', 'mission.tolgee',
-    'mission.session', 'mission.blind-review', 'mission.feedback-session', 'mission.split-session', 'mission.validation-session',
+    'mission.session', 'mission.blind-review', 'mission.test-session', 'mission.feedback-session', 'mission.split-session', 'mission.validation-session',
     'repository.open', 'repository.push', 'repository.adopt', 'repository.remove', 'repository.kind', 'repository.action', 'repository.cleanup', 'repository.tab.details', 'repository.tab.worktrees', 'repository.tab.history',
     'repository.branch', 'repository.more', 'repository.resolve', 'repository.squash',
     'workflow.step', 'workflow.save', 'workflow.reload', 'workflow.gesture.add', 'workflow.gesture.remove',
